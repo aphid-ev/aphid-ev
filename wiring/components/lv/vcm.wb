@@ -3,105 +3,124 @@
 // and contactor enable via safe power output.
 // Interlock terminates here — VCM uses it internally to gate
 // the high-side switch that sources safe power.
+//
+// The board carries the 40-position Cinch ModICE ME-MX header, which takes
+// two 20-way Molex MX150 plugs. Plug A has the inputs and the CAN buses,
+// plug B the supply and the outputs, so every branch of the harness lands
+// on one plug. A header contact carries 10 A.
+
+use Mx150_20A from "../connectors.wb";
+use Mx150_20B from "../connectors.wb";
 
 component Vcm {
-    // CAN1 — OEM powertrain bus to the OBC/DC-DC and the inverter.
-    connector can1 "CAN 4p" {
+    part:         "581-01-40-011";
+    manufacturer: "Cinch";
+    description:  "DIY VCM on a ModICE ME-MX 40-position header";
+
+    // Plug A, black: inputs and CAN. Every lead is 0.5 mm².
+    connector a: Mx150_20A {
+        // CAN1 — OEM powertrain bus to the OBC/DC-DC and the inverter.
         pub port can1_h "CAN1 H" pin 1;
-        pub port can1_l "CAN1 L" pin 2;
-    }
+        pub port can1_l "CAN1 L" pin 11;
 
-    // CAN2 — vehicle bus to the BMS pair. VCM terminates
-    // this end of the bus (120 Ω).
-    connector can2 "CAN 4p" {
-        pub port can2_h "CAN2 H" pin 1;
-        pub port can2_l "CAN2 L" pin 2;
-    }
+        // CAN2 — vehicle bus to the BMS pair. VCM terminates
+        // this end of the bus (120 Ω).
+        pub port can2_h "CAN2 H" pin 2;
+        pub port can2_l "CAN2 L" pin 12;
 
-    // The one supply, always live behind a 15 A fuse. It feeds the
-    // electronics and every high-side output: safe power, the lamps, the
-    // lock motor and the LEDs.
-    connector lv "12V 2p" {
-        pub port b_pos "B+"  pin 1;
-        pub port gnd   "GND" pin 2;
-    }
-
-    connector accel "Accelerator 4p" {
-        pub port accel_1   "ACCEL 1"   pin 1;
-        pub port accel_2   "ACCEL 2"   pin 2;
+        // Accelerator pedal: the 5 V sensor supply, its ground and the two
+        // position signals.
         pub port accel_5v  "ACCEL 5V"  pin 3;
-        pub port accel_gnd "ACCEL GND" pin 4;
+        pub port accel_gnd "ACCEL GND" pin 13;
+        pub port accel_1   "ACCEL 1"   pin 4;
+        pub port accel_2   "ACCEL 2"   pin 14;
+
+        // The two brake switches. They take their feeds from different
+        // fuses, so their pins are neither side by side nor facing.
+        pub port brake_1 "BRAKE 1" pin 5;
+        pub port brake_2 "BRAKE 2" pin 16;
+
+        // Ignition key inputs — the RUN and START signals from the dash key.
+        // IGN also wakes the VCM's power circuitry; once awake the VCM holds
+        // itself on from B+.
+        pub port ign   "IGN"   pin 6;
+        pub port crank "CRANK" pin 15;
+
+        // Gear selector — two complementary switch lines per direction from
+        // the sprung lever (1 normally open, 2 normally closed). Each pull
+        // steps the state along R, N, D. A step into D or R is accepted only
+        // with the brake applied and the vehicle stopped. The parking brake
+        // switch is a warning input.
+        pub port d1         "D1"       pin 7;
+        pub port d2         "D2"       pin 17;
+        pub port r1         "R1"       pin 8;
+        pub port r2         "R2"       pin 18;
+        pub port park_brake "PARK BRK" pin 9;
+
+        // Interlock termination — single input, no output
+        pub port interlock "INTLK" pin 19;
+
+        // Spare 12 V I/O: a low-side switch with a read-back, so firmware
+        // uses the pin as an output or as an input.
+        pub port io_1 "IO 1" pin 10;
+        pub port io_2 "IO 2" pin 20;
     }
 
-    connector brake "Brake 2p" {
-        pub port brake_1 "BRAKE 1" pin 1;
-        pub port brake_2 "BRAKE 2" pin 2;
+    // Plug B, light grey: the supply and the outputs.
+    connector b: Mx150_20B {
+        // The one supply, always live behind a 10 A fuse. It feeds the
+        // electronics and every high-side output: safe power, the lamps, the
+        // lock motor and the LEDs. B+ and ground each take two pins, which
+        // keeps a contact at 5 A or less, half its rating.
+        pub port b_pos "B+"  pins [1, 11];
+        pub port gnd   "GND" pins [2, 12];
+
+        // Safe power output — enabled when interlock + safety OK
+        pub port safe_pwr "SAFE PWR" pin 3;
+
+        // Exterior lighting. The stop lamps are driven high-side straight
+        // from here — the VCM asserts them on a brake switch input
+        // (brake_1/brake_2) or active regenerative braking, so regen alone
+        // still lights the stops. The reverse light is also high-side, on
+        // while the direction is R.
+        pub port brake   "STOP"    pin 13;
+        pub port reverse "REVERSE" pin 4;
+
+        // EV relay drive — low-side switch for the EV and pump relay coils
+        // in the rear EV fuse box, on when the EV system is on. FAN CTRL
+        // does the same for the radiator fan relay.
+        pub port ev_ctrl  "EV CTRL"  pin 5;
+        pub port fan_ctrl "FAN CTRL" pin 15;
+
+        // AC charging. DCDC EN starts the DC/DC once precharge is complete.
+        // The inlet lock motor sits across LOCK A and LOCK B, an H-bridge
+        // that reverses polarity to lock and unlock; LOCK FB is its feedback
+        // switch, closed to INLET GND while locked. The two LED outputs
+        // drive the inlet's status LEDs. The proximity pilot detects the
+        // cable and wakes the VCM from sleep, and CHG STOP is the stop
+        // button, closing to INLET GND.
+        pub port dcdc_en   "DCDC EN"   pin 14;
+        pub port lock_a    "LOCK A"    pin 7;
+        pub port lock_b    "LOCK B"    pin 17;
+        pub port led_red   "LED RED"   pin 8;
+        pub port led_green "LED GRN"   pin 18;
+        pub port pp        "PP"        pin 9;
+        pub port inlet_gnd "INLET GND" pin 19;
+        pub port lock_fb   "LOCK FB"   pin 10;
+        pub port chg_stop  "CHG STOP"  pin 20;
+
+        // Spare 12 V I/O, as on plug A.
+        pub port io_3 "IO 3" pin 6;
+        pub port io_4 "IO 4" pin 16;
     }
+}
 
-    // Thermal management: PWM-drive the coolant pump and read its tacho,
-    // and switch the radiator fan relay.
-    connector cooling "Cooling 3p" {
-        pub port pump_pwm  "PUMP PWM"  pin 1;
-        pub port pump_tach "PUMP TACH" pin 2;
-        pub port fan_ctrl  "FAN CTRL"  pin 3;
-    }
+// --- View: VCM pinouts ---
+// Both plugs seen from the wire side, with the conductor on each pin.
 
-    // Exterior lighting. The stop lamps are driven high-side straight from
-    // here — the VCM asserts them on a brake switch input (brake_1/brake_2)
-    // or active regenerative braking, so regen alone still lights the stops.
-    // The reverse light is also high-side, on while the direction is R.
-    connector lights "Lights 2p" {
-        pub port brake   "BRAKE"   pin 1;
-        pub port reverse "REVERSE" pin 2;
-    }
+view pinout "VCM pinouts" {
+    grid: 20;
 
-    // Ignition key inputs — the RUN and START signals from the dash key.
-    // IGN also wakes the VCM's power circuitry; once awake the VCM holds
-    // itself on from B+.
-    connector key "Key 2p" {
-        pub port ign   "IGN"   pin 1;
-        pub port crank "CRANK" pin 2;
-    }
-
-    // Gear selector — two complementary switch lines per direction from the
-    // sprung lever (1 normally open, 2 normally closed). Each pull steps the
-    // state along R, N, D. A step into D or R is accepted only with the
-    // brake applied and the vehicle stopped. The parking brake switch is a
-    // warning input.
-    connector gear "Gear 5p" {
-        pub port d1         "D1"       pin 1;
-        pub port d2         "D2"       pin 2;
-        pub port r1         "R1"       pin 3;
-        pub port r2         "R2"       pin 4;
-        pub port park_brake "PARK BRK" pin 5;
-    }
-
-    // AC charging. The proximity pilot detects the cable and wakes the VCM
-    // from sleep. DCDC EN starts the DC/DC once precharge is complete. The
-    // inlet lock motor sits across LOCK A and LOCK B, an H-bridge that
-    // reverses polarity to lock and unlock; LOCK FB is its feedback switch,
-    // closed to INLET GND while locked. The two LED outputs drive the
-    // inlet's status LEDs, and CHG STOP is the stop button, closing to
-    // INLET GND.
-    connector charge "Charge 9p" {
-        pub port pp        "PP"        pin 1;
-        pub port dcdc_en   "DCDC EN"   pin 2;
-        pub port lock_a    "LOCK A"    pin 3;
-        pub port lock_b    "LOCK B"    pin 4;
-        pub port lock_fb   "LOCK FB"   pin 5;
-        pub port led_red   "LED RED"   pin 6;
-        pub port led_green "LED GRN"   pin 7;
-        pub port chg_stop  "CHG STOP"  pin 8;
-        pub port inlet_gnd "INLET GND" pin 9;
-    }
-
-    // Interlock termination — single input, no output
-    pub port interlock "INTLK";
-
-    // Safe power output — enabled when interlock + safety OK
-    pub port safe_pwr "SAFE PWR";
-
-    // EV relay drive — low-side switch for the EV and pump relay coils in
-    // the rear EV fuse box, on when the EV system is on
-    pub port ev_ctrl "EV CTRL";
+    include a at (0, 0);
+    include b at (0, 34);
 }

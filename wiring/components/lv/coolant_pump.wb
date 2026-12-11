@@ -1,14 +1,16 @@
 // Coolant pump
-// A smart 4-wire pump: fused, relay-switched 12 V plus a low-current
-// PWM speed command from the VCM, and a tacho line that pulses once per
-// revolution back to the VCM for closed-loop control and stall detection.
-// Its relay in the rear EV fuse box pulls in together with the EV relay.
+// A plain two-wire pump with a brushless motor. It runs whenever its relay
+// in the rear EV fuse box is pulled in, which happens together with the EV
+// relay. It has no speed command and no feedback. It draws about 1 A.
+// Pin 1 is plus on the datasheet's connector drawing.
 
 component CoolantPump {
-    connector x1 "Pump 4p" {
-        pub port v12  "12V"  pin 1;
-        pub port gnd  "GND"  pin 2;
-        pub port pwm  "PWM"  pin 3;
-        pub port tach "TACH" pin 4;
+    part:         "0 392 023 004";
+    manufacturer: "Bosch";
+    description:  "PAD 12 V water-circulating pump, 900 l/h at 0.1 bar";
+
+    connector x1 "AMP 1-967412-2, coding A" {
+        pub port v12 "12V" pin 1;
+        pub port gnd "GND" pin 2;
     }
 }

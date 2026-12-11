@@ -155,3 +155,29 @@ connector_type FastonF63 "Faston 6.3 female" {
         numbering: row_major;
     }
 }
+
+// Molex MX150 sealed 20-way receptacles — the two harness plugs of the
+// VCM's Cinch ModICE ME-MX header. Seen from the wire side, cavities 1 to
+// 10 are on one row and 11 to 20 face them on the other, so cavity n faces
+// cavity n + 10. Key A is black, key B light grey.
+// Source: Cinch drawing 581 01 40 011, sheet 1.
+
+connector_type Mx150_20A "Molex MX150 20p, key A" {
+    part: "33472-2001";
+
+    layout grid {
+        rows:      2;
+        cols:      10;
+        numbering: row_major;
+    }
+}
+
+connector_type Mx150_20B "Molex MX150 20p, key B" {
+    part: "33472-2002";
+
+    layout grid {
+        rows:      2;
+        cols:      10;
+        numbering: row_major;
+    }
+}

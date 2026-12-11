@@ -32,7 +32,7 @@ component EvFuseBox {
     }
 
     // Always-live loads.
-    f_vcm: Fuse "VCM 15 A";
+    f_vcm: Fuse "VCM 10 A";
     f_inv: Fuse "Inverter B+ 10 A";
     f_obc: Fuse "OBC sense 7.5 A";
 

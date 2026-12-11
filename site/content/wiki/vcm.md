@@ -24,7 +24,8 @@ microcontrollers in [`ecus/vcm/firmware`](https://github.com/aphid-ev/aphid-ev/t
 logic they share in [`crates/vcm-core`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-core) and
 [`crates/ev-can`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/ev-can).
 
-See also: [[VCM requirements]] for the design targets.
+See also: [[VCM requirements]] for the design targets and
+[[VCM electrical]] for the circuit behind each pin and the parts chosen.
 
 # Safety
 
@@ -105,10 +106,12 @@ Molex MX-150 connectors.
 
 ## Microcontrollers
 
-The main firmware runs on an STM32G491 with 512 KB of flash, with a
-separate STM32G431 monitoring it. Every DIY ECU uses the STM32G4 family,
-so one bootloader and one HAL cover the whole car. The main MCU is the same
-512 KB part as the [[bms]] controllers, so they share one flash layout.
+The main firmware runs on an STM32G491VE, which has 512 KB of flash and
+100 pins, with a separate 48-pin STM32G431CB monitoring it. Every DIY ECU
+uses the STM32G4 family, so one bootloader and one HAL cover the whole car.
+The main MCU is the 512 KB device of the [[bms]] controllers in a larger
+package, so they share one flash layout. The pin count that sets the
+package is under [[VCM electrical#timers]].
 
 The STM32G474 was considered for its dual-bank flash, which would let an
 update be written to the idle bank and swapped in once checked. Firmware is
@@ -127,35 +130,48 @@ STM32F091CC monitor.
 
 ## I/O {#io}
 
-> [!WARNING]
-> This pinout predates the current electrical architecture. It does not
-> yet have the charge inlet proximity pilot, lock, LED and stop button
-> signals, the coolant pump PWM and tacho, or the radiator fan relay
-> output.
+The board carries the 40-position ModICE ME-MX header, which takes two
+20-way Molex MX-150 plugs. A header contact carries 10 A. Plug A has the
+inputs and the CAN buses. Plug B has the supply and the outputs. Every
+branch of the harness then lands on one plug.
 
-The VCM has two 12-pin Molex MX-150 connectors:
+Positions 1 to 10 are on one row of a plug and positions 11 to 20 face
+them on the other row, so position n faces position n + 10.
 
-| Pin | Left | Right |
-| --- | --- | --- |
-| 1 | GND | GND |
-| 2 | CAN1 Low | CAN2 Low |
-| 3 | CAN1 High | CAN2 High |
-| 4 | BRAKE1 | *TBD* |
-| 5 | BRAKE2 | *TBD* |
-| 6 | +12 V IN | CRANK |
-| 7 | GND | GND |
-| 8 | *TBD* | High side out |
-| 9 | EXT 5V | EXT 5V |
-| 10 | ACC1 | DIR_R2 |
-| 11 | ACC2 | DIR_R1 |
-| 12 | +12 V IN | IGNITION |
+| Pin | Plug A, black | Pin | Plug A, black |
+| --- | --- | --- | --- |
+| 1 | CAN1 H | 11 | CAN1 L |
+| 2 | CAN2 H | 12 | CAN2 L |
+| 3 | ACCEL 5V | 13 | ACCEL GND |
+| 4 | ACCEL 1 | 14 | ACCEL 2 |
+| 5 | BRAKE 1 | 15 | CRANK |
+| 6 | IGN | 16 | BRAKE 2 |
+| 7 | D1 | 17 | D2 |
+| 8 | R1 | 18 | R2 |
+| 9 | PARK BRK | 19 | INTLK |
+| 10 | IO 1 | 20 | IO 2 |
 
-See [[VCM requirements#i-o]] for the canonical connector pinout.
+| Pin | Plug B, light grey | Pin | Plug B, light grey |
+| --- | --- | --- | --- |
+| 1 | B+ | 11 | B+ |
+| 2 | GND | 12 | GND |
+| 3 | SAFE PWR | 13 | STOP |
+| 4 | REVERSE | 14 | DCDC EN |
+| 5 | EV CTRL | 15 | FAN CTRL |
+| 6 | IO 3 | 16 | IO 4 |
+| 7 | LOCK A | 17 | LOCK B |
+| 8 | LED RED | 18 | LED GRN |
+| 9 | PP | 19 | INLET GND |
+| 10 | LOCK FB | 20 | CHG STOP |
 
-The wiring model is the current list of signals. The drawing shows every
-VCM port and what it connects to, and is the starting point for the I/O of
-the next board revision. A name that starts with `ic_` is a branch
-connector on the way to the device.
+The pinout comes from the wiring model. [[pinouts#vcm]] has the drawing of
+both plugs with the conductor on each pin, and
+[[VCM requirements#connectors]] has the part numbers. The schematic in
+`ecus/vcm/hardware` still has the 24-position header and an earlier set of
+signals.
+
+The drawing shows every VCM port and what it connects to. A name that
+starts with `ic_` is a branch connector on the way to the device.
 
 ![Schematic of the VCM with every port and a label naming what it connects to](/static/generated/wiring/vcm_i_o.svg#inline "VCM I/O")
 
@@ -166,13 +182,6 @@ their feeds, and the accelerator sensor on the VCM's 5 V supply.
 
 The harness drawings of the branches to these inputs are on the
 [[Cab loom]] page.
-
-The model has 36 VCM signals. Its connectors are placeholders,
-one per function, and the interlock input, the safe power output and the EV
-relay output have no connector pin yet.
-
-The ModICE enclosure size is not chosen. It comes with 32 or 40 connector
-positions, and the choice waits for the final signal count.
 
 ### CAN1 (high/low)
 
@@ -186,17 +195,42 @@ Used to communicate with the DIY vehicle systems: the front and rear
 [[bms|BMS]] controllers, and future DIY nodes such as a driver display.
 Only available to the main controller. See [[EV-CAN#vehicle-buses]].
 
-### High side out
+### Safe power (SAFE PWR)
 
 High side driver providing +12 V to the high side of the main and
 precharge high voltage contactors.
 
-### +12 V IN
+### Supply (B+ and GND)
 
-The VCM's only supply. It is always live, behind a 15 A fuse in the
+The VCM's only supply. It is always live, behind a 10 A fuse in the
 [[LV system#rear-distribution|rear EV fuse box]], and also feeds the
 high-side outputs. The ignition input wakes the VCM's power circuitry, and
 the VCM then holds itself on from this feed.
+
+B+ and ground have two pins each. The fuse is 10 A, which is the rating of
+one header contact, so two pins keep each contact at 5 A or less. Each ground
+pin has its own lead to the ground stud, so one open terminal does not
+lift the VCM off ground.
+
+### Interlock (INTLK)
+
+The end of the [[safety#interlock|HV interlock loop]]. The pin carries
+12 V while the loop is closed.
+
+### Relay and lamp outputs
+
+EV CTRL and FAN CTRL switch relay coils in the rear EV fuse box on the low
+side. EV CTRL pulls in the EV relay and the pump relay together, and
+FAN CTRL the radiator fan relay. STOP and REVERSE are high-side outputs
+that feed the stop lamps and the reverse light directly. They are designed
+for LED lamps; see [[VCM electrical#outputs]].
+
+### Spare I/O (IO 1 to IO 4)
+
+Four pins have no assigned signal. Each is a low-side switch with a
+read-back of the pin voltage, so the firmware uses it as an output for a
+lamp, a buzzer or a relay, or as an input for a switch or a sensor of up
+to 12 V.
 
 ### Ignition
 
@@ -282,12 +316,3 @@ if something goes wrong. See [[Monitor firmware]].
 ## Main application
 
 See [[Main firmware]].
-
-# Notes
-
-High side drivers: ST VNQ9025AT
-
-- Brake lights
-- Reverse lights
-
-The EV, pump and fan relay coils are switched on the low side.

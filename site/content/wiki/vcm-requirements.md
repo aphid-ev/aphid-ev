@@ -40,28 +40,25 @@ operational between **8 to 18 VDC**.
 
 ## Supplies
 
-The VCM shall have three different supply rails with the following current
-consumption.
-
-### Constant
+The VCM shall have one supply, always live behind a **10 A** fuse, which
+also feeds the high-side outputs. Its own consumption shall be:
 
 - Operational: **100 mA**
 - Sleep: **0.1 mA**
 
-### Ignition
-
-- Operational: **10 A**
-- Sleep: *disconnected*
-
-### Crank
-
-- Momentarily: **< 10 mA** (digital input only)
+The ignition and crank signals from the key are digital inputs that draw
+less than **10 mA** each. The ignition input wakes the VCM.
 
 ## High side driver
 
 The high side driver shall be able to supply **3 A** continuously, and
-**10 A** during inrush events. It shall be supplied from the ignition
-input.
+**10 A** during inrush events. It shall be supplied from the VCM's one
+supply.
+
+## Lamp outputs
+
+The stop and reverse lamp outputs shall be designed for **LED lamps**. An
+output shall carry one 27 W bulb at most.
 
 ## Low side drivers
 
@@ -79,17 +76,17 @@ The VCM shall use the Cinch ModICE ME-MX enclosure with breather vent.
 
 Part number: **581-01-30-075**
 
-## Connectors
+## Connectors {#connectors}
 
-The VCM shall use the Cinch ModICE header with two 12-pin Molex MX150
-connectors.
+The VCM shall use the Cinch ModICE ME-MX header with two 20-pin Molex
+MX150 connectors. A header contact carries **10 A**.
 
-Part number: **581-01-24-011**
+Part number: **581-01-40-011**
 
 Matching wire harness connectors:
 
-- Keying A (black): Molex MX120 **33472-1201**
-- Keying B (light gray): Molex MX120 **33472-1202**
+- Keying A (black): Molex MX150 **33472-2001**
+- Keying B (light gray): Molex MX150 **33472-2002**
 
 Pin terminals:
 
@@ -104,32 +101,8 @@ distance between the mounting holes is **101.6 mm** (4″).
 
 # I/O
 
-> [!WARNING]
-> This pinout predates the current electrical architecture. The lower
-> contactor, upper contactor and precharge outputs are stale: the
-> [[bms|BMS]] controllers now switch the low side of the contactor coils,
-> and the VCM only supplies the high side. See
-> [[contactors#roles]].
-
-The connectors have the following pinout:
-
-![VCM pinout](/static/images/vcm_pinout.png)
-*VCM pinout.*
-
-| Pin | Keying A (black) | Keying B (light gray) |
-| --- | --- | --- |
-| 1 | GND | LSD GND |
-| 2 | CAN1 Low | CAN2 Low |
-| 3 | CAN1 High | CAN2 High |
-| 4 | *TBD* | Waterpump PWM Out |
-| 5 | Charger connected | Waterpump PWM In |
-| 6 | *TBD* | Ignition |
-| 7 | Accelerator GND | LSD GND |
-| 8 | Accelerator IN1 | Lower contactor |
-| 9 | Accelerator IN2 | Upper contactor |
-| 10 | Accelerator +5V | Precharge |
-| 11 | Brake IN | High side drive |
-| 12 | B+ | Ignition |
+The VCM shall have the signals of the pinout under [[vcm#io]], which is
+generated from the wiring model. Four of the 40 positions are spare I/O.
 
 # Functional states
 

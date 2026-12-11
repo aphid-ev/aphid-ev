@@ -28,8 +28,9 @@ extend Vehicle {
 // The signal leads at the battery packs: the tunnel cable front → rear and
 // the interlock lead rear pack → junction box. The lead from the e-stop
 // into the front pack is not drawn: the e-stop has no connector. The
-// ground stud shows the rear pack's ground lead, and the VCM's CAN2
-// connector the hop from the rear pack.
+// ground stud shows the rear pack's ground lead, and the VCM's plug A
+// the CAN2 hop from the rear pack. The safe power lead from the VCM to the
+// rear pack is on the rear LV harness (looms/engine_bay.wb).
 
 view harness "Battery signal harness" {
     grid: 20;
@@ -37,6 +38,6 @@ view harness "Battery signal harness" {
     include body.x1           at (100, 18);
     include front.bms_signals at (30, 4);
     include rear.bms_signals  at (70, 4);
-    include vcm.can2          at (100, -2);
+    include vcm.a             at (100, -2);
     include hvjb.intlk        at (100, 8);
 }

@@ -75,6 +75,6 @@ view harness "Brake loom" {
 view harness "Cab loom — brake branch" {
     grid: 20;
 
-    include vcm.brake       at (0, 0);
+    include vcm.a           at (0, 0);
     include ic_brake.female at (36, 0);
 }

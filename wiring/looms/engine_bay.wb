@@ -41,44 +41,46 @@ view harness "CAN harness" {
     // CAN2 (self-built): front BMS → rear BMS → VCM.
     include front.bms_signals at (0, 4);
     include rear.bms_signals  at (42, 4);
-    include vcm.can2          at (0, 14);
+
+    // Both buses land on the VCM's plug A.
+    include vcm.a at (0, 16);
 
     // CAN1 (OEM): VCM → OBC → inverter.
-    include vcm.can1    at (42, 20);
-    include charger.sig at (0, 26);
-    include inv.control at (42, 32);
+    include charger.sig at (42, 22);
+    include inv.control at (0, 32);
 }
 
 // --- View: rear LV harness ---
-// The VCM's cooling and lighting connectors on the left, the pump and the
-// lamps on the right. The loads ground to the body where they sit, on
-// leads this view does not draw. The fan has no lead from the VCM: its
-// feed comes from the rear EV fuse box.
+// The VCM's plug B on the left. On the right the rear pack, which takes
+// safe power, and the lamps. The lamps ground to the body where they sit,
+// on leads this view does not draw. The pump and the fan have no lead from
+// the VCM: their feeds come from the rear EV fuse box.
 
 view harness "Rear LV harness" {
     grid: 20;
 
-    include vcm.cooling at (0, 0);
-    include vcm.lights  at (0, 14);
+    include vcm.b at (0, 12);
 
-    include pump.x1      at (44, 0);
-    include bl_left.x1   at (44, 10);
-    include bl_right.x1  at (44, 16);
-    include bl_chmsl.x1  at (44, 22);
-    include rev_light.x1 at (44, 28);
+    include rear.bms_signals at (44, 0);
+    include bl_left.x1       at (44, 8);
+    include bl_right.x1      at (44, 14);
+    include bl_chmsl.x1      at (44, 20);
+    include rev_light.x1     at (44, 26);
 }
 
 // --- View: powertrain signal harness ---
 // The leads between the VCM, the OBC/DC-DC and the inverter: CAN1 from the
 // VCM through the OBC to the inverter, the ground of each of the three
 // units on its own lead to the body's ground stud, and the EV-signal link
-// from the inverter's ignition input to the OBC's IGCT.
+// from the inverter's ignition input to the OBC's IGCT. Plug B of the VCM
+// also shows the DC/DC enable and the two B+ leads from the feed splice.
 
 view harness "Powertrain signal harness" {
     grid: 20;
 
-    include vcm.can1    at (0, 0);
-    include vcm.lv      at (0, 10);
+    include vcm.a       at (0, 0);
+    include vcm.b       at (0, 10);
+    include sp_vcm_feed at (-20, 10);
     include charger.sig at (44, 4);
     include inv.control at (0, 24);
     include body.x1     at (44, 20);

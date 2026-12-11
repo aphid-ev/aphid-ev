@@ -53,7 +53,7 @@ extend Vehicle {
 view harness "Cab loom — pedal branch" {
     grid: 20;
 
-    include vcm.accel       at (0, 0);
+    include vcm.a           at (0, 0);
     include ic_pedal.female at (36, 0);
 }
 

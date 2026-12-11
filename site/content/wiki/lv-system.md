@@ -52,7 +52,8 @@ The car body is the 12 V return, as in the original Beetle.
 - Battery negative is strapped to the body at a ground stud beside the
   battery.
 - The VCM, the inverter B-, the OBC/DC-DC signal ground and the rear BMS
-  each have their own lead to that stud. The front BMS reaches it through
+  each have their own lead to that stud. The VCM has two, one for each of
+  its ground pins. The front BMS reaches it through
   the tunnel cable from the rear pack.
 - The coolant pump, the radiator fan, the stop lamps and the reverse light
   ground to the body where they sit.
@@ -86,7 +87,7 @@ other original loads stay on the Beetle's own fuse box.
 | Rear BMS | 5 A | Primary | Always on |
 | Gear lever, parking brake switch and brake switch 1 | 5 A | Primary | Always on |
 | HV interlock loop | 3 A | Primary | Always on |
-| VCM | 15 A | Rear | Always on |
+| VCM | 10 A | Rear | Always on |
 | Inverter B+ | 10 A | Rear | Always on |
 | OBC/DC-DC sense | 7.5 A | Rear | Always on |
 | Relay coils | 3 A | Rear | Always on |
@@ -120,7 +121,7 @@ converter's full output of about 125 A. The battery lead to the input stud
 is 35 mm² as well, because it is not fused.
 
 The rear EV box has a 60 A MIDI fuse and 10 mm² cable. Its fuses add up to
-63 A, so check the MIDI rating once the real load currents are measured. The Beetle's original system also has a 60 A MIDI fuse and
+58 A. The Beetle's original system also has a 60 A MIDI fuse and
 10 mm² cable. That rating is a starting value: check it against the
 original loads.
 
@@ -164,11 +165,12 @@ its relay, then to the load. A short jumper at the back of the box links
 each of those fuses to pin 30 of its relay.
 
 Three fuses supply always-on loads: the VCM, the inverter's B+ and the
-sense input of the OBC/DC-DC. The VCM fuse is 15 A, because the one feed
+sense input of the OBC/DC-DC. The VCM fuse is 10 A, because the one feed
 also supplies the VCM's high-side outputs: safe power to the contactor
-coils, the stop and reverse lamps, and the inlet lock. It is sized for
-incandescent lamps. A fourth fuse feeds the relay stud and so the
-relay coils.
+coils, the stop and reverse lamps, and the inlet lock. The lamp outputs
+are designed for LED lamps. 10 A is also the rating of one contact of the
+VCM's header, so the feed splits at a splice beside the VCM into two
+1.5 mm² leads, one for each B+ pin. A fourth fuse feeds the relay stud and so the relay coils.
 
 The relay-coil fuse is 3 A and the EV-signal fuse 7.5 A. The current the
 OBC/DC-DC draws on IGCT is not documented, so check the EV-signal rating on

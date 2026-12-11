@@ -7,7 +7,16 @@ created: 2026-11-23
 
 Each drawing shows a connector face seen from the wire side, above a table
 of the conductor on each pin and where it goes. The wiring model has a
-face drawing for two connectors so far.
+face drawing for the connectors below.
+
+# VCM plugs {#vcm}
+
+The two 20-way Molex MX-150 plugs of the [[vcm#io|VCM]]: plug A, black,
+above plug B, light grey. A pin that is ganged with another shows both
+leads on both rows. See [[VCM requirements#connectors]] for the housing
+and terminal part numbers.
+
+![Pinout of the two VCM plugs](/static/generated/wiring/vcm_pinouts.svg#inline "VCM plugs")
 
 # Inverter control connector
 

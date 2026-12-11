@@ -63,7 +63,7 @@ extend Vehicle {
 
 // --- View: direction selector ---
 // The switch fuse feeds the gear lever and the parking brake switch; their
-// lines land on the VCM's gear connector.
+// lines land on the VCM's plug A.
 
 view schematic "Direction selector" {
     grid: 20;
@@ -109,6 +109,6 @@ view harness "Gear loom" {
 view harness "Cab loom — gear branch" {
     grid: 20;
 
-    include vcm.gear       at (0, 0);
+    include vcm.a          at (0, 0);
     include ic_gear.female at (36, 0);
 }

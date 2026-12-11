@@ -5,7 +5,7 @@ type: epic
 status: open
 priority: P1
 created: "2026-11-22T10:51:52.612616651Z"
-updated: "2026-11-22T10:52:02.954188149Z"
+updated: "2026-12-11T18:51:31.582972509Z"
 tags:
   - vcm
   - hw
@@ -26,8 +26,14 @@ A VCM board that is designed, built and brought up, tagged `vcm-hw-revA`.
 Mostly manual: KiCad work, ordering and bench checks are the user's.
 
 ## Decisions
-- Enclosure: Cinch ModICE ME-MX 24 with Molex MX-150, as on the `vcm` page.
-- Main MCU STM32G491 with 512 KB, monitor STM32G431 as a separate chip with its own regulator and clock, replacing the STM32F405RG and STM32F091CC in the current schematic.
+- Enclosure: Cinch ModICE ME-MX with breather, 581-01-30-075, and the 40-position header 581-01-40-011, which takes two 20-way Molex MX-150 plugs. The 24-position header in the current schematic is too small.
+- Pinout: the table under I/O on the `vcm` wiki page, generated from `wiring/components/lv/vcm.wb`. Plug A has the inputs and CAN, plug B the supply and outputs. B+ and GND take two pins each, because a header contact carries 10 A.
+- Four spare pins, IO 1 to IO 4, each a low-side switch with a read-back of the pin voltage, on timer-capable MCU pins.
+- The coolant pump is a plain 12 V Bosch PAD on the pump relay, so the board has no pump PWM output and no tacho input.
+- Main MCU STM32G491VET6 (100 pins, 512 KB), monitor STM32G431CBT6 as a separate chip with its own regulator and clock, replacing the STM32F405RG and STM32F091CC in the current schematic.
+- The circuits and the main parts are on the `vcm-electrical` wiki page: two VNQ7050AJ high-side switches, six VNL5090S5-E low-side switches, a DRV8876 for the inlet lock, three TJA1042T/3, an LMR51610 buck converter and a TPS7B4250-Q1 for the accelerator supply. The 12 V switch inputs go to the MCU pins through dividers, with no input chip.
+- The stop and reverse lamp outputs are designed for LED lamps.
+- SAFE PWR shares a VNQ7050AJ with DCDC EN. Only the monitor switches SAFE PWR and reads that chip's sense and fault pins.
 
 ## Safety
 The monitor MCU must be able to cut the contactor high-side supply on its own, whatever the main MCU does.

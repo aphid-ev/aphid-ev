@@ -35,7 +35,14 @@ extend Vehicle {
 
     // --- Rear EV distribution ---
     // Always live: the VCM, the inverter's B+ and the OBC's SENSE.
-    wire red 2.5 "VCM 12V"   [ev_fuses.vcm, vcm.b_pos];
+    // The VCM takes B+ on two pins, because the 10 A fuse is the rating of
+    // one contact of its header. The feed splits at a splice beside plug B
+    // into one 1.5 mm² lead for each pin.
+    splice sp_vcm_feed "VCM feed splice";
+
+    wire red 2.5 "VCM 12V"   [ev_fuses.vcm, sp_vcm_feed];
+    wire red 1.5 "VCM 12V"   [sp_vcm_feed,  vcm.b_pos];
+    wire red 1.5 "VCM 12V"   [sp_vcm_feed,  vcm.b_pos];
     wire red 2.5 "INV B+"    [ev_fuses.inv, inv.b_pos];
     wire red 1.0 "OBC SENSE" [ev_fuses.obc, charger.sense];
 
@@ -72,7 +79,10 @@ extend Vehicle {
     wire black 35 "DCDC GND" [charger.case_gnd, aux.neg];
     wire black 35 "BATT GND" [aux.neg,          body.stud];
 
-    wire black 2.5 "VCM GND" [vcm.gnd,     body.stud];
+    // The VCM has two ground pins, each on its own lead to the stud, so
+    // one open terminal or lead does not lift the VCM off ground.
+    wire black 1.5 "VCM GND" [vcm.gnd,     body.stud];
+    wire black 1.5 "VCM GND" [vcm.gnd,     body.stud];
     wire black 2.5 "INV B-"  [inv.b_neg,   body.stud];
     wire black 1.0 "OBC GND" [charger.gnd, body.stud];
     wire black 2.5 "BMS GND" [rear.gnd,    body.stud];

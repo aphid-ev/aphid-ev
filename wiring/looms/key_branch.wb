@@ -59,6 +59,6 @@ view harness "Key loom" {
 view harness "Cab loom — key branch" {
     grid: 20;
 
-    include vcm.key       at (0, 0);
+    include vcm.a         at (0, 0);
     include ic_key.female at (36, 0);
 }
