@@ -13,6 +13,7 @@ _autosave-*
 *.kicad_prl
 *.lck
 *-bak
+*.bak
 fp-info-cache
 \#auto_saved_files\#
 
