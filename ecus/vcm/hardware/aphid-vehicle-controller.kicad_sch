@@ -534,19 +534,49 @@
 				(justify left top)
 			)
 		)
-		(pin "VIN" input
-			(at 45.72 35.56 180)
-			(uuid "53e7c64b-b3d0-424a-96c8-c4c2e6f9a10c")
+		(pin "+5V_ACC" output
+			(at 85.09 38.1 0)
+			(uuid "50b94565-ea9d-4c98-bfa5-8bb86adb77ed")
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify left)
+				(justify right)
 			)
 		)
-		(pin "VIN_SENSE" output
+		(pin "B+" input
 			(at 85.09 35.56 0)
-			(uuid "b094d4a6-f448-48e1-9f60-23f2f0d43c95")
+			(uuid "3dc34c80-33c8-456c-8267-759a9f40666c")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "IGN" input
+			(at 85.09 40.64 0)
+			(uuid "ca4301b0-7749-4991-ba89-899fb9fa7f08")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "POWER_HOLD" input
+			(at 85.09 45.72 0)
+			(uuid "812ab07c-079a-462b-a0ae-20e78d824de0")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "PP_WAKE" input
+			(at 85.09 43.18 0)
+			(uuid "26c98e05-4e0a-4b73-968e-b007c8e8a7a7")
 			(effects
 				(font
 					(size 1.27 1.27)

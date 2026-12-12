@@ -9,8 +9,8 @@ This page describes the circuit behind every pin of the [[vcm|DIY VCM]] and
 the parts chosen for it. The pinout is under [[vcm#io]] and the design
 targets are on the [[VCM requirements]] page.
 
-The schematic in `ecus/vcm/hardware` does not follow this page yet. It still
-has the earlier design.
+The power sheet of the schematic in `ecus/vcm/hardware` follows this page.
+The other sheets still have the earlier design.
 
 # Parts {#parts}
 
@@ -20,9 +20,11 @@ has the earlier design.
 | Monitor MCU | STM32G431CBT6, LQFP48 | 1 |
 | CAN transceiver | NXP TJA1042T/3 | 3 |
 | CAN bus protection | NUP2105L | 2 |
+| Reverse-battery FET | Vishay SQD50P06-15L | 1 |
+| Supply TVS diode | SMBJ20A | 1 |
 | 5 V buck converter | TI LMR51610, 400 kHz PFM version | 1 |
 | 3.3 V regulator | TI TLV75533 | 2 |
-| Accelerator 5 V supply | TI TPS7B4250-Q1 | 1 |
+| Accelerator 5 V supply | TI TPS7B4255-Q1 | 1 |
 | High-side switch | ST VNQ7050AJ, four channels of 50 mΩ | 2 |
 | Low-side switch | ST VNL5090S5-E, one channel of 90 mΩ | 6 |
 | Inlet lock H-bridge | TI DRV8876 | 1 |
@@ -37,23 +39,49 @@ the MCUs drive them without level shifters.
 
 # Power supply {#power}
 
-B+ is the only supply. It is always live behind a 10 A fuse.
+B+ is the only supply. It is always live behind a 10 A fuse. The two B+
+pins join into one net at the header.
 
 - A P-channel FET in the B+ feed blocks a reversed battery. It sits ahead
   of everything else, because the high-side switches conduct backwards
-  through their body diodes.
+  through their body diodes. The FET is an SQD50P06-15L, rated for 60 V,
+  with 15.5 mΩ at 10 V of gate drive. A 15 V Zener diode from source to
+  gate limits the gate voltage when the supply rises.
 - A TVS diode after the FET clamps the supply below 40 V. That is the
-  limit of the high-side switches and the H-bridge.
+  limit of the high-side switches and the H-bridge. The SMBJ20A stands off
+  20 V and clamps at 32.4 V. It conducts from 22 V, so the VCM does not
+  tolerate a 24 V jump start.
 - The LMR51610 makes 5 V from the protected supply. It accepts 4 to 65 V.
 - Each MCU has its own TLV75533 on the 5 V rail, so a fault in one 3.3 V
   supply does not stop the other MCU.
 - The 5 V rail also feeds the CAN transceivers and the supply pins of the
   low-side switches.
 
-The buck converter is off while the VCM sleeps. Three signals are ORed onto
-its enable pin: IGN, a circuit that detects a charge cable on PP, and a
-keep-alive output of the main MCU. The key or a cable starts the converter,
-and the main MCU then holds it on until it has finished shutting down.
+The buck converter is off while the VCM sleeps. Three signals are ORed
+through diodes onto its enable pin: IGN, a wake pulse from the PP circuit,
+and a keep-alive output of the main MCU. The key or a cable starts the
+converter, and the main MCU then holds it on until it has finished shutting
+down.
+
+- IGN reaches the enable pin through a divider. The converter starts when
+  IGN is above about 5 V and stops when IGN is below about 3 V.
+- The PP circuit sends a pulse when a cable is plugged in. It sends no
+  level while the cable stays in. The VCM goes back to sleep after a charge
+  with the cable still connected, and a level would hold the converter on.
+  The PP circuit is not on the schematic yet.
+- With the key off and no cable, only the keep-alive output holds the
+  converter on. A 1 µF capacitor on the enable pin holds it for about 90 ms
+  after that output goes high-impedance. The bootloader has to drive the
+  output within those 90 ms after a reset, or the VCM switches off during a
+  firmware update.
+- IGN comes from the Beetle's own wiring, on a different fuse than B+. With
+  the B+ fuse blown and the key on, the enable pin sits above the
+  converter's input. The converter allows 0.3 V above its input. The
+  divider's 220 kΩ limits the current into the pin to about 50 µA.
+
+The main MCU measures the protected supply through a divider of 1 MΩ and
+100 kΩ. The divider is sized for the clamp voltage of the TVS diode, so the
+ADC pin stays below 3.3 V without a clamp of its own.
 
 ## Sleep current
 
@@ -66,10 +94,11 @@ standby current:
 | LMR51610 | 0.8 µA typical, 3 µA maximum |
 | VNQ7050AJ, two | 0.5 µA maximum each |
 | DRV8876 | 0.75 µA typical |
-| TPS7B4250-Q1 | 7.5 µA typical, 15 µA maximum |
+| TPS7B4255-Q1 | 3.25 µA maximum |
+| B+ divider | 11 µA at 12 V |
 
-That is about 10 µA, against a requirement of 0.1 mA. Any divider that
-measures B+ has to fit in what is left.
+That is about 20 µA, against a requirement of 0.1 mA. The PP wake circuit
+draws current while a cable is plugged in, and has to fit in what is left.
 
 # Inputs {#inputs}
 
@@ -104,11 +133,16 @@ open wire read 0 V, which is below the sensor's 0.5 V minimum; see
 
 ## Accelerator supply (ACCEL 5V)
 
-The TPS7B4250-Q1 is a tracking regulator. It is fed from the protected B+
+The TPS7B4255-Q1 is a tracking regulator. It is fed from the protected B+
 supply and copies the 5 V rail to the ACCEL 5V pin within 5 mV. It supplies
-50 mA and the sensor draws 17 mA. A short of the pin to ground or to the
-battery does not damage it and does not disturb the 5 V rail. Its reference
-is the 5 V rail, so it goes to standby when the buck converter stops.
+70 mA and the sensor draws 17 mA. A short of the pin to ground or to the
+battery does not damage it and does not disturb the 5 V rail. Its output is
+rated for 45 V, which is above the clamp voltage of the TVS diode. Its
+reference is the 5 V rail, so it goes to standby when the buck converter
+stops.
+
+The older TPS7B4250-Q1 is pin-compatible. Its output is rated for 22 V and
+its standby current is 15 µA at most.
 
 Both MCUs measure the voltage on the pin.
 
@@ -220,6 +254,8 @@ monitor MCU uses about 25 pins and fits the 48-pin package.
 - ST, VNL5090N3-E and VNL5090S5-E datasheet, DS8791
 - ST, VNLD5090-E datasheet, DS9044
 - TI, LMR51606 and LMR51610 datasheet, SLUSEY1
+- TI, TPS7B4255-Q1 datasheet, SBVS392
 - TI, TPS7B4250-Q1 datasheet, SLVSCA0
+- Vishay, SQD50P06-15L datasheet, document 69098
 - TI, DRV8876-Q1 datasheet, SLVSDS6
 - NXP, TJA1042 datasheet
