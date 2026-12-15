@@ -61,7 +61,7 @@ component Vcm {
         pub port interlock "INTLK" pin 19;
 
         // Spare 12 V I/O: a low-side switch with a read-back, so firmware
-        // uses the pin as an output or as an input.
+        // uses the pin as an output or as an input. 1 A continuous.
         pub port io_1 "IO 1" pin 10;
         pub port io_2 "IO 2" pin 20;
     }
@@ -109,7 +109,9 @@ component Vcm {
         pub port lock_fb   "LOCK FB"   pin 10;
         pub port chg_stop  "CHG STOP"  pin 20;
 
-        // Spare 12 V I/O, as on plug A.
+        // Spare 12 V I/O: a high-side switch with a read-back, so firmware
+        // uses the pin as an output or as an input. 4 A on the two together
+        // and 3 A on one.
         pub port io_3 "IO 3" pin 6;
         pub port io_4 "IO 4" pin 16;
     }

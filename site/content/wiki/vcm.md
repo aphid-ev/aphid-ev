@@ -227,10 +227,12 @@ for LED lamps; see [[VCM electrical#outputs]].
 
 ### Spare I/O (IO 1 to IO 4)
 
-Four pins have no assigned signal. Each is a low-side switch with a
-read-back of the pin voltage, so the firmware uses it as an output for a
-lamp, a buzzer or a relay, or as an input for a switch or a sensor of up
-to 12 V.
+Four pins have no assigned signal. IO 1 and IO 2 are low-side switches for
+a load that is fed from 12 V, such as a relay or a buzzer. IO 3 and IO 4
+are high-side switches for a load that is grounded to the chassis, such as
+a lamp. Each pin has a read-back of its voltage, so the firmware also uses
+it as an input for a switch or a sensor of up to 12 V. See
+[[VCM electrical#spare-io]].
 
 ### Ignition
 

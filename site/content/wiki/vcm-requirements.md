@@ -44,7 +44,8 @@ The VCM shall have one supply, always live behind a **10 A** fuse, which
 also feeds the high-side outputs. Its own consumption shall be:
 
 - Operational: **100 mA**
-- Sleep: **0.1 mA**
+- Sleep: **0.5 mA**. This counts the current that the VCM's inputs draw
+  from circuits that stay live while it sleeps.
 
 The ignition and crank signals from the key are digital inputs that draw
 less than **10 mA** each. The ignition input wakes the VCM.
