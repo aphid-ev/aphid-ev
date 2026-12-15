@@ -1,0 +1,15 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "bb8389e6-9668-4ef3-9609-418e37b0cc1e")
+	(paper "A4")
+	(title_block
+		(title "Vehicle Controller")
+		(date "2026-11-22")
+		(rev "0.1.0")
+		(company "Aphid EV")
+		(comment 1 "github.com/aphid-ev/aphid-ev")
+	)
+	(lib_symbols)
+)
