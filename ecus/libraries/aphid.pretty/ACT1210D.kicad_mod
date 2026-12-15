@@ -66,7 +66,7 @@
 			)
 		)
 	)
-	(attr through_hole)
+	(attr smd)
 	(fp_line
 		(start -2.2 -1.4)
 		(end -2.2 0)
@@ -74,7 +74,7 @@
 			(width 0.1)
 			(type default)
 		)
-		(layer "B.SilkS")
+		(layer "F.SilkS")
 		(uuid "494ceff7-9559-4d1b-b383-ee2a870be996")
 	)
 	(fp_line
@@ -84,12 +84,12 @@
 			(width 0.1)
 			(type default)
 		)
-		(layer "B.SilkS")
+		(layer "F.SilkS")
 		(uuid "87dc04d7-d9c7-4017-b1de-cb92652d17fa")
 	)
 	(fp_rect
-		(start -2 -1.25)
-		(end 2 1.25)
+		(start -2.3 -1.5)
+		(end 2.3 1.5)
 		(stroke
 			(width 0.05)
 			(type default)
@@ -111,25 +111,25 @@
 		)
 	)
 	(pad "1" smd rect
-		(at -1.525 -0.7)
+		(at -1.525 -0.5)
 		(size 1.05 0.6)
 		(layers "F.Cu" "F.Paste" "F.Mask")
 		(uuid "5ad68b42-b9e0-4f47-8cd7-bf5b33046581")
 	)
 	(pad "2" smd rect
-		(at -1.526 0.7)
+		(at -1.525 0.5)
 		(size 1.05 0.6)
 		(layers "F.Cu" "F.Paste" "F.Mask")
 		(uuid "bcacf79b-4551-4492-96ff-2fd578d0924f")
 	)
 	(pad "3" smd rect
-		(at 1.525 0.7)
+		(at 1.525 0.5)
 		(size 1.05 0.6)
 		(layers "F.Cu" "F.Paste" "F.Mask")
 		(uuid "8fe739cf-6f1a-4231-9fa5-fb07d573de2a")
 	)
 	(pad "4" smd rect
-		(at 1.525 -0.7)
+		(at 1.525 -0.5)
 		(size 1.05 0.6)
 		(layers "F.Cu" "F.Paste" "F.Mask")
 		(uuid "b1221dc4-3eb5-4619-b7a7-fcccac08c88e")
