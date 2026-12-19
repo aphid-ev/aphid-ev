@@ -9,10 +9,9 @@ This page describes the circuit behind every pin of the [[vcm|DIY VCM]] and
 the parts chosen for it. The pinout is under [[vcm#io]] and the design
 targets are on the [[VCM requirements]] page.
 
-The power, CAN, accelerator, inputs, high-side and low-side sheets of the
-schematic in `ecus/vcm/hardware` follow this page. The charge inlet sheet
-is empty, and the MCU, monitor and connector sheets still have the earlier
-design.
+The power, CAN, accelerator, inputs, high-side, low-side and charge inlet
+sheets of the schematic in `ecus/vcm/hardware` follow this page. The MCU,
+monitor and connector sheets are not drawn yet.
 
 # Parts {#parts}
 
@@ -71,7 +70,7 @@ down.
 - The PP circuit sends a pulse when a cable is plugged in. It sends no
   level while the cable stays in. The VCM goes back to sleep after a charge
   with the cable still connected, and a level would hold the converter on.
-  The PP circuit is not on the schematic yet.
+  The circuit is under [[#pp]].
 - With the key off and no cable, only the keep-alive output holds the
   converter on. A 1 µF capacitor on the enable pin holds it for about 90 ms
   after that output goes high-impedance. The bootloader has to drive the
@@ -103,8 +102,8 @@ standby current:
 That is about 20 µA from B+. Four switch inputs can carry 12 V while the
 car sleeps, and their dividers then draw another 0.26 mA from the fuses
 that feed the switches; see [[#switch-inputs]]. The total is
-about 0.28 mA, against a requirement of 0.5 mA. The PP wake circuit draws
-current while a cable is plugged in, and has to fit in what is left.
+about 0.28 mA, against a requirement of 0.5 mA. The PP circuit draws
+another 60 µA while a cable is plugged in.
 
 # Inputs {#inputs}
 
@@ -117,14 +116,14 @@ unpowered or failed MCU cannot pull the signal away from the other.
 | --- | --- | --- | --- |
 | IGN, CRANK, D1, D2, R1, R2, PARK BRK | Pull-down, divider, clamp, filter | Digital input | |
 | BRAKE 1, BRAKE 2, INTLK | Pull-down, divider, clamp, filter | Digital input | Digital input |
-| LOCK FB, CHG STOP | Pull-up, series resistor, filter | Digital input | |
+| LOCK FB, CHG STOP | Pull-up, series resistor, filter, clamp | Digital input | |
 | ACCEL 1, ACCEL 2 | Divider with pull-down, filter, clamp | Two ADC inputs | Two ADC inputs |
 | ACCEL 5V | Divider, filter, clamp | ADC input | ADC input |
-| PP | Switched pull-up for measuring, wake circuit | ADC input, pull-up enable | |
+| PP | Pull-up for measuring, wake circuit | ADC input | |
 | B+ | Divider | ADC input | |
 
 LOCK FB and CHG STOP are switches to INLET GND, so they have pull-ups
-instead of pull-downs.
+instead of pull-downs; see [[#inlet-switches]].
 
 ## 12 V switch inputs {#switch-inputs}
 
@@ -240,6 +239,55 @@ its standby current is 15 µA at most.
 Both MCUs measure the voltage on the pin, each through the divider, filter
 and clamp of an accelerator signal. 5 V reads as 3.0 V. The pin has no
 10 nF capacitor, because the output capacitor of the regulator is on it.
+
+## Inlet switches (LOCK FB and CHG STOP) {#inlet-switches}
+
+Each pin has 10 nF at the header and a pull-up of 1 kΩ from the main MCU's
+3.3 V rail through a 1N4148W. A closed switch carries 2.7 mA. The diode
+keeps a short of the pin to 12 V out of the 3.3 V rail, and it takes about
+0.6 V off the open level, so an open switch reads about 2.7 V. The main MCU
+reads the pin through 10 kΩ, with 100 nF and a BAV99 at the MCU pin.
+
+The pull-up comes from the 3.3 V rail, so it draws nothing while the VCM
+sleeps. CHG STOP leaves the car at the inlet and shares an NUP2105L with
+PP.
+
+## Proximity pilot (PP) {#pp}
+
+The cable has a resistor from PP to earth that gives its current rating.
+The pin has 10 nF and one half of an NUP2105L at the header. Two circuits
+are on it.
+
+**Wake.** 200 kΩ pulls PP up to the protected B+ supply, so the pin sits at
+12 V with no cable and near 0 V with one. A 220 nF capacitor couples the
+falling edge through 1 MΩ onto the gate of a BSS84, which has 330 kΩ from
+gate to source. The FET connects B+ to the `PP_WAKE` input of the power
+supply until the capacitor has charged. That takes between 0.1 s and 0.2 s
+at 12 V, and the buck converter needs about 35 ms of it to start. A cable
+that stays in holds no level on `PP_WAKE`. It draws 60 µA through the
+200 kΩ.
+
+At 12 V the gate gets a step of 3 V, and the BSS84 needs between 0.8 V and
+2 V. Below about 10 V a FET at the upper limit gives a pulse that is too
+short. A smaller gate resistor fixes it and is not on the schematic yet.
+
+**Measurement.** While the VCM is awake, 1 kΩ from the main MCU's 3.3 V
+rail through a 1N4148W also pulls PP up. The main MCU reads the pin
+through a 2N7002 with its gate on the 5 V rail, 10 kΩ, 100 nF and a BAT54S.
+The FET is off while the VCM sleeps, so the 12 V on an open pin does not
+reach the unpowered MCU. While the VCM is awake the FET passes at most
+about 3 V, so an open pin reads full scale.
+
+| Cable | Resistor | Voltage at the ADC |
+| --- | --- | --- |
+| None | Open | Full scale |
+| 13 A | 1.5 kΩ | About 1.6 V |
+| 20 A | 680 Ω | About 1.1 V |
+| 32 A | 220 Ω | About 0.5 V |
+| 63 A | 100 Ω | About 0.25 V |
+
+The diode's drop changes with temperature, which moves each voltage by up
+to 0.1 V. The steps are further apart than that.
 
 # Outputs {#outputs}
 
@@ -429,9 +477,10 @@ A fitted pull-up has two costs:
 
 The DRV8876 is an H-bridge with a 3.5 A peak rating, for a lock that draws
 650 mA. The main MCU has two direction inputs, a sleep input and a fault
-output on it. A current output of 1 mA per ampere goes through a resistor
-to an ADC input. The same resistor and a reference voltage set the current
-limit. With nothing on the lock pins the bridge reports no fault, so the
+output on it. A current output of 1 mA per ampere goes through 3.3 kΩ
+to an ADC input, which reads 3.3 V per ampere. The same resistor and the
+3.3 V rail as reference set the current limit to 1 A. The bridge chops
+the current at the limit and reports no fault for it. With nothing on the lock pins the bridge reports no fault, so the
 car charges without a lock.
 
 # CAN {#can}

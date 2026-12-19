@@ -34,14 +34,15 @@ The I/O is split by function, not into analog and digital.
 | High-side outputs | `h-s_out.kicad_sch` | Drawn |
 | Low-side outputs | `l-s_out.kicad_sch` | Drawn |
 | Inputs | `inputs.kicad_sch` | Drawn on 2026-12-15 and checked against the netlist |
-| Charge inlet | `charge_inlet.kicad_sch` | Empty. PP, the DRV8876 lock, LOCK FB and CHG STOP. Not designed in detail yet |
-| MCU, Monitor, Connectors | `mcu.kicad_sch`, `monitor.kicad_sch`, `connectors.kicad_sch` | Earlier design, partly updated. The connectors sheet still has the 24-position header |
+| Charge inlet | `charge_inlet.kicad_sch` | Drawn by the user and checked against the netlist by Claude on 2026-12-19 |
+| MCU, Monitor, Connectors | `mcu.kicad_sch`, `monitor.kicad_sch`, `connectors.kicad_sch` | The MCUs and debug connectors are placed and the old labels are gone. The connectors sheet has the 40-position header, J1, with nothing on its pins |
 | analog, digital, reset | `analog.kicad_sch`, `digital.kicad_sch`, `reset.kicad_sch` | Earlier design, no longer on the root sheet. Delete the files |
 
 The reset sheet's crank logic is not carried over. As drawn it holds the main MCU in reset except while cranking. The `vcm-electrical` page has an open-drain output of the monitor on the main MCU's `NRST`, with 100 nF, on the MCU sheet. Claude recommended this on 2026-12-13. The reset sheet is off the root sheet since then.
 
 ## To fix on the drawn sheets
-- Nothing is open on the drawn sheets. The root sheet has no wires yet, so no sheet pin is connected.
+- Charge inlet, R139, the 1 MΩ between the 220 nF capacitor and the gate of the BSS84. With 330 kΩ from gate to source the gate gets a quarter of the PP step: 3 V at 12 V. A BSS84 at its 2 V threshold limit then gives a wake pulse of about 30 ms at a 9 V battery, and the buck converter needs about 45 ms there. Claude suggested 330 kΩ on 2026-12-19: 6 V of gate drive at 12 V, 16 V at the 32 V clamp against a rating of 20 V, and a pulse above 100 ms down to 9 V. The user has not decided.
+- The root sheet has no wires yet, so no sheet pin is connected.
 - Most resistors and capacitors have no footprint yet. The ten 4.7 kΩ pull-downs on the inputs sheet take 0805.
 
 ## Accelerator sheet
@@ -102,7 +103,7 @@ JLCPCB numbers:
 | STM32G491VET6 | 1 | C3209873 |
 | STM32G431CBT6 | 1 | C529355 |
 | TJA1042T/3 | 3 | C132227 |
-| NUP2105L | 2 | C14486 |
+| NUP2105L | 3 | C14486 |
 | ACT1210D-101-2P-TL00 | 2 | not recorded |
 | TLV75533PDBV | 2 | C404027 |
 | LMR51610XDBVR | 1 | C20539658 |
@@ -112,9 +113,11 @@ JLCPCB numbers:
 | VNQ7050AJTR | 2 | C454179 |
 | VNL5090S5TR-E | 4 | C2969812 |
 | DRV8876PWPR | 1 | C575551 (the Q1 grade is C2860987) |
-| BAT54S | 10 | not recorded |
-| BAV99 | 13 | not recorded |
-| 2N7002 or a like N-channel FET | 8 | not recorded |
+| BAT54S | 11 | not recorded |
+| BAV99 | 15 | not recorded |
+| 2N7002 or a like N-channel FET | 9 | not recorded |
+| BSS84 | 1 | not recorded |
+| 1N4148W | 6 | not recorded |
 
 The buck converter and the H-bridge may be either grade, whichever is in stock at the order. Check stock of every part before starting the layout, since a substitute can change a footprint. The TPS7B4255QDBVRQ1 replaced the TPS7B4250QDBVRQ1 on 2026-12-12. The older part, C188757, is pin-compatible and had 76 in stock on 2026-12-11.
 
