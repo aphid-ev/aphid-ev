@@ -260,16 +260,29 @@ are on it.
 
 **Wake.** 200 kΩ pulls PP up to the protected B+ supply, so the pin sits at
 12 V with no cable and near 0 V with one. A 220 nF capacitor couples the
-falling edge through 1 MΩ onto the gate of a BSS84, which has 330 kΩ from
-gate to source. The FET connects B+ to the `PP_WAKE` input of the power
-supply until the capacitor has charged. That takes between 0.1 s and 0.2 s
-at 12 V, and the buck converter needs about 35 ms of it to start. A cable
-that stays in holds no level on `PP_WAKE`. It draws 60 µA through the
-200 kΩ.
+falling edge through 330 kΩ onto the gate of a BSS84, which has 330 kΩ from
+gate to source. The gate gets half of the step. The FET connects B+ to the
+`PP_WAKE` input of the power supply until the capacitor has charged and the
+gate is back under the FET's threshold, which is 2 V at most. A cable that
+stays in holds no level on `PP_WAKE`. It draws 60 µA through the 200 kΩ.
 
-At 12 V the gate gets a step of 3 V, and the BSS84 needs between 0.8 V and
-2 V. Below about 10 V a FET at the upper limit gives a pulse that is too
-short. A smaller gate resistor fixes it and is not on the schematic yet.
+The pulse has to last until the main MCU holds the converter on itself.
+The pulse charges the 1 µF capacitor on the enable pin through 220 kΩ, and
+the capacitor keeps the converter on for a while after the pulse ends.
+
+| Battery | Pulse | Converter starts after | Converter stays on for |
+| --- | --- | --- | --- |
+| 12 V | 160 ms | 30 ms | 240 ms |
+| 9 V | 120 ms | 45 ms | 140 ms |
+| 8 V | 100 ms | 50 ms | 100 ms |
+
+These figures are for a FET at the 2 V limit. The main MCU has to drive its
+keep-alive output within the last column, counted from the start of the
+converter. That is no tighter than the 90 ms the bootloader has after a
+reset; see [[#power]].
+
+At the 32 V clamp of the TVS diode the gate gets 16 V, against a rating of
+20 V.
 
 **Measurement.** While the VCM is awake, 1 kΩ from the main MCU's 3.3 V
 rail through a 1N4148W also pulls PP up. The main MCU reads the pin

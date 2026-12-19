@@ -41,7 +41,7 @@ The I/O is split by function, not into analog and digital.
 The reset sheet's crank logic is not carried over. As drawn it holds the main MCU in reset except while cranking. The `vcm-electrical` page has an open-drain output of the monitor on the main MCU's `NRST`, with 100 nF, on the MCU sheet. Claude recommended this on 2026-12-13. The reset sheet is off the root sheet since then.
 
 ## To fix on the drawn sheets
-- Charge inlet, R139, the 1 MΩ between the 220 nF capacitor and the gate of the BSS84. With 330 kΩ from gate to source the gate gets a quarter of the PP step: 3 V at 12 V. A BSS84 at its 2 V threshold limit then gives a wake pulse of about 30 ms at a 9 V battery, and the buck converter needs about 45 ms there. Claude suggested 330 kΩ on 2026-12-19: 6 V of gate drive at 12 V, 16 V at the 32 V clamp against a rating of 20 V, and a pulse above 100 ms down to 9 V. The user has not decided.
+- Charge inlet, R139 between the 220 nF capacitor and the gate of the BSS84: change 1 MΩ to 330 kΩ. Claude suggested it on 2026-12-19 and the user agreed the same day. With 1 MΩ the wake pulse is too short below a 10 V battery. The `vcm-electrical` page has the timing with 330 kΩ. The wiki already says 330 kΩ.
 - The root sheet has no wires yet, so no sheet pin is connected.
 - Most resistors and capacitors have no footprint yet. The ten 4.7 kΩ pull-downs on the inputs sheet take 0805.
 

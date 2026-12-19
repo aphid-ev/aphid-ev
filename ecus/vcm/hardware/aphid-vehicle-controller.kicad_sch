@@ -883,7 +883,7 @@
 		)
 	)
 	(sheet
-		(at 137.16 300.99)
+		(at 135.89 290.83)
 		(size 39.37 15.875)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -899,7 +899,7 @@
 		)
 		(uuid "98781d90-1f08-466f-be3c-fdb64160be3c")
 		(property "Sheetname" "Power"
-			(at 137.16 300.2784 0)
+			(at 135.89 290.1184 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -910,7 +910,7 @@
 			)
 		)
 		(property "Sheetfile" "power.kicad_sch"
-			(at 137.16 317.4496 0)
+			(at 135.89 307.2896 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -921,7 +921,7 @@
 			)
 		)
 		(pin "+5V_ACC" output
-			(at 176.53 306.07 0)
+			(at 175.26 295.91 0)
 			(uuid "50b94565-ea9d-4c98-bfa5-8bb86adb77ed")
 			(effects
 				(font
@@ -931,7 +931,7 @@
 			)
 		)
 		(pin "B+" input
-			(at 176.53 303.53 0)
+			(at 175.26 293.37 0)
 			(uuid "3dc34c80-33c8-456c-8267-759a9f40666c")
 			(effects
 				(font
@@ -941,7 +941,7 @@
 			)
 		)
 		(pin "IGN" input
-			(at 176.53 308.61 0)
+			(at 175.26 298.45 0)
 			(uuid "ca4301b0-7749-4991-ba89-899fb9fa7f08")
 			(effects
 				(font
@@ -951,17 +951,17 @@
 			)
 		)
 		(pin "POWER_HOLD" input
-			(at 176.53 313.69 0)
+			(at 135.89 293.37 180)
 			(uuid "812ab07c-079a-462b-a0ae-20e78d824de0")
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify right)
+				(justify left)
 			)
 		)
 		(pin "PP_WAKE" input
-			(at 176.53 311.15 0)
+			(at 175.26 300.99 0)
 			(uuid "26c98e05-4e0a-4b73-968e-b007c8e8a7a7")
 			(effects
 				(font
