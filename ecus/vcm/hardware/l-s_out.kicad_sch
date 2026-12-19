@@ -3,11 +3,11 @@
 	(generator "eeschema")
 	(generator_version "10.0")
 	(uuid "29354c04-5f77-4156-b8bb-bdb98a5c6929")
-	(paper "A4")
+	(paper "A3" portrait)
 	(title_block
 		(title "Vehicle Controller")
-		(date "2026-11-22")
-		(rev "0.1.0")
+		(date "2026-12-19")
+		(rev "A")
 		(company "Aphid EV")
 		(comment 1 "github.com/aphid-ev/aphid-ev")
 	)
@@ -800,7 +800,7 @@
 					)
 				)
 			)
-			(property "Value" ""
+			(property "Value" "VNL5090S5-E"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2901,7 +2901,7 @@
 		(uuid "fedd9b1d-a068-4e30-9add-9b4c09233980")
 	)
 	(hierarchical_label "IO2"
-		(shape output)
+		(shape bidirectional)
 		(at 243.84 134.62 0)
 		(effects
 			(font
@@ -3011,7 +3011,7 @@
 		(uuid "a719d0dd-2224-4d47-8240-599c4a04b661")
 	)
 	(hierarchical_label "IO1"
-		(shape output)
+		(shape bidirectional)
 		(at 243.84 63.5 0)
 		(effects
 			(font
@@ -3055,6 +3055,104 @@
 		(uuid "fb0e38a8-86e6-4c88-ba73-f19d8cc22f0d")
 	)
 	(symbol
+		(lib_id "aphid:VNL5090S5-E")
+		(at 87.63 137.16 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "006a8e06-9c67-4b38-b021-3fd77a64f56c")
+		(property "Reference" "U1102"
+			(at 87.63 148.59 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "VNL5090S5-E"
+			(at 87.63 151.13 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Package_SO:SO-8_3.9x4.9mm_P1.27mm"
+			(at 87.884 159.512 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "https://www.st.com/resource/en/datasheet/vnl5050n3-e.pdf"
+			(at 87.63 161.29 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 87.63 137.16 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "6"
+			(uuid "2f324690-63ec-40cb-940f-4af796716624")
+		)
+		(pin "7"
+			(uuid "c999e0b4-12a9-4a70-8442-7db2e367e40b")
+		)
+		(pin "5"
+			(uuid "84733d89-c183-48df-a3b2-09da4f999359")
+		)
+		(pin "3"
+			(uuid "1588543e-88f6-4166-b0d0-90a70976d79f")
+		)
+		(pin "8"
+			(uuid "5e8fbead-b223-4d4b-8dcc-fa5cab8cada3")
+		)
+		(pin "4"
+			(uuid "f01cd39f-c1ba-43f2-9271-f4e1f236c010")
+		)
+		(pin "1"
+			(uuid "1147ac12-195f-49f6-8be6-138edcb0579d")
+		)
+		(pin "2"
+			(uuid "12afc469-689e-455c-8050-bd7d11a687ae")
+		)
+		(instances
+			(project "aphid-vehicle-controller"
+				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
+					(reference "U1102")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "power:GND")
 		(at 201.93 147.32 0)
 		(unit 1)
@@ -3066,7 +3164,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "057689fb-e14a-4f1e-b190-c7bcf7c07020")
-		(property "Reference" "#PWR0173"
+		(property "Reference" "#PWR01124"
 			(at 201.93 153.67 0)
 			(hide yes)
 			(show_name no)
@@ -3126,7 +3224,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0173")
+					(reference "#PWR01124")
 					(unit 1)
 				)
 			)
@@ -3144,7 +3242,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "1073968b-34d5-4a51-af51-e29a7d9c4db7")
-		(property "Reference" "#PWR0158"
+		(property "Reference" "#PWR01113"
 			(at 154.94 88.9 0)
 			(hide yes)
 			(show_name no)
@@ -3204,106 +3302,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0158")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "aphid:VNL5090S5-E")
-		(at 87.63 137.16 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "107a2884-46e4-429d-bafc-c4720136963e")
-		(property "Reference" "U11"
-			(at 89.7733 125.73 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" ""
-			(at 87.63 137.16 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Package_SO:SO-8_3.9x4.9mm_P1.27mm"
-			(at 87.884 159.512 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" "https://www.st.com/resource/en/datasheet/vnl5050n3-e.pdf"
-			(at 87.63 161.29 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 87.63 137.16 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "6"
-			(uuid "aeb39cc1-31d5-45b2-9f04-1425ab1e3c30")
-		)
-		(pin "2"
-			(uuid "28bcb8ed-63f8-4f30-8243-e9e4dc6f0a4b")
-		)
-		(pin "7"
-			(uuid "ec76a715-0663-45e9-9554-b364c3cc49c6")
-		)
-		(pin "3"
-			(uuid "9463427a-0b83-4009-b9a4-4c57a1850f69")
-		)
-		(pin "8"
-			(uuid "071b2b06-5007-42ea-9914-e760ac67cb28")
-		)
-		(pin "1"
-			(uuid "425ecf75-0a08-4aaa-b11b-b32cacb0d125")
-		)
-		(pin "4"
-			(uuid "af4dbf6a-4f71-4552-b411-fe44e003e16b")
-		)
-		(pin "5"
-			(uuid "145ff902-98e2-42fd-808a-3c27780cd546")
-		)
-		(instances
-			(project "aphid-vehicle-controller"
-				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "U11")
+					(reference "#PWR01113")
 					(unit 1)
 				)
 			)
@@ -3321,7 +3320,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "131c1271-3573-4732-b787-b5a032b78cca")
-		(property "Reference" "#PWR0166"
+		(property "Reference" "#PWR01133"
 			(at 247.65 95.25 0)
 			(hide yes)
 			(show_name no)
@@ -3381,7 +3380,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0166")
+					(reference "#PWR01133")
 					(unit 1)
 				)
 			)
@@ -3399,7 +3398,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "1432f0e5-02f0-4c34-85c7-564742ef4bf5")
-		(property "Reference" "#PWR0169"
+		(property "Reference" "#PWR01114"
 			(at 154.94 160.02 0)
 			(hide yes)
 			(show_name no)
@@ -3459,7 +3458,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0169")
+					(reference "#PWR01114")
 					(unit 1)
 				)
 			)
@@ -3477,7 +3476,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "143ceb8e-707c-482e-a936-bf57e7e28764")
-		(property "Reference" "R80"
+		(property "Reference" "R1117"
 			(at 165.1 57.1499 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3541,7 +3540,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R80")
+					(reference "R1117")
 					(unit 1)
 				)
 			)
@@ -3559,7 +3558,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "1480fefa-cdb3-46b4-9c39-89b1fc376925")
-		(property "Reference" "#PWR0152"
+		(property "Reference" "#PWR01102"
 			(at 60.96 158.75 0)
 			(hide yes)
 			(show_name no)
@@ -3619,7 +3618,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0152")
+					(reference "#PWR01102")
 					(unit 1)
 				)
 			)
@@ -3637,7 +3636,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "189f898d-3832-477a-b009-bb877aff75bb")
-		(property "Reference" "D17"
+		(property "Reference" "D1102"
 			(at 226.06 146.0499 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3705,7 +3704,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "D17")
+					(reference "D1102")
 					(unit 1)
 				)
 			)
@@ -3723,7 +3722,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "24cc0713-5550-4183-84c7-2326426fbc8e")
-		(property "Reference" "#PWR0150"
+		(property "Reference" "#PWR01101"
 			(at 60.96 88.9 0)
 			(hide yes)
 			(show_name no)
@@ -3783,7 +3782,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0150")
+					(reference "#PWR01101")
 					(unit 1)
 				)
 			)
@@ -3801,7 +3800,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "270f8462-6b3b-462b-b386-fc79ff44da3c")
-		(property "Reference" "C58"
+		(property "Reference" "C1109"
 			(at 251.46 81.2799 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3865,7 +3864,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "C58")
+					(reference "C1109")
 					(unit 1)
 				)
 			)
@@ -3883,7 +3882,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "28e31317-f825-459e-97ac-0f152fd024da")
-		(property "Reference" "R92"
+		(property "Reference" "R1126"
 			(at 238.76 152.3999 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3947,7 +3946,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R92")
+					(reference "R1126")
 					(unit 1)
 				)
 			)
@@ -3965,7 +3964,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "30041356-3caa-4b17-b560-3e551cd9996d")
-		(property "Reference" "R48"
+		(property "Reference" "R1109"
 			(at 85.09 43.1799 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4029,7 +4028,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R48")
+					(reference "R1109")
 					(unit 1)
 				)
 			)
@@ -4047,7 +4046,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "305c7e6b-221f-4ce2-a479-81c35448c272")
-		(property "Reference" "#PWR0175"
+		(property "Reference" "#PWR01130"
 			(at 228.6 163.83 0)
 			(hide yes)
 			(show_name no)
@@ -4107,7 +4106,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0175")
+					(reference "#PWR01130")
 					(unit 1)
 				)
 			)
@@ -4125,7 +4124,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "322b8983-4754-4ec0-b390-f3489134dd53")
-		(property "Reference" "C59"
+		(property "Reference" "C1106"
 			(at 187.96 114.3 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4187,7 +4186,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "C59")
+					(reference "C1106")
 					(unit 1)
 				)
 			)
@@ -4205,7 +4204,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "37ad5f55-41cb-4229-8646-e14ea1578be9")
-		(property "Reference" "R90"
+		(property "Reference" "R1120"
 			(at 179.07 114.2999 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4269,7 +4268,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R90")
+					(reference "R1120")
 					(unit 1)
 				)
 			)
@@ -4287,7 +4286,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "3c5da6bd-ee30-4328-a12c-1f3c7c18ae7c")
-		(property "Reference" "#PWR0155"
+		(property "Reference" "#PWR01110"
 			(at 101.6 152.4 0)
 			(hide yes)
 			(show_name no)
@@ -4347,7 +4346,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0155")
+					(reference "#PWR01110")
 					(unit 1)
 				)
 			)
@@ -4365,7 +4364,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "3f464394-77af-42d3-9834-1337a9705612")
-		(property "Reference" "C54"
+		(property "Reference" "C1102"
 			(at 93.98 113.03 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4427,7 +4426,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "C54")
+					(reference "C1102")
 					(unit 1)
 				)
 			)
@@ -4445,7 +4444,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "429f475f-a59a-4d18-b031-cb6100b2a500")
-		(property "Reference" "C52"
+		(property "Reference" "C1101"
 			(at 93.98 43.18 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4507,7 +4506,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "C52")
+					(reference "C1101")
 					(unit 1)
 				)
 			)
@@ -4525,7 +4524,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "49030296-6afb-4ab3-920a-96ce94637ec5")
-		(property "Reference" "#PWR0178"
+		(property "Reference" "#PWR01126"
 			(at 213.36 125.73 0)
 			(hide yes)
 			(show_name no)
@@ -4585,7 +4584,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0178")
+					(reference "#PWR01126")
 					(unit 1)
 				)
 			)
@@ -4603,7 +4602,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "49dd3ae9-b406-45a0-91c2-559079341f1e")
-		(property "Reference" "#PWR0174"
+		(property "Reference" "#PWR01129"
 			(at 228.6 135.89 0)
 			(hide yes)
 			(show_name no)
@@ -4663,7 +4662,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0174")
+					(reference "#PWR01129")
 					(unit 1)
 				)
 			)
@@ -4681,7 +4680,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "4abdf8fd-07b1-4a84-8e74-6854cf055afb")
-		(property "Reference" "#PWR0156"
+		(property "Reference" "#PWR01112"
 			(at 107.95 152.4 0)
 			(hide yes)
 			(show_name no)
@@ -4741,7 +4740,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0156")
+					(reference "#PWR01112")
 					(unit 1)
 				)
 			)
@@ -4759,7 +4758,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "4c3dcd63-35fc-434c-a4fb-aea84b77bbd4")
-		(property "Reference" "R87"
+		(property "Reference" "R1116"
 			(at 163.83 147.32 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4821,7 +4820,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R87")
+					(reference "R1116")
 					(unit 1)
 				)
 			)
@@ -4839,7 +4838,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "53b760b9-780e-45bc-b60f-13c5c0a222e2")
-		(property "Reference" "#PWR0168"
+		(property "Reference" "#PWR01116"
 			(at 167.64 127 0)
 			(hide yes)
 			(show_name no)
@@ -4899,7 +4898,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0168")
+					(reference "#PWR01116")
 					(unit 1)
 				)
 			)
@@ -4917,7 +4916,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "5586e666-c3f6-4818-bd1e-d624b232b4a2")
-		(property "Reference" "#PWR0162"
+		(property "Reference" "#PWR01123"
 			(at 201.93 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -4977,7 +4976,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0162")
+					(reference "#PWR01123")
 					(unit 1)
 				)
 			)
@@ -4995,7 +4994,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "55af9fbc-e302-4868-aa24-132da7932782")
-		(property "Reference" "C60"
+		(property "Reference" "C1108"
 			(at 205.74 139.6999 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5059,7 +5058,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "C60")
+					(reference "C1108")
 					(unit 1)
 				)
 			)
@@ -5077,7 +5076,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "582f5e5f-04d0-480f-88cd-2f0f4235d09b")
-		(property "Reference" "R88"
+		(property "Reference" "R1118"
 			(at 165.1 128.2699 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5141,7 +5140,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R88")
+					(reference "R1118")
 					(unit 1)
 				)
 			)
@@ -5159,7 +5158,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "59d27588-1a51-40ac-af11-d95d2b146c3d")
-		(property "Reference" "R82"
+		(property "Reference" "R1119"
 			(at 179.07 43.1799 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5223,7 +5222,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R82")
+					(reference "R1119")
 					(unit 1)
 				)
 			)
@@ -5241,7 +5240,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "5f87e552-ce1f-4b91-a874-304b5994b598")
-		(property "Reference" "#PWR0153"
+		(property "Reference" "#PWR01106"
 			(at 87.63 111.76 0)
 			(hide yes)
 			(show_name no)
@@ -5301,7 +5300,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0153")
+					(reference "#PWR01106")
 					(unit 1)
 				)
 			)
@@ -5319,7 +5318,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "615f3f5e-503d-4c97-b665-76b31379777e")
-		(property "Reference" "R78"
+		(property "Reference" "R1111"
 			(at 154.94 58.42 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5381,7 +5380,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R78")
+					(reference "R1111")
 					(unit 1)
 				)
 			)
@@ -5399,7 +5398,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "643dbe6b-59c1-4835-aa05-1ebe4cea8e5d")
-		(property "Reference" "R70"
+		(property "Reference" "R1102"
 			(at 58.42 74.9299 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5463,7 +5462,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R70")
+					(reference "R1102")
 					(unit 1)
 				)
 			)
@@ -5481,7 +5480,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "66dd05b8-9a9d-40b1-a87a-c0231cb672e3")
-		(property "Reference" "R79"
+		(property "Reference" "R1115"
 			(at 163.83 76.2 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5543,7 +5542,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R79")
+					(reference "R1115")
 					(unit 1)
 				)
 			)
@@ -5561,7 +5560,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "768dc6f4-7f33-4212-a5cf-244fa7563cc7")
-		(property "Reference" "C61"
+		(property "Reference" "C1110"
 			(at 251.46 152.3999 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5625,7 +5624,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "C61")
+					(reference "C1110")
 					(unit 1)
 				)
 			)
@@ -5643,7 +5642,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "7f759dcf-2ae3-45e1-baf8-b49e776b6cd6")
-		(property "Reference" "C57"
+		(property "Reference" "C1107"
 			(at 205.74 68.5799 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5707,7 +5706,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "C57")
+					(reference "C1107")
 					(unit 1)
 				)
 			)
@@ -5725,7 +5724,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "8038bf99-485e-4789-bd5e-4cea6317b6fb")
-		(property "Reference" "#PWR0165"
+		(property "Reference" "#PWR01131"
 			(at 241.3 95.25 0)
 			(hide yes)
 			(show_name no)
@@ -5785,7 +5784,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0165")
+					(reference "#PWR01131")
 					(unit 1)
 				)
 			)
@@ -5803,7 +5802,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "817c7c7e-ac6d-406b-b37c-47f0cee878a0")
-		(property "Reference" "#PWR0159"
+		(property "Reference" "#PWR01117"
 			(at 181.61 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -5863,7 +5862,105 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0159")
+					(reference "#PWR01117")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "aphid:VNL5090S5-E")
+		(at 181.61 67.31 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "8b08200d-4c56-4d82-a0eb-702e3a377557")
+		(property "Reference" "U1103"
+			(at 181.61 78.74 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "VNL5090S5-E"
+			(at 181.61 81.28 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Package_SO:SO-8_3.9x4.9mm_P1.27mm"
+			(at 181.864 89.662 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "https://www.st.com/resource/en/datasheet/vnl5050n3-e.pdf"
+			(at 181.61 91.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 181.61 67.31 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "6"
+			(uuid "f3b5fef9-e408-442a-a6c8-5b9e271bab16")
+		)
+		(pin "7"
+			(uuid "d1048e87-de19-494e-a4c7-932d438179c5")
+		)
+		(pin "5"
+			(uuid "552982a9-a1cc-489a-8474-5586fad0957b")
+		)
+		(pin "3"
+			(uuid "87dae821-41cb-45d8-b9a5-5a7a21e0c0ab")
+		)
+		(pin "8"
+			(uuid "a734f543-7b66-4603-9687-eff3159e193a")
+		)
+		(pin "4"
+			(uuid "66a0cdab-6596-42a4-91fe-49b1c9b59fa8")
+		)
+		(pin "1"
+			(uuid "417ab026-1d4b-4e14-b4e4-5e7716e358ec")
+		)
+		(pin "2"
+			(uuid "851742c1-574e-4799-8ed1-d2690d645fe2")
+		)
+		(instances
+			(project "aphid-vehicle-controller"
+				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
+					(reference "U1103")
 					(unit 1)
 				)
 			)
@@ -5881,7 +5978,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "8b467181-d00c-4473-a665-63c5dedbb759")
-		(property "Reference" "R72"
+		(property "Reference" "R1105"
 			(at 69.85 76.2 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5943,7 +6040,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R72")
+					(reference "R1105")
 					(unit 1)
 				)
 			)
@@ -5961,7 +6058,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "911db906-cbb6-402b-a40c-e98a143c17d7")
-		(property "Reference" "C53"
+		(property "Reference" "C1103"
 			(at 111.76 68.5799 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6025,7 +6122,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "C53")
+					(reference "C1103")
 					(unit 1)
 				)
 			)
@@ -6043,7 +6140,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "9153b7d5-5a99-40e2-9538-113dae95a321")
-		(property "Reference" "R75"
+		(property "Reference" "R1108"
 			(at 71.12 126.9999 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6107,7 +6204,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R75")
+					(reference "R1108")
 					(unit 1)
 				)
 			)
@@ -6125,7 +6222,7 @@
 		(in_pos_files yes)
 		(dnp yes)
 		(uuid "9a59069b-beaf-4373-afce-ac294255ce1e")
-		(property "Reference" "R85"
+		(property "Reference" "R1121"
 			(at 210.82 55.8799 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6189,7 +6286,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R85")
+					(reference "R1121")
 					(unit 1)
 				)
 			)
@@ -6207,7 +6304,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "9d8953fc-8b25-4072-96b4-d203021f7a9e")
-		(property "Reference" "#PWR0172"
+		(property "Reference" "#PWR01122"
 			(at 195.58 153.67 0)
 			(hide yes)
 			(show_name no)
@@ -6267,7 +6364,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0172")
+					(reference "#PWR01122")
 					(unit 1)
 				)
 			)
@@ -6285,7 +6382,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "9de1f543-3984-41ee-bbac-c9a60d8c7852")
-		(property "Reference" "#PWR0146"
+		(property "Reference" "#PWR01109"
 			(at 101.6 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -6345,7 +6442,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0146")
+					(reference "#PWR01109")
 					(unit 1)
 				)
 			)
@@ -6363,7 +6460,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "9dec9337-acfd-4ed1-acd6-7d01a3e86f20")
-		(property "Reference" "#PWR0147"
+		(property "Reference" "#PWR01105"
 			(at 87.63 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -6423,7 +6520,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0147")
+					(reference "#PWR01105")
 					(unit 1)
 				)
 			)
@@ -6441,7 +6538,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "a34f1d68-5fed-4eba-aacb-3b6a14ae79fc")
-		(property "Reference" "R86"
+		(property "Reference" "R1113"
 			(at 154.94 129.54 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6503,7 +6600,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R86")
+					(reference "R1113")
 					(unit 1)
 				)
 			)
@@ -6521,7 +6618,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "a35c4d9f-0718-4398-9dbc-185973a6406c")
-		(property "Reference" "#PWR0148"
+		(property "Reference" "#PWR01111"
 			(at 107.95 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -6581,7 +6678,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0148")
+					(reference "#PWR01111")
 					(unit 1)
 				)
 			)
@@ -6599,7 +6696,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "a58e8d02-3bac-4fbd-a42c-80293a1581a0")
-		(property "Reference" "#PWR0170"
+		(property "Reference" "#PWR01118"
 			(at 181.61 113.03 0)
 			(hide yes)
 			(show_name no)
@@ -6659,7 +6756,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0170")
+					(reference "#PWR01118")
 					(unit 1)
 				)
 			)
@@ -6677,7 +6774,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "ac7b8bd3-ba0f-4965-9cfe-7651458e3a16")
-		(property "Reference" "#PWR0149"
+		(property "Reference" "#PWR01107"
 			(at 106.68 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -6738,7 +6835,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0149")
+					(reference "#PWR01107")
 					(unit 1)
 				)
 			)
@@ -6756,7 +6853,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "ad939ded-6972-4c51-b5cd-c47dd43d1051")
-		(property "Reference" "#PWR0167"
+		(property "Reference" "#PWR01125"
 			(at 213.36 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -6816,7 +6913,105 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0167")
+					(reference "#PWR01125")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "aphid:VNL5090S5-E")
+		(at 181.61 138.43 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "b1a16d94-ed50-4a5f-94b8-97172657bbc8")
+		(property "Reference" "U1104"
+			(at 181.61 149.86 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "VNL5090S5-E"
+			(at 181.61 152.4 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Package_SO:SO-8_3.9x4.9mm_P1.27mm"
+			(at 181.864 160.782 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "https://www.st.com/resource/en/datasheet/vnl5050n3-e.pdf"
+			(at 181.61 162.56 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 181.61 138.43 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "6"
+			(uuid "da80d845-f068-40ac-9224-a3d8cdc88d1e")
+		)
+		(pin "7"
+			(uuid "2c2a582a-8eed-47b3-bcfb-7a69cc053b2f")
+		)
+		(pin "5"
+			(uuid "594ad418-bc82-44f1-b403-9b09e9cca8e4")
+		)
+		(pin "3"
+			(uuid "8de08103-23e2-4659-b3b8-27cf0a8618df")
+		)
+		(pin "8"
+			(uuid "42929f73-5aed-4c13-b3ae-661eb33fb3a3")
+		)
+		(pin "4"
+			(uuid "a24059ca-f690-484a-b7a7-29e63c6a4314")
+		)
+		(pin "1"
+			(uuid "7b3f1d67-0891-4954-bf4e-0f31efd1fc32")
+		)
+		(pin "2"
+			(uuid "50e43442-075a-41ef-9e4d-9c08ce349630")
+		)
+		(instances
+			(project "aphid-vehicle-controller"
+				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
+					(reference "U1104")
 					(unit 1)
 				)
 			)
@@ -6834,7 +7029,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "b47e79e5-6215-4d91-9efc-2160fece186d")
-		(property "Reference" "#PWR0164"
+		(property "Reference" "#PWR01128"
 			(at 228.6 92.71 0)
 			(hide yes)
 			(show_name no)
@@ -6894,7 +7089,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0164")
+					(reference "#PWR01128")
 					(unit 1)
 				)
 			)
@@ -6912,7 +7107,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "b5cfe8bb-5504-4bec-869f-faaf26af09fd")
-		(property "Reference" "#PWR0151"
+		(property "Reference" "#PWR01104"
 			(at 73.66 125.73 0)
 			(hide yes)
 			(show_name no)
@@ -6972,7 +7167,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0151")
+					(reference "#PWR01104")
 					(unit 1)
 				)
 			)
@@ -6990,7 +7185,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "b7842d48-d6a7-4e11-a209-0701b8af72d3")
-		(property "Reference" "R89"
+		(property "Reference" "R1114"
 			(at 152.4 146.0499 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7054,7 +7249,105 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R89")
+					(reference "R1114")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "aphid:VNL5090S5-E")
+		(at 87.63 67.31 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "b7b1031f-25d6-4145-b171-6fb87024929b")
+		(property "Reference" "U1101"
+			(at 87.63 78.74 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "VNL5090S5-E"
+			(at 87.63 81.28 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Package_SO:SO-8_3.9x4.9mm_P1.27mm"
+			(at 87.884 89.662 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "https://www.st.com/resource/en/datasheet/vnl5050n3-e.pdf"
+			(at 87.63 91.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 87.63 67.31 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "6"
+			(uuid "e97c2ce8-1a0d-4bd5-be56-45b6ca325cd8")
+		)
+		(pin "7"
+			(uuid "0f8bdf1a-af66-4743-8a78-c4a0611f411c")
+		)
+		(pin "5"
+			(uuid "5c41b430-1fff-43a2-b71f-b4fa34ac7ea9")
+		)
+		(pin "3"
+			(uuid "79b56a0a-b957-476a-9e1a-5b7a0393f24b")
+		)
+		(pin "8"
+			(uuid "4f73aa7a-7b4b-4391-b138-26126994d042")
+		)
+		(pin "4"
+			(uuid "08e44597-4d25-4d7a-bdac-a13aba6f7b7e")
+		)
+		(pin "1"
+			(uuid "1a71b6e6-2d41-43c1-8c38-b0571e3ac044")
+		)
+		(pin "2"
+			(uuid "65f30d1a-e565-42ea-958e-4ab8bcf83aac")
+		)
+		(instances
+			(project "aphid-vehicle-controller"
+				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
+					(reference "U1101")
 					(unit 1)
 				)
 			)
@@ -7072,7 +7365,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "bd342b53-4f27-43df-b154-40b888959afa")
-		(property "Reference" "#PWR0157"
+		(property "Reference" "#PWR01115"
 			(at 167.64 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -7132,7 +7425,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0157")
+					(reference "#PWR01115")
 					(unit 1)
 				)
 			)
@@ -7150,7 +7443,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "bd9711dd-1bf3-40f7-90d1-425eb282176f")
-		(property "Reference" "R84"
+		(property "Reference" "R1124"
 			(at 238.76 81.2799 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7214,7 +7507,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R84")
+					(reference "R1124")
 					(unit 1)
 				)
 			)
@@ -7232,7 +7525,7 @@
 		(in_pos_files yes)
 		(dnp yes)
 		(uuid "c00dd37b-896f-4ddf-9442-187c9a354873")
-		(property "Reference" "R93"
+		(property "Reference" "R1122"
 			(at 210.82 126.9999 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7296,7 +7589,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R93")
+					(reference "R1122")
 					(unit 1)
 				)
 			)
@@ -7314,7 +7607,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "c3898a8e-23db-42a2-9f6c-06fb05272a14")
-		(property "Reference" "#PWR0171"
+		(property "Reference" "#PWR01120"
 			(at 200.66 121.92 0)
 			(hide yes)
 			(show_name no)
@@ -7375,7 +7668,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0171")
+					(reference "#PWR01120")
 					(unit 1)
 				)
 			)
@@ -7393,7 +7686,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "c7b5a0d6-36e9-471c-9276-2ac63e27764e")
-		(property "Reference" "R71"
+		(property "Reference" "R1107"
 			(at 71.12 57.1499 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7457,7 +7750,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R71")
+					(reference "R1107")
 					(unit 1)
 				)
 			)
@@ -7475,7 +7768,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "c8f16430-fa73-4b1e-8c28-63093f200850")
-		(property "Reference" "#PWR0161"
+		(property "Reference" "#PWR01121"
 			(at 195.58 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -7535,7 +7828,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0161")
+					(reference "#PWR01121")
 					(unit 1)
 				)
 			)
@@ -7553,7 +7846,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "ca7e936e-401b-4941-94a2-7ecff5e0f49b")
-		(property "Reference" "R74"
+		(property "Reference" "R1106"
 			(at 69.85 146.05 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7615,7 +7908,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R74")
+					(reference "R1106")
 					(unit 1)
 				)
 			)
@@ -7633,7 +7926,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "cb79b26a-e44b-4b32-a37e-ba512ac42828")
-		(property "Reference" "#PWR0154"
+		(property "Reference" "#PWR01108"
 			(at 106.68 120.65 0)
 			(hide yes)
 			(show_name no)
@@ -7694,7 +7987,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0154")
+					(reference "#PWR01108")
 					(unit 1)
 				)
 			)
@@ -7712,7 +8005,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "cbb00f75-eff9-4d8d-806c-0186a2be2472")
-		(property "Reference" "D16"
+		(property "Reference" "D1101"
 			(at 226.06 74.9299 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7780,7 +8073,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "D16")
+					(reference "D1101")
 					(unit 1)
 				)
 			)
@@ -7798,7 +8091,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "cc1abb64-a143-4b29-8018-f3cd9f19d631")
-		(property "Reference" "R69"
+		(property "Reference" "R1101"
 			(at 60.96 58.42 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7860,7 +8153,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R69")
+					(reference "R1101")
 					(unit 1)
 				)
 			)
@@ -7878,7 +8171,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "d0150e66-1d86-49ac-a819-260ee74e4667")
-		(property "Reference" "C55"
+		(property "Reference" "C1104"
 			(at 111.76 138.4299 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7942,7 +8235,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "C55")
+					(reference "C1104")
 					(unit 1)
 				)
 			)
@@ -7960,7 +8253,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "d0e656f8-b1e2-44cd-ac0d-976401f9e21e")
-		(property "Reference" "#PWR0145"
+		(property "Reference" "#PWR01103"
 			(at 73.66 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -8020,7 +8313,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0145")
+					(reference "#PWR01103")
 					(unit 1)
 				)
 			)
@@ -8038,7 +8331,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "d359470c-c3d3-40cc-9256-d1f58c2ca92c")
-		(property "Reference" "#PWR0160"
+		(property "Reference" "#PWR01119"
 			(at 200.66 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -8099,106 +8392,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0160")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "aphid:VNL5090S5-E")
-		(at 87.63 67.31 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "d4647af3-df0d-4944-9cfe-5b1d0f5f0363")
-		(property "Reference" "U10"
-			(at 89.7733 55.88 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" ""
-			(at 87.63 67.31 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Package_SO:SO-8_3.9x4.9mm_P1.27mm"
-			(at 87.884 89.662 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" "https://www.st.com/resource/en/datasheet/vnl5050n3-e.pdf"
-			(at 87.63 91.44 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 87.63 67.31 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "6"
-			(uuid "72c89bf2-b035-47f6-9ec2-443ec5358885")
-		)
-		(pin "2"
-			(uuid "e4da136b-52b3-4205-bfe6-8600deb6b8f9")
-		)
-		(pin "7"
-			(uuid "f92d33de-16f7-4afc-b94c-7171f8484438")
-		)
-		(pin "3"
-			(uuid "b1be989b-5a96-4dad-80b5-bc172e481356")
-		)
-		(pin "8"
-			(uuid "425d77d6-4f78-4a10-b8ab-1154b31aef94")
-		)
-		(pin "1"
-			(uuid "90a43193-7353-4e76-801b-43a9dea529c4")
-		)
-		(pin "4"
-			(uuid "dc194e0e-f48d-423c-a3c2-604b0e6d912e")
-		)
-		(pin "5"
-			(uuid "e9741535-9f18-4106-a457-a8f25cbf34e5")
-		)
-		(instances
-			(project "aphid-vehicle-controller"
-				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "U10")
+					(reference "#PWR01119")
 					(unit 1)
 				)
 			)
@@ -8216,7 +8410,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "d7d062b5-9f13-4373-8f51-932c09cac19c")
-		(property "Reference" "C56"
+		(property "Reference" "C1105"
 			(at 187.96 43.18 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8278,106 +8472,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "C56")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "aphid:VNL5090S5-E")
-		(at 181.61 67.31 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "dde9e612-61ae-4f0a-8657-385ce69a67ce")
-		(property "Reference" "U14"
-			(at 183.7533 55.88 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" ""
-			(at 181.61 67.31 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Package_SO:SO-8_3.9x4.9mm_P1.27mm"
-			(at 181.864 89.662 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" "https://www.st.com/resource/en/datasheet/vnl5050n3-e.pdf"
-			(at 181.61 91.44 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 181.61 67.31 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "6"
-			(uuid "61842590-668a-4d9e-b0d9-4d2536877867")
-		)
-		(pin "2"
-			(uuid "b5ae8fa9-09d0-4fbc-9e28-b82daffce701")
-		)
-		(pin "7"
-			(uuid "ac45999a-5ad7-4013-99fa-8443eaf63ad9")
-		)
-		(pin "3"
-			(uuid "54709bea-9764-4914-8fad-5044fffd20a8")
-		)
-		(pin "8"
-			(uuid "b5b2053c-eae5-4a31-82f9-a558de9eb194")
-		)
-		(pin "1"
-			(uuid "a965243d-c278-45d2-9463-ea2f31754df8")
-		)
-		(pin "4"
-			(uuid "968dde57-97dd-4ea2-abe1-1ce7c1f37ac5")
-		)
-		(pin "5"
-			(uuid "fd299495-e65a-4dea-b9f2-6d953b0118d7")
-		)
-		(instances
-			(project "aphid-vehicle-controller"
-				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "U14")
+					(reference "C1105")
 					(unit 1)
 				)
 			)
@@ -8395,7 +8490,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "e46b15c1-dbe1-49bf-a273-808427e57f3a")
-		(property "Reference" "#PWR0176"
+		(property "Reference" "#PWR01132"
 			(at 241.3 166.37 0)
 			(hide yes)
 			(show_name no)
@@ -8455,7 +8550,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0176")
+					(reference "#PWR01132")
 					(unit 1)
 				)
 			)
@@ -8473,7 +8568,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "e566dcec-5ea2-4060-9ea8-7a909b1970d6")
-		(property "Reference" "R73"
+		(property "Reference" "R1103"
 			(at 60.96 128.27 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8535,7 +8630,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R73")
+					(reference "R1103")
 					(unit 1)
 				)
 			)
@@ -8553,7 +8648,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "e6fa9fbb-5681-402b-8a8e-9ca37054080d")
-		(property "Reference" "R83"
+		(property "Reference" "R1123"
 			(at 238.76 68.5799 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8617,7 +8712,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R83")
+					(reference "R1123")
 					(unit 1)
 				)
 			)
@@ -8635,7 +8730,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "e84d8496-715e-4e5c-96d7-16c883b83f0c")
-		(property "Reference" "R91"
+		(property "Reference" "R1125"
 			(at 238.76 139.6999 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8699,106 +8794,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R91")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "aphid:VNL5090S5-E")
-		(at 181.61 138.43 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "ed5c04bd-38db-4e63-a16d-99fdfc75bc33")
-		(property "Reference" "U15"
-			(at 183.7533 127 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" ""
-			(at 181.61 138.43 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Package_SO:SO-8_3.9x4.9mm_P1.27mm"
-			(at 181.864 160.782 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" "https://www.st.com/resource/en/datasheet/vnl5050n3-e.pdf"
-			(at 181.61 162.56 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 181.61 138.43 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "6"
-			(uuid "c333a908-f14d-4482-bffb-466e8ceec01f")
-		)
-		(pin "2"
-			(uuid "ff4628bb-06c0-435d-8f1e-ee4ee70d4d11")
-		)
-		(pin "7"
-			(uuid "7898bf32-bb13-41a6-929d-461c6ccb25e6")
-		)
-		(pin "3"
-			(uuid "781dd6ba-d2a9-40f2-80de-ef8731019e95")
-		)
-		(pin "8"
-			(uuid "c2da24ef-4553-45bb-a296-7c6832487122")
-		)
-		(pin "1"
-			(uuid "5353efe6-570f-4cfd-9a00-8b46c259f053")
-		)
-		(pin "4"
-			(uuid "cadd1a02-c3ac-4219-b427-04d0cc452c7f")
-		)
-		(pin "5"
-			(uuid "0f09f574-f7b0-441c-a6d0-744114cdf4df")
-		)
-		(instances
-			(project "aphid-vehicle-controller"
-				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "U15")
+					(reference "R1125")
 					(unit 1)
 				)
 			)
@@ -8816,7 +8812,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "f01af25b-5456-4389-8dd2-6b7f888c7069")
-		(property "Reference" "R77"
+		(property "Reference" "R1110"
 			(at 85.09 113.0299 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8880,7 +8876,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R77")
+					(reference "R1110")
 					(unit 1)
 				)
 			)
@@ -8898,7 +8894,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "f2073970-8b0c-486b-85cd-88b4f9dfc1a3")
-		(property "Reference" "R76"
+		(property "Reference" "R1104"
 			(at 58.42 144.7799 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8962,7 +8958,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R76")
+					(reference "R1104")
 					(unit 1)
 				)
 			)
@@ -8980,7 +8976,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "fd5f5ed9-e24a-464c-95f9-227c101266bc")
-		(property "Reference" "#PWR0163"
+		(property "Reference" "#PWR01127"
 			(at 228.6 64.77 0)
 			(hide yes)
 			(show_name no)
@@ -9040,7 +9036,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0163")
+					(reference "#PWR01127")
 					(unit 1)
 				)
 			)
@@ -9058,7 +9054,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "ff026aa6-5a21-48bd-b016-f4a3bb29bd34")
-		(property "Reference" "R81"
+		(property "Reference" "R1112"
 			(at 152.4 74.9299 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9122,7 +9118,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "R81")
+					(reference "R1112")
 					(unit 1)
 				)
 			)
@@ -9140,7 +9136,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "ff5178d3-b679-4d1f-ae3d-2d46d503001f")
-		(property "Reference" "#PWR0177"
+		(property "Reference" "#PWR01134"
 			(at 247.65 166.37 0)
 			(hide yes)
 			(show_name no)
@@ -9200,7 +9196,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/c0bdceeb-7c16-4ed8-85c8-87889032faca"
-					(reference "#PWR0177")
+					(reference "#PWR01134")
 					(unit 1)
 				)
 			)

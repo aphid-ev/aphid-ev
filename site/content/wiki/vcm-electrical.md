@@ -9,9 +9,8 @@ This page describes the circuit behind every pin of the [[vcm|DIY VCM]] and
 the parts chosen for it. The pinout is under [[vcm#io]] and the design
 targets are on the [[VCM requirements]] page.
 
-The power, CAN, accelerator, inputs, high-side, low-side and charge inlet
-sheets of the schematic in `ecus/vcm/hardware` follow this page. The MCU,
-monitor and connector sheets are not drawn yet.
+The schematic in `ecus/vcm/hardware` follows this page. Its components
+have no footprints yet.
 
 # Parts {#parts}
 
@@ -557,6 +556,11 @@ converter is off while the VCM sleeps, so standby would save nothing.
 
 Each MCU has its own crystal and its own debug connector.
 
+Both MCUs have CAN1 on PB8 and PB9, the pins the [[bootloader]] uses. PB8
+is also the BOOT0 pin, and the receive line of an idle bus is high. The
+option bytes of each MCU have to take the boot selection off the pin when
+a board is first programmed, or the MCU starts in ST's bootloader.
+
 # Timers and pin count {#timers}
 
 | Timer use | Pins |
@@ -565,6 +569,10 @@ Each MCU has its own crystal and its own debug connector.
 | Frequency and pulse measurement on the four spare I/O | Four capture channels of a second timer, on the read-backs |
 | PWM for LED GRN | One timer channel, so the LED fades while charging |
 | ADC trigger | One timer without pins, for the accelerator samples |
+
+On the main MCU, TIM3 has the four PWM channels on PC6 to PC9 and TIM2
+has the four capture channels on PA0 to PA3, which are also ADC inputs.
+TIM2 counts 32 bits. LED GRN is on TIM4 channel 4.
 
 No other output needs PWM. The switches turn on and off in tens of
 microseconds, so PWM stays at a few hundred hertz.
