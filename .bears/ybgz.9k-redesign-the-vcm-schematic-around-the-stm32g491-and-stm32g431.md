@@ -35,14 +35,16 @@ The I/O is split by function, not into analog and digital.
 | Low-side outputs | `l-s_out.kicad_sch` | Drawn |
 | Inputs | `inputs.kicad_sch` | Drawn on 2026-12-15 and checked against the netlist |
 | Charge inlet | `charge_inlet.kicad_sch` | Drawn by the user and checked against the netlist by Claude on 2026-12-19 |
-| MCU, Monitor, Connectors | `mcu.kicad_sch`, `monitor.kicad_sch`, `connectors.kicad_sch` | The MCUs and debug connectors are placed and the old labels are gone. The connectors sheet has the 40-position header, J1, with nothing on its pins |
+| MCU, Monitor, Connectors | `mcu.kicad_sch`, `monitor.kicad_sch`, `connectors.kicad_sch` | Drawn by the user to the pin allocation Claude proposed on 2026-12-19, and checked against the netlist. The root sheet is wired and ERC passes with two footprint warnings for the header |
 | analog, digital, reset | `analog.kicad_sch`, `digital.kicad_sch`, `reset.kicad_sch` | Earlier design, no longer on the root sheet. Delete the files |
 
 The reset sheet's crank logic is not carried over. As drawn it holds the main MCU in reset except while cranking. The `vcm-electrical` page has an open-drain output of the monitor on the main MCU's `NRST`, with 100 nF, on the MCU sheet. Claude recommended this on 2026-12-13. The reset sheet is off the root sheet since then.
 
 ## To fix on the drawn sheets
 - Charge inlet, R139 between the 220 nF capacitor and the gate of the BSS84: change 1 MΩ to 330 kΩ. Claude suggested it on 2026-12-19 and the user agreed the same day. With 1 MΩ the wake pulse is too short below a 10 V battery. The `vcm-electrical` page has the timing with 330 kΩ. The wiki already says 330 kΩ.
-- The root sheet has no wires yet, so no sheet pin is connected.
+- Claude reviewed the whole netlist twice on 2026-12-19. Every finding is fixed.
+- PB8 is BOOT0 on both MCUs and has CAN RX, which idles high. The option bytes have to take the boot selection off the pin when a board is first programmed.
+- Claude assumed that PB4 and PB6 have pull-downs after reset, and that every pin without an analog function is 5 V tolerant. Check both in the datasheet and the reference manual before the layout.
 - Most resistors and capacitors have no footprint yet. The ten 4.7 kΩ pull-downs on the inputs sheet take 0805.
 
 ## Accelerator sheet

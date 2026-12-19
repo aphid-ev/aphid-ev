@@ -166,9 +166,7 @@ them on the other row, so position n faces position n + 10.
 
 The pinout comes from the wiring model. [[pinouts#vcm]] has the drawing of
 both plugs with the conductor on each pin, and
-[[VCM requirements#connectors]] has the part numbers. The schematic in
-`ecus/vcm/hardware` still has the 24-position header and an earlier set of
-signals.
+[[VCM requirements#connectors]] has the part numbers.
 
 The drawing shows every VCM port and what it connects to. A name that
 starts with `ic_` is a branch connector on the way to the device.
