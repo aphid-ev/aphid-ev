@@ -3459,7 +3459,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 112.522 162.56 90)
 			(hide yes)
 			(show_name no)
@@ -3492,7 +3492,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C4216"
+		(property "JLCPCB" "C25779"
 			(at 114.3 162.56 0)
 			(hide yes)
 			(show_name no)
@@ -3945,7 +3945,7 @@
 				)
 			)
 		)
-		(property "Value" "BAT54S"
+		(property "Value" "BAT54SW"
 			(at 83.82 172.72 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3955,7 +3955,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 81.915 169.545 0)
 			(hide yes)
 			(show_name no)
@@ -3989,7 +3989,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C47546"
+		(property "JLCPCB" "C77325"
 			(at 83.82 166.37 0)
 			(hide yes)
 			(show_name no)
@@ -4409,7 +4409,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 243.332 81.28 90)
 			(hide yes)
 			(show_name no)
@@ -4442,7 +4442,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C4216"
+		(property "JLCPCB" "C25779"
 			(at 245.11 81.28 0)
 			(hide yes)
 			(show_name no)
@@ -4672,7 +4672,7 @@
 				)
 			)
 		)
-		(property "Value" "BAT54S"
+		(property "Value" "BAT54SW"
 			(at 214.63 121.92 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4682,7 +4682,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 212.725 118.745 0)
 			(hide yes)
 			(show_name no)
@@ -4716,7 +4716,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C47546"
+		(property "JLCPCB" "C77325"
 			(at 214.63 115.57 0)
 			(hide yes)
 			(show_name no)
@@ -4767,7 +4767,7 @@
 				)
 			)
 		)
-		(property "Value" "BAT54S"
+		(property "Value" "BAT54SW"
 			(at 83.82 60.96 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4777,7 +4777,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 81.915 57.785 0)
 			(hide yes)
 			(show_name no)
@@ -4811,7 +4811,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C47546"
+		(property "JLCPCB" "C77325"
 			(at 83.82 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -4862,7 +4862,7 @@
 				)
 			)
 		)
-		(property "Value" "BAT54S"
+		(property "Value" "BAT54SW"
 			(at 83.82 91.44 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4872,7 +4872,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 81.915 88.265 0)
 			(hide yes)
 			(show_name no)
@@ -4906,7 +4906,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C47546"
+		(property "JLCPCB" "C77325"
 			(at 83.82 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -4969,7 +4969,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 112.522 81.28 90)
 			(hide yes)
 			(show_name no)
@@ -5002,7 +5002,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C4216"
+		(property "JLCPCB" "C25779"
 			(at 114.3 81.28 0)
 			(hide yes)
 			(show_name no)
@@ -5686,7 +5686,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 112.522 132.08 90)
 			(hide yes)
 			(show_name no)
@@ -5719,7 +5719,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C4216"
+		(property "JLCPCB" "C25779"
 			(at 114.3 132.08 0)
 			(hide yes)
 			(show_name no)
@@ -5857,7 +5857,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 243.332 111.76 90)
 			(hide yes)
 			(show_name no)
@@ -5890,7 +5890,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C4216"
+		(property "JLCPCB" "C25779"
 			(at 245.11 111.76 0)
 			(hide yes)
 			(show_name no)
@@ -5938,7 +5938,7 @@
 				)
 			)
 		)
-		(property "Value" "BAT54S"
+		(property "Value" "BAT54SW"
 			(at 83.82 142.24 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5948,7 +5948,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 81.915 139.065 0)
 			(hide yes)
 			(show_name no)
@@ -5982,7 +5982,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C47546"
+		(property "JLCPCB" "C77325"
 			(at 83.82 135.89 0)
 			(hide yes)
 			(show_name no)
@@ -6204,7 +6204,7 @@
 				)
 			)
 		)
-		(property "Value" "BAT54S"
+		(property "Value" "BAT54SW"
 			(at 214.63 91.44 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6214,7 +6214,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 212.725 88.265 0)
 			(hide yes)
 			(show_name no)
@@ -6248,7 +6248,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C47546"
+		(property "JLCPCB" "C77325"
 			(at 214.63 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -6545,7 +6545,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 112.522 50.8 90)
 			(hide yes)
 			(show_name no)
@@ -6578,7 +6578,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C4216"
+		(property "JLCPCB" "C25779"
 			(at 114.3 50.8 0)
 			(hide yes)
 			(show_name no)

@@ -5971,7 +5971,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 104.648 78.74 90)
 			(hide yes)
 			(show_name no)
@@ -6004,7 +6004,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C25804"
+		(property "JLCPCB" "C25744"
 			(at 102.87 78.74 0)
 			(hide yes)
 			(show_name no)
@@ -7507,7 +7507,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 95.25 86.868 90)
 			(hide yes)
 			(show_name no)
@@ -7540,7 +7540,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C21190"
+		(property "JLCPCB" "C11702"
 			(at 95.25 85.09 90)
 			(hide yes)
 			(show_name no)
