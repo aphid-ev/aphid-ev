@@ -129,7 +129,7 @@ The buck converter and the H-bridge may be either grade, whichever is in stock a
 ## Not verified
 - The pin counts are estimates: about 60 I/O on the main MCU and 25 on the monitor.
 - The SMBJ20A figures come from distributor listings, not from a manufacturer's datasheet.
-- **Safety.** The energy of the contactor coils when SAFE PWR switches off. The VNQ7050AJ clamps the pin at about 46 V below the supply and is rated for 30 mJ in a single pulse. No coil inductance or current is on the wiki. Measure or look up the coils before the layout. If the energy is too high, add a diode in series with a TVS diode across the output. A plain diode would slow the release of the contactors.
+- **Safety.** The energy of the contactor coils when SAFE PWR switches off. The VNQ7050AJ clamps the pin at about 46 V below the supply and is rated for 30 mJ in a single pulse. No coil inductance or current is on the wiki. Measure or look up the coils before the layout. D1003, an SMBJ20A, and D1004, a 1N4007, are unpopulated footprints for a clamp across the output, added on 2026-12-20. Fit them if a measurement on a contactor shows a large negative pulse. With the supply at 16 V and the chip's clamp at its minimum, the SMBJ20A and the chip may share the energy. Claude recalled that minimum as 41 V and did not check it. An SMBJ15A in the same footprint clamps earlier.
 - Whether the thermal shutdown of the VNQ7050AJ acts on one channel or on the chip. The wiki assumes a fault on chip 2 can switch SAFE PWR off.
 - The limit of 4 A on IO 3 and IO 4 together uses ST's 23.5 °C/W for a four-layer JEDEC board, not this board.
 - The accelerator sensor's output under the VCM's load. `ybgz.eh` checks it on revision A.

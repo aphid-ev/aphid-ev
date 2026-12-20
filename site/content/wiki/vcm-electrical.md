@@ -393,12 +393,23 @@ Both MCUs measure the voltage on the SAFE PWR pin. Each has its own divider
 of 100 kΩ over 10 kΩ with a 100 nF capacitor. 12 V reads as 1.09 V, and the
 32.4 V of the TVS diode reads as 2.95 V, so the ADC pins have no clamps.
 
-When SAFE PWR switches off, the contactor coils drive the pin negative. The
-chip clamps the pin at about 46 V below the supply and absorbs the energy
-of the coils. It is rated for 30 mJ in a single pulse. The inductance of
-the coils is not measured yet, so this limit is not checked. The dividers
-keep the current out of each ADC pin below 0.5 mA during the pulse, and a
-pin allows 5 mA.
+When SAFE PWR switches off, the contactor coils can drive the pin negative.
+The chip clamps the pin at about 46 V below the supply and absorbs the
+energy that reaches it. It is rated for 30 mJ in a single pulse. The
+contactors have a coil economiser. Their datasheets give neither the
+inductance of the coil nor what the economiser does with the coil's energy
+when the supply is cut, so this limit is not checked. Measure the pin with
+a contactor connected before the car drives.
+
+The board has footprints for a clamp from SAFE PWR to ground: an SMBJ20A
+in series with a 1N4007, anode to anode, with the cathode of the 1N4007 on
+SAFE PWR. Neither part is fitted. When fitted, the pair holds the pin about
+24 V below ground and takes the energy before the chip's own clamp does.
+The 1N4007 blocks while SAFE PWR is on. A diode alone would hold the pin
+0.7 V below ground and slow the release of the contactors.
+
+The dividers keep the current out of each ADC pin below 0.5 mA during the
+pulse, and a pin allows 5 mA.
 
 ### Lamps and heat
 
