@@ -97,7 +97,7 @@ The sleep requirement on the `vcm-requirements` page went from 0.1 mA to 0.5 mA 
 
 ## Done
 - The power sheet, drawn on 2026-12-12: the SQD50P06-15L in the B+ feed, an SMBJ20A that clamps at 32.4 V, the LMR51610, both TLV75533, the TPS7B4255-Q1 and the enable network.
-- The `ModICE_ME-MX_40` symbol in the `aphid` library, with pins A1 to A20 and B1 to B20. Its footprint waits for the layout.
+- The `ModICE_ME-MX_40` symbol in the `aphid` library, with pins A1 to A20 and B1 to B20. Its footprint, `aphid:ModICE_ME-MX_40`, has the board outline of the enclosure and keep-out areas. Claude checked it on 2026-12-20 against the PCB drawing the user supplied. Not checked: which pin group is plug A, and whether the centre keep-out belongs on the back layer too. The symbol in the `aphid` library still names the footprint library `aphid-vehicle-controller`, and so does the 24-position symbol, whose footprint is deleted.
 - The CAN sheet, drawn on 2026-12-13. The `aphid:ACT1210D` footprint was corrected to TDK's land pattern on the same day.
 
 ## Parts
