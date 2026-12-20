@@ -46,8 +46,8 @@ The reset sheet's crank logic is not carried over. As drawn it holds the main MC
 - PB8 is BOOT0 on both MCUs and has CAN RX, which idles high. The option bytes have to take the boot selection off the pin when a board is first programmed.
 - Claude assumed that PB4 and PB6 have pull-downs after reset, and that every pin without an analog function is 5 V tolerant. Check both in the datasheet and the reference manual before the layout.
 - Every component has a footprint, and every part to assemble has its JLCPCB number in the `JLCPCB` field. Claude looked up two of the numbers on 2026-12-20 and did not check the others.
-- C1014 and C1016, the 100 nF on the VCC pins of the high-side chips, are C1525, which is rated 16 V. They sit on the 12 V rail, which the TVS diode clamps at 32 V. They need a 50 V part, in 0603 like the other capacitors on that rail.
-- The crystal, C13738, has a load capacitance of 9 pF. The four 22 pF load capacitors give it about 15 pF. About 10 pF or 12 pF fits.
+- C1014 and C1016, the 100 nF on the VCC pins of the high-side chips, are C14663, 50 V in 0603. The crystals' load capacitors are 10 pF, C32949, for a crystal with a load capacitance of 9 pF. Claude looked both numbers up on 2026-12-20.
+- Test points: the five rails and EN, `POWER_HOLD`, `PP_WAKE` and the serial link between the MCUs. The user left the others Claude listed for the layout, if the board has room. Ground is on the header pins.
 - L401 is the CENKER CKCS6045, C354635, on the `L_Taiyo-Yuden_NR-60xx` footprint. Check the pads against the part's datasheet.
 
 ## Accelerator sheet

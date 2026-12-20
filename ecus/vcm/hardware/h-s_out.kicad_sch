@@ -2298,7 +2298,7 @@
 	)
 	(wire
 		(pts
-			(xy 259.08 151.13) (xy 259.08 153.67)
+			(xy 251.46 151.13) (xy 251.46 153.67)
 		)
 		(stroke
 			(width 0)
@@ -2388,7 +2388,7 @@
 	)
 	(wire
 		(pts
-			(xy 273.05 151.13) (xy 273.05 153.67)
+			(xy 269.24 151.13) (xy 269.24 153.67)
 		)
 		(stroke
 			(width 0)
@@ -2748,7 +2748,7 @@
 	)
 	(wire
 		(pts
-			(xy 259.08 140.97) (xy 259.08 143.51)
+			(xy 251.46 140.97) (xy 251.46 143.51)
 		)
 		(stroke
 			(width 0)
@@ -3008,7 +3008,7 @@
 	)
 	(wire
 		(pts
-			(xy 273.05 140.97) (xy 273.05 143.51)
+			(xy 269.24 140.97) (xy 269.24 143.51)
 		)
 		(stroke
 			(width 0)
@@ -5192,7 +5192,7 @@
 	)
 	(symbol
 		(lib_id "power:+12V")
-		(at 259.08 140.97 0)
+		(at 251.46 140.97 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -5203,7 +5203,7 @@
 		(fields_autoplaced yes)
 		(uuid "24018346-377f-4a0b-81ac-09552fcef66b")
 		(property "Reference" "#PWR01038"
-			(at 259.08 144.78 0)
+			(at 251.46 144.78 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5214,7 +5214,7 @@
 			)
 		)
 		(property "Value" "+12V"
-			(at 259.08 135.89 0)
+			(at 251.46 135.89 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -5224,7 +5224,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 259.08 140.97 0)
+			(at 251.46 140.97 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5235,7 +5235,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 259.08 140.97 0)
+			(at 251.46 140.97 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5246,7 +5246,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"+12V\""
-			(at 259.08 140.97 0)
+			(at 251.46 140.97 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6042,7 +6042,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 259.08 147.32 0)
+		(at 251.46 147.32 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -6053,7 +6053,7 @@
 		(fields_autoplaced yes)
 		(uuid "480e00f7-b521-454e-add9-636babbbed52")
 		(property "Reference" "C1014"
-			(at 262.89 146.0499 0)
+			(at 255.27 146.0499 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6063,8 +6063,8 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100nF"
-			(at 262.89 148.5899 0)
+		(property "Value" "100nF 50V"
+			(at 255.27 148.5899 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6074,8 +6074,8 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
-			(at 260.0452 151.13 0)
+		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+			(at 252.4252 151.13 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6086,7 +6086,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 259.08 147.32 0)
+			(at 251.46 147.32 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6097,7 +6097,7 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
-			(at 259.08 147.32 0)
+			(at 251.46 147.32 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6107,8 +6107,8 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C1525"
-			(at 259.08 147.32 0)
+		(property "JLCPCB" "C14663"
+			(at 251.46 147.32 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6409,7 +6409,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 273.05 147.32 0)
+		(at 269.24 147.32 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -6420,7 +6420,7 @@
 		(fields_autoplaced yes)
 		(uuid "4d72cef2-8ef1-44f7-b977-3d808e1ce5fb")
 		(property "Reference" "C1016"
-			(at 276.86 146.0499 0)
+			(at 273.05 146.0499 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6430,8 +6430,8 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100nF"
-			(at 276.86 148.5899 0)
+		(property "Value" "100nF 50V"
+			(at 273.05 148.5899 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6441,8 +6441,8 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
-			(at 274.0152 151.13 0)
+		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+			(at 270.2052 151.13 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6453,7 +6453,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 273.05 147.32 0)
+			(at 269.24 147.32 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6464,7 +6464,7 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
-			(at 273.05 147.32 0)
+			(at 269.24 147.32 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6474,8 +6474,8 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C1525"
-			(at 273.05 147.32 0)
+		(property "JLCPCB" "C14663"
+			(at 269.24 147.32 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6751,7 +6751,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 273.05 153.67 0)
+		(at 269.24 153.67 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -6762,7 +6762,7 @@
 		(fields_autoplaced yes)
 		(uuid "556f051a-567c-4181-a657-acc7420a5d11")
 		(property "Reference" "#PWR01042"
-			(at 273.05 160.02 0)
+			(at 269.24 160.02 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6773,7 +6773,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 273.05 158.75 0)
+			(at 269.24 158.75 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6783,7 +6783,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 273.05 153.67 0)
+			(at 269.24 153.67 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6794,7 +6794,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 273.05 153.67 0)
+			(at 269.24 153.67 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6805,7 +6805,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 273.05 153.67 0)
+			(at 269.24 153.67 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10195,7 +10195,7 @@
 	)
 	(symbol
 		(lib_id "power:+12V")
-		(at 273.05 140.97 0)
+		(at 269.24 140.97 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -10206,7 +10206,7 @@
 		(fields_autoplaced yes)
 		(uuid "cfefd2ef-1499-4d93-bbae-58cd50189080")
 		(property "Reference" "#PWR01041"
-			(at 273.05 144.78 0)
+			(at 269.24 144.78 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10217,7 +10217,7 @@
 			)
 		)
 		(property "Value" "+12V"
-			(at 273.05 135.89 0)
+			(at 269.24 135.89 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10227,7 +10227,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 273.05 140.97 0)
+			(at 269.24 140.97 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10238,7 +10238,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 273.05 140.97 0)
+			(at 269.24 140.97 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10249,7 +10249,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"+12V\""
-			(at 273.05 140.97 0)
+			(at 269.24 140.97 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12345,7 +12345,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 259.08 153.67 0)
+		(at 251.46 153.67 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -12356,7 +12356,7 @@
 		(fields_autoplaced yes)
 		(uuid "f514e9e0-9641-4832-9e68-2ae122a4ed18")
 		(property "Reference" "#PWR01039"
-			(at 259.08 160.02 0)
+			(at 251.46 160.02 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12367,7 +12367,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 259.08 158.75 0)
+			(at 251.46 158.75 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -12377,7 +12377,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 259.08 153.67 0)
+			(at 251.46 153.67 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12388,7 +12388,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 259.08 153.67 0)
+			(at 251.46 153.67 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12399,7 +12399,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 259.08 153.67 0)
+			(at 251.46 153.67 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
