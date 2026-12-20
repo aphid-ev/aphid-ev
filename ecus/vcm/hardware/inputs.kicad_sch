@@ -4184,7 +4184,7 @@
 		)
 		(uuid "ffd48fca-1d2c-4eaf-a587-256a01e1a348")
 	)
-	(hierarchical_label "BRAKE1_MON_SENSE"
+	(hierarchical_label "BRAKE1_MON_DIN"
 		(shape output)
 		(at 66.04 236.22 180)
 		(effects
@@ -4195,7 +4195,7 @@
 		)
 		(uuid "06a2e34d-84cb-4f51-bc1e-45acf17d56d6")
 	)
-	(hierarchical_label "D2_SENSE"
+	(hierarchical_label "D2_DIN"
 		(shape output)
 		(at 171.45 72.39 180)
 		(effects
@@ -4217,7 +4217,7 @@
 		)
 		(uuid "1cbb23e7-77e8-4880-86be-5b0e43dc04d9")
 	)
-	(hierarchical_label "R2_SENSE"
+	(hierarchical_label "R2_DIN"
 		(shape output)
 		(at 173.99 127 180)
 		(effects
@@ -4239,7 +4239,7 @@
 		)
 		(uuid "248fbb36-8bd7-420f-bb6c-430858f56578")
 	)
-	(hierarchical_label "CRANK_SENSE"
+	(hierarchical_label "CRANK_DIN"
 		(shape output)
 		(at 171.45 31.75 180)
 		(effects
@@ -4250,7 +4250,7 @@
 		)
 		(uuid "45400337-2c4a-4ff5-afce-4fdbaf138432")
 	)
-	(hierarchical_label "BRAKE1_SENSE"
+	(hierarchical_label "BRAKE1_DIN"
 		(shape output)
 		(at 66.04 246.38 180)
 		(effects
@@ -4261,7 +4261,7 @@
 		)
 		(uuid "4f5d9721-ea17-483b-b41f-09931e8f1bdc")
 	)
-	(hierarchical_label "BRAKE2_MON_SENSE"
+	(hierarchical_label "BRAKE2_MON_DIN"
 		(shape output)
 		(at 173.99 236.22 180)
 		(effects
@@ -4272,7 +4272,7 @@
 		)
 		(uuid "636a3bbe-77dd-4d0d-ad55-ee7c1a5ec4a1")
 	)
-	(hierarchical_label "BRAKE2_SENSE"
+	(hierarchical_label "BRAKE2_DIN"
 		(shape output)
 		(at 173.99 246.38 180)
 		(effects
@@ -4283,7 +4283,7 @@
 		)
 		(uuid "74f6cd1c-6981-48a0-b6f4-72c09800a2db")
 	)
-	(hierarchical_label "INTLK_SENSE"
+	(hierarchical_label "INTLK_DIN"
 		(shape output)
 		(at 66.04 317.5 180)
 		(effects
@@ -4338,7 +4338,7 @@
 		)
 		(uuid "8c226c5f-e084-4a57-b70c-274b240b176c")
 	)
-	(hierarchical_label "PARK_BRAKE_SENSE"
+	(hierarchical_label "PARK_BRAKE_DIN"
 		(shape output)
 		(at 66.04 175.26 180)
 		(effects
@@ -4349,7 +4349,7 @@
 		)
 		(uuid "8d15b885-f552-4e72-a0a1-0a07a87b18c9")
 	)
-	(hierarchical_label "IGN_SENSE"
+	(hierarchical_label "IGN_DIN"
 		(shape output)
 		(at 63.5 31.75 180)
 		(effects
@@ -4360,7 +4360,7 @@
 		)
 		(uuid "94f77418-9ff7-407b-b300-95ceaa994ba5")
 	)
-	(hierarchical_label "INTLK_MON_SENSE"
+	(hierarchical_label "INTLK_MON_DIN"
 		(shape output)
 		(at 66.04 307.34 180)
 		(effects
@@ -4404,7 +4404,7 @@
 		)
 		(uuid "bf290dc7-bc8d-43e6-9fd3-c6a00e052272")
 	)
-	(hierarchical_label "D1_SENSE"
+	(hierarchical_label "D1_DIN"
 		(shape output)
 		(at 63.5 72.39 180)
 		(effects
@@ -4426,7 +4426,7 @@
 		)
 		(uuid "f45ac6c3-fbbc-4664-a7b6-07a331b227a2")
 	)
-	(hierarchical_label "R1_SENSE"
+	(hierarchical_label "R1_DIN"
 		(shape output)
 		(at 66.04 127 180)
 		(effects

@@ -53,7 +53,7 @@ The reset sheet's crank logic is not carried over. As drawn it holds the main MC
 ## Accelerator sheet
 Agreed on 2026-12-13 and drawn. The `vcm-electrical` page has the circuit: 10 nF at the ACCEL 1 and ACCEL 2 header pins, then per MCU and per signal a divider of 22 kΩ over 33 kΩ at 1 %, 100 nF at the ADC pin and a BAT54S to that MCU's own 3.3 V rail. ACCEL 5V has the same divider, filter and clamp per MCU and no 10 nF.
 
-Labels as drawn: `ACCEL1`, `ACCEL2`, `ACCEL_5V` in, and `ACCEL1_SENSE`, `ACCEL2_SENSE`, `ACCEL_5V_SENSE`, `ACCEL1_MON_SENSE`, `ACCEL2_MON_SENSE`, `ACCEL_5V_MON_SENSE` out.
+Labels as drawn: `ACCEL1`, `ACCEL2`, `ACCEL_5V` in, and `ACCEL1_AIN`, `ACCEL2_AIN`, `ACCEL_5V_AIN`, `ACCEL1_MON_AIN`, `ACCEL2_MON_AIN`, `ACCEL_5V_MON_AIN` out.
 
 Put the six sense nets on ADC pins with the `FT_a` structure where the package has them. Such a pin tolerates a voltage above its supply, which a `TT_a` pin does not. The STM32G431 in LQFP48 has three: PB11 (ADC12_IN14), PB12 (ADC1_IN11) and PB15 (ADC2_IN15). The STM32G491 in LQFP100 has PC0, PC2, PC3, PB15, PD8, PD10 to PD13 and PE8 to PE13. `CAN1_STB` on the monitor needs a 5 V tolerant pin as well, of any `FT` kind.
 
@@ -65,20 +65,20 @@ Drawn on 2026-12-14 to the allocation after the spare I/O change, which Claude p
 | U8, main MCU | `BRAKE` | `REVERSE` | `IO3` | `IO4` |
 | U9, monitor MCU | `SAFE_PWR` | `DCDC_EN` | `CHG_LED_RED` | `CHG_LED_GREEN` |
 
-As drawn: `+12V` and 100 nF on VCC, GND straight to ground, 15 kΩ in series with every logic pin, 100 kΩ pull-downs on the MCU side of the inputs, 10 nF 100 V on the outputs, and the two SAFE PWR dividers of 100 kΩ over 10 kΩ with 100 nF. Each current sense network is 560 Ω from CS to a midpoint, 560 Ω from the midpoint to ground, and 15 kΩ with 10 nF from the midpoint to `HS1_CS` or `HS2_CS`.
+As drawn: `+12V` and 100 nF on VCC, GND straight to ground, 15 kΩ in series with every logic pin, 100 kΩ pull-downs on the MCU side of the inputs, 10 nF 100 V on the outputs, and the two SAFE PWR dividers of 100 kΩ over 10 kΩ with 100 nF. Each current sense network is 560 Ω from CS to a midpoint, 560 Ω from the midpoint to ground, and 15 kΩ with 10 nF from the midpoint to `HS1_ISENSE` or `HS2_ISENSE`.
 
-`IO3` and `IO4` each have a read-back, `IO3_SENSE` and `IO4_SENSE`: 27 kΩ over 10 kΩ, 100 nF and a BAT54S to `+3V3_MAIN`. R67 and R68 are the unpopulated pull-ups from `+12V` to the header pin, 4.7 kΩ in 0805. The `vcm-electrical` page has the reason for the value and what a fitted pull-up costs.
+`IO3` and `IO4` each have a read-back, `IO3_AIN` and `IO4_AIN`: 27 kΩ over 10 kΩ, 100 nF and a BAT54S to `+3V3_MAIN`. R67 and R68 are the unpopulated pull-ups from `+12V` to the header pin, 4.7 kΩ in 0805. The `vcm-electrical` page has the reason for the value and what a fitted pull-up costs.
 
 The monitor drives SEL1 of U9 through R60 from `HS2_SEL1`. The user decided this on 2026-12-15, against an earlier note that tied SEL1 low. The monitor has pins to spare, and it can then measure the current of an LED output that gets another use.
 
 ## Low-side sheet
 Drawn on 2026-12-14. Four VNL5090S5-E: `EV_CTRL`, `FAN_CTRL`, `IO1` and `IO2`. All signals go to the main MCU. Per switch:
 - VCC from the 5 V rail through 1 kΩ, with 100 nF at the pin.
-- INPUT through 1 kΩ from `<name>_IN`, with a 100 kΩ pull-down at the pin.
-- STATUS with a 10 kΩ pull-up to `+3V3_MAIN` and 1 kΩ in series to `<name>_STAT`.
+- INPUT through 1 kΩ from `<name>_CMD`, with a 100 kΩ pull-down at the pin.
+- STATUS with a 10 kΩ pull-up to `+3V3_MAIN` and 1 kΩ in series to `<name>_NFAULT`.
 - SOURCE to ground. DRAIN to the header with 10 nF, 100 V. No flyback diode.
 
-`IO1` and `IO2` have the read-back of the high-side spares, `IO1_SENSE` and `IO2_SENSE`. R85 and R93 are the unpopulated pull-ups.
+`IO1` and `IO2` have the read-back of the high-side spares, `IO1_AIN` and `IO2_AIN`. R85 and R93 are the unpopulated pull-ups.
 
 ## Inputs sheet
 Claude proposed the circuit on 2026-12-15 and the user agreed to it the same day. The `vcm-electrical` page has it under the 12 V switch inputs, with the reasons.
@@ -89,7 +89,7 @@ For each of the ten inputs:
 - On every input except IGN and CRANK the pull-down returns to ground through a FET of the 2N7002 class with its gate on `+5V`. Each of the eight has its own FET. Only D2, R2, PARK BRK and INTLK need it for the sleep current. The user asked for the other four on 2026-12-15, so that an input can change between a normally open and a normally closed switch.
 - For each MCU that reads the input: 220 kΩ over 150 kΩ, 10 nF at the pin and a BAV99 to ground and that MCU's own 3.3 V rail. The pin has to be 5 V tolerant.
 
-Labels as drawn: the header side is `IGN`, `CRANK`, `D1`, `D2`, `R1`, `R2`, `PARK_BRAKE`, `BRAKE1`, `BRAKE2` and `INTLK`. Each has a `<name>_SENSE` output, and `BRAKE1`, `BRAKE2` and `INTLK` also have `<name>_MON_SENSE`.
+Labels as drawn: the header side is `IGN`, `CRANK`, `D1`, `D2`, `R1`, `R2`, `PARK_BRAKE`, `BRAKE1`, `BRAKE2` and `INTLK`. Each has a `<name>_DIN` output, and `BRAKE1`, `BRAKE2` and `INTLK` also have `<name>_MON_DIN`.
 
 Seven inputs go to the main MCU only. BRAKE 1, BRAKE 2 and INTLK go to both, so the sheet has 13 dividers and 13 BAV99. `IGN` also goes to the power sheet.
 
