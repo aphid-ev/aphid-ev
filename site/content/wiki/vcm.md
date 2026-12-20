@@ -125,9 +125,6 @@ a second core on the main MCU's die. Two cores on one die share the supply,
 the clock, the reset and the CAN peripheral, so a single hardware fault
 could stop both the controller and its supervisor.
 
-The current schematic still has the earlier choice, an STM32F405RG with an
-STM32F091CC monitor.
-
 ## I/O {#io}
 
 The board carries the 40-position ModICE ME-MX header, which takes two

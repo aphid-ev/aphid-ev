@@ -19,13 +19,14 @@ Build the first VCM boards from the finished layout, as far as power and both MC
 
 ## Steps
 1. `just vcm ci-hardware` (ERC and DRC) on the commit you send to fabrication.
-2. Generate the fabrication outputs from that commit and order the board, with the ModICE ME-MX enclosure, header and the MX-150 housings and terminals. Outputs are not committed.
-3. Tag that exact commit `vcm-hw-revA`.
-4. Assemble one or more boards. Power one from a current-limited bench supply and check every rail before connecting a probe.
-5. Check that the high-side outputs are off with both MCUs unprogrammed.
+2. Check every number in the `JLCPCB` fields against JLCPCB's parts library: that it is the intended part and that it is in stock. The user chose on 2026-12-20 to do this at the order and not before the layout.
+3. Generate the fabrication outputs from that commit and order the board, with the ModICE ME-MX enclosure, header and the MX-150 housings and terminals. Outputs are not committed.
+4. Tag that exact commit `vcm-hw-revA`.
+5. Assemble one or more boards. Power one from a current-limited bench supply and check every rail before connecting a probe.
+6. Check that the high-side outputs are off with both MCUs unprogrammed.
 
 ## Safety
 Nothing is connected to a contactor, a pack or the car in this task.
 
 ## Expected result
-A powered revA board with its rails in tolerance, and the STM32G491 and the STM32G431 each reachable over SWD on their STDC14 connectors.
+A powered revA board with its rails in tolerance, and the STM32G491 and the STM32G431 each reachable over SWD on their Tag-Connect TC2030 footprints.

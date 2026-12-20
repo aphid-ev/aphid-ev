@@ -1,10 +1,10 @@
 ---
 id: ybgz.ws
 title: Repoint the VND7NV04 symbols in the VCM schematic at the aphid library
-status: open
+status: cancelled
 priority: P3
 created: "2026-11-23T19:00:57.574139Z"
-updated: "2026-11-23T19:00:57.574139Z"
+updated: "2026-12-20T11:23:51.795252165Z"
 tags:
   - manual
   - vcm
