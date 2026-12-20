@@ -574,7 +574,7 @@ also leaves SAFE PWR off; see [[#outputs]].
 The standby pins of the other two transceivers are tied low. The buck
 converter is off while the VCM sleeps, so standby would save nothing.
 
-# Between the two MCUs
+# Between the two MCUs {#mcu-link}
 
 - A serial link in each direction, through series resistors.
 - An open-drain output of the monitor MCU on the reset pin of the main MCU.

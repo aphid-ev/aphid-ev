@@ -295,14 +295,11 @@ pleasant to work with.
 
 ## Bootloader
 
-At some point a CAN-based bootloader will be created for both
-microcontrollers so they can be updated without opening the enclosure.
-One option is to use the built-in ROM bootloader in the STM32 parts —
-they are wired so that the ROM bootloader CAN bus is on CAN1 and CAN2
-respectively.
-
-The [[bootloader|CAN bootloader]] the other DIY ECUs use does not support
-the STM32F405 or the STM32F091 yet.
+Both microcontrollers run the [[bootloader|CAN bootloader]] that the other
+DIY ECUs use, so the firmware is updated over CAN1 without opening the
+enclosure. The bootloader is built for the STM32G431 and for the
+STM32G491. [[VCM electrical#mcu-link]] has the CAN1 pins and the option
+bytes that keep an MCU out of ST's ROM bootloader.
 
 ## Monitor application
 
