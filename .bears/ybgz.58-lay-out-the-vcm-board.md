@@ -23,8 +23,8 @@ depends_on:
 - Mount components on the top side only. A trial import on 2026-12-20 showed that everything fits the outline, but tightly, so the board is planned as 6 layers. See the layer plan below.
 - Route to the shared rules in `aphid-vehicle-controller.kicad_dru`, a symlink to `ecus/jlcpcb-6layer.kicad_dru`. Change the shared file, not Board Setup.
 - Keep the monitor MCU's regulator, clock and CAN transceiver apart from the main MCU's, so one fault on the board cannot take out both.
-- Size the copper from the two B+ pins to the high-side switches, and from the two GND pins, for the 10 A feed.
-- Put both STDC14 debug connectors where a probe reaches them with the board in the enclosure base.
+- Size the copper from the two B+ pins to the high-side switches, and from the four GND pins, for the 10 A feed.
+- Put both Tag-Connect TC2030 debug footprints where a probe reaches them with the board in the enclosure base.
 
 ## Layer plan
 Agreed on 2026-12-20. No rail gets a whole layer.

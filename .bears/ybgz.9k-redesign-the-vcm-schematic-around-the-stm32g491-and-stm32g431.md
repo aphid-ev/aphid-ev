@@ -1,10 +1,10 @@
 ---
 id: ybgz.9k
 title: Redesign the VCM schematic around the STM32G491 and STM32G431
-status: open
+status: done
 priority: P1
 created: "2026-11-22T11:07:08.864077277Z"
-updated: "2026-12-13T23:27:28.514064181Z"
+updated: "2026-12-20T11:23:51.783114654Z"
 tags:
   - manual
   - vcm
