@@ -4958,7 +4958,7 @@
 				)
 			)
 		)
-		(property "Value" "BAV99"
+		(property "Value" "BAV99W"
 			(at 76.2 331.47 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4968,7 +4968,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 76.2 312.42 0)
 			(hide yes)
 			(show_name no)
@@ -5001,7 +5001,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C2500"
+		(property "JLCPCB" "C26216"
 			(at 76.2 325.12 0)
 			(hide yes)
 			(show_name no)
@@ -5209,7 +5209,7 @@
 				)
 			)
 		)
-		(property "Value" "BAV99"
+		(property "Value" "BAV99W"
 			(at 184.15 224.79 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5219,7 +5219,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 184.15 241.3 0)
 			(hide yes)
 			(show_name no)
@@ -5252,7 +5252,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C2500"
+		(property "JLCPCB" "C26216"
 			(at 184.15 228.6 0)
 			(hide yes)
 			(show_name no)
@@ -5460,7 +5460,7 @@
 				)
 			)
 		)
-		(property "Value" "BAV99"
+		(property "Value" "BAV99W"
 			(at 76.2 189.23 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5470,7 +5470,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 76.2 170.18 0)
 			(hide yes)
 			(show_name no)
@@ -5503,7 +5503,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C2500"
+		(property "JLCPCB" "C26216"
 			(at 76.2 182.88 0)
 			(hide yes)
 			(show_name no)
@@ -5894,7 +5894,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 211.328 38.1 90)
 			(hide yes)
 			(show_name no)
@@ -5927,7 +5927,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C22807"
+		(property "JLCPCB" "C25755"
 			(at 209.55 38.1 0)
 			(hide yes)
 			(show_name no)
@@ -5975,7 +5975,7 @@
 				)
 			)
 		)
-		(property "Value" "BAV99"
+		(property "Value" "BAV99W"
 			(at 181.61 86.36 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5985,7 +5985,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 181.61 67.31 0)
 			(hide yes)
 			(show_name no)
@@ -6018,7 +6018,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C2500"
+		(property "JLCPCB" "C26216"
 			(at 181.61 80.01 0)
 			(hide yes)
 			(show_name no)
@@ -6081,7 +6081,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 211.328 78.74 90)
 			(hide yes)
 			(show_name no)
@@ -6114,7 +6114,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C22807"
+		(property "JLCPCB" "C25755"
 			(at 209.55 78.74 0)
 			(hide yes)
 			(show_name no)
@@ -6809,7 +6809,7 @@
 				)
 			)
 		)
-		(property "Value" "BAV99"
+		(property "Value" "BAV99W"
 			(at 76.2 224.79 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6819,7 +6819,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 76.2 241.3 0)
 			(hide yes)
 			(show_name no)
@@ -6852,7 +6852,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C2500"
+		(property "JLCPCB" "C26216"
 			(at 76.2 228.6 0)
 			(hide yes)
 			(show_name no)
@@ -7517,7 +7517,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 103.378 78.74 90)
 			(hide yes)
 			(show_name no)
@@ -7550,7 +7550,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C22807"
+		(property "JLCPCB" "C25755"
 			(at 101.6 78.74 0)
 			(hide yes)
 			(show_name no)
@@ -7878,7 +7878,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 105.918 229.87 90)
 			(hide yes)
 			(show_name no)
@@ -7911,7 +7911,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C22807"
+		(property "JLCPCB" "C25755"
 			(at 104.14 229.87 0)
 			(hide yes)
 			(show_name no)
@@ -9032,7 +9032,7 @@
 				)
 			)
 		)
-		(property "Value" "BAV99"
+		(property "Value" "BAV99W"
 			(at 73.66 45.72 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9042,7 +9042,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 73.66 26.67 0)
 			(hide yes)
 			(show_name no)
@@ -9075,7 +9075,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C2500"
+		(property "JLCPCB" "C26216"
 			(at 73.66 39.37 0)
 			(hide yes)
 			(show_name no)
@@ -10221,7 +10221,7 @@
 				)
 			)
 		)
-		(property "Value" "BAV99"
+		(property "Value" "BAV99W"
 			(at 76.2 140.97 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10231,7 +10231,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 76.2 121.92 0)
 			(hide yes)
 			(show_name no)
@@ -10264,7 +10264,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C2500"
+		(property "JLCPCB" "C26216"
 			(at 76.2 134.62 0)
 			(hide yes)
 			(show_name no)
@@ -11120,7 +11120,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 105.918 323.85 90)
 			(hide yes)
 			(show_name no)
@@ -11153,7 +11153,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C22807"
+		(property "JLCPCB" "C25755"
 			(at 104.14 323.85 0)
 			(hide yes)
 			(show_name no)
@@ -11384,7 +11384,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 213.868 229.87 90)
 			(hide yes)
 			(show_name no)
@@ -11417,7 +11417,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C22807"
+		(property "JLCPCB" "C25755"
 			(at 212.09 229.87 0)
 			(hide yes)
 			(show_name no)
@@ -11555,7 +11555,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 105.918 252.73 90)
 			(hide yes)
 			(show_name no)
@@ -11588,7 +11588,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C22807"
+		(property "JLCPCB" "C25755"
 			(at 104.14 252.73 0)
 			(hide yes)
 			(show_name no)
@@ -11885,7 +11885,7 @@
 				)
 			)
 		)
-		(property "Value" "BAV99"
+		(property "Value" "BAV99W"
 			(at 73.66 86.36 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11895,7 +11895,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 73.66 67.31 0)
 			(hide yes)
 			(show_name no)
@@ -11928,7 +11928,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C2500"
+		(property "JLCPCB" "C26216"
 			(at 73.66 80.01 0)
 			(hide yes)
 			(show_name no)
@@ -12135,7 +12135,7 @@
 				)
 			)
 		)
-		(property "Value" "BAV99"
+		(property "Value" "BAV99W"
 			(at 181.61 45.72 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12145,7 +12145,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 181.61 26.67 0)
 			(hide yes)
 			(show_name no)
@@ -12178,7 +12178,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C2500"
+		(property "JLCPCB" "C26216"
 			(at 181.61 39.37 0)
 			(hide yes)
 			(show_name no)
@@ -12659,7 +12659,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 105.918 133.35 90)
 			(hide yes)
 			(show_name no)
@@ -12692,7 +12692,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C22807"
+		(property "JLCPCB" "C25755"
 			(at 104.14 133.35 0)
 			(hide yes)
 			(show_name no)
@@ -12752,7 +12752,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 105.918 181.61 90)
 			(hide yes)
 			(show_name no)
@@ -12785,7 +12785,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C22807"
+		(property "JLCPCB" "C25755"
 			(at 104.14 181.61 0)
 			(hide yes)
 			(show_name no)
@@ -12845,7 +12845,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 105.918 300.99 90)
 			(hide yes)
 			(show_name no)
@@ -12878,7 +12878,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C22807"
+		(property "JLCPCB" "C25755"
 			(at 104.14 300.99 0)
 			(hide yes)
 			(show_name no)
@@ -15279,7 +15279,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 213.868 133.35 90)
 			(hide yes)
 			(show_name no)
@@ -15312,7 +15312,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C22807"
+		(property "JLCPCB" "C25755"
 			(at 212.09 133.35 0)
 			(hide yes)
 			(show_name no)
@@ -16370,7 +16370,7 @@
 				)
 			)
 		)
-		(property "Value" "BAV99"
+		(property "Value" "BAV99W"
 			(at 184.15 140.97 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -16380,7 +16380,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 184.15 121.92 0)
 			(hide yes)
 			(show_name no)
@@ -16413,7 +16413,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C2500"
+		(property "JLCPCB" "C26216"
 			(at 184.15 134.62 0)
 			(hide yes)
 			(show_name no)
@@ -16714,7 +16714,7 @@
 				)
 			)
 		)
-		(property "Value" "BAV99"
+		(property "Value" "BAV99W"
 			(at 76.2 260.35 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -16724,7 +16724,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 76.2 241.3 0)
 			(hide yes)
 			(show_name no)
@@ -16757,7 +16757,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C2500"
+		(property "JLCPCB" "C26216"
 			(at 76.2 254 0)
 			(hide yes)
 			(show_name no)
@@ -16965,7 +16965,7 @@
 				)
 			)
 		)
-		(property "Value" "BAV99"
+		(property "Value" "BAV99W"
 			(at 184.15 260.35 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -16975,7 +16975,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 184.15 241.3 0)
 			(hide yes)
 			(show_name no)
@@ -17008,7 +17008,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C2500"
+		(property "JLCPCB" "C26216"
 			(at 184.15 254 0)
 			(hide yes)
 			(show_name no)
@@ -17164,7 +17164,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 213.868 252.73 90)
 			(hide yes)
 			(show_name no)
@@ -17197,7 +17197,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C22807"
+		(property "JLCPCB" "C25755"
 			(at 212.09 252.73 0)
 			(hide yes)
 			(show_name no)
@@ -17534,7 +17534,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 103.378 38.1 90)
 			(hide yes)
 			(show_name no)
@@ -17567,7 +17567,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C22807"
+		(property "JLCPCB" "C25755"
 			(at 101.6 38.1 0)
 			(hide yes)
 			(show_name no)
@@ -17615,7 +17615,7 @@
 				)
 			)
 		)
-		(property "Value" "BAV99"
+		(property "Value" "BAV99W"
 			(at 76.2 295.91 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -17625,7 +17625,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
 			(at 76.2 312.42 0)
 			(hide yes)
 			(show_name no)
@@ -17658,7 +17658,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C2500"
+		(property "JLCPCB" "C26216"
 			(at 76.2 299.72 0)
 			(hide yes)
 			(show_name no)
