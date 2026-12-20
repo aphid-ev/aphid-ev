@@ -3,7 +3,7 @@
 	(generator "eeschema")
 	(generator_version "10.0")
 	(uuid "98b5796d-7511-4e4d-8ce0-b3b657e3db07")
-	(paper "A3" portrait)
+	(paper "A4")
 	(title_block
 		(title "Vehicle Controller")
 		(date "2026-12-19")

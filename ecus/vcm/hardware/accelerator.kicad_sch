@@ -3,7 +3,7 @@
 	(generator "eeschema")
 	(generator_version "10.0")
 	(uuid "dd1aaef9-dd53-45ac-888c-b9707f39668a")
-	(paper "A3" portrait)
+	(paper "A4")
 	(title_block
 		(title "Vehicle Controller")
 		(date "2026-12-19")
@@ -2258,7 +2258,7 @@
 				)
 			)
 		)
-		(property "Value" "22k 1%"
+		(property "Value" "22k"
 			(at 251.46 101.6 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2268,7 +2268,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 251.46 107.188 90)
 			(hide yes)
 			(show_name no)
@@ -2292,6 +2292,17 @@
 		)
 		(property "Description" "Resistor"
 			(at 251.46 105.41 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C31850"
+			(at 251.46 105.41 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2416,7 +2427,7 @@
 				)
 			)
 		)
-		(property "Value" "22k 1%"
+		(property "Value" "22k"
 			(at 120.65 152.4 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2426,7 +2437,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 120.65 157.988 90)
 			(hide yes)
 			(show_name no)
@@ -2450,6 +2461,17 @@
 		)
 		(property "Description" "Resistor"
 			(at 120.65 156.21 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C31850"
+			(at 120.65 156.21 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2508,7 +2530,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 102.5652 135.89 0)
 			(hide yes)
 			(show_name no)
@@ -2531,6 +2553,17 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 101.6 132.08 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C1525"
 			(at 101.6 132.08 0)
 			(hide yes)
 			(show_name no)
@@ -2590,7 +2623,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 102.5652 166.37 0)
 			(hide yes)
 			(show_name no)
@@ -2613,6 +2646,17 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 101.6 162.56 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C1525"
 			(at 101.6 162.56 0)
 			(hide yes)
 			(show_name no)
@@ -2972,7 +3016,7 @@
 				)
 			)
 		)
-		(property "Value" "22k 1%"
+		(property "Value" "22k"
 			(at 120.65 121.92 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2982,7 +3026,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 120.65 127.508 90)
 			(hide yes)
 			(show_name no)
@@ -3006,6 +3050,17 @@
 		)
 		(property "Description" "Resistor"
 			(at 120.65 125.73 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C31850"
+			(at 120.65 125.73 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3064,7 +3119,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 233.3752 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -3087,6 +3142,17 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 232.41 81.28 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C1525"
 			(at 232.41 81.28 0)
 			(hide yes)
 			(show_name no)
@@ -3212,7 +3278,7 @@
 				)
 			)
 		)
-		(property "Value" "22k 1%"
+		(property "Value" "22k"
 			(at 251.46 71.12 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3222,7 +3288,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 251.46 76.708 90)
 			(hide yes)
 			(show_name no)
@@ -3246,6 +3312,17 @@
 		)
 		(property "Description" "Resistor"
 			(at 251.46 74.93 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C31850"
+			(at 251.46 74.93 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3371,7 +3448,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "33k 1%"
+		(property "Value" "33k"
 			(at 116.84 163.8299 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3382,7 +3459,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 112.522 162.56 90)
 			(hide yes)
 			(show_name no)
@@ -3405,6 +3482,17 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 114.3 162.56 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C4216"
 			(at 114.3 162.56 0)
 			(hide yes)
 			(show_name no)
@@ -3464,7 +3552,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 102.5652 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -3487,6 +3575,17 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 101.6 81.28 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C1525"
 			(at 101.6 81.28 0)
 			(hide yes)
 			(show_name no)
@@ -3890,6 +3989,17 @@
 				)
 			)
 		)
+		(property "JLCPCB" "C47546"
+			(at 83.82 166.37 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "f3fa944b-2306-47a6-bf7b-8d1db2023e05")
 		)
@@ -3942,7 +4052,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 135.5852 135.89 0)
 			(hide yes)
 			(show_name no)
@@ -3965,6 +4075,17 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 134.62 132.08 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C15195"
 			(at 134.62 132.08 0)
 			(hide yes)
 			(show_name no)
@@ -4024,7 +4145,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 135.5852 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -4047,6 +4168,17 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 134.62 50.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C15195"
 			(at 134.62 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -4184,7 +4316,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 233.3752 115.57 0)
 			(hide yes)
 			(show_name no)
@@ -4207,6 +4339,17 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 232.41 111.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C1525"
 			(at 232.41 111.76 0)
 			(hide yes)
 			(show_name no)
@@ -4255,7 +4398,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "33k 1%"
+		(property "Value" "33k"
 			(at 247.65 82.5499 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4266,7 +4409,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 243.332 81.28 90)
 			(hide yes)
 			(show_name no)
@@ -4289,6 +4432,17 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 245.11 81.28 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C4216"
 			(at 245.11 81.28 0)
 			(hide yes)
 			(show_name no)
@@ -4336,7 +4490,7 @@
 				)
 			)
 		)
-		(property "Value" "22k 1%"
+		(property "Value" "22k"
 			(at 120.65 40.64 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4346,7 +4500,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 120.65 46.228 90)
 			(hide yes)
 			(show_name no)
@@ -4370,6 +4524,17 @@
 		)
 		(property "Description" "Resistor"
 			(at 120.65 44.45 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C31850"
+			(at 120.65 44.45 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4416,7 +4581,7 @@
 				)
 			)
 		)
-		(property "Value" "22k 1%"
+		(property "Value" "22k"
 			(at 120.65 71.12 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4426,7 +4591,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 120.65 76.708 90)
 			(hide yes)
 			(show_name no)
@@ -4450,6 +4615,17 @@
 		)
 		(property "Description" "Resistor"
 			(at 120.65 74.93 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C31850"
+			(at 120.65 74.93 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4530,6 +4706,17 @@
 			)
 		)
 		(property "Description" "Vr 30V, If 200mA, Dual schottky barrier diode, in series, SOT-323"
+			(at 214.63 115.57 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C47546"
 			(at 214.63 115.57 0)
 			(hide yes)
 			(show_name no)
@@ -4624,6 +4811,17 @@
 				)
 			)
 		)
+		(property "JLCPCB" "C47546"
+			(at 83.82 54.61 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "a51fed2d-fca8-409c-9f91-103c49e94290")
 		)
@@ -4708,6 +4906,17 @@
 				)
 			)
 		)
+		(property "JLCPCB" "C47546"
+			(at 83.82 85.09 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "f96fd2b1-f43c-41a0-a6b0-98a1a15ed50e")
 		)
@@ -4749,7 +4958,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "33k 1%"
+		(property "Value" "33k"
 			(at 116.84 82.5499 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4760,7 +4969,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 112.522 81.28 90)
 			(hide yes)
 			(show_name no)
@@ -4783,6 +4992,17 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 114.3 81.28 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C4216"
 			(at 114.3 81.28 0)
 			(hide yes)
 			(show_name no)
@@ -5455,7 +5675,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "33k 1%"
+		(property "Value" "33k"
 			(at 116.84 133.3499 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5466,7 +5686,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 112.522 132.08 90)
 			(hide yes)
 			(show_name no)
@@ -5489,6 +5709,17 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 114.3 132.08 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C4216"
 			(at 114.3 132.08 0)
 			(hide yes)
 			(show_name no)
@@ -5615,7 +5846,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "33k 1%"
+		(property "Value" "33k"
 			(at 247.65 113.0299 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5626,7 +5857,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 243.332 111.76 90)
 			(hide yes)
 			(show_name no)
@@ -5649,6 +5880,17 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 245.11 111.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C4216"
 			(at 245.11 111.76 0)
 			(hide yes)
 			(show_name no)
@@ -5730,6 +5972,17 @@
 			)
 		)
 		(property "Description" "Vr 30V, If 200mA, Dual schottky barrier diode, in series, SOT-323"
+			(at 83.82 135.89 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C47546"
 			(at 83.82 135.89 0)
 			(hide yes)
 			(show_name no)
@@ -5870,7 +6123,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 102.5652 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -5893,6 +6146,17 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 101.6 50.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C1525"
 			(at 101.6 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -5974,6 +6238,17 @@
 			)
 		)
 		(property "Description" "Vr 30V, If 200mA, Dual schottky barrier diode, in series, SOT-323"
+			(at 214.63 85.09 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C47546"
 			(at 214.63 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -6259,7 +6534,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "33k 1%"
+		(property "Value" "33k"
 			(at 116.84 52.0699 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6270,7 +6545,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 112.522 50.8 90)
 			(hide yes)
 			(show_name no)
@@ -6293,6 +6568,17 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 114.3 50.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C4216"
 			(at 114.3 50.8 0)
 			(hide yes)
 			(show_name no)
