@@ -36,6 +36,10 @@ for these parts, is the drain on the 12 V battery while the car is off.
 Safe power from the VCM is a monitoring input on the board. It tells the
 BMS whether the contactor coil supply is present.
 
+The board also clamps the voltage that the contactor coils put on safe
+power when the VCM cuts it. The VCM has no clamp for this, see
+[[vcm-electrical#safe-pwr|SAFE PWR]]. The clamp is not designed yet.
+
 # I/O
 
 The drawings show every port of each BMS controller in the wiring model and
