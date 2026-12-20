@@ -3224,6 +3224,12 @@
 		(uuid "2fee2f77-5413-450b-9e1e-06a6737669b9")
 	)
 	(junction
+		(at 156.21 96.52)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "32083bb3-f1ac-49d2-a4f1-13cc91f831ca")
+	)
+	(junction
 		(at 245.11 110.49)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -3242,13 +3248,13 @@
 		(uuid "39b3bc4e-3f99-46c3-840c-e3eb8798fada")
 	)
 	(junction
-		(at 55.88 83.82)
+		(at 77.47 83.82)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "4b62dced-9018-48e7-a3a1-1df411b72ab0")
 	)
 	(junction
-		(at 55.88 93.98)
+		(at 77.47 93.98)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "551387e6-65fa-4e8a-a3f0-6068329b9cbc")
@@ -3272,7 +3278,7 @@
 		(uuid "5f4e781c-2096-4e67-a9e7-721a3b2707b4")
 	)
 	(junction
-		(at 68.58 83.82)
+		(at 90.17 83.82)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "693dddb9-5fc3-4394-ac97-d92e032821b4")
@@ -3284,7 +3290,7 @@
 		(uuid "6d0fc720-d895-419d-af91-45096c12f684")
 	)
 	(junction
-		(at 62.23 83.82)
+		(at 83.82 83.82)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "7566ea69-b7e9-41aa-8c6d-ca4f73cce941")
@@ -3332,13 +3338,25 @@
 		(uuid "9e08b555-90eb-4f84-8748-57502da45459")
 	)
 	(junction
+		(at 156.21 139.7)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "b7e1b5a1-366a-4672-a09b-b5f80c91a10e")
+	)
+	(junction
+		(at 44.45 104.14)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "d14244db-f94e-47e0-a567-ce6415f8b478")
+	)
+	(junction
 		(at 207.01 110.49)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "d789f6a5-d616-436c-a936-a67cba644ff5")
 	)
 	(junction
-		(at 74.93 83.82)
+		(at 96.52 83.82)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "f74fc52a-27a2-4c1c-bb74-0cc959172531")
@@ -3355,7 +3373,7 @@
 	)
 	(wire
 		(pts
-			(xy 43.18 83.82) (xy 45.72 83.82)
+			(xy 64.77 83.82) (xy 67.31 83.82)
 		)
 		(stroke
 			(width 0)
@@ -3415,7 +3433,7 @@
 	)
 	(wire
 		(pts
-			(xy 53.34 104.14) (xy 55.88 104.14)
+			(xy 74.93 104.14) (xy 77.47 104.14)
 		)
 		(stroke
 			(width 0)
@@ -3425,7 +3443,7 @@
 	)
 	(wire
 		(pts
-			(xy 62.23 93.98) (xy 62.23 96.52)
+			(xy 83.82 93.98) (xy 83.82 96.52)
 		)
 		(stroke
 			(width 0)
@@ -3455,6 +3473,16 @@
 	)
 	(wire
 		(pts
+			(xy 44.45 102.87) (xy 44.45 104.14)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "19ad1f3e-147a-44b7-bcc8-ab5431ad182c")
+	)
+	(wire
+		(pts
 			(xy 140.97 106.68) (xy 140.97 109.22)
 		)
 		(stroke
@@ -3475,7 +3503,7 @@
 	)
 	(wire
 		(pts
-			(xy 53.34 93.98) (xy 55.88 93.98)
+			(xy 74.93 93.98) (xy 77.47 93.98)
 		)
 		(stroke
 			(width 0)
@@ -3485,7 +3513,7 @@
 	)
 	(wire
 		(pts
-			(xy 55.88 104.14) (xy 55.88 93.98)
+			(xy 77.47 104.14) (xy 77.47 93.98)
 		)
 		(stroke
 			(width 0)
@@ -3522,6 +3550,16 @@
 			(type default)
 		)
 		(uuid "2b212968-94bf-477a-90fb-812b044c8a21")
+	)
+	(wire
+		(pts
+			(xy 165.1 137.16) (xy 165.1 139.7)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "2b7d4a7c-4193-4416-a6a9-05d1237f017f")
 	)
 	(wire
 		(pts
@@ -3655,7 +3693,7 @@
 	)
 	(wire
 		(pts
-			(xy 68.58 83.82) (xy 74.93 83.82)
+			(xy 90.17 83.82) (xy 96.52 83.82)
 		)
 		(stroke
 			(width 0)
@@ -3755,7 +3793,7 @@
 	)
 	(wire
 		(pts
-			(xy 62.23 83.82) (xy 62.23 86.36)
+			(xy 83.82 83.82) (xy 83.82 86.36)
 		)
 		(stroke
 			(width 0)
@@ -3775,7 +3813,7 @@
 	)
 	(wire
 		(pts
-			(xy 33.02 83.82) (xy 35.56 83.82)
+			(xy 54.61 83.82) (xy 57.15 83.82)
 		)
 		(stroke
 			(width 0)
@@ -3802,6 +3840,16 @@
 			(type default)
 		)
 		(uuid "6195ab97-2c1d-4de1-8f94-9edd430b5925")
+	)
+	(wire
+		(pts
+			(xy 165.1 96.52) (xy 156.21 96.52)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "632f9903-5a30-4b86-8883-9813b04e0200")
 	)
 	(wire
 		(pts
@@ -3865,7 +3913,7 @@
 	)
 	(wire
 		(pts
-			(xy 43.18 104.14) (xy 45.72 104.14)
+			(xy 64.77 104.14) (xy 67.31 104.14)
 		)
 		(stroke
 			(width 0)
@@ -3875,7 +3923,7 @@
 	)
 	(wire
 		(pts
-			(xy 55.88 83.82) (xy 62.23 83.82)
+			(xy 77.47 83.82) (xy 83.82 83.82)
 		)
 		(stroke
 			(width 0)
@@ -3895,7 +3943,7 @@
 	)
 	(wire
 		(pts
-			(xy 53.34 83.82) (xy 55.88 83.82)
+			(xy 74.93 83.82) (xy 77.47 83.82)
 		)
 		(stroke
 			(width 0)
@@ -3945,7 +3993,7 @@
 	)
 	(wire
 		(pts
-			(xy 74.93 83.82) (xy 74.93 86.36)
+			(xy 96.52 83.82) (xy 96.52 86.36)
 		)
 		(stroke
 			(width 0)
@@ -4005,7 +4053,7 @@
 	)
 	(wire
 		(pts
-			(xy 33.02 104.14) (xy 35.56 104.14)
+			(xy 36.83 104.14) (xy 44.45 104.14)
 		)
 		(stroke
 			(width 0)
@@ -4115,6 +4163,16 @@
 	)
 	(wire
 		(pts
+			(xy 165.1 93.98) (xy 165.1 96.52)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a3b242cc-d78f-4649-b4d4-4a42ef0507e0")
+	)
+	(wire
+		(pts
 			(xy 130.81 99.06) (xy 130.81 96.52)
 		)
 		(stroke
@@ -4195,7 +4253,7 @@
 	)
 	(wire
 		(pts
-			(xy 55.88 93.98) (xy 55.88 83.82)
+			(xy 77.47 93.98) (xy 77.47 83.82)
 		)
 		(stroke
 			(width 0)
@@ -4235,7 +4293,7 @@
 	)
 	(wire
 		(pts
-			(xy 74.93 93.98) (xy 74.93 96.52)
+			(xy 96.52 93.98) (xy 96.52 96.52)
 		)
 		(stroke
 			(width 0)
@@ -4252,6 +4310,16 @@
 			(type default)
 		)
 		(uuid "c8f3152e-4554-4708-b9ed-bda0811ec25a")
+	)
+	(wire
+		(pts
+			(xy 165.1 139.7) (xy 156.21 139.7)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ca5b5c50-255f-4a36-9a02-3abc5eeaab0d")
 	)
 	(wire
 		(pts
@@ -4305,7 +4373,17 @@
 	)
 	(wire
 		(pts
-			(xy 43.18 93.98) (xy 45.72 93.98)
+			(xy 44.45 104.14) (xy 57.15 104.14)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d688072d-bcf0-4a58-a36f-068cd4dd080a")
+	)
+	(wire
+		(pts
+			(xy 64.77 93.98) (xy 67.31 93.98)
 		)
 		(stroke
 			(width 0)
@@ -4355,7 +4433,7 @@
 	)
 	(wire
 		(pts
-			(xy 68.58 81.28) (xy 68.58 83.82)
+			(xy 90.17 81.28) (xy 90.17 83.82)
 		)
 		(stroke
 			(width 0)
@@ -4415,7 +4493,7 @@
 	)
 	(wire
 		(pts
-			(xy 74.93 83.82) (xy 82.55 83.82)
+			(xy 96.52 83.82) (xy 104.14 83.82)
 		)
 		(stroke
 			(width 0)
@@ -4425,7 +4503,7 @@
 	)
 	(wire
 		(pts
-			(xy 62.23 83.82) (xy 68.58 83.82)
+			(xy 83.82 83.82) (xy 90.17 83.82)
 		)
 		(stroke
 			(width 0)
@@ -4445,7 +4523,7 @@
 	)
 	(wire
 		(pts
-			(xy 33.02 93.98) (xy 35.56 93.98)
+			(xy 54.61 93.98) (xy 57.15 93.98)
 		)
 		(stroke
 			(width 0)
@@ -4564,7 +4642,7 @@
 		(uuid "1a1cd086-2d4d-4a22-b0e9-b9006e068e0f")
 	)
 	(label "EN"
-		(at 82.55 83.82 180)
+		(at 104.14 83.82 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -4597,7 +4675,7 @@
 	)
 	(hierarchical_label "IGN"
 		(shape input)
-		(at 33.02 83.82 180)
+		(at 54.61 83.82 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -4608,7 +4686,7 @@
 	)
 	(hierarchical_label "POWER_HOLD"
 		(shape input)
-		(at 33.02 104.14 180)
+		(at 36.83 104.14 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -4630,7 +4708,7 @@
 	)
 	(hierarchical_label "PP_WAKE"
 		(shape input)
-		(at 33.02 93.98 180)
+		(at 54.61 93.98 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -4719,7 +4797,7 @@
 	)
 	(symbol
 		(lib_id "Connector:TestPoint")
-		(at 68.58 81.28 0)
+		(at 90.17 81.28 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -4730,7 +4808,7 @@
 		(fields_autoplaced yes)
 		(uuid "00c06a95-ad2b-40f3-91d5-38e28694583e")
 		(property "Reference" "TP401"
-			(at 71.12 76.7079 0)
+			(at 92.71 76.7079 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -4741,7 +4819,7 @@
 			)
 		)
 		(property "Value" "EN"
-			(at 71.12 79.2479 0)
+			(at 92.71 79.2479 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -4752,7 +4830,7 @@
 			)
 		)
 		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
-			(at 73.66 81.28 0)
+			(at 95.25 81.28 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4763,7 +4841,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 73.66 81.28 0)
+			(at 95.25 81.28 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4774,7 +4852,7 @@
 			)
 		)
 		(property "Description" "test point"
-			(at 68.58 81.28 0)
+			(at 90.17 81.28 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4791,6 +4869,85 @@
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/98781d90-1f08-466f-be3c-fdb64160be3c"
 					(reference "TP401")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 165.1 93.98 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "091182a8-39cb-4d02-9ae4-944b56c79883")
+		(property "Reference" "TP404"
+			(at 167.64 89.4079 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "3.3V_MAIN"
+			(at 167.64 91.9479 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
+			(at 170.18 93.98 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 170.18 93.98 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "test point"
+			(at 165.1 93.98 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "fecbbbae-e736-4b2e-ba42-ff699a19e808")
+		)
+		(instances
+			(project "aphid-vehicle-controller"
+				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/98781d90-1f08-466f-be3c-fdb64160be3c"
+					(reference "TP404")
 					(unit 1)
 				)
 			)
@@ -5204,7 +5361,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 74.93 96.52 0)
+		(at 96.52 96.52 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -5215,7 +5372,7 @@
 		(fields_autoplaced yes)
 		(uuid "1ba53a5f-e263-4421-8751-1b3f98b8baa6")
 		(property "Reference" "#PWR0408"
-			(at 74.93 102.87 0)
+			(at 96.52 102.87 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5226,7 +5383,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 74.93 101.6 0)
+			(at 96.52 101.6 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -5236,7 +5393,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 74.93 96.52 0)
+			(at 96.52 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5247,7 +5404,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 74.93 96.52 0)
+			(at 96.52 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5258,7 +5415,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 74.93 96.52 0)
+			(at 96.52 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5529,7 +5686,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 39.37 104.14 90)
+		(at 60.96 104.14 90)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -5540,7 +5697,7 @@
 		(fields_autoplaced yes)
 		(uuid "24724031-d8e9-4004-8c2e-45ffc9ccf199")
 		(property "Reference" "R403"
-			(at 39.37 97.79 90)
+			(at 60.96 97.79 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -5550,7 +5707,7 @@
 			)
 		)
 		(property "Value" "1k"
-			(at 39.37 100.33 90)
+			(at 60.96 100.33 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -5560,7 +5717,7 @@
 			)
 		)
 		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 39.37 105.918 90)
+			(at 60.96 105.918 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5571,7 +5728,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 39.37 104.14 0)
+			(at 60.96 104.14 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5582,7 +5739,7 @@
 			)
 		)
 		(property "Description" "Resistor"
-			(at 39.37 104.14 0)
+			(at 60.96 104.14 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5593,7 +5750,7 @@
 			)
 		)
 		(property "JLCPCB" "C21190"
-			(at 39.37 104.14 90)
+			(at 60.96 104.14 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5698,7 +5855,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 74.93 90.17 0)
+		(at 96.52 90.17 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -5709,7 +5866,7 @@
 		(fields_autoplaced yes)
 		(uuid "29b6ad72-0e43-4d4f-8379-4be9c7b6fb22")
 		(property "Reference" "C403"
-			(at 78.74 88.8999 0)
+			(at 100.33 88.8999 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -5720,7 +5877,7 @@
 			)
 		)
 		(property "Value" "1uF"
-			(at 78.74 91.4399 0)
+			(at 100.33 91.4399 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -5731,7 +5888,7 @@
 			)
 		)
 		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
-			(at 75.8952 93.98 0)
+			(at 97.4852 93.98 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5742,7 +5899,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 74.93 90.17 0)
+			(at 96.52 90.17 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5753,7 +5910,7 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
-			(at 74.93 90.17 0)
+			(at 96.52 90.17 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5764,7 +5921,7 @@
 			)
 		)
 		(property "JLCPCB" "C15849"
-			(at 74.93 90.17 0)
+			(at 96.52 90.17 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6132,6 +6289,85 @@
 		)
 	)
 	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 44.45 102.87 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "32b15ebd-1122-4148-a68e-c6986a3a3d39")
+		(property "Reference" "TP406"
+			(at 46.99 98.2979 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "PWR_HOLD"
+			(at 46.99 100.8379 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
+			(at 49.53 102.87 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 49.53 102.87 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "test point"
+			(at 44.45 102.87 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "0100eda4-3539-4e0e-912e-01fad493de0e")
+		)
+		(instances
+			(project "aphid-vehicle-controller"
+				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/98781d90-1f08-466f-be3c-fdb64160be3c"
+					(reference "TP406")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "Device:C")
 		(at 189.23 36.83 0)
 		(unit 1)
@@ -6476,7 +6712,7 @@
 	)
 	(symbol
 		(lib_id "Diode:1N4148W")
-		(at 49.53 93.98 180)
+		(at 71.12 93.98 180)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -6487,7 +6723,7 @@
 		(fields_autoplaced yes)
 		(uuid "3e683ea6-0ad0-46d5-a5c1-347952ba705f")
 		(property "Reference" "D402"
-			(at 49.53 87.63 0)
+			(at 71.12 87.63 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6497,7 +6733,7 @@
 			)
 		)
 		(property "Value" "1N4148W"
-			(at 49.53 90.17 0)
+			(at 71.12 90.17 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6507,7 +6743,7 @@
 			)
 		)
 		(property "Footprint" "Diode_SMD:D_SOD-123"
-			(at 49.53 89.535 0)
+			(at 71.12 89.535 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6518,7 +6754,7 @@
 			)
 		)
 		(property "Datasheet" "https://www.vishay.com/docs/85748/1n4148w.pdf"
-			(at 49.53 93.98 0)
+			(at 71.12 93.98 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6529,7 +6765,7 @@
 			)
 		)
 		(property "Description" "75V 0.15A Fast Switching Diode, SOD-123"
-			(at 49.53 93.98 0)
+			(at 71.12 93.98 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6540,7 +6776,7 @@
 			)
 		)
 		(property "Sim.Device" "D"
-			(at 49.53 93.98 0)
+			(at 71.12 93.98 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6551,7 +6787,7 @@
 			)
 		)
 		(property "Sim.Pins" "1=K 2=A"
-			(at 49.53 93.98 0)
+			(at 71.12 93.98 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6562,7 +6798,7 @@
 			)
 		)
 		(property "JLCPCB" "C81598"
-			(at 49.53 93.98 0)
+			(at 71.12 93.98 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6760,7 +6996,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 62.23 90.17 180)
+		(at 83.82 90.17 180)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -6771,7 +7007,7 @@
 		(fields_autoplaced yes)
 		(uuid "513a433a-c301-4aba-bd01-d5af1fd55379")
 		(property "Reference" "R407"
-			(at 64.77 88.8999 0)
+			(at 86.36 88.8999 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6782,7 +7018,7 @@
 			)
 		)
 		(property "Value" "100k"
-			(at 64.77 91.4399 0)
+			(at 86.36 91.4399 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6793,7 +7029,7 @@
 			)
 		)
 		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 64.008 90.17 90)
+			(at 85.598 90.17 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6804,7 +7040,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 62.23 90.17 0)
+			(at 83.82 90.17 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6815,7 +7051,7 @@
 			)
 		)
 		(property "Description" "Resistor"
-			(at 62.23 90.17 0)
+			(at 83.82 90.17 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6826,7 +7062,7 @@
 			)
 		)
 		(property "JLCPCB" "C25803"
-			(at 62.23 90.17 0)
+			(at 83.82 90.17 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7039,7 +7275,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 62.23 96.52 0)
+		(at 83.82 96.52 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -7050,7 +7286,7 @@
 		(fields_autoplaced yes)
 		(uuid "5536334b-2539-4ec6-9632-e88ca8afc5b2")
 		(property "Reference" "#PWR0406"
-			(at 62.23 102.87 0)
+			(at 83.82 102.87 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7061,7 +7297,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 62.23 101.6 0)
+			(at 83.82 101.6 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7071,7 +7307,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 62.23 96.52 0)
+			(at 83.82 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7082,7 +7318,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 62.23 96.52 0)
+			(at 83.82 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7093,7 +7329,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 62.23 96.52 0)
+			(at 83.82 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7574,8 +7810,8 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:R")
-		(at 39.37 83.82 90)
+		(lib_id "Connector:TestPoint")
+		(at 165.1 137.16 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -7584,29 +7820,31 @@
 		(in_pos_files yes)
 		(dnp no)
 		(fields_autoplaced yes)
-		(uuid "68854996-1157-402d-a866-d88816398da9")
-		(property "Reference" "R401"
-			(at 39.37 77.47 90)
+		(uuid "66934da4-9f20-45f7-8938-86b2c1aa7e32")
+		(property "Reference" "TP405"
+			(at 167.64 132.5879 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
+				(justify left)
 			)
 		)
-		(property "Value" "220k"
-			(at 39.37 80.01 90)
+		(property "Value" "3.3V_MON"
+			(at 167.64 135.1279 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
+				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 39.37 85.598 90)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
+			(at 170.18 137.16 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7617,7 +7855,84 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 39.37 83.82 0)
+			(at 170.18 137.16 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "test point"
+			(at 165.1 137.16 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "e5585102-c563-4c07-9a30-39e575e6ebbb")
+		)
+		(instances
+			(project "aphid-vehicle-controller"
+				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/98781d90-1f08-466f-be3c-fdb64160be3c"
+					(reference "TP405")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 60.96 83.82 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "68854996-1157-402d-a866-d88816398da9")
+		(property "Reference" "R401"
+			(at 60.96 77.47 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "220k"
+			(at 60.96 80.01 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+			(at 60.96 85.598 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 60.96 83.82 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7628,7 +7943,7 @@
 			)
 		)
 		(property "Description" "Resistor"
-			(at 39.37 83.82 0)
+			(at 60.96 83.82 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7639,7 +7954,7 @@
 			)
 		)
 		(property "JLCPCB" "C22961"
-			(at 39.37 83.82 90)
+			(at 60.96 83.82 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8788,7 +9103,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 39.37 93.98 90)
+		(at 60.96 93.98 90)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -8799,7 +9114,7 @@
 		(fields_autoplaced yes)
 		(uuid "9445b22b-4358-47fd-bb44-a398a585256b")
 		(property "Reference" "R402"
-			(at 39.37 87.63 90)
+			(at 60.96 87.63 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8809,7 +9124,7 @@
 			)
 		)
 		(property "Value" "220k"
-			(at 39.37 90.17 90)
+			(at 60.96 90.17 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8819,7 +9134,7 @@
 			)
 		)
 		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 39.37 95.758 90)
+			(at 60.96 95.758 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8830,7 +9145,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 39.37 93.98 0)
+			(at 60.96 93.98 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8841,7 +9156,7 @@
 			)
 		)
 		(property "Description" "Resistor"
-			(at 39.37 93.98 0)
+			(at 60.96 93.98 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8852,7 +9167,7 @@
 			)
 		)
 		(property "JLCPCB" "C22961"
-			(at 39.37 93.98 90)
+			(at 60.96 93.98 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9307,7 +9622,7 @@
 	)
 	(symbol
 		(lib_id "Diode:1N4148W")
-		(at 49.53 83.82 180)
+		(at 71.12 83.82 180)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -9318,7 +9633,7 @@
 		(fields_autoplaced yes)
 		(uuid "b1873747-9b01-4bd3-9974-3e1774b90a9c")
 		(property "Reference" "D401"
-			(at 49.53 77.47 0)
+			(at 71.12 77.47 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9328,7 +9643,7 @@
 			)
 		)
 		(property "Value" "1N4148W"
-			(at 49.53 80.01 0)
+			(at 71.12 80.01 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9338,7 +9653,7 @@
 			)
 		)
 		(property "Footprint" "Diode_SMD:D_SOD-123"
-			(at 49.53 79.375 0)
+			(at 71.12 79.375 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9349,7 +9664,7 @@
 			)
 		)
 		(property "Datasheet" "https://www.vishay.com/docs/85748/1n4148w.pdf"
-			(at 49.53 83.82 0)
+			(at 71.12 83.82 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9360,7 +9675,7 @@
 			)
 		)
 		(property "Description" "75V 0.15A Fast Switching Diode, SOD-123"
-			(at 49.53 83.82 0)
+			(at 71.12 83.82 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9371,7 +9686,7 @@
 			)
 		)
 		(property "Sim.Device" "D"
-			(at 49.53 83.82 0)
+			(at 71.12 83.82 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9382,7 +9697,7 @@
 			)
 		)
 		(property "Sim.Pins" "1=K 2=A"
-			(at 49.53 83.82 0)
+			(at 71.12 83.82 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9393,7 +9708,7 @@
 			)
 		)
 		(property "JLCPCB" "C81598"
-			(at 49.53 83.82 0)
+			(at 71.12 83.82 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11500,7 +11815,7 @@
 	)
 	(symbol
 		(lib_id "Diode:1N4148W")
-		(at 49.53 104.14 180)
+		(at 71.12 104.14 180)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -11511,7 +11826,7 @@
 		(fields_autoplaced yes)
 		(uuid "ff0b5b66-abc7-4f39-adcd-8899e8f3b3f1")
 		(property "Reference" "D403"
-			(at 49.53 97.79 0)
+			(at 71.12 97.79 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -11521,7 +11836,7 @@
 			)
 		)
 		(property "Value" "1N4148W"
-			(at 49.53 100.33 0)
+			(at 71.12 100.33 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -11531,7 +11846,7 @@
 			)
 		)
 		(property "Footprint" "Diode_SMD:D_SOD-123"
-			(at 49.53 99.695 0)
+			(at 71.12 99.695 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11542,7 +11857,7 @@
 			)
 		)
 		(property "Datasheet" "https://www.vishay.com/docs/85748/1n4148w.pdf"
-			(at 49.53 104.14 0)
+			(at 71.12 104.14 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11553,7 +11868,7 @@
 			)
 		)
 		(property "Description" "75V 0.15A Fast Switching Diode, SOD-123"
-			(at 49.53 104.14 0)
+			(at 71.12 104.14 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11564,7 +11879,7 @@
 			)
 		)
 		(property "Sim.Device" "D"
-			(at 49.53 104.14 0)
+			(at 71.12 104.14 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11575,7 +11890,7 @@
 			)
 		)
 		(property "Sim.Pins" "1=K 2=A"
-			(at 49.53 104.14 0)
+			(at 71.12 104.14 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11586,7 +11901,7 @@
 			)
 		)
 		(property "JLCPCB" "C81598"
-			(at 49.53 104.14 0)
+			(at 71.12 104.14 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)

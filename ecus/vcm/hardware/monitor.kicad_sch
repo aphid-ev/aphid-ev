@@ -6825,7 +6825,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "22pF"
+		(property "Value" "10pf"
 			(at 30.48 45.7199 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6869,7 +6869,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C1555"
+		(property "JLCPCB" "C32949"
 			(at 34.29 44.45 0)
 			(hide yes)
 			(show_name no)
@@ -7287,7 +7287,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "22pF"
+		(property "Value" "10pf"
 			(at 50.8 45.7199 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7331,7 +7331,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C1555"
+		(property "JLCPCB" "C32949"
 			(at 46.99 44.45 0)
 			(hide yes)
 			(show_name no)
