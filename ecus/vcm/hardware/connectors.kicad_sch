@@ -1978,7 +1978,7 @@
 				)
 			)
 		)
-		(property "Footprint" "aphid-vehicle-controller:ModICE_ME-MX_40"
+		(property "Footprint" "aphid:ModICE_ME-MX_40"
 			(at 138.176 78.74 0)
 			(hide yes)
 			(show_name no)
@@ -2250,7 +2250,7 @@
 				)
 			)
 		)
-		(property "Footprint" "aphid-vehicle-controller:ModICE_ME-MX_40"
+		(property "Footprint" "aphid:ModICE_ME-MX_40"
 			(at 138.176 119.38 0)
 			(hide yes)
 			(show_name no)
