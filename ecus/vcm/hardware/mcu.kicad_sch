@@ -4314,10 +4314,6 @@
 		(uuid "ec32136f-b6e9-4597-a5ac-5f699d327048")
 	)
 	(no_connect
-		(at 96.52 128.27)
-		(uuid "09895cec-e8f2-41f9-ae9b-63716d94bee4")
-	)
-	(no_connect
 		(at 142.24 82.55)
 		(uuid "0bd9ef82-db05-4d8a-8a5e-cf45dc03d71e")
 	)
@@ -4388,6 +4384,10 @@
 	(no_connect
 		(at 142.24 64.77)
 		(uuid "c91b02cd-81ed-475b-a57d-c697d2a0decb")
+	)
+	(no_connect
+		(at 96.52 125.73)
+		(uuid "dfcef282-ce91-4a36-ac44-6f94f5f66609")
 	)
 	(no_connect
 		(at 96.52 62.23)
@@ -5705,7 +5705,7 @@
 	)
 	(wire
 		(pts
-			(xy 93.98 125.73) (xy 96.52 125.73)
+			(xy 93.98 128.27) (xy 96.52 128.27)
 		)
 		(stroke
 			(width 0)
@@ -6520,7 +6520,7 @@
 	)
 	(hierarchical_label "BRAKE2_DIN"
 		(shape input)
-		(at 93.98 125.73 180)
+		(at 93.98 128.27 180)
 		(effects
 			(font
 				(size 1.27 1.27)

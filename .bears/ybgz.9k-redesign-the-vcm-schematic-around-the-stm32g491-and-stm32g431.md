@@ -44,7 +44,11 @@ The reset sheet's crank logic is not carried over. As drawn it holds the main MC
 - Charge inlet, R139 between the 220 nF capacitor and the gate of the BSS84: change 1 MΩ to 330 kΩ. Claude suggested it on 2026-12-19 and the user agreed the same day. With 1 MΩ the wake pulse is too short below a 10 V battery. The `vcm-electrical` page has the timing with 330 kΩ. The wiki already says 330 kΩ.
 - Claude reviewed the whole netlist twice on 2026-12-19. Every finding is fixed.
 - PB8 is BOOT0 on both MCUs and has CAN RX, which idles high. The option bytes have to take the boot selection off the pin when a board is first programmed.
-- Claude assumed that PB4 and PB6 have pull-downs after reset, and that every pin without an analog function is 5 V tolerant. Check both in the datasheet and the reference manual before the layout.
+- Claude checked the reset state of PB4 and PB6 and the 5 V tolerance of every used pin against DS13122 (G491) and the G431 datasheet on 2026-12-20.
+  - PB4 and PB6 get a 5.1 kΩ pull-down only while PA10 or PA9 is high, until the firmware sets `UCPD1_DBDIS` in `PWR_CR3`. Both pins are unconnected on both MCUs, so this has no effect.
+  - A switch input sits about a diode drop above its 3.3 V rail whenever the input is high, so it needs an `FT` pin. `BRAKE2_DIN` was on PD9, a `TT_a` pin limited to VDD + 0.3 V. The user moved it to PD10, an `FT_a` pin. The other switch inputs were already on `FT` pins.
+  - The firmware has to leave the internal pull-ups and pull-downs off on the switch inputs. The datasheet requires that on a pin held above VDD + 0.3 V.
+  - Not checked: `HS1_ISENSE` and `HS2_ISENSE` are on `TT_a` pins without a clamp diode. If a VNQ7050AJ fails with its sense pin at 12 V, about 0.16 mA flows into the pin.
 - Every component has a footprint, and every part to assemble has its JLCPCB number in the `JLCPCB` field. Claude looked up two of the numbers on 2026-12-20 and did not check the others.
 - C1014 and C1016, the 100 nF on the VCC pins of the high-side chips, are C14663, 50 V in 0603. The crystals' load capacitors are 10 pF, C32949, for a crystal with a load capacitance of 9 pF. Claude looked both numbers up on 2026-12-20.
 - Test points: the five rails and EN, `POWER_HOLD`, `PP_WAKE` and the serial link between the MCUs. The user left the others Claude listed for the layout, if the board has room. Ground is on the header pins.
