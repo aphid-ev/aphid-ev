@@ -55,7 +55,7 @@ The reset sheet's crank logic is not carried over. As drawn it holds the main MC
 - L401 is the CENKER CKCS6045, C354635, on the `L_Taiyo-Yuden_NR-60xx` footprint. Check the pads against the part's datasheet.
 
 ## Accelerator sheet
-Agreed on 2026-12-13 and drawn. The `vcm-electrical` page has the circuit: 10 nF at the ACCEL 1 and ACCEL 2 header pins, then per MCU and per signal a divider of 22 kΩ over 33 kΩ at 1 %, 100 nF at the ADC pin and a BAT54S to that MCU's own 3.3 V rail. ACCEL 5V has the same divider, filter and clamp per MCU and no 10 nF.
+Agreed on 2026-12-13 and drawn. The `vcm-electrical` page has the circuit: 10 nF at the ACCEL 1 and ACCEL 2 header pins, then per MCU and per signal a divider of 22 kΩ over 33 kΩ at 1 %, 100 nF at the ADC pin and a clamp to that MCU's own 3.3 V rail. The clamp was a BAT54S and is a BAV99W since 2026-12-20, because the leakage of a hot Schottky diode shifts all four readings the same way. ACCEL 5V has the same divider, filter and clamp per MCU and no 10 nF.
 
 Labels as drawn: `ACCEL1`, `ACCEL2`, `ACCEL_5V` in, and `ACCEL1_AIN`, `ACCEL2_AIN`, `ACCEL_5V_AIN`, `ACCEL1_MON_AIN`, `ACCEL2_MON_AIN`, `ACCEL_5V_MON_AIN` out.
 
@@ -122,8 +122,8 @@ JLCPCB numbers:
 | VNQ7050AJTR | 2 | C454179 |
 | VNL5090S5TR-E | 4 | C2969812 |
 | DRV8876PWPR | 1 | C575551 (the Q1 grade is C2860987) |
-| BAT54S | 11 | not recorded |
-| BAV99 | 15 | not recorded |
+| BAT54SW, SOT-323 | 5 | C77325 |
+| BAV99W, SOT-323 | 21 | C26216 |
 | 2N7002 or a like N-channel FET | 9 | not recorded |
 | BSS84 | 1 | not recorded |
 | 1N4148W | 6 | not recorded |
@@ -137,7 +137,7 @@ The buck converter and the H-bridge may be either grade, whichever is in stock a
 - Whether the thermal shutdown of the VNQ7050AJ acts on one channel or on the chip. The wiki assumes a fault on chip 2 can switch SAFE PWR off.
 - The limit of 4 A on IO 3 and IO 4 together uses ST's 23.5 °C/W for a four-layer JEDEC board, not this board.
 - The accelerator sensor's output under the VCM's load. `ybgz.eh` checks it on revision A.
-- The leakage of the BAT54S and the BAV99 when hot. The choice of the BAV99 for the switch inputs rests on figures Claude recalled, not on the datasheets. Check both before the layout.
+- The leakage of the clamps when hot has no guaranteed maximum. Claude read JSCJ's datasheets for the BAV99W, C26216, and the BAT54SW, C77325, on 2026-12-20. The typical curves at 100 °C give about 0.2 µA for the BAV99W and about 11 µA for the BAT54SW. The BAV99W moves a switch input by about 15 mV. The five BAT54SW left are on the IO 1 to IO 4 read-backs and on PP, where the error does not matter.
 - The voltage of the unpowered 3.3 V rails while the car sleeps. The clamps of the live switch inputs feed about 0.21 mA into the main MCU's rail and 52 µA into the monitor's. Measure both rails on revision A. If a rail rises toward the MCU's power-on threshold, a bleed resistor on that rail fixes it.
 
 ## Expected result

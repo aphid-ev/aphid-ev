@@ -154,7 +154,7 @@ The clamp holds the pin at about 3.9 V, which is above the 3.3 V rail, so
 the pin has to be 5 V tolerant. The clamp carries about 11 µA at 12 V and
 0.1 mA at the 32.4 V of the TVS diode.
 
-The clamp is a BAV99 and not the BAT54S of the analog inputs. One
+The clamp is a BAV99 and not the BAT54S of the read-back inputs. One
 microampere of leakage moves the pin by 0.09 V through the divider. A
 Schottky diode leaks several microamperes when it is hot, and a silicon
 diode leaks far less.
@@ -213,8 +213,17 @@ own circuit for each channel:
    so the sensor's 0.5 to 4.5 V reads as 0.30 to 2.70 V.
 2. A 100 nF capacitor at the ADC pin. With the divider it filters at about
    120 Hz.
-3. A BAT54S that clamps the ADC pin to ground and to the 3.3 V rail of the
+3. A BAV99 that clamps the ADC pin to ground and to the 3.3 V rail of the
    MCU that reads it.
+
+The clamp is a BAV99 and not a BAT54S. A hot Schottky diode leaks several
+microamperes, and the leakage shifts all four readings of ACCEL 1 and
+ACCEL 2 the same way, which the checks between the channels and between
+the MCUs do not see. JSCJ's typical curve for the BAT54SW gives about
+11 µA at 100 °C, which is 0.24 V on the sensor's scale through the divider
+if nothing cancels it. The curve for the BAV99W gives about 0.2 µA. The
+signal stays below 2.7 V at the pin, so the clamp only conducts in a fault.
+It then holds the pin at about 4.0 V, and the six pins are 5 V tolerant.
 
 The lower resistor of the divider is also the pull-down. An open wire reads
 0 V, which is below the sensor's 0.5 V minimum; see [[accelerator]]. A

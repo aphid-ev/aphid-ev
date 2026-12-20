@@ -3945,7 +3945,7 @@
 				)
 			)
 		)
-		(property "Value" "BAT54SW"
+		(property "Value" "BAV99W"
 			(at 83.82 172.72 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3967,7 +3967,7 @@
 				(justify left)
 			)
 		)
-		(property "Datasheet" "https://www.diodes.com/assets/Datasheets/ds11005.pdf"
+		(property "Datasheet" "https://assets.nexperia.com/documents/data-sheet/BAV99_SER.pdf"
 			(at 86.868 166.37 0)
 			(hide yes)
 			(show_name no)
@@ -3978,7 +3978,7 @@
 				)
 			)
 		)
-		(property "Description" "Vr 30V, If 200mA, Dual schottky barrier diode, in series, SOT-323"
+		(property "Description" "BAV99 High-speed switching diodes, SOT-23"
 			(at 83.82 166.37 0)
 			(hide yes)
 			(show_name no)
@@ -3989,7 +3989,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C77325"
+		(property "JLCPCB" "C26216"
 			(at 83.82 166.37 0)
 			(hide yes)
 			(show_name no)
@@ -4672,7 +4672,7 @@
 				)
 			)
 		)
-		(property "Value" "BAT54SW"
+		(property "Value" "BAV99W"
 			(at 214.63 121.92 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4694,7 +4694,7 @@
 				(justify left)
 			)
 		)
-		(property "Datasheet" "https://www.diodes.com/assets/Datasheets/ds11005.pdf"
+		(property "Datasheet" "https://assets.nexperia.com/documents/data-sheet/BAV99_SER.pdf"
 			(at 217.678 115.57 0)
 			(hide yes)
 			(show_name no)
@@ -4705,7 +4705,7 @@
 				)
 			)
 		)
-		(property "Description" "Vr 30V, If 200mA, Dual schottky barrier diode, in series, SOT-323"
+		(property "Description" "BAV99 High-speed switching diodes, SOT-23"
 			(at 214.63 115.57 0)
 			(hide yes)
 			(show_name no)
@@ -4716,7 +4716,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C77325"
+		(property "JLCPCB" "C26216"
 			(at 214.63 115.57 0)
 			(hide yes)
 			(show_name no)
@@ -4767,7 +4767,7 @@
 				)
 			)
 		)
-		(property "Value" "BAT54SW"
+		(property "Value" "BAV99W"
 			(at 83.82 60.96 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4789,7 +4789,7 @@
 				(justify left)
 			)
 		)
-		(property "Datasheet" "https://www.diodes.com/assets/Datasheets/ds11005.pdf"
+		(property "Datasheet" "https://assets.nexperia.com/documents/data-sheet/BAV99_SER.pdf"
 			(at 86.868 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -4800,7 +4800,7 @@
 				)
 			)
 		)
-		(property "Description" "Vr 30V, If 200mA, Dual schottky barrier diode, in series, SOT-323"
+		(property "Description" "BAV99 High-speed switching diodes, SOT-23"
 			(at 83.82 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -4811,7 +4811,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C77325"
+		(property "JLCPCB" "C26216"
 			(at 83.82 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -4862,7 +4862,7 @@
 				)
 			)
 		)
-		(property "Value" "BAT54SW"
+		(property "Value" "BAV99W"
 			(at 83.82 91.44 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4884,7 +4884,7 @@
 				(justify left)
 			)
 		)
-		(property "Datasheet" "https://www.diodes.com/assets/Datasheets/ds11005.pdf"
+		(property "Datasheet" "https://assets.nexperia.com/documents/data-sheet/BAV99_SER.pdf"
 			(at 86.868 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -4895,7 +4895,7 @@
 				)
 			)
 		)
-		(property "Description" "Vr 30V, If 200mA, Dual schottky barrier diode, in series, SOT-323"
+		(property "Description" "BAV99 High-speed switching diodes, SOT-23"
 			(at 83.82 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -4906,7 +4906,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C77325"
+		(property "JLCPCB" "C26216"
 			(at 83.82 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -5938,7 +5938,7 @@
 				)
 			)
 		)
-		(property "Value" "BAT54SW"
+		(property "Value" "BAV99W"
 			(at 83.82 142.24 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5960,7 +5960,7 @@
 				(justify left)
 			)
 		)
-		(property "Datasheet" "https://www.diodes.com/assets/Datasheets/ds11005.pdf"
+		(property "Datasheet" "https://assets.nexperia.com/documents/data-sheet/BAV99_SER.pdf"
 			(at 86.868 135.89 0)
 			(hide yes)
 			(show_name no)
@@ -5971,7 +5971,7 @@
 				)
 			)
 		)
-		(property "Description" "Vr 30V, If 200mA, Dual schottky barrier diode, in series, SOT-323"
+		(property "Description" "BAV99 High-speed switching diodes, SOT-23"
 			(at 83.82 135.89 0)
 			(hide yes)
 			(show_name no)
@@ -5982,7 +5982,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C77325"
+		(property "JLCPCB" "C26216"
 			(at 83.82 135.89 0)
 			(hide yes)
 			(show_name no)
@@ -6204,7 +6204,7 @@
 				)
 			)
 		)
-		(property "Value" "BAT54SW"
+		(property "Value" "BAV99W"
 			(at 214.63 91.44 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6226,7 +6226,7 @@
 				(justify left)
 			)
 		)
-		(property "Datasheet" "https://www.diodes.com/assets/Datasheets/ds11005.pdf"
+		(property "Datasheet" "https://assets.nexperia.com/documents/data-sheet/BAV99_SER.pdf"
 			(at 217.678 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -6237,7 +6237,7 @@
 				)
 			)
 		)
-		(property "Description" "Vr 30V, If 200mA, Dual schottky barrier diode, in series, SOT-323"
+		(property "Description" "BAV99 High-speed switching diodes, SOT-23"
 			(at 214.63 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -6248,7 +6248,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C77325"
+		(property "JLCPCB" "C26216"
 			(at 214.63 85.09 0)
 			(hide yes)
 			(show_name no)
