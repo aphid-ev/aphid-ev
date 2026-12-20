@@ -1,10 +1,10 @@
 ---
 id: ybgz.wq
 title: Decide on overvoltage protection for the VCM 5 V rail
-status: open
+status: done
 priority: P2
 created: "2026-12-12T00:48:12.762263799Z"
-updated: "2026-12-12T00:48:12.762263799Z"
+updated: "2026-12-20T10:21:29.266470301Z"
 tags:
   - manual
   - vcm

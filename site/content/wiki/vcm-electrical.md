@@ -57,6 +57,14 @@ pins join into one net at the header.
 - The 5 V rail also feeds the CAN transceivers and the supply pins of the
   low-side switches.
 
+The VCM has no protection against a short in the high-side switch of the
+LMR51610. That fault puts the protected supply on the 5 V rail. The
+TLV75533s, the CAN transceivers and the accelerator sensor are not rated
+for it, so one fault can stop both MCUs and leave any output on or off.
+The car relies on the BMS for this fault. Each BMS opens its contactors
+when it has no valid command from the VCM for 100 ms, see
+[[contactors#bms-rules]].
+
 The buck converter is off while the VCM sleeps. Three signals are ORed
 through diodes onto its enable pin: IGN, a wake pulse from the PP circuit,
 and a keep-alive output of the main MCU. The key or a cable starts the
