@@ -3,7 +3,7 @@
 	(generator "eeschema")
 	(generator_version "10.0")
 	(uuid "3c90889f-75c1-4c06-971a-5ea52f1f8508")
-	(paper "A3" portrait)
+	(paper "A4")
 	(title_block
 		(title "Vehicle Controller")
 		(date "2026-12-19")
@@ -3394,7 +3394,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "4.7nF"
+		(property "Value" "4.7nF 50V"
 			(at 191.77 147.3199 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3428,6 +3428,17 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 187.96 146.05 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C1621"
 			(at 187.96 146.05 0)
 			(hide yes)
 			(show_name no)
@@ -3648,7 +3659,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 56.8452 90.17 0)
 			(hide yes)
 			(show_name no)
@@ -3671,6 +3682,17 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 55.88 86.36 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C1525"
 			(at 55.88 86.36 0)
 			(hide yes)
 			(show_name no)
@@ -3839,6 +3861,17 @@
 				)
 			)
 		)
+		(property "JLCPCB" "C269594"
+			(at 181.61 139.7 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "2"
 			(uuid "e76442ef-37f8-42a6-a25c-2202c3267ab4")
 		)
@@ -3912,6 +3945,17 @@
 			)
 		)
 		(property "Description" "High-Speed CAN Transceiver, separate VIO, standby mode, SOIC-8"
+			(at 138.43 80.01 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C132227"
 			(at 138.43 80.01 0)
 			(hide yes)
 			(show_name no)
@@ -4089,6 +4133,17 @@
 		)
 		(property "Description" "Resistor"
 			(at 181.61 91.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C269594"
+			(at 181.61 91.44 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4490,6 +4545,17 @@
 				)
 			)
 		)
+		(property "JLCPCB" "C3039743"
+			(at 170.18 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "2"
 			(uuid "cc594db5-b34b-47d1-a865-cfa420e65b86")
 		)
@@ -4545,7 +4611,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 26.3652 90.17 0)
 			(hide yes)
 			(show_name no)
@@ -4568,6 +4634,17 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 25.4 86.36 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C1525"
 			(at 25.4 86.36 0)
 			(hide yes)
 			(show_name no)
@@ -4627,7 +4704,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 41.6052 90.17 0)
 			(hide yes)
 			(show_name no)
@@ -4650,6 +4727,17 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 40.64 86.36 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C1525"
 			(at 40.64 86.36 0)
 			(hide yes)
 			(show_name no)
@@ -5137,6 +5225,17 @@
 				)
 			)
 		)
+		(property "JLCPCB" "C132227"
+			(at 138.43 35.56 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "8"
 			(uuid "7bddd844-fd98-4164-959d-bc235bec297a")
 		)
@@ -5469,6 +5568,17 @@
 				)
 			)
 		)
+		(property "JLCPCB" "C269594"
+			(at 194.31 139.7 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "2"
 			(uuid "b00dd481-0f44-4747-8b54-09815b134560")
 		)
@@ -5518,7 +5628,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 26.3652 45.72 0)
 			(hide yes)
 			(show_name no)
@@ -5541,6 +5651,17 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 25.4 41.91 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C1525"
 			(at 25.4 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -5600,7 +5721,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 56.8452 45.72 0)
 			(hide yes)
 			(show_name no)
@@ -5623,6 +5744,17 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 55.88 41.91 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C1525"
 			(at 55.88 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -5872,6 +6004,17 @@
 				)
 			)
 		)
+		(property "JLCPCB" "C25804"
+			(at 102.87 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "2"
 			(uuid "c83c85a4-e898-4f18-951c-49639cfd8fce")
 		)
@@ -5921,7 +6064,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 41.6052 45.72 0)
 			(hide yes)
 			(show_name no)
@@ -5944,6 +6087,17 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 40.64 41.91 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C1525"
 			(at 40.64 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -6112,6 +6266,17 @@
 				)
 			)
 		)
+		(property "JLCPCB" "C3039743"
+			(at 170.18 80.01 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "2"
 			(uuid "dc56220c-8c03-4a4c-8f1b-05bdfcc9df94")
 		)
@@ -6269,6 +6434,17 @@
 			)
 		)
 		(property "Description" "High-Speed CAN Transceiver, separate VIO, standby mode, SOIC-8"
+			(at 138.43 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C132227"
 			(at 138.43 128.27 0)
 			(hide yes)
 			(show_name no)
@@ -6491,7 +6667,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "4.7nF"
+		(property "Value" "4.7nF 50V"
 			(at 191.77 99.0599 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6525,6 +6701,17 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 187.96 97.79 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C1621"
 			(at 187.96 97.79 0)
 			(hide yes)
 			(show_name no)
@@ -6684,6 +6871,17 @@
 		)
 		(property "Description" "Resistor"
 			(at 194.31 91.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C269594"
+			(at 194.31 91.44 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7248,6 +7446,17 @@
 				)
 			)
 		)
+		(property "JLCPCB" "C14486"
+			(at 242.57 138.43 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "42db6912-0a76-4fb2-afce-3d654f8bca3d")
 		)
@@ -7331,6 +7540,17 @@
 				)
 			)
 		)
+		(property "JLCPCB" "C21190"
+			(at 95.25 85.09 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "2"
 			(uuid "236bb4c3-f407-4911-b92d-5e7b1abc78d3")
 		)
@@ -7403,6 +7623,17 @@
 			)
 		)
 		(property "Description" "Dual Line CAN Bus Protector, 24Vrwm"
+			(at 242.57 90.17 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "JLCPCB" "C14486"
 			(at 242.57 90.17 0)
 			(hide yes)
 			(show_name no)

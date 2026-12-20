@@ -9,8 +9,7 @@ This page describes the circuit behind every pin of the [[vcm|DIY VCM]] and
 the parts chosen for it. The pinout is under [[vcm#io]] and the design
 targets are on the [[VCM requirements]] page.
 
-The schematic in `ecus/vcm/hardware` follows this page. Its components
-have no footprints yet.
+The schematic in `ecus/vcm/hardware` follows this page.
 
 # Parts {#parts}
 

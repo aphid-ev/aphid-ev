@@ -45,7 +45,10 @@ The reset sheet's crank logic is not carried over. As drawn it holds the main MC
 - Claude reviewed the whole netlist twice on 2026-12-19. Every finding is fixed.
 - PB8 is BOOT0 on both MCUs and has CAN RX, which idles high. The option bytes have to take the boot selection off the pin when a board is first programmed.
 - Claude assumed that PB4 and PB6 have pull-downs after reset, and that every pin without an analog function is 5 V tolerant. Check both in the datasheet and the reference manual before the layout.
-- Most resistors and capacitors have no footprint yet. The ten 4.7 kΩ pull-downs on the inputs sheet take 0805.
+- Every component has a footprint, and every part to assemble has its JLCPCB number in the `JLCPCB` field. Claude looked up two of the numbers on 2026-12-20 and did not check the others.
+- C1014 and C1016, the 100 nF on the VCC pins of the high-side chips, are C1525, which is rated 16 V. They sit on the 12 V rail, which the TVS diode clamps at 32 V. They need a 50 V part, in 0603 like the other capacitors on that rail.
+- The crystal, C13738, has a load capacitance of 9 pF. The four 22 pF load capacitors give it about 15 pF. About 10 pF or 12 pF fits.
+- L401 is the CENKER CKCS6045, C354635, on the `L_Taiyo-Yuden_NR-60xx` footprint. Check the pads against the part's datasheet.
 
 ## Accelerator sheet
 Agreed on 2026-12-13 and drawn. The `vcm-electrical` page has the circuit: 10 nF at the ACCEL 1 and ACCEL 2 header pins, then per MCU and per signal a divider of 22 kΩ over 33 kΩ at 1 %, 100 nF at the ADC pin and a BAT54S to that MCU's own 3.3 V rail. ACCEL 5V has the same divider, filter and clamp per MCU and no 10 nF.
