@@ -5469,7 +5469,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Inductor_SMD:L_Taiyo-Yuden_NR-60xx"
+		(property "Footprint" "aphid:L_CENKER_CKCS6045"
 			(at 170.18 30.48 0)
 			(hide yes)
 			(show_name no)

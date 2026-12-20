@@ -52,7 +52,7 @@ The reset sheet's crank logic is not carried over. As drawn it holds the main MC
 - Every component has a footprint, and every part to assemble has its JLCPCB number in the `JLCPCB` field. Claude looked up two of the numbers on 2026-12-20 and did not check the others.
 - C1014 and C1016, the 100 nF on the VCC pins of the high-side chips, are C14663, 50 V in 0603. The crystals' load capacitors are 10 pF, C32949, for a crystal with a load capacitance of 9 pF. Claude looked both numbers up on 2026-12-20.
 - Test points: the five rails and EN, `POWER_HOLD`, `PP_WAKE` and the serial link between the MCUs. The user left the others Claude listed for the layout, if the board has room. Ground is on the header pins.
-- L401 is the CENKER CKCS6045, C354635, on the `L_Taiyo-Yuden_NR-60xx` footprint. Check the pads against the part's datasheet.
+- L401 is the CENKER CKCS6045, C354635, on `aphid:L_CENKER_CKCS6045`. Claude drew that footprint on 2026-12-20 from the land pattern in CENKER's datasheet: two pads of 1.8 mm by 5.7 mm, 2.4 mm apart. The pads of `L_Taiyo-Yuden_NR-60xx` sit 0.35 mm further out on each side. The part is 4.7 mm tall at most, which is not checked against the enclosure.
 
 ## Accelerator sheet
 Agreed on 2026-12-13 and drawn. The `vcm-electrical` page has the circuit: 10 nF at the ACCEL 1 and ACCEL 2 header pins, then per MCU and per signal a divider of 22 kΩ over 33 kΩ at 1 %, 100 nF at the ADC pin and a clamp to that MCU's own 3.3 V rail. The clamp was a BAT54S and is a BAV99W since 2026-12-20, because the leakage of a hot Schottky diode shifts all four readings the same way. ACCEL 5V has the same divider, filter and clamp per MCU and no 10 nF.
