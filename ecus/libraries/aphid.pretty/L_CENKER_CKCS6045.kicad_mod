@@ -1,0 +1,233 @@
+(footprint "L_CENKER_CKCS6045"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "Inductor, CENKER CKCS6045, 6.0x6.0x4.7mm, land pattern from the CENKER CKCS datasheet: 1.8x5.7mm pads, 2.4mm apart")
+	(tags "inductor cenker ckcs smd")
+	(property "Reference" "REF**"
+		(at 0 -4 0)
+		(layer "F.SilkS")
+		(uuid "2204a9fa-5390-437c-97bd-3f1f49dba9ee")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "L_CENKER_CKCS6045"
+		(at 0 4.5 0)
+		(layer "F.Fab")
+		(uuid "448d2286-7a25-4fbc-978f-e1d8aff48347")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "7b074a38-4ef7-4c34-98ec-f8815e3e3c8d")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "1caa1bd3-cac7-4f44-99c2-01b500cfd355")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -3.15 -3.1)
+		(end 3.15 -3.1)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "50cafa3d-db05-4875-88c7-11a07086a9e7")
+	)
+	(fp_line
+		(start -3.15 3.1)
+		(end 3.15 3.1)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "01ed19b9-fb11-40fa-9d52-7459b171c27d")
+	)
+	(fp_line
+		(start -3.4 -3.4)
+		(end -3.4 3.4)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "0b224bfa-0ba8-48ad-9728-adc093d00e44")
+	)
+	(fp_line
+		(start -3.4 3.4)
+		(end 3.4 3.4)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "ddc583bd-db55-4717-9bed-af0d64e913ee")
+	)
+	(fp_line
+		(start 3.4 -3.4)
+		(end -3.4 -3.4)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "9a5f70ad-2172-4017-b7b8-94245a9d4b14")
+	)
+	(fp_line
+		(start 3.4 3.4)
+		(end 3.4 -3.4)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "1874ea3d-7e74-41b7-8718-f1a876e40b55")
+	)
+	(fp_line
+		(start -3 -2)
+		(end -2 -3)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "e4b8bf2a-0aee-420b-ae0f-03d575ea95b1")
+	)
+	(fp_line
+		(start -3 2)
+		(end -3 -2)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "8de8bcd2-c607-489f-b52d-02344dc0a929")
+	)
+	(fp_line
+		(start -3 2)
+		(end -2 3)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "1e886feb-2eff-46f2-825a-bd901725da55")
+	)
+	(fp_line
+		(start -2 -3)
+		(end 2 -3)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "7d01ed72-b813-404d-880c-ba61dcfd5ab2")
+	)
+	(fp_line
+		(start -2 3)
+		(end 2 3)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "02e6ced9-9280-4e89-89ce-a5596952561c")
+	)
+	(fp_line
+		(start 3 -2)
+		(end 2 -3)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "5e61f304-c9ae-4dad-b2f1-28505ef1338c")
+	)
+	(fp_line
+		(start 3 2)
+		(end 2 3)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "0ea5161d-c222-49bc-b1fa-a3839bccce4b")
+	)
+	(fp_line
+		(start 3 2)
+		(end 3 -2)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "9d13a8a2-28e4-4ad5-8a7a-e40ec4f0c866")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(uuid "566cfdcd-a5d9-453e-aa2a-ce7a2e7b5616")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(pad "1" smd rect
+		(at -2.1 0)
+		(size 1.8 5.7)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "7d8062bd-4cb8-4ce1-baa3-9e902be95a89")
+	)
+	(pad "2" smd rect
+		(at 2.1 0)
+		(size 1.8 5.7)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "99baaa1e-a5e5-4c50-854b-6f10cafb474b")
+	)
+	(embedded_fonts no)
+	(model "${KICAD10_3DMODEL_DIR}/Inductor_SMD.3dshapes/L_Taiyo-Yuden_NR-60xx.step"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)
