@@ -1592,7 +1592,7 @@
 				(justify right)
 			)
 		)
-		(pin "CHG_STOP_SENSE" output
+		(pin "CHG_STOP_DIN" output
 			(at 149.86 243.84 180)
 			(uuid "8dad15ed-c924-45c4-be92-5160b5927324")
 			(effects
@@ -1622,7 +1622,7 @@
 				(justify right)
 			)
 		)
-		(pin "LOCK_FAULT" output
+		(pin "LOCK_NFAULT" output
 			(at 149.86 257.81 180)
 			(uuid "491bd31b-fa78-49b8-b043-22367be67b21")
 			(effects
@@ -1642,7 +1642,7 @@
 				(justify right)
 			)
 		)
-		(pin "LOCK_FB_SENSE" output
+		(pin "LOCK_FB_DIN" output
 			(at 149.86 261.62 180)
 			(uuid "9f212d44-97d8-4787-8a06-532ec4078f22")
 			(effects
@@ -1652,7 +1652,7 @@
 				(justify left)
 			)
 		)
-		(pin "LOCK_I_SENSE" output
+		(pin "LOCK_ISENSE" output
 			(at 149.86 252.73 180)
 			(uuid "7c729e53-ad45-405d-a30c-a7e7c99b0c11")
 			(effects
@@ -1662,7 +1662,7 @@
 				(justify left)
 			)
 		)
-		(pin "LOCK_SLEEP" input
+		(pin "LOCK_NSLEEP" input
 			(at 149.86 255.27 180)
 			(uuid "aa125262-d4e7-48f9-a9f5-0e42cc2a7898")
 			(effects
@@ -1682,7 +1682,7 @@
 				(justify right)
 			)
 		)
-		(pin "PP_SENSE" output
+		(pin "PP_AIN" output
 			(at 149.86 265.43 180)
 			(uuid "1d0722f5-9325-4b75-b12e-4418b0b6aed1")
 			(effects
@@ -1702,7 +1702,7 @@
 				(justify left)
 			)
 		)
-		(pin "LOCK_A_IN" input
+		(pin "LOCK_A_CMD" input
 			(at 149.86 247.65 180)
 			(uuid "8cd00e72-6d4f-4535-8ced-1c47a0fe4f84")
 			(effects
@@ -1712,7 +1712,7 @@
 				(justify left)
 			)
 		)
-		(pin "LOCK_B_IN" input
+		(pin "LOCK_B_CMD" input
 			(at 149.86 250.19 180)
 			(uuid "d3494815-3f3c-4c4f-9e64-b014b290583b")
 			(effects
@@ -1934,7 +1934,7 @@
 				(justify right)
 			)
 		)
-		(pin "CHG_LED_GREEN_IN" input
+		(pin "CHG_LED_GREEN_CMD" input
 			(at 149.86 96.52 180)
 			(uuid "4bb8c832-ce17-485f-b7e8-5cf33c1033c7")
 			(effects
@@ -1954,7 +1954,7 @@
 				(justify right)
 			)
 		)
-		(pin "CHG_LED_RED_IN" input
+		(pin "CHG_LED_RED_CMD" input
 			(at 149.86 99.06 180)
 			(uuid "5f0acdcb-f6c9-428a-9577-cbeaaebb4727")
 			(effects
@@ -1974,7 +1974,7 @@
 				(justify right)
 			)
 		)
-		(pin "DCDC_EN_IN" input
+		(pin "DCDC_EN_CMD" input
 			(at 149.86 101.6 180)
 			(uuid "44289058-4272-4441-8419-bc2ec998f48d")
 			(effects
@@ -1984,7 +1984,7 @@
 				(justify left)
 			)
 		)
-		(pin "HS1_CS" output
+		(pin "HS1_ISENSE" output
 			(at 149.86 134.62 180)
 			(uuid "162503ab-ffd8-4982-8ee0-06985c7ef8a4")
 			(effects
@@ -1994,7 +1994,7 @@
 				(justify left)
 			)
 		)
-		(pin "HS1_FRST" input
+		(pin "HS1_FAULT_NRST" input
 			(at 149.86 124.46 180)
 			(uuid "b1ae8617-9781-4365-86d1-680b9db98cc2")
 			(effects
@@ -2024,7 +2024,7 @@
 				(justify left)
 			)
 		)
-		(pin "HS1_SEN" input
+		(pin "HS1_SENSE_EN" input
 			(at 149.86 127 180)
 			(uuid "bdb1e65d-4897-406e-b91e-b3f33874fc7f")
 			(effects
@@ -2034,7 +2034,7 @@
 				(justify left)
 			)
 		)
-		(pin "HS2_CS" output
+		(pin "HS2_ISENSE" output
 			(at 149.86 148.59 180)
 			(uuid "da2dfd23-35ce-493f-bfae-b5c67aea7453")
 			(effects
@@ -2044,7 +2044,7 @@
 				(justify left)
 			)
 		)
-		(pin "HS2_FRST" input
+		(pin "HS2_FAULT_NRST" input
 			(at 149.86 138.43 180)
 			(uuid "c15ea8c4-a136-4f8e-b69e-fce6ab3050e4")
 			(effects
@@ -2064,7 +2064,7 @@
 				(justify left)
 			)
 		)
-		(pin "HS2_SEN" input
+		(pin "HS2_SENSE_EN" input
 			(at 149.86 140.97 180)
 			(uuid "10e19dd0-9c53-4f51-974d-5026fc862a42")
 			(effects
@@ -2084,7 +2084,7 @@
 				(justify right)
 			)
 		)
-		(pin "SAFE_PWR_IN" input
+		(pin "SAFE_PWR_CMD" input
 			(at 149.86 104.14 180)
 			(uuid "dd7baae8-cf22-41d7-9228-fdd71f52d5cc")
 			(effects
@@ -2094,7 +2094,7 @@
 				(justify left)
 			)
 		)
-		(pin "SAFE_PWR_MON_SENSE" output
+		(pin "SAFE_PWR_MON_AIN" output
 			(at 149.86 115.57 180)
 			(uuid "9e49c0fc-c02f-45d9-ab8f-f56ad3623da0")
 			(effects
@@ -2104,7 +2104,7 @@
 				(justify left)
 			)
 		)
-		(pin "SAFE_PWR_SENSE" output
+		(pin "SAFE_PWR_AIN" output
 			(at 149.86 113.03 180)
 			(uuid "9579a3cd-baea-4fe1-bc12-9d3500221c1c")
 			(effects
@@ -2134,7 +2134,7 @@
 				(justify right)
 			)
 		)
-		(pin "IO3_IN" input
+		(pin "IO3_CMD" input
 			(at 149.86 106.68 180)
 			(uuid "307559ae-cea7-4963-9e9c-5f6e12bbcc06")
 			(effects
@@ -2144,7 +2144,7 @@
 				(justify left)
 			)
 		)
-		(pin "IO3_SENSE" output
+		(pin "IO3_AIN" output
 			(at 149.86 118.11 180)
 			(uuid "2abb9050-06c3-419b-842b-d1864058625d")
 			(effects
@@ -2164,7 +2164,7 @@
 				(justify right)
 			)
 		)
-		(pin "IO4_IN" input
+		(pin "IO4_CMD" input
 			(at 149.86 109.22 180)
 			(uuid "bab71e48-9be3-4a38-a844-edd51ff5b000")
 			(effects
@@ -2174,7 +2174,7 @@
 				(justify left)
 			)
 		)
-		(pin "IO4_SENSE" output
+		(pin "IO4_AIN" output
 			(at 149.86 120.65 180)
 			(uuid "9ebe2e28-8a75-4f99-894d-ef51b478807e")
 			(effects
@@ -2194,7 +2194,7 @@
 				(justify right)
 			)
 		)
-		(pin "BRAKE_LIGHT_IN" input
+		(pin "BRAKE_LIGHT_CMD" input
 			(at 149.86 93.98 180)
 			(uuid "07cf3dd1-15f3-49ae-a418-4918dc05dbcf")
 			(effects
@@ -2214,7 +2214,7 @@
 				(justify right)
 			)
 		)
-		(pin "REVERSE_LIGHT_IN" input
+		(pin "REVERSE_LIGHT_CMD" input
 			(at 149.86 91.44 180)
 			(uuid "84159e03-5fe2-4b74-8df5-5eb00c797220")
 			(effects
@@ -2280,7 +2280,7 @@
 				(justify right)
 			)
 		)
-		(pin "ACCEL1_MON_SENSE" output
+		(pin "ACCEL1_MON_AIN" output
 			(at 149.86 74.93 180)
 			(uuid "92cacdab-c09c-42c9-a127-9251f872106d")
 			(effects
@@ -2290,7 +2290,7 @@
 				(justify left)
 			)
 		)
-		(pin "ACCEL1_SENSE" output
+		(pin "ACCEL1_AIN" output
 			(at 149.86 66.04 180)
 			(uuid "982334a5-82c2-4c5e-85be-acc2efd79ac5")
 			(effects
@@ -2310,7 +2310,7 @@
 				(justify right)
 			)
 		)
-		(pin "ACCEL2_MON_SENSE" output
+		(pin "ACCEL2_MON_AIN" output
 			(at 149.86 77.47 180)
 			(uuid "d6d74d79-6dbe-4c96-9f3c-c038deb0bbb1")
 			(effects
@@ -2320,7 +2320,7 @@
 				(justify left)
 			)
 		)
-		(pin "ACCEL2_SENSE" output
+		(pin "ACCEL2_AIN" output
 			(at 149.86 68.58 180)
 			(uuid "ef4458a0-e65a-445b-83c5-fd46d8ed2d59")
 			(effects
@@ -2340,7 +2340,7 @@
 				(justify right)
 			)
 		)
-		(pin "ACCEL_5V_SENSE" output
+		(pin "ACCEL_5V_AIN" output
 			(at 149.86 71.12 180)
 			(uuid "18b46a50-1731-468d-a091-bf256f9f43e0")
 			(effects
@@ -2350,7 +2350,7 @@
 				(justify left)
 			)
 		)
-		(pin "ACCEL_5V_MON_SENSE" output
+		(pin "ACCEL_5V_MON_AIN" output
 			(at 149.86 80.01 180)
 			(uuid "fa1fb657-1ea9-4c80-9c67-dfa988729d48")
 			(effects
@@ -2406,7 +2406,7 @@
 				(justify left top)
 			)
 		)
-		(pin "ACCEL1_SENSE" input
+		(pin "ACCEL1_AIN" input
 			(at 92.71 66.04 0)
 			(uuid "f9ef468d-06b0-4474-81cd-d4406d10d67a")
 			(effects
@@ -2416,7 +2416,7 @@
 				(justify right)
 			)
 		)
-		(pin "ACCEL2_SENSE" input
+		(pin "ACCEL2_AIN" input
 			(at 92.71 68.58 0)
 			(uuid "ac7f4b8f-9980-445e-9515-87a060a0267f")
 			(effects
@@ -2426,7 +2426,7 @@
 				(justify right)
 			)
 		)
-		(pin "ACCEL_5V_SENSE" input
+		(pin "ACCEL_5V_AIN" input
 			(at 92.71 71.12 0)
 			(uuid "d2e426aa-ea5e-4bfc-b3bb-98380db6de15")
 			(effects
@@ -2436,7 +2436,7 @@
 				(justify right)
 			)
 		)
-		(pin "BRAKE1_SENSE" input
+		(pin "BRAKE1_DIN" input
 			(at 92.71 210.82 0)
 			(uuid "1d3638e6-1232-4e25-b0a2-6862e4f11fb2")
 			(effects
@@ -2446,7 +2446,7 @@
 				(justify right)
 			)
 		)
-		(pin "BRAKE2_SENSE" input
+		(pin "BRAKE2_DIN" input
 			(at 92.71 215.9 0)
 			(uuid "4a3a4f64-1590-4576-a610-72c712cb1842")
 			(effects
@@ -2456,7 +2456,7 @@
 				(justify right)
 			)
 		)
-		(pin "BRAKE_LIGHT_IN" output
+		(pin "BRAKE_LIGHT_CMD" output
 			(at 92.71 93.98 0)
 			(uuid "616f8f39-f752-43e8-b189-eb6b12c40848")
 			(effects
@@ -2506,7 +2506,7 @@
 				(justify right)
 			)
 		)
-		(pin "CHG_LED_GREEN_IN" output
+		(pin "CHG_LED_GREEN_CMD" output
 			(at 92.71 96.52 0)
 			(uuid "f6e2d89c-8e2b-4e31-8417-c5ad3e8d71e3")
 			(effects
@@ -2516,7 +2516,7 @@
 				(justify right)
 			)
 		)
-		(pin "CHG_LED_RED_IN" output
+		(pin "CHG_LED_RED_CMD" output
 			(at 92.71 99.06 0)
 			(uuid "1b3cc045-a835-490f-b778-5fdc45bfca33")
 			(effects
@@ -2526,7 +2526,7 @@
 				(justify right)
 			)
 		)
-		(pin "CHG_STOP_SENSE" output
+		(pin "CHG_STOP_DIN" input
 			(at 92.71 243.84 0)
 			(uuid "6d66510f-7f37-4c17-9c96-1034463c25c5")
 			(effects
@@ -2536,7 +2536,7 @@
 				(justify right)
 			)
 		)
-		(pin "CRANK_SENSE" input
+		(pin "CRANK_DIN" input
 			(at 92.71 200.66 0)
 			(uuid "96251efe-ce87-4e6e-bad9-82afc2735894")
 			(effects
@@ -2546,7 +2546,7 @@
 				(justify right)
 			)
 		)
-		(pin "D1_SENSE" input
+		(pin "D1_DIN" input
 			(at 92.71 224.79 0)
 			(uuid "be7e9ff4-d7d8-482c-9ba4-32bf7d12acf9")
 			(effects
@@ -2556,7 +2556,7 @@
 				(justify right)
 			)
 		)
-		(pin "D2_SENSE" input
+		(pin "D2_DIN" input
 			(at 92.71 227.33 0)
 			(uuid "3fb99de6-567b-465f-a3fb-e965657cefad")
 			(effects
@@ -2566,7 +2566,7 @@
 				(justify right)
 			)
 		)
-		(pin "DCDC_EN_IN" output
+		(pin "DCDC_EN_CMD" output
 			(at 92.71 101.6 0)
 			(uuid "d6c34d42-f2b7-4315-afb8-6991a5aa11e3")
 			(effects
@@ -2576,7 +2576,7 @@
 				(justify right)
 			)
 		)
-		(pin "EV_CTRL_IN" output
+		(pin "EV_CTRL_CMD" output
 			(at 92.71 160.02 0)
 			(uuid "c92b630b-d630-4e58-8ba5-bcb92b1c4d7a")
 			(effects
@@ -2586,7 +2586,7 @@
 				(justify right)
 			)
 		)
-		(pin "EV_CTRL_STAT" output
+		(pin "EV_CTRL_NFAULT" input
 			(at 92.71 162.56 0)
 			(uuid "731e3a88-328e-4b75-a9d9-445f1ddd8336")
 			(effects
@@ -2596,7 +2596,7 @@
 				(justify right)
 			)
 		)
-		(pin "FAN_CTRL_IN" output
+		(pin "FAN_CTRL_CMD" output
 			(at 92.71 166.37 0)
 			(uuid "9b3668cd-7736-4af7-b756-501a1e0acf20")
 			(effects
@@ -2606,7 +2606,7 @@
 				(justify right)
 			)
 		)
-		(pin "FAN_CTRL_STAT" output
+		(pin "FAN_CTRL_NFAULT" input
 			(at 92.71 168.91 0)
 			(uuid "5c78402c-ca01-4db6-acd2-921cd0d90b2c")
 			(effects
@@ -2616,7 +2616,7 @@
 				(justify right)
 			)
 		)
-		(pin "HS1_CS" input
+		(pin "HS1_ISENSE" input
 			(at 92.71 134.62 0)
 			(uuid "b367bb62-f9aa-48f6-9df0-5df6d564008c")
 			(effects
@@ -2626,7 +2626,7 @@
 				(justify right)
 			)
 		)
-		(pin "HS1_FRST" output
+		(pin "HS1_FAULT_NRST" output
 			(at 92.71 124.46 0)
 			(uuid "32153d75-52d7-4afc-a428-a69a386a1570")
 			(effects
@@ -2656,7 +2656,7 @@
 				(justify right)
 			)
 		)
-		(pin "HS1_SEN" output
+		(pin "HS1_SENSE_EN" output
 			(at 92.71 127 0)
 			(uuid "fbef4321-df09-4292-90a1-c3b63f25a270")
 			(effects
@@ -2666,7 +2666,7 @@
 				(justify right)
 			)
 		)
-		(pin "IGN_SENSE" input
+		(pin "IGN_DIN" input
 			(at 92.71 198.12 0)
 			(uuid "eadb21eb-d270-4c90-8a4c-f1ee810bdff9")
 			(effects
@@ -2676,7 +2676,7 @@
 				(justify right)
 			)
 		)
-		(pin "INTLK_SENSE" input
+		(pin "INTLK_DIN" input
 			(at 92.71 204.47 0)
 			(uuid "a6686d62-53ac-406b-97d2-d1f154e7fa36")
 			(effects
@@ -2686,7 +2686,7 @@
 				(justify right)
 			)
 		)
-		(pin "IO1_IN" output
+		(pin "IO1_CMD" output
 			(at 92.71 172.72 0)
 			(uuid "7cf1a087-a2c8-4ede-b160-6afc18b7f78f")
 			(effects
@@ -2696,7 +2696,7 @@
 				(justify right)
 			)
 		)
-		(pin "IO1_SENSE" input
+		(pin "IO1_AIN" input
 			(at 92.71 177.8 0)
 			(uuid "a89e42dd-57ed-44eb-9cb0-07a85f2e57bf")
 			(effects
@@ -2706,7 +2706,7 @@
 				(justify right)
 			)
 		)
-		(pin "IO1_STAT" output
+		(pin "IO1_NFAULT" input
 			(at 92.71 175.26 0)
 			(uuid "a6ce73c9-7b4d-4a9e-8b73-324ffb451119")
 			(effects
@@ -2716,7 +2716,7 @@
 				(justify right)
 			)
 		)
-		(pin "IO2_IN" output
+		(pin "IO2_CMD" output
 			(at 92.71 181.61 0)
 			(uuid "ab0b47a0-8bb4-404b-8eff-78e3a432dded")
 			(effects
@@ -2726,7 +2726,7 @@
 				(justify right)
 			)
 		)
-		(pin "IO2_SENSE" input
+		(pin "IO2_AIN" input
 			(at 92.71 186.69 0)
 			(uuid "054450ec-7533-4911-a653-4ccc40d632f2")
 			(effects
@@ -2736,7 +2736,7 @@
 				(justify right)
 			)
 		)
-		(pin "IO2_STAT" output
+		(pin "IO2_NFAULT" input
 			(at 92.71 184.15 0)
 			(uuid "29176310-432d-4f65-853d-e80fc79f13d7")
 			(effects
@@ -2746,7 +2746,7 @@
 				(justify right)
 			)
 		)
-		(pin "IO3_IN" output
+		(pin "IO3_CMD" output
 			(at 92.71 109.22 0)
 			(uuid "42be5ab4-1e79-413e-a7bb-f1da5b863e6f")
 			(effects
@@ -2756,7 +2756,7 @@
 				(justify right)
 			)
 		)
-		(pin "IO3_SENSE" input
+		(pin "IO3_AIN" input
 			(at 92.71 118.11 0)
 			(uuid "c02ef325-18ce-4175-af69-c673db77b117")
 			(effects
@@ -2766,7 +2766,7 @@
 				(justify right)
 			)
 		)
-		(pin "IO4_IN" output
+		(pin "IO4_CMD" output
 			(at 92.71 106.68 0)
 			(uuid "8c233b05-e8f8-4a4a-ae8d-886a5f3c1661")
 			(effects
@@ -2776,7 +2776,7 @@
 				(justify right)
 			)
 		)
-		(pin "IO4_SENSE" input
+		(pin "IO4_AIN" input
 			(at 92.71 120.65 0)
 			(uuid "ee6394aa-4096-47d0-a60e-d24365de5d49")
 			(effects
@@ -2786,7 +2786,7 @@
 				(justify right)
 			)
 		)
-		(pin "LOCK_A_IN" output
+		(pin "LOCK_A_CMD" output
 			(at 92.71 247.65 0)
 			(uuid "42d62af2-ec80-42a5-888d-1e4fdc105a88")
 			(effects
@@ -2796,7 +2796,7 @@
 				(justify right)
 			)
 		)
-		(pin "LOCK_B_IN" output
+		(pin "LOCK_B_CMD" output
 			(at 92.71 250.19 0)
 			(uuid "23410f8b-e2b2-4024-8ecf-ddac88cfe5be")
 			(effects
@@ -2806,7 +2806,7 @@
 				(justify right)
 			)
 		)
-		(pin "LOCK_FAULT" output
+		(pin "LOCK_NFAULT" input
 			(at 92.71 257.81 0)
 			(uuid "f335e610-4a71-4597-825b-9b4fd15552d8")
 			(effects
@@ -2816,7 +2816,7 @@
 				(justify right)
 			)
 		)
-		(pin "LOCK_FB_SENSE" output
+		(pin "LOCK_FB_DIN" input
 			(at 92.71 261.62 0)
 			(uuid "efc1315e-6047-48cf-940c-7445f11fe138")
 			(effects
@@ -2826,7 +2826,7 @@
 				(justify right)
 			)
 		)
-		(pin "LOCK_I_SENSE" input
+		(pin "LOCK_ISENSE" input
 			(at 92.71 252.73 0)
 			(uuid "8142f354-a3ef-495e-8eae-8e2d26d093a1")
 			(effects
@@ -2836,7 +2836,7 @@
 				(justify right)
 			)
 		)
-		(pin "LOCK_SLEEP" output
+		(pin "LOCK_NSLEEP" output
 			(at 92.71 255.27 0)
 			(uuid "3ba768d5-2407-47fd-ba7b-32efc75fc556")
 			(effects
@@ -2846,7 +2846,7 @@
 				(justify right)
 			)
 		)
-		(pin "MAIN_NRST" input
+		(pin "MAIN_NRST_CMD" input
 			(at 92.71 292.1 0)
 			(uuid "a3ba83c7-08eb-4e0b-a95e-bd0b9d0f3638")
 			(effects
@@ -2856,7 +2856,7 @@
 				(justify right)
 			)
 		)
-		(pin "MONITOR_RX" input
+		(pin "LINK_MON_TO_MAIN" input
 			(at 92.71 289.56 0)
 			(uuid "64d711a9-61d1-46c1-91e3-65255cdd9664")
 			(effects
@@ -2866,7 +2866,7 @@
 				(justify right)
 			)
 		)
-		(pin "MONITOR_TX" output
+		(pin "LINK_MAIN_TO_MON" output
 			(at 92.71 287.02 0)
 			(uuid "b22d2f43-ddb2-4625-83d3-1aaf9f4f9376")
 			(effects
@@ -2876,7 +2876,7 @@
 				(justify right)
 			)
 		)
-		(pin "PARK_BRAKE_SENSE" input
+		(pin "PARK_BRAKE_DIN" input
 			(at 92.71 220.98 0)
 			(uuid "799eddf5-b5a1-444e-a0de-3fd85fed5ec8")
 			(effects
@@ -2886,7 +2886,7 @@
 				(justify right)
 			)
 		)
-		(pin "PP_SENSE" input
+		(pin "PP_AIN" input
 			(at 92.71 265.43 0)
 			(uuid "64bc31b7-b2c6-405e-a3d8-46ed872d278f")
 			(effects
@@ -2896,7 +2896,7 @@
 				(justify right)
 			)
 		)
-		(pin "R1_SENSE" input
+		(pin "R1_DIN" input
 			(at 92.71 229.87 0)
 			(uuid "224c5209-f2fe-4f33-9e88-6e8e8a580c06")
 			(effects
@@ -2906,7 +2906,7 @@
 				(justify right)
 			)
 		)
-		(pin "R2_SENSE" input
+		(pin "R2_DIN" input
 			(at 92.71 232.41 0)
 			(uuid "3f883113-db9b-47b6-affa-32033b8ad69b")
 			(effects
@@ -2916,7 +2916,7 @@
 				(justify right)
 			)
 		)
-		(pin "REVERSE_LIGHT_IN" output
+		(pin "REVERSE_LIGHT_CMD" output
 			(at 92.71 91.44 0)
 			(uuid "91264433-240c-495c-8178-31833c3caba1")
 			(effects
@@ -2926,7 +2926,7 @@
 				(justify right)
 			)
 		)
-		(pin "SAFE_PWR_SENSE" input
+		(pin "SAFE_PWR_AIN" input
 			(at 92.71 113.03 0)
 			(uuid "e02ae858-7717-427d-89e9-81a1ff2b2ae6")
 			(effects
@@ -2936,7 +2936,7 @@
 				(justify right)
 			)
 		)
-		(pin "VIN_SENSE" input
+		(pin "VIN_AIN" input
 			(at 92.71 281.94 0)
 			(uuid "6b5b3e02-4701-4e6b-a49b-e886d70caa72")
 			(effects
@@ -3052,7 +3052,7 @@
 				(justify right)
 			)
 		)
-		(pin "VIN_SENSE" output
+		(pin "VIN_AIN" output
 			(at 149.86 281.94 180)
 			(uuid "1033b0bb-16ca-4dc7-b50d-56b99e1c9845")
 			(effects
@@ -3118,7 +3118,7 @@
 				(justify right)
 			)
 		)
-		(pin "BRAKE1_MON_SENSE" output
+		(pin "BRAKE1_MON_DIN" output
 			(at 149.86 213.36 180)
 			(uuid "01c16057-8a0c-43e5-a6a7-a5d81897a8ac")
 			(effects
@@ -3128,7 +3128,7 @@
 				(justify left)
 			)
 		)
-		(pin "BRAKE1_SENSE" output
+		(pin "BRAKE1_DIN" output
 			(at 149.86 210.82 180)
 			(uuid "87e9a76f-68dc-4285-90b1-66875b29fa7f")
 			(effects
@@ -3148,7 +3148,7 @@
 				(justify right)
 			)
 		)
-		(pin "BRAKE2_MON_SENSE" output
+		(pin "BRAKE2_MON_DIN" output
 			(at 149.86 218.44 180)
 			(uuid "6809b9ed-c593-4dcd-9a16-9a7cf7a9b8f7")
 			(effects
@@ -3158,7 +3158,7 @@
 				(justify left)
 			)
 		)
-		(pin "BRAKE2_SENSE" output
+		(pin "BRAKE2_DIN" output
 			(at 149.86 215.9 180)
 			(uuid "fffc1edd-eff7-4b98-9ecf-664849a57c29")
 			(effects
@@ -3178,7 +3178,7 @@
 				(justify right)
 			)
 		)
-		(pin "CRANK_SENSE" output
+		(pin "CRANK_DIN" output
 			(at 149.86 200.66 180)
 			(uuid "04c7ba67-6be2-4c07-a64f-3d3f72a1a300")
 			(effects
@@ -3198,7 +3198,7 @@
 				(justify right)
 			)
 		)
-		(pin "D1_SENSE" output
+		(pin "D1_DIN" output
 			(at 149.86 224.79 180)
 			(uuid "00237515-02b8-4f41-9584-e79e094602ba")
 			(effects
@@ -3218,7 +3218,7 @@
 				(justify right)
 			)
 		)
-		(pin "D2_SENSE" output
+		(pin "D2_DIN" output
 			(at 149.86 227.33 180)
 			(uuid "4404104f-976e-489b-885c-d8a094da8266")
 			(effects
@@ -3238,7 +3238,7 @@
 				(justify right)
 			)
 		)
-		(pin "IGN_SENSE" output
+		(pin "IGN_DIN" output
 			(at 149.86 198.12 180)
 			(uuid "5ef5456e-190a-4921-a951-5a204bb16946")
 			(effects
@@ -3258,7 +3258,7 @@
 				(justify right)
 			)
 		)
-		(pin "INTLK_MON_SENSE" output
+		(pin "INTLK_MON_DIN" output
 			(at 149.86 207.01 180)
 			(uuid "44deb324-de5c-45d4-b584-5524015fb517")
 			(effects
@@ -3268,7 +3268,7 @@
 				(justify left)
 			)
 		)
-		(pin "INTLK_SENSE" output
+		(pin "INTLK_DIN" output
 			(at 149.86 204.47 180)
 			(uuid "59175b0f-7315-4c80-8411-2304029ca000")
 			(effects
@@ -3288,7 +3288,7 @@
 				(justify right)
 			)
 		)
-		(pin "PARK_BRAKE_SENSE" output
+		(pin "PARK_BRAKE_DIN" output
 			(at 149.86 220.98 180)
 			(uuid "9bf96ffb-baf8-4c35-9c30-04d19f151732")
 			(effects
@@ -3308,7 +3308,7 @@
 				(justify right)
 			)
 		)
-		(pin "R1_SENSE" output
+		(pin "R1_DIN" output
 			(at 149.86 229.87 180)
 			(uuid "4351a32d-5bbc-449f-9f2f-745f38c5bd68")
 			(effects
@@ -3328,7 +3328,7 @@
 				(justify right)
 			)
 		)
-		(pin "R2_SENSE" output
+		(pin "R2_DIN" output
 			(at 149.86 232.41 180)
 			(uuid "96e97e6e-d706-4467-b805-fc0cdff44d53")
 			(effects
@@ -3790,7 +3790,7 @@
 				(justify right)
 			)
 		)
-		(pin "EV_CTRL_IN" input
+		(pin "EV_CTRL_CMD" input
 			(at 149.86 160.02 180)
 			(uuid "a28325f1-84be-4929-979f-716487c1304b")
 			(effects
@@ -3800,7 +3800,7 @@
 				(justify left)
 			)
 		)
-		(pin "EV_CTRL_STAT" output
+		(pin "EV_CTRL_NFAULT" output
 			(at 149.86 162.56 180)
 			(uuid "72c054ad-8e99-4c23-8316-7843c7ce90c4")
 			(effects
@@ -3820,7 +3820,7 @@
 				(justify right)
 			)
 		)
-		(pin "FAN_CTRL_IN" input
+		(pin "FAN_CTRL_CMD" input
 			(at 149.86 166.37 180)
 			(uuid "bd40587c-3360-49a2-8d78-d2ebab285478")
 			(effects
@@ -3830,7 +3830,7 @@
 				(justify left)
 			)
 		)
-		(pin "FAN_CTRL_STAT" output
+		(pin "FAN_CTRL_NFAULT" output
 			(at 149.86 168.91 180)
 			(uuid "6740fa4f-5fbc-4997-bf45-dbda929f8390")
 			(effects
@@ -3850,7 +3850,7 @@
 				(justify right)
 			)
 		)
-		(pin "IO1_IN" input
+		(pin "IO1_CMD" input
 			(at 149.86 172.72 180)
 			(uuid "99298622-31ee-4bed-8541-a44b752cf011")
 			(effects
@@ -3860,7 +3860,7 @@
 				(justify left)
 			)
 		)
-		(pin "IO1_SENSE" output
+		(pin "IO1_AIN" output
 			(at 149.86 177.8 180)
 			(uuid "aad6dabb-2763-4749-90ae-f599aaab52cd")
 			(effects
@@ -3870,7 +3870,7 @@
 				(justify left)
 			)
 		)
-		(pin "IO1_STAT" output
+		(pin "IO1_NFAULT" output
 			(at 149.86 175.26 180)
 			(uuid "861d10de-f273-42d2-bf9d-ebeb71270558")
 			(effects
@@ -3890,7 +3890,7 @@
 				(justify right)
 			)
 		)
-		(pin "IO2_IN" input
+		(pin "IO2_CMD" input
 			(at 149.86 181.61 180)
 			(uuid "30b448c1-dbef-4b07-8dee-199a4b92295b")
 			(effects
@@ -3900,7 +3900,7 @@
 				(justify left)
 			)
 		)
-		(pin "IO2_SENSE" output
+		(pin "IO2_AIN" output
 			(at 149.86 186.69 180)
 			(uuid "80d0d9d2-c345-4d45-8e09-9e95bd7ad9e8")
 			(effects
@@ -3910,7 +3910,7 @@
 				(justify left)
 			)
 		)
-		(pin "IO2_STAT" output
+		(pin "IO2_NFAULT" output
 			(at 149.86 184.15 180)
 			(uuid "c8898299-7615-462c-b6a5-0344692159ab")
 			(effects
@@ -3966,7 +3966,7 @@
 				(justify left top)
 			)
 		)
-		(pin "ACCEL1_MON_SENSE" input
+		(pin "ACCEL1_MON_AIN" input
 			(at 92.71 321.31 0)
 			(uuid "bedf527d-e754-43f5-8ca5-de2706930444")
 			(effects
@@ -3976,7 +3976,7 @@
 				(justify right)
 			)
 		)
-		(pin "ACCEL2_MON_SENSE" input
+		(pin "ACCEL2_MON_AIN" input
 			(at 92.71 323.85 0)
 			(uuid "f811818d-7ec7-4ada-8cfb-86cc8739ba50")
 			(effects
@@ -3986,7 +3986,7 @@
 				(justify right)
 			)
 		)
-		(pin "ACCEL_5V_MON_SENSE" input
+		(pin "ACCEL_5V_MON_AIN" input
 			(at 92.71 326.39 0)
 			(uuid "da663ec1-0a16-4099-a2a0-7800bd57ad65")
 			(effects
@@ -3996,7 +3996,7 @@
 				(justify right)
 			)
 		)
-		(pin "BRAKE1_MON_SENSE" input
+		(pin "BRAKE1_MON_DIN" input
 			(at 92.71 354.33 0)
 			(uuid "60f6612e-f2a8-44fc-9426-aefe85842eeb")
 			(effects
@@ -4006,7 +4006,7 @@
 				(justify right)
 			)
 		)
-		(pin "BRAKE2_MON_SENSE" input
+		(pin "BRAKE2_MON_DIN" input
 			(at 92.71 356.87 0)
 			(uuid "2d2ed9e8-00d2-4f04-9c18-c19f880c8c08")
 			(effects
@@ -4046,7 +4046,7 @@
 				(justify right)
 			)
 		)
-		(pin "HS2_CS" input
+		(pin "HS2_ISENSE" input
 			(at 92.71 346.71 0)
 			(uuid "62f627ca-4210-4e18-84c0-8cc84459a604")
 			(effects
@@ -4056,7 +4056,7 @@
 				(justify right)
 			)
 		)
-		(pin "HS2_FRST" output
+		(pin "HS2_FAULT_NRST" output
 			(at 92.71 336.55 0)
 			(uuid "cfc54fbe-7441-40e4-86ee-af3ecb8dbd01")
 			(effects
@@ -4086,7 +4086,7 @@
 				(justify right)
 			)
 		)
-		(pin "HS2_SEN" output
+		(pin "HS2_SENSE_EN" output
 			(at 92.71 339.09 0)
 			(uuid "1c863257-91a9-4d72-9f80-1dcaeaa4d75c")
 			(effects
@@ -4096,7 +4096,7 @@
 				(justify right)
 			)
 		)
-		(pin "INTLK_MON_SENSE" input
+		(pin "INTLK_MON_DIN" input
 			(at 92.71 350.52 0)
 			(uuid "380f373d-7575-4c43-943d-fe5be1a1710b")
 			(effects
@@ -4106,7 +4106,7 @@
 				(justify right)
 			)
 		)
-		(pin "MAIN_NRST" output
+		(pin "MAIN_NRST_CMD" output
 			(at 92.71 303.53 0)
 			(uuid "ce017cb0-e04b-4231-bbad-26005e88cd4a")
 			(effects
@@ -4116,7 +4116,7 @@
 				(justify right)
 			)
 		)
-		(pin "MAIN_RX" input
+		(pin "LINK_MAIN_TO_MON" input
 			(at 92.71 308.61 0)
 			(uuid "72e7cbfa-818a-4b90-a11f-76160deb84fc")
 			(effects
@@ -4126,7 +4126,7 @@
 				(justify right)
 			)
 		)
-		(pin "MAIN_TX" output
+		(pin "LINK_MON_TO_MAIN" output
 			(at 92.71 306.07 0)
 			(uuid "386ff988-acfb-48d3-ba9e-4d0d2a155cfc")
 			(effects
@@ -4136,7 +4136,7 @@
 				(justify right)
 			)
 		)
-		(pin "SAFE_PWR_IN" output
+		(pin "SAFE_PWR_CMD" output
 			(at 92.71 330.2 0)
 			(uuid "1edf1779-3ccf-44b8-9a07-ae4673979930")
 			(effects
@@ -4146,7 +4146,7 @@
 				(justify right)
 			)
 		)
-		(pin "SAFE_PWR_MON_SENSE" input
+		(pin "SAFE_PWR_MON_AIN" input
 			(at 92.71 332.74 0)
 			(uuid "09f82451-73bb-4127-ac63-db18390c6ece")
 			(effects

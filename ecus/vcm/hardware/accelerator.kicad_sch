@@ -2170,7 +2170,7 @@
 		)
 		(uuid "76434956-183f-47b5-ac27-5e2554b5f53d")
 	)
-	(hierarchical_label "ACCEL2_SENSE"
+	(hierarchical_label "ACCEL2_AIN"
 		(shape output)
 		(at 66.04 125.73 180)
 		(effects
@@ -2181,7 +2181,7 @@
 		)
 		(uuid "88d8b634-a221-4c3e-9c3d-f48722d36215")
 	)
-	(hierarchical_label "ACCEL2_MON_SENSE"
+	(hierarchical_label "ACCEL2_MON_AIN"
 		(shape output)
 		(at 66.04 156.21 180)
 		(effects
@@ -2192,7 +2192,7 @@
 		)
 		(uuid "9d8f7712-8647-4a88-b88c-82d3a2183a1b")
 	)
-	(hierarchical_label "ACCEL_5V_MON_SENSE"
+	(hierarchical_label "ACCEL_5V_MON_AIN"
 		(shape output)
 		(at 196.85 105.41 180)
 		(effects
@@ -2203,7 +2203,7 @@
 		)
 		(uuid "cd23e220-c5ad-4c7f-9d86-b99a3767134d")
 	)
-	(hierarchical_label "ACCEL_5V_SENSE"
+	(hierarchical_label "ACCEL_5V_AIN"
 		(shape output)
 		(at 196.85 74.93 180)
 		(effects
@@ -2214,7 +2214,7 @@
 		)
 		(uuid "f03d16c1-3729-421e-baa0-f05f5d5688e9")
 	)
-	(hierarchical_label "ACCEL1_MON_SENSE"
+	(hierarchical_label "ACCEL1_MON_AIN"
 		(shape output)
 		(at 66.04 74.93 180)
 		(effects
@@ -2225,7 +2225,7 @@
 		)
 		(uuid "f3431b8f-423e-40d3-953b-88ea13f93309")
 	)
-	(hierarchical_label "ACCEL1_SENSE"
+	(hierarchical_label "ACCEL1_AIN"
 		(shape output)
 		(at 66.04 44.45 180)
 		(effects

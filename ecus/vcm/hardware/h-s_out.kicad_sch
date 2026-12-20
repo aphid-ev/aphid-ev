@@ -3648,7 +3648,7 @@
 		)
 		(uuid "1434b6bf-4c22-4545-bd00-89067dea26f0")
 	)
-	(hierarchical_label "IO4_SENSE"
+	(hierarchical_label "IO4_AIN"
 		(shape output)
 		(at 264.16 71.12 0)
 		(effects
@@ -3670,7 +3670,7 @@
 		)
 		(uuid "1b7accb2-2c41-4f7c-acf7-67a701ea5866")
 	)
-	(hierarchical_label "CHG_LED_GREEN_IN"
+	(hierarchical_label "CHG_LED_GREEN_CMD"
 		(shape input)
 		(at 35.56 140.97 180)
 		(effects
@@ -3703,7 +3703,7 @@
 		)
 		(uuid "24378cb7-8832-4730-b643-0d25751b6374")
 	)
-	(hierarchical_label "HS2_SEN"
+	(hierarchical_label "HS2_SENSE_EN"
 		(shape input)
 		(at 35.56 158.75 180)
 		(effects
@@ -3725,7 +3725,7 @@
 		)
 		(uuid "3c87d17e-ac2f-407a-ac32-bb76c6fce709")
 	)
-	(hierarchical_label "SAFE_PWR_IN"
+	(hierarchical_label "SAFE_PWR_CMD"
 		(shape input)
 		(at 35.56 114.3 180)
 		(effects
@@ -3736,7 +3736,7 @@
 		)
 		(uuid "3faa8310-8abd-4927-ab57-519649c7cb56")
 	)
-	(hierarchical_label "IO4_IN"
+	(hierarchical_label "IO4_CMD"
 		(shape input)
 		(at 35.56 41.91 180)
 		(effects
@@ -3758,7 +3758,7 @@
 		)
 		(uuid "70ec8099-3fe1-4d54-909c-000126320eef")
 	)
-	(hierarchical_label "IO3_IN"
+	(hierarchical_label "IO3_CMD"
 		(shape input)
 		(at 35.56 34.29 180)
 		(effects
@@ -3802,7 +3802,7 @@
 		)
 		(uuid "8caeee06-78af-41c2-9afe-3b9d275ac99b")
 	)
-	(hierarchical_label "DCDC_EN_IN"
+	(hierarchical_label "DCDC_EN_CMD"
 		(shape input)
 		(at 35.56 123.19 180)
 		(effects
@@ -3813,7 +3813,7 @@
 		)
 		(uuid "95f73673-8e8f-4067-9077-0482e4ff1dd4")
 	)
-	(hierarchical_label "BRAKE_LIGHT_IN"
+	(hierarchical_label "BRAKE_LIGHT_CMD"
 		(shape input)
 		(at 35.56 19.05 180)
 		(effects
@@ -3846,7 +3846,7 @@
 		)
 		(uuid "ba877ac8-18dc-42ed-b114-267feb3b1ebe")
 	)
-	(hierarchical_label "HS1_FRST"
+	(hierarchical_label "HS1_FAULT_NRST"
 		(shape input)
 		(at 35.56 49.53 180)
 		(effects
@@ -3857,7 +3857,7 @@
 		)
 		(uuid "c2dae464-3084-45e2-ae80-62fe93431454")
 	)
-	(hierarchical_label "REVERSE_LIGHT_IN"
+	(hierarchical_label "REVERSE_LIGHT_CMD"
 		(shape input)
 		(at 35.56 26.67 180)
 		(effects
@@ -3868,7 +3868,7 @@
 		)
 		(uuid "c42aeeef-26ae-43d9-a8e7-bf55fd36a718")
 	)
-	(hierarchical_label "SAFE_PWR_SENSE"
+	(hierarchical_label "SAFE_PWR_AIN"
 		(shape output)
 		(at 247.65 109.22 0)
 		(effects
@@ -3879,7 +3879,7 @@
 		)
 		(uuid "c72d3fdb-326c-4ce7-aa9f-42918309b1fc")
 	)
-	(hierarchical_label "CHG_LED_RED_IN"
+	(hierarchical_label "CHG_LED_RED_CMD"
 		(shape input)
 		(at 35.56 132.08 180)
 		(effects
@@ -3890,7 +3890,7 @@
 		)
 		(uuid "d697a2c9-caa1-46cd-8485-397a75cf0e17")
 	)
-	(hierarchical_label "HS1_SEN"
+	(hierarchical_label "HS1_SENSE_EN"
 		(shape input)
 		(at 35.56 57.15 180)
 		(effects
@@ -3901,7 +3901,7 @@
 		)
 		(uuid "daacf91a-ff61-4a6e-8f38-2f38eb37623a")
 	)
-	(hierarchical_label "SAFE_PWR_MON_SENSE"
+	(hierarchical_label "SAFE_PWR_MON_AIN"
 		(shape output)
 		(at 247.65 113.03 0)
 		(effects
@@ -3912,7 +3912,7 @@
 		)
 		(uuid "de9c8532-e5cf-44a8-a74c-4e606f4b3f16")
 	)
-	(hierarchical_label "IO3_SENSE"
+	(hierarchical_label "IO3_AIN"
 		(shape output)
 		(at 264.16 68.58 0)
 		(effects
@@ -3923,7 +3923,7 @@
 		)
 		(uuid "f0771d26-e520-4817-b807-7d5d7eba2adc")
 	)
-	(hierarchical_label "HS1_CS"
+	(hierarchical_label "HS1_ISENSE"
 		(shape output)
 		(at 140.97 66.04 0)
 		(effects
@@ -3934,7 +3934,7 @@
 		)
 		(uuid "f7e05ab9-1471-4f88-841f-0cf089ef6610")
 	)
-	(hierarchical_label "HS2_FRST"
+	(hierarchical_label "HS2_FAULT_NRST"
 		(shape input)
 		(at 35.56 149.86 180)
 		(effects
@@ -3945,7 +3945,7 @@
 		)
 		(uuid "f8e5c2d6-fb6e-405d-b43d-2508828793a4")
 	)
-	(hierarchical_label "HS2_CS"
+	(hierarchical_label "HS2_ISENSE"
 		(shape output)
 		(at 140.97 166.37 0)
 		(effects

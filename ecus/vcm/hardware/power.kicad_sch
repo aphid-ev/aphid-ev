@@ -4695,7 +4695,7 @@
 		)
 		(uuid "a8bb3d63-6bb2-4b6d-8106-75b43a5ea098")
 	)
-	(hierarchical_label "VIN_SENSE"
+	(hierarchical_label "VIN_AIN"
 		(shape output)
 		(at 60.96 154.94 0)
 		(effects
