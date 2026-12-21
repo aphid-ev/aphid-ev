@@ -59,19 +59,21 @@ Copyright 2024-2026 The Aphid EV contributors.
 
 | What | License |
 | --- | --- |
-| Hardware: `ecus/*/hardware/`, `ecus/libraries/`, the shared KiCad files in `ecus/` and `wiring/`, with the drawings made from them | [CERN-OHL-P-2.0](LICENSE-CERN-OHL-P) |
+| Hardware: `ecus/*/hardware/`, the shared design rules in `ecus/` and `wiring/`, with the drawings made from them | [CERN-OHL-P-2.0](LICENSE-CERN-OHL-P) |
 | Text and images of the site: `site/content/`, `site/static/blog/` and `site/static/images/` | [CC-BY-4.0](LICENSE-CC-BY) |
 | Everything else, including all code | [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option |
 
 These are not covered:
 
 - The name Aphid EV and the logo.
+- The symbols and footprints in `ecus/libraries/`. Some may be adapted from the
+  [KiCad libraries](https://www.kicad.org/libraries/license/), which are
+  CC-BY-SA-4.0 with an exception for designs that use them.
 - Files from others, which keep their own license: Mermaid in
   `site/theme/static/js/`, the icons in `site/static/socials/` from
   [Feather](https://github.com/feathericons/feather) (MIT, Copyright 2013-2023
   Cole Bemis), and the agent skills in `.claude/skills/unslop/`,
-  `site/.claude/` and `wiring/.claude/`. A symbol or footprint that comes from
-  a KiCad library or a part supplier also keeps its license.
+  `site/.claude/` and `wiring/.claude/`.
 
 The design has a high-voltage battery and is not finished or tested. All
 licenses here exclude warranty and liability.
