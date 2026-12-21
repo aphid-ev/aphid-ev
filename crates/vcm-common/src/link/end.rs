@@ -1,0 +1,159 @@
+//! One MCU's end of the link.
+
+use super::tracker::Tracker;
+use super::{Header, LINK_TIMEOUT, MainToMonitor, MonitorToMain};
+use ecu_core::{Duration, Heartbeat, HeartbeatStatus, Instant};
+
+/// A message on the link. Each starts with a [`Header`].
+pub trait Message {
+    fn header(&self) -> Header;
+}
+
+impl Message for MainToMonitor {
+    fn header(&self) -> Header {
+        self.header
+    }
+}
+
+impl Message for MonitorToMain {
+    fn header(&self) -> Header {
+        self.header
+    }
+}
+
+/// One MCU's end of the link, receiving messages of type `R` from the
+/// other MCU. It numbers the messages this MCU sends, keeps the last
+/// message from the other MCU that counted, and tracks whether the other
+/// MCU is still there.
+///
+/// A message counts when it is new and echoes a recent message from this
+/// end; see the `firmware` wiki page under "Sequence numbers". The other
+/// MCU is lost when no message has counted for [`LINK_TIMEOUT`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct Link<R> {
+    tracker: Tracker,
+    other: Heartbeat<R>,
+}
+
+impl<R: Message> Link<R> {
+    /// The link at wake, `now`. The other MCU has to send its first message
+    /// that counts within `first`, or it is missing. With `first` set to
+    /// `None` it may take its time, and is only lost once it has been
+    /// present.
+    pub const fn new(now: Instant, first: Option<Duration>) -> Self {
+        Self {
+            tracker: Tracker::new(),
+            other: Heartbeat::new(now, first, LINK_TIMEOUT),
+        }
+    }
+
+    /// The header for the next message to send.
+    pub fn send(&mut self) -> Header {
+        self.tracker.send()
+    }
+
+    /// Takes a message from the other MCU that arrived at `now`, decoded
+    /// and with a good CRC. It is kept if it counts, and dropped otherwise.
+    pub fn receive(&mut self, now: Instant, message: R) {
+        if self.tracker.accept(message.header()) {
+            self.other.receive(now, message);
+        }
+    }
+
+    /// The last message that counted, while the other MCU is present at
+    /// `now`.
+    pub fn latest(&self, now: Instant) -> Option<&R> {
+        self.other.latest(now)
+    }
+
+    /// Whether the other MCU is there at `now`.
+    pub fn status(&self, now: Instant) -> HeartbeatStatus {
+        self.other.status(now)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::link::Sequence;
+
+    const fn ms(millis: u32) -> Instant {
+        Instant::from_millis(millis)
+    }
+
+    /// The main MCU's end and the monitor's end, exchanging one message
+    /// each every 10 ms from `from` up to and including `to`.
+    fn exchange(
+        main: &mut Link<MonitorToMain>,
+        monitor: &mut Link<MainToMonitor>,
+        from: u32,
+        to: u32,
+    ) {
+        for now in (from..=to).step_by(10) {
+            let to_monitor = MainToMonitor {
+                header: main.send(),
+                safe_power_request: true,
+                ..MainToMonitor::default()
+            };
+            let to_main = MonitorToMain {
+                header: monitor.send(),
+                ..MonitorToMain::default()
+            };
+            monitor.receive(ms(now), to_monitor);
+            main.receive(ms(now), to_main);
+        }
+    }
+
+    #[test]
+    fn two_ends_keep_each_other_present() {
+        let mut main = Link::new(ms(0), Some(LINK_TIMEOUT));
+        let mut monitor = Link::new(ms(0), None);
+        exchange(&mut main, &mut monitor, 0, 1_000);
+
+        assert_eq!(main.status(ms(1_000)), HeartbeatStatus::Present);
+        assert_eq!(monitor.status(ms(1_000)), HeartbeatStatus::Present);
+        assert!(
+            monitor
+                .latest(ms(1_000))
+                .is_some_and(|m| m.safe_power_request)
+        );
+    }
+
+    #[test]
+    fn the_other_end_is_lost_when_nothing_counts_for_the_timeout() {
+        let mut main = Link::new(ms(0), Some(LINK_TIMEOUT));
+        let mut monitor = Link::new(ms(0), None);
+        exchange(&mut main, &mut monitor, 0, 500);
+
+        assert_eq!(monitor.status(ms(599)), HeartbeatStatus::Present);
+        assert_eq!(monitor.status(ms(600)), HeartbeatStatus::Lost);
+        assert_eq!(monitor.latest(ms(600)), None);
+    }
+
+    #[test]
+    fn without_a_first_deadline_the_other_end_may_take_its_time() {
+        let main = Link::<MonitorToMain>::new(ms(0), Some(LINK_TIMEOUT));
+        let monitor = Link::<MainToMonitor>::new(ms(0), None);
+
+        assert_eq!(main.status(ms(100)), HeartbeatStatus::Missing);
+        assert_eq!(monitor.status(ms(60_000)), HeartbeatStatus::Waiting);
+    }
+
+    #[test]
+    fn a_message_that_does_not_count_is_not_kept() {
+        let mut monitor = Link::<MainToMonitor>::new(ms(0), None);
+        monitor.send();
+        let unknown_echo = MainToMonitor {
+            header: Header {
+                sequence: Sequence::ZERO,
+                echo: Some(Sequence::new(1_000)),
+            },
+            ..MainToMonitor::default()
+        };
+        monitor.receive(ms(0), unknown_echo);
+
+        assert_eq!(monitor.latest(ms(0)), None);
+        assert_eq!(monitor.status(ms(0)), HeartbeatStatus::Waiting);
+    }
+}

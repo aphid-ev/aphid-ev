@@ -4,21 +4,22 @@
 //! message framed with COBS and protected by a CRC. There are no requests
 //! and no replies. Every message carries a sequence number and echoes the
 //! last sequence number received, so each side can tell that the other
-//! still sends and still receives; see [`Link`].
+//! still sends and still receives. [`Link`] is one MCU's end of it.
 //!
 //! The two MCUs are flashed separately, so this is a wire format: a change
 //! to a message changes [`PROTOCOL_VERSION`] and means flashing both.
 
+mod end;
 mod frame;
 mod sequence;
 mod tracker;
 
+pub use end::{Link, Message};
 pub use frame::{
     Decoder, EncodeError, FrameError, MAIN_TO_MONITOR_FRAME_SIZE, MONITOR_TO_MAIN_FRAME_SIZE,
     MainToMonitorDecoder, MonitorToMainDecoder, encode,
 };
 pub use sequence::Sequence;
-pub use tracker::Link;
 
 use ecu_core::{Duration, Millivolts};
 use postcard::experimental::max_size::MaxSize;
@@ -31,8 +32,8 @@ pub const PROTOCOL_VERSION: u8 = 1;
 /// How often each MCU sends its message: every step.
 pub const SEND_PERIOD: Duration = Duration::from_millis(10);
 
-/// How long the other MCU may go without a message that counts, see
-/// [`Link`], before it is lost.
+/// How long the other MCU may go without a message that counts before it
+/// is lost; see [`Link`].
 pub const LINK_TIMEOUT: Duration = Duration::from_millis(100);
 
 /// The sequence numbers and the echo every message starts with.

@@ -17,13 +17,12 @@ pub const BMS_FIRST_STATUS: Duration = Duration::from_millis(500);
 /// The main application. A new one is made at every wake, which is how a
 /// key cycle clears the latched faults.
 ///
-/// Each unit's heartbeat keeps its last message, which the step reads only
-/// while the unit is present.
+/// Each unit's heartbeat, and the link to the monitor, keeps its last
+/// message, which the step reads only while the unit is present.
 #[derive(Debug, Clone)]
 pub struct Vcm {
     faults: Faults,
-    link: Link,
-    monitor: Heartbeat<MonitorToMain>,
+    monitor: Link<MonitorToMain>,
     inverter: Heartbeat<InverterStatus>,
     front_bms: Heartbeat<BmsFastStatus>,
     rear_bms: Heartbeat<BmsFastStatus>,
@@ -36,8 +35,7 @@ impl Vcm {
         Self {
             faults: Faults::new(),
             // The monitor runs from the same wake, so it gets no grace.
-            link: Link::new(),
-            monitor: Heartbeat::new(now, Some(link::LINK_TIMEOUT), link::LINK_TIMEOUT),
+            monitor: Link::new(now, Some(link::LINK_TIMEOUT)),
             // The inverter is powered through the EV relay and is only
             // tracked from its first status.
             inverter: Heartbeat::new(now, None, HEARTBEAT_TIMEOUT),
@@ -56,7 +54,7 @@ impl Vcm {
 
         let mut outputs = Outputs {
             monitor: MainToMonitor {
-                header: self.link.send(),
+                header: self.monitor.send(),
                 state: MainState::Off,
                 safe_power_request: false,
                 accelerator: Accelerator {
@@ -83,9 +81,7 @@ impl Vcm {
     }
 
     fn receive(&mut self, now: Instant, received: &Received) {
-        if let Some(monitor) = received.monitor
-            && self.link.accept(monitor.header)
-        {
+        if let Some(monitor) = received.monitor {
             self.monitor.receive(now, monitor);
         }
         if let Some(status) = received.inverter_status {
@@ -146,7 +142,7 @@ mod tests {
     /// say that a monitor message arrived.
     struct Bench {
         vcm: Vcm,
-        link: Link,
+        link: Link<MainToMonitor>,
         to_monitor: Option<MainToMonitor>,
     }
 
@@ -154,7 +150,7 @@ mod tests {
         fn new(now: Instant) -> Self {
             Self {
                 vcm: Vcm::new(now),
-                link: Link::new(),
+                link: Link::new(now, None),
                 to_monitor: None,
             }
         }
@@ -163,7 +159,7 @@ mod tests {
             let mut inputs = inputs.clone();
             if let Some(from_monitor) = &mut inputs.received.monitor {
                 if let Some(to_monitor) = self.to_monitor {
-                    self.link.accept(to_monitor.header);
+                    self.link.receive(now, to_monitor);
                 }
                 from_monitor.header = self.link.send();
             }

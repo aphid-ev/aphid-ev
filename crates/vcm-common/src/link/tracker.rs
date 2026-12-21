@@ -11,8 +11,9 @@ const CURRENT_ECHO: u16 = {
     frames as u16
 };
 
-/// One MCU's end of the link: numbers the messages it sends, and decides
-/// which messages from the other MCU count.
+/// Numbers the messages one MCU sends, and decides which messages from the
+/// other MCU count. [`Link`](super::Link) wraps it with the other MCU's
+/// heartbeat.
 ///
 /// A message whose sequence number is after the last one received is new.
 /// Its sequence number becomes the echo in the next message sent, whatever
@@ -23,13 +24,9 @@ const CURRENT_ECHO: u16 = {
 ///   the other MCU still receives, and
 /// - is after the echo of the last message that counted, so the other
 ///   MCU's receive path is not stuck.
-///
-/// Feed the messages that count to an `ecu_core::Heartbeat` with a timeout
-/// of [`LINK_TIMEOUT`]: the other MCU is lost when none has counted for
-/// that long.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-pub struct Link {
+pub(super) struct Tracker {
     /// The sequence number of the last message sent.
     sent: Option<Sequence>,
     /// The sequence number of the last new message received.
@@ -38,7 +35,7 @@ pub struct Link {
     counted_echo: Option<Sequence>,
 }
 
-impl Link {
+impl Tracker {
     /// The link at wake, before anything is sent or received.
     pub const fn new() -> Self {
         Self {
@@ -95,8 +92,8 @@ mod tests {
     /// messages from each that counted. `deliver` says whether `a`'s
     /// message at a given step reaches `b`.
     fn exchange(
-        a: &mut Link,
-        b: &mut Link,
+        a: &mut Tracker,
+        b: &mut Tracker,
         steps: u32,
         deliver: impl Fn(u32) -> bool,
     ) -> (u32, u32) {
@@ -116,8 +113,8 @@ mod tests {
 
     #[test]
     fn two_ends_that_exchange_messages_count_each_one() {
-        let mut a = Link::new();
-        let mut b = Link::new();
+        let mut a = Tracker::new();
+        let mut b = Tracker::new();
         // The first messages carry no echo yet.
         assert_eq!(exchange(&mut a, &mut b, 1, |_| true), (0, 0));
         assert_eq!(exchange(&mut a, &mut b, 100, |_| true), (100, 100));
@@ -125,7 +122,7 @@ mod tests {
 
     #[test]
     fn a_message_without_an_echo_does_not_count() {
-        let mut link = Link::new();
+        let mut link = Tracker::new();
         link.send();
 
         let header = Header {
@@ -137,7 +134,7 @@ mod tests {
 
     #[test]
     fn a_message_without_an_echo_is_echoed() {
-        let mut link = Link::new();
+        let mut link = Tracker::new();
         let header = Header {
             sequence: Sequence::new(42),
             echo: None,
@@ -149,7 +146,7 @@ mod tests {
 
     #[test]
     fn an_echo_of_a_number_never_sent_does_not_count() {
-        let mut link = Link::new();
+        let mut link = Tracker::new();
         link.send();
 
         let header = Header {
@@ -161,7 +158,7 @@ mod tests {
 
     #[test]
     fn an_echo_older_than_the_timeout_does_not_count() {
-        let mut link = Link::new();
+        let mut link = Tracker::new();
         for _ in 0..=CURRENT_ECHO {
             link.send();
         }
@@ -180,7 +177,7 @@ mod tests {
 
     #[test]
     fn a_repeated_message_does_not_count() {
-        let mut link = Link::new();
+        let mut link = Tracker::new();
         link.send();
         link.send();
         let header = Header {
@@ -194,8 +191,8 @@ mod tests {
 
     #[test]
     fn an_end_that_sends_but_does_not_receive_stops_counting() {
-        let mut a = Link::new();
-        let mut b = Link::new();
+        let mut a = Tracker::new();
+        let mut b = Tracker::new();
         exchange(&mut a, &mut b, 50, |_| true);
 
         // From now on nothing from `a` reaches `b`. `b` still sends, but its
@@ -207,8 +204,8 @@ mod tests {
 
     #[test]
     fn the_sequence_and_the_echo_cross_the_wrap() {
-        let mut a = Link::new();
-        let mut b = Link::new();
+        let mut a = Tracker::new();
+        let mut b = Tracker::new();
         a.sent = Some(Sequence::new(u16::MAX - 20));
         b.sent = Some(Sequence::new(u16::MAX - 10));
         exchange(&mut a, &mut b, 1, |_| true);
