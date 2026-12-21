@@ -32,8 +32,8 @@ allow it, as described under [[contactors#roles]].
 The firmware is written in Rust. The binary is in
 [`ecus/vcm/firmware/monitor`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/firmware/monitor), and the
 checks it runs are in [`crates/vcm-supervisor`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-supervisor). So far
-the binary only starts up. The accelerator check exists in the crate, and
-the binary does not use it yet.
+the binary only starts up. The crate has the states below and the faults
+up to the accelerator supply, and the binary does not use them yet.
 
 # Fixed limits {#fixed-limits}
 
@@ -86,12 +86,23 @@ from the main microcontroller.
 `High side output: on`
 
 After the activation request has been received, the high side driver is
-activated and all safety-related signals are monitored. The firmware
-refuses the request while the [[safety#interlock|HV interlock loop]] is
-open, and while the accelerator pedal is not released as defined under
-[[#torque]]. A pedal that rests above the released window therefore keeps
-the contactors open, instead of switching the torque checks off
-unnoticed.
+activated and all safety-related signals are monitored. The request is
+the safe power request in a message that counts on the
+[[firmware#sequence|serial link]]. The firmware refuses it while the
+[[safety#interlock|HV interlock loop]] is open, and while the accelerator
+pedal is not released as defined under [[#torque]]. A pedal that rests
+above the released window therefore keeps the contactors open, instead
+of switching the torque checks off unnoticed.
+
+The firmware also refuses the request while the accelerator signal or
+supply is outside the limits under [[#faults]], even for less than the
+100 ms the fault needs. An open ACCEL 1 wire reads 0 V, which is below the
+released window. Without this check a broken pedal would count as
+released.
+
+In `Init` these conditions only refuse the request. They do not latch a
+fault, so a main application that is still starting, or a key turned
+with the interlock open, is not a fault.
 
 When the main application releases safe power, at key off or at the end of
 a charge, the firmware switches the high side output off and returns to
@@ -104,9 +115,20 @@ a charge, the firmware switches the high side output off and returns to
 
 If a fault occurs, the application enters the fault state and the high
 side driver is deactivated. The monitor application remains in this state
-until the next key cycle, when the VCM goes to sleep and wakes again.
+until the next key cycle, when the VCM goes to sleep and wakes again. A
+fault and a release of safe power in the same step lead to `Fault`.
 
-# Faults
+When the fault shows that the main application itself misbehaves, the
+monitor also puts the main MCU's CAN1 transceiver in standby, which takes
+the main MCU off [[EV-CAN]]; see [[VCM electrical#can]]. Those faults are
+the main application being unresponsive, a faulty torque request and a
+faulty direction change. For the other faults the main MCU stays on the
+bus.
+
+The monitor can also reset the main MCU. It does not use that output
+yet, and keeps it released in every state.
+
+# Faults {#faults}
 
 The following conditions take the application from the active state to
 the fault state.
