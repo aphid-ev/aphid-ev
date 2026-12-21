@@ -135,6 +135,11 @@ A power cycle then no longer catches a node. The programming device will ask
 the application to reset instead, with a frame that is not defined yet. A
 node without a valid image still stays in the bootloader after any reset.
 
+An application refuses the request when a reset would be unsafe:
+
+- **VCM:** in the [[vcm#operating-states|Ready, Drive and Charge]] states.
+- **BMS:** while any of its contactors is closed.
+
 ## Finding the node {#probe}
 
 The programming device does not know when the node resets, and a node

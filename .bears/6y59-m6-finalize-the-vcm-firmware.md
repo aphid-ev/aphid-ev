@@ -28,6 +28,7 @@ Main and monitor firmware that drive the car: torque from the pedal, direction, 
 Charging is M12. Configuration pages are M7.
 
 ## Decisions
+- The VCM never resets on a request over CAN in ready or active mode (`thmn.89`). The user decided this on 2026-12-22.
 - The structure on the `firmware` wiki page: one step function per MCU, time and inputs as arguments, complete outputs on every step. `vcm-control` and `vcm-supervisor` never depend on each other.
 - The monitor has no parameters and stores nothing in flash. Its limits are constants, specified on the `monitor-firmware` wiki page under "Fixed limits". It does not compare the size of the torque with the pedal position; it checks limits that hold for any torque map.
 - The main application calibrates the pedal and refuses a calibration that the monitor's fixed limits do not allow. A host test checks that no accepted calibration makes the monitor trip.
