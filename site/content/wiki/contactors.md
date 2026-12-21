@@ -161,7 +161,9 @@ stateDiagram-v2
 
 The VCM starts sending contactor commands with every output open as soon as
 it wakes. That traffic wakes both BMS controllers. Both have to send valid
-fast status within **500 ms**. Then the VCM checks:
+fast status within **500 ms**. A BMS can only do that when its bootloader
+starts the application at once, which is
+[[bootloader#power-on|planned]]. Then the VCM checks:
 
 - Neither BMS reports a trip or an open request.
 - Neither BMS sees safe power. Safe power present before the monitor has
