@@ -111,7 +111,8 @@ Molex MX-150 connectors.
 
 The main firmware runs on an STM32G491VE, which has 512 KB of flash and
 100 pins, with a separate 48-pin STM32G431CB monitoring it. Every DIY ECU
-uses the STM32G4 family, so one bootloader and one HAL cover the whole car.
+except the [[display#mcu|display]] uses the STM32G4 family, so one
+bootloader and one HAL cover nearly the whole car.
 The main MCU is the 512 KB device of the [[bms]] controllers in a larger
 package, so they share one flash layout. The pin count that sets the
 package is under [[VCM electrical#timers]].
@@ -190,7 +191,7 @@ monitor microcontroller.
 ### CAN2 (high/low)
 
 Used to communicate with the DIY vehicle systems: the front and rear
-[[bms|BMS]] controllers, and future DIY nodes such as a driver display.
+[[bms|BMS]] controllers, and the planned [[display]].
 Only available to the main controller. See [[EV-CAN#vehicle-buses]].
 
 ### Safe power (SAFE PWR)
@@ -225,7 +226,8 @@ for LED lamps; see [[VCM electrical#outputs]].
 
 ### Spare I/O (IO 1 to IO 4)
 
-Four pins have no assigned signal. IO 1 and IO 2 are low-side switches for
+IO 3 feeds the [[display#supply|driver display]]. The other three pins have
+no assigned signal. IO 1 and IO 2 are low-side switches for
 a load that is fed from 12 V, such as a relay or a buzzer. IO 3 and IO 4
 are high-side switches for a load that is grounded to the chassis, such as
 a lamp. Each pin has a read-back of its voltage, so the firmware also uses

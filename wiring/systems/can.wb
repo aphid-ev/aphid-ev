@@ -3,9 +3,10 @@
 // Two independent buses gatewayed by the VCM:
 //   CAN1 (OEM powertrain) — VCM → OBC → inverter. The two OEM units share a
 //     baudrate and have non-colliding IDs, so they sit on one bus.
-//   CAN2 (self-built vehicle bus) — front BMS → rear BMS → VCM, the ECUs
-//     built in-house. The front → rear hop rides in the tunnel loom
-//     (looms/tunnel.wb); a CAN driver display will join this bus later.
+//   CAN2 (self-built vehicle bus) — VCM → rear BMS → front BMS → driver
+//     display, the ECUs built in-house. The rear → front hop rides in the
+//     tunnel loom (looms/tunnel.wb), and the hop to the display is in
+//     looms/display_branch.wb.
 // Two-tone twisted pairs: CAN H white/blue, CAN L white/red.
 
 extend Vehicle {
@@ -33,7 +34,7 @@ extend Vehicle {
         }
     }
 
-    // --- CAN2 (self-built): rear BMS → VCM (front → rear via the tunnel) ---
+    // --- CAN2 (self-built): rear BMS → VCM ---
     cable can2_rear_vcm "CAN2 · rear–VCM" {
         type:   "Twisted pair";
         length: 1.6;
@@ -46,34 +47,38 @@ extend Vehicle {
 }
 
 // --- View: CAN bus ---
-// The VCM gateway in the middle: CAN2 (front and rear BMS) to its left, CAN1
-// (OBC and inverter) to its right. CAN2 terminates at the front BMS and the
-// VCM; CAN1 at the VCM and the inverter.
+// The VCM gateway with CAN2 (driver display, front and rear BMS) to its left
+// and CAN1 (OBC and inverter) to its right. CAN2 terminates at the display
+// and the VCM, CAN1 at the VCM and the inverter.
 
 view schematic "CAN bus" {
     grid: 20;
 
     text "120 Ω termination" at (8, 4);
-    text "120 Ω termination" at (40, 4);
-    text "120 Ω termination" at (72, 4);
+    text "120 Ω termination" at (56, 4);
+    text "120 Ω termination" at (88, 4);
 
-    include front at (8, 12) ports {
+    include display at (8, 12) ports {
         south: can_h, can_l;
     }
 
-    include rear at (24, 12) ports {
+    include front at (24, 12) ports {
         south: can_h, can_l;
     }
 
-    include vcm at (40, 12) ports {
+    include rear at (40, 12) ports {
+        south: can_h, can_l;
+    }
+
+    include vcm at (56, 12) ports {
         south: can2_h, can2_l, can1_h, can1_l;
     }
 
-    include charger at (56, 12) ports {
+    include charger at (72, 12) ports {
         south: can_h, can_l;
     }
 
-    include inv at (72, 12) ports {
+    include inv at (88, 12) ports {
         south: can_h, can_l;
     }
 }

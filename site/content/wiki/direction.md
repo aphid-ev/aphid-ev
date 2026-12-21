@@ -22,8 +22,8 @@ gives R.
 - The lever has to return to centre before the next step counts.
 - The VCM starts in N at key on.
 
-The lever does not show the selected state. A later display ECU will show
-it; until then the driver keeps track.
+The lever does not show the selected state. The planned [[display]] will
+show it; until then the driver keeps track.
 
 # Switches
 

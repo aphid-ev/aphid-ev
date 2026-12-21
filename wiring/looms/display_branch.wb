@@ -1,0 +1,100 @@
+// Aphid EV — display loom.
+//
+// The branch to the driver display in the dash. CAN2 continues from the
+// front battery pack to the display, which is the end of the bus. The
+// display's 12 V comes from IO 3 of the VCM. That lead follows the tunnel
+// loom to the front pack and joins the CAN pair there, so the display adds
+// one conductor to the tunnel. The display grounds to the body at the dash.
+//
+// The branch hangs off a mated Deutsch DT 4-way pair, like the branches of
+// the cab loom. The fourth cavity is spare.
+
+use DriverDisplay from "../components/lv/display.wb";
+use Dt04_4p       from "../components/connectors.wb";
+use Dt06_4s       from "../components/connectors.wb";
+
+extend Vehicle {
+    display: DriverDisplay "Driver display";
+
+    // The main loom carries the female half, the display loom the male.
+    inline ic_display "Display branch" {
+        male:   Dt04_4p;
+        female: Dt06_4s;
+        port pwr   "12V"   pin 1;
+        port can_h "CAN H" pin 2;
+        port can_l "CAN L" pin 3;
+    }
+
+    // Main loom side. The front pack's CAN pins take two conductors each,
+    // like the rear pack's.
+    wire red 0.5 "DISPLAY 12V" [vcm.io_3, ic_display.pwr];
+
+    cable can2_front_display "CAN2 · front–display" {
+        type: "Twisted pair";
+
+        twisted {
+            wire white/blue 0.5 "CAN2 H" [front.can_h, ic_display.can_h];
+            wire white/red  0.5 "CAN2 L" [front.can_l, ic_display.can_l];
+        }
+    }
+
+    // Display loom: from the branch point to the dash.
+    cable display_loom "Display loom" {
+        type: "3-core";
+
+        wire red 0.5 "DISPLAY 12V" [ic_display.pwr, display.pwr];
+        twisted {
+            wire white/blue 0.5 "CAN2 H" [ic_display.can_h, display.can_h];
+            wire white/red  0.5 "CAN2 L" [ic_display.can_l, display.can_l];
+        }
+    }
+
+    wire black 0.5 "GND" [display.gnd, body.gnd];
+}
+
+// --- View: driver display ---
+// The two units the display depends on: the VCM for its 12 V and the front
+// pack for CAN2. It grounds to the body.
+
+view schematic "Driver display" {
+    grid: 20;
+
+    include vcm at (4, 4) ports {
+        east: io_3;
+    }
+
+    include front at (4, 11) ports {
+        east: can_h, can_l;
+    }
+
+    include display at (24, 10) ports {
+        west: pwr, can_h, can_l;
+        east: gnd;
+    }
+
+    include body at (42, 10) ports {
+        west: gnd;
+    }
+}
+
+// --- View: main loom side ---
+// Plug B of the VCM and the front pack's signal connector to the branch
+// point; the inline shows its female half, crimped onto the main loom.
+
+view harness "Main loom — display branch" {
+    grid: 20;
+
+    include vcm.b             at (0, 0);
+    include front.bms_signals at (0, 14);
+    include ic_display.female at (42, 6);
+}
+
+// --- View: display loom ---
+// The dash-side build document. The ground lead to the body is not drawn.
+
+view harness "Display loom" {
+    grid: 20;
+
+    include ic_display.male at (0, 0);
+    include display.x1      at (40, 0);
+}
