@@ -24,6 +24,7 @@ Master firmware that measures every cell, enforces the pack limits, controls its
 - Linked behind the bootloader from M3.
 
 ## Decisions
+- The BMS sleeps by the rule on the `ev-can` wiki page, with the type from `c89b.48`. The other BMS does not keep it awake, and it sends nothing while it stays awake to balance.
 - One firmware runs on both masters; front or rear is a parameter or node ID from M1.
 
 ## Safety
