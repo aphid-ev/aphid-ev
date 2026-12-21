@@ -4,13 +4,14 @@ title: Start the application without the wait after a power-on
 status: open
 priority: P1
 created: "2026-12-21T23:20:22.034253936Z"
-updated: "2026-12-21T23:20:22.034253936Z"
+updated: "2026-12-21T23:29:49.824274125Z"
 tags:
   - bootloader
   - crates
   - manager
 depends_on:
   - thmn.89
+  - thmn.56
 ---
 
 ## Summary
@@ -33,7 +34,7 @@ The bootloader waits 500 ms for **Catch bootloader** at every start. A BMS that 
 - `thmn.89` comes first. Until an application can be asked to reset, a power cycle is the only way to update a node without its reset pin.
 
 ## Safety
-A valid image that hangs, or that never answers the reset request, can no longer be caught by a power cycle. Only a watchdog reset leads back to the wait. Settle with the user how that is guaranteed, for example with a watchdog that the bootloader starts before the jump. Bootloaders in the field cannot be updated over CAN.
+A valid image that hangs, or that never answers the reset request, can no longer be caught by a power cycle. Only a watchdog reset leads back to the wait, so `thmn.56` comes first: the bootloader starts the watchdog before the jump. An application that runs and feeds the watchdog but ignores the reset request still needs its reset pin or a probe. Bootloaders in the field cannot be updated over CAN.
 
 ## Verification
 `just bootloader ci`, `just host ci`.
