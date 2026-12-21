@@ -255,6 +255,10 @@ Both MCUs measure the voltage on the pin, each through the divider, filter
 and clamp of an accelerator signal. 5 V reads as 3.0 V. The pin has no
 10 nF capacitor, because the output capacitor of the regulator is on it.
 
+The ADCs of both MCUs use VADC, 3.3 V, as their reference, so this input
+reads full scale at 5.5 V, the upper limit of the monitor's supply check.
+A short of the pin to the battery reads as 5.5 V and is not found.
+
 ## Inlet switches (LOCK FB and CHG STOP) {#inlet-switches}
 
 Each pin has 10 nF at the header and a pull-up of 1 kΩ from the main MCU's

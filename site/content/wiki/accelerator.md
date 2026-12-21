@@ -19,12 +19,14 @@ chosen but not yet built.
 | APPS2 | 4.5 V at rest, falling to 0.5 V at full pedal |
 
 Both outputs are ratiometric to the 5 V supply. Because one rises while the
-other falls, the two always add up to the supply voltage. A drifting supply,
-a lost ground or a short between the two signals breaks that sum. A signal
-below 0.5 V or above 4.5 V means an open or shorted wire.
+other falls, the two always add up to the supply voltage. A drifting supply
+or a lost ground breaks that sum. A short between the two signals breaks it
+too, unless both outputs drive the short equally: then both read half the
+supply, as at half travel. A signal below 0.5 V or above 4.5 V means an
+open or shorted wire.
 
-The [[Monitor firmware]] compares the two channels after inverting the
-second.
+The [[Monitor firmware#faults|monitor]] checks each signal against its
+window and the sum of the two against the supply.
 
 # Sensor options
 
