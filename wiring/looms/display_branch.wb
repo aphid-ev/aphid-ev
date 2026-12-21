@@ -1,34 +1,31 @@
 // Aphid EV — display loom.
 //
 // The branch to the driver display in the dash. CAN2 continues from the
-// front battery pack to the display, which is the end of the bus. The
-// display's 12 V comes from IO 3 of the VCM. That lead follows the tunnel
-// loom to the front pack and joins the CAN pair there, so the display adds
-// one conductor to the tunnel. The display grounds to the body at the dash.
+// front battery pack to the display, which is the end of the bus. Only the
+// CAN pair comes from the pack. The display takes its always-on 12 V from
+// the Beetle's own fuse box, which is not modelled, and grounds to the body.
+// Both leads stay in the dash.
 //
-// The branch hangs off a mated Deutsch DT 4-way pair, like the branches of
-// the cab loom. The fourth cavity is spare.
+// The branch hangs off a mated Deutsch DT 2-way pair, like the branches of
+// the cab loom.
 
 use DriverDisplay from "../components/lv/display.wb";
-use Dt04_4p       from "../components/connectors.wb";
-use Dt06_4s       from "../components/connectors.wb";
+use Dt04_2p       from "../components/connectors.wb";
+use Dt06_2s       from "../components/connectors.wb";
 
 extend Vehicle {
     display: DriverDisplay "Driver display";
 
     // The main loom carries the female half, the display loom the male.
     inline ic_display "Display branch" {
-        male:   Dt04_4p;
-        female: Dt06_4s;
-        port pwr   "12V"   pin 1;
-        port can_h "CAN H" pin 2;
-        port can_l "CAN L" pin 3;
+        male:   Dt04_2p;
+        female: Dt06_2s;
+        port can_h "CAN H" pin 1;
+        port can_l "CAN L" pin 2;
     }
 
     // Main loom side. The front pack's CAN pins take two conductors each,
     // like the rear pack's.
-    wire red 0.5 "DISPLAY 12V" [vcm.io_3, ic_display.pwr];
-
     cable can2_front_display "CAN2 · front–display" {
         type: "Twisted pair";
 
@@ -40,9 +37,8 @@ extend Vehicle {
 
     // Display loom: from the branch point to the dash.
     cable display_loom "Display loom" {
-        type: "3-core";
+        type: "Twisted pair";
 
-        wire red 0.5 "DISPLAY 12V" [ic_display.pwr, display.pwr];
         twisted {
             wire white/blue 0.5 "CAN2 H" [ic_display.can_h, display.can_h];
             wire white/red  0.5 "CAN2 L" [ic_display.can_l, display.can_l];
@@ -53,22 +49,20 @@ extend Vehicle {
 }
 
 // --- View: driver display ---
-// The two units the display depends on: the VCM for its 12 V and the front
-// pack for CAN2. It grounds to the body.
+// CAN2 from the front pack and the ground to the body. The 12 V feed comes
+// from a circuit that is not modelled.
 
 view schematic "Driver display" {
     grid: 20;
 
-    include vcm at (4, 4) ports {
-        east: io_3;
-    }
+    text "12 V: the Beetle's own fuse box, always on" at (24, 4);
 
-    include front at (4, 11) ports {
+    include front at (4, 10) ports {
         east: can_h, can_l;
     }
 
     include display at (24, 10) ports {
-        west: pwr, can_h, can_l;
+        west: can_h, can_l;
         east: gnd;
     }
 
@@ -78,19 +72,18 @@ view schematic "Driver display" {
 }
 
 // --- View: main loom side ---
-// Plug B of the VCM and the front pack's signal connector to the branch
-// point; the inline shows its female half, crimped onto the main loom.
+// The front pack's signal connector to the branch point; the inline shows
+// its female half, crimped onto the main loom.
 
 view harness "Main loom — display branch" {
     grid: 20;
 
-    include vcm.b             at (0, 0);
-    include front.bms_signals at (0, 14);
-    include ic_display.female at (42, 6);
+    include front.bms_signals at (0, 0);
+    include ic_display.female at (42, 0);
 }
 
 // --- View: display loom ---
-// The dash-side build document. The ground lead to the body is not drawn.
+// The dash-side build document. The 12 V and ground leads are not drawn.
 
 view harness "Display loom" {
     grid: 20;

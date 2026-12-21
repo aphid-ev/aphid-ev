@@ -8,7 +8,9 @@ component DriverDisplay {
     description: "Round 4 inch display on an STM32U5G9 board";
 
     connector x1 "Display 4p, not chosen" {
-        // 12 V from IO 3 of the VCM, on while the VCM is awake.
+        // Always-on 12 V from the Beetle's own fuse box, which is not
+        // modelled. The board sleeps until traffic on CAN2 wakes it
+        // through its transceiver, like the BMS master.
         pub port pwr   "12V";
         pub port gnd   "GND";
         pub port can_h "CAN H";
