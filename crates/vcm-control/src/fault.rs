@@ -57,9 +57,29 @@ pub enum Reaction {
     ImmediateOpen,
 }
 
-impl Fault {
+impl ecu_core::Fault for Fault {
+    type Reaction = Reaction;
+
+    const ALL: &'static [Self] = &[
+        Self::InterlockOpen,
+        Self::MonitorLost,
+        Self::InverterLost,
+        Self::FrontBmsLost,
+        Self::RearBmsLost,
+        Self::FrontBmsMissing,
+        Self::RearBmsMissing,
+        Self::SafePowerLost,
+        Self::SafePowerStuck,
+        Self::WeldedContactor,
+        Self::PrechargeFailed,
+        Self::OutputBelowStack,
+        Self::MeasurementDisagreement,
+        Self::BmsOpenRequest,
+        Self::BmsTrip,
+    ];
+
     /// The reaction to this fault, from the table on the `safety` wiki page.
-    pub const fn reaction(self) -> Reaction {
+    fn reaction(self) -> Reaction {
         match self {
             Self::InterlockOpen
             | Self::MonitorLost
@@ -80,33 +100,8 @@ impl Fault {
     }
 }
 
-impl ecu_core::Fault for Fault {
-    const ALL: &'static [Self] = &[
-        Self::InterlockOpen,
-        Self::MonitorLost,
-        Self::InverterLost,
-        Self::FrontBmsLost,
-        Self::RearBmsLost,
-        Self::FrontBmsMissing,
-        Self::RearBmsMissing,
-        Self::SafePowerLost,
-        Self::SafePowerStuck,
-        Self::WeldedContactor,
-        Self::PrechargeFailed,
-        Self::OutputBelowStack,
-        Self::MeasurementDisagreement,
-        Self::BmsOpenRequest,
-        Self::BmsTrip,
-    ];
-}
-
 /// The faults latched since wake.
 pub type Faults = ecu_core::FaultSet<Fault>;
-
-/// The most severe reaction among `faults`, or `None` without a fault.
-pub fn reaction(faults: &Faults) -> Option<Reaction> {
-    faults.iter().map(Fault::reaction).max()
-}
 
 #[cfg(test)]
 mod tests {
@@ -143,7 +138,7 @@ mod tests {
 
     #[test]
     fn no_fault_has_no_reaction() {
-        assert_eq!(reaction(&Faults::new()), None);
+        assert_eq!(Faults::new().reaction(), None);
     }
 
     #[test]
@@ -152,9 +147,9 @@ mod tests {
             .with(Fault::InverterLost)
             .with(Fault::WeldedContactor);
 
-        assert_eq!(reaction(&faults), Some(Reaction::ControlledOpen));
+        assert_eq!(faults.reaction(), Some(Reaction::ControlledOpen));
         assert_eq!(
-            reaction(&faults.with(Fault::MonitorLost)),
+            faults.with(Fault::MonitorLost).reaction(),
             Some(Reaction::ImmediateOpen)
         );
     }
