@@ -3,14 +3,14 @@ runner = [
     "probe-rs",
     "run",
     "--chip",
-    "STM32F091CCTx",
+    "STM32G431CBTx",
     "--connect-under-reset",
     "--log-format",
     "{t} {L} {s}",
 ]
 
 [build]
-target = "thumbv6m-none-eabi"
+target = "thumbv7em-none-eabihf"
 
 [env]
 DEFMT_LOG = "debug"

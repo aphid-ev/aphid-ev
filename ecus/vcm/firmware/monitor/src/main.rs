@@ -1,4 +1,4 @@
-//! VCM firmware for the monitor MCU, STM32F091CC.
+//! VCM firmware for the monitor MCU, STM32G431CB.
 //!
 //! A starting point only: it brings up embassy on the default clocks and
 //! logs a heartbeat. It drives no pins, so it runs on any board revision.

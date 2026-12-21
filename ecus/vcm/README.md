@@ -1,7 +1,7 @@
 # VCM
 
 Vehicle control module: the car's main controller. It has two MCUs, a main
-STM32F405 for vehicle control and an STM32F091 monitor that supervises it.
+STM32G491 for vehicle control and an STM32G431 monitor that supervises it.
 
 - `hardware/` — KiCad project for the board, `aphid-vehicle-controller`.
 - `firmware/main/` — embassy firmware for the main MCU.
