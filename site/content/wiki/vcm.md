@@ -79,8 +79,8 @@ executing as expected. The two communicate over a serial link.
   powered. The VCM closes the main contactors as soon as its safety checks
   pass and precharge is complete, without waiting for the driver. The gear
   lever is ignored and the torque is zero.
-- **Ready:** the driver has turned the key to START with the contactors
-  closed and no fault latched. The [[display]] shows a green READY. The VCM
+- **Ready:** the driver has turned the key to START, the contactors are
+  closed and no fault is latched. The [[display]] shows a green READY. The VCM
   now accepts a direction, and the torque stays zero until it has one.
 - **Drive:** a direction has been accepted with the brake applied, the
   charge connector is absent, and the VCM may command traction or
@@ -103,7 +103,7 @@ and START makes the car ready to drive:
 stateDiagram-v2
     [*] --> Off
     Off --> On: Key to RUN
-    On --> Ready: Key to START, contactors closed, no fault
+    On --> Ready: START requested, contactors closed, no fault
     Ready --> Drive: Direction accepted
     Drive --> Ready: Neutral
     On --> Off: Key off
@@ -111,9 +111,12 @@ stateDiagram-v2
     Drive --> Off: Key off
 ```
 
-The diagram leaves out charging and faults. What a turn to START before the
-contactors have closed does is *TBD*: the VCM either remembers it or the
-driver has to turn the key again.
+The diagram leaves out charging and faults.
+
+The driver can turn the key to START before the contactors have closed. The
+VCM remembers it and enters Ready as soon as they are closed. It forgets the
+request when the key is turned off or a fault is latched, so the driver has
+to turn the key to START again after either.
 
 The [[contactors]] page describes precharge, and the
 [[obc#inlet|charge inlet]] section describes the PP and CP signals.

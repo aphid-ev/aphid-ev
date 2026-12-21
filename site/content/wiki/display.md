@@ -27,8 +27,9 @@ firmware in
 [[EV-CAN#sleep]] says what keeps the display awake.
 
 READY tells the driver that the car can be put into gear. It comes on when
-the driver turns the key to START with the contactors closed and no fault,
-and it stays lit while driving. See [[vcm#operating-states]].
+the driver has turned the key to START, the contactors are closed and no
+fault is latched, and it stays lit while driving. See
+[[vcm#operating-states]].
 
 A value that is no longer received is blanked and never left standing,
 because an old speed or an old direction looks the same as a current one.
