@@ -123,6 +123,18 @@ bootloader must never use ID 15.
 5. The programming device sends **Start application**. The node checks
    the image again and starts it, or answers with error 7.
 
+## Planned: no wait after a power-on {#power-on}
+
+The bootloader waits 500 ms at every start today. A BMS that wakes from
+sleep starts from a power-on, and the VCM gives it
+[[contactors#waking|500 ms]] to report. The wait will therefore be skipped
+after a power-on when the image is valid. It stays after a reset by
+software, a watchdog or the reset pin.
+
+A power cycle then no longer catches a node. The programming device will ask
+the application to reset instead, with a frame that is not defined yet. A
+node without a valid image still stays in the bootloader after any reset.
+
 ## Finding the node {#probe}
 
 The programming device does not know when the node resets, and a node

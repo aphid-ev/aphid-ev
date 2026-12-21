@@ -25,6 +25,7 @@ Master firmware that measures every cell, enforces the pack limits, controls its
 
 ## Decisions
 - The BMS sleeps by the rule on the `ev-can` wiki page, with the type from `c89b.48`. The other BMS does not keep it awake, and it sends nothing while it stays awake to balance.
+- The first valid fast status is on CAN2 within 500 ms of the first contactor command, from sleep. If traffic arrives while the BMS goes to sleep and its supply stays on, it makes a new application without a reset, because a reset has the bootloader's wait.
 - One firmware runs on both masters; front or rear is a parameter or node ID from M1.
 
 ## Safety
