@@ -1,0 +1,31 @@
+//! The pieces every ECU's logic needs: units over integers, time in
+//! milliseconds, debounce and timeout filters, and the latched fault set.
+//!
+//! The crate reads no clock. Everything that depends on time takes `now`
+//! as an argument, so a test sets the time.
+//!
+//! The types have arithmetic operators, and none of them panics: time wraps
+//! like a clock, and quantities saturate at the limits of their type.
+
+// Tests link the standard test harness, so std is only excluded otherwise.
+#![cfg_attr(not(test), no_std)]
+// The step functions built on this crate must not panic.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing
+    )
+)]
+
+pub mod fault;
+pub mod filter;
+pub mod time;
+pub mod units;
+
+pub use fault::{Fault, FaultSet};
+pub use filter::{Debounce, Timeout};
+pub use time::{Duration, Instant};
+pub use units::{Fraction, Milliamperes, Millivolts};

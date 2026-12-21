@@ -1,0 +1,300 @@
+//! Physical quantities as integer newtypes. The logic uses no floating
+//! point.
+//!
+//! Arithmetic on quantities saturates: `+`, `-` and `*` stop at the limits of
+//! the type instead of panicking or wrapping. An unsigned subtraction in the
+//! wrong order therefore gives zero, so compare two values with `abs_diff`.
+
+use core::ops::{Add, Mul, Sub};
+
+/// A voltage in millivolts. 32 bits reach 4 MV, above any pack voltage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct Millivolts(u32);
+
+impl Millivolts {
+    pub const ZERO: Self = Self(0);
+
+    pub const fn new(millivolts: u32) -> Self {
+        Self(millivolts)
+    }
+
+    pub const fn get(self) -> u32 {
+        self.0
+    }
+
+    /// The size of the difference, whichever is larger.
+    pub const fn abs_diff(self, other: Self) -> Self {
+        Self(self.0.abs_diff(other.0))
+    }
+}
+
+impl Add for Millivolts {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self(self.0.saturating_add(other.0))
+    }
+}
+
+/// The difference, or zero when `other` is larger.
+impl Sub for Millivolts {
+    type Output = Self;
+
+    fn sub(self, other: Self) -> Self {
+        Self(self.0.saturating_sub(other.0))
+    }
+}
+
+/// `fraction` of this voltage, rounded down. Saturates when the fraction is
+/// above one and the result does not fit.
+impl Mul<Fraction> for Millivolts {
+    type Output = Self;
+
+    fn mul(self, fraction: Fraction) -> Self {
+        let scaled = u64::from(self.0) * u64::from(fraction.0) / u64::from(Fraction::ONE.0);
+        Self(u32::try_from(scaled).unwrap_or(u32::MAX))
+    }
+}
+
+/// A current in milliamperes. Signed, because a battery current flows both
+/// ways; the crate that uses it says which way is positive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct Milliamperes(i32);
+
+impl Milliamperes {
+    pub const ZERO: Self = Self(0);
+
+    pub const fn new(milliamperes: i32) -> Self {
+        Self(milliamperes)
+    }
+
+    pub const fn get(self) -> i32 {
+        self.0
+    }
+
+    /// The size of the current, whichever way it flows.
+    pub const fn unsigned_abs(self) -> u32 {
+        self.0.unsigned_abs()
+    }
+}
+
+impl Add for Milliamperes {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self(self.0.saturating_add(other.0))
+    }
+}
+
+impl Sub for Milliamperes {
+    type Output = Self;
+
+    fn sub(self, other: Self) -> Self {
+        Self(self.0.saturating_sub(other.0))
+    }
+}
+
+/// `fraction` of this current, rounded toward zero. Saturates when the
+/// fraction is above one and the result does not fit.
+impl Mul<Fraction> for Milliamperes {
+    type Output = Self;
+
+    fn mul(self, fraction: Fraction) -> Self {
+        let scaled = i64::from(self.0) * i64::from(fraction.0) / i64::from(Fraction::ONE.0);
+        let saturated = scaled.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
+        Self(i32::try_from(saturated).unwrap_or(i32::MAX))
+    }
+}
+
+/// A fraction of full scale, in steps of 0.01 %: 10 000 is the whole.
+///
+/// A ratio of two measurements can exceed the whole, for example a sensor
+/// output shorted to a higher voltage than its supply, so values above
+/// [`Fraction::ONE`] are allowed, up to 655.35 %.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct Fraction(u16);
+
+impl Fraction {
+    pub const ZERO: Self = Self(0);
+    /// Full scale, 100 %.
+    pub const ONE: Self = Self(10_000);
+    pub const MAX: Self = Self(u16::MAX);
+
+    /// A fraction in steps of 0.01 %.
+    pub const fn from_hundredths_of_percent(hundredths: u16) -> Self {
+        Self(hundredths)
+    }
+
+    /// A whole number of percent, saturating at [`Fraction::MAX`].
+    pub const fn from_percent(percent: u16) -> Self {
+        Self(percent.saturating_mul(100))
+    }
+
+    pub const fn as_hundredths_of_percent(self) -> u16 {
+        self.0
+    }
+
+    /// `part` as a fraction of `whole`, rounded down and saturating at
+    /// [`Fraction::MAX`]. `None` when `whole` is zero.
+    pub const fn of(part: Millivolts, whole: Millivolts) -> Option<Self> {
+        if whole.0 == 0 {
+            return None;
+        }
+        let ratio = part.0 as u64 * Self::ONE.0 as u64 / whole.0 as u64;
+        if ratio > u16::MAX as u64 {
+            Some(Self::MAX)
+        } else {
+            Some(Self(ratio as u16))
+        }
+    }
+
+    /// The fraction this is short of the whole: 30 % gives 70 %. Zero above
+    /// the whole.
+    pub const fn complement(self) -> Self {
+        Self(Self::ONE.0.saturating_sub(self.0))
+    }
+
+    pub const fn abs_diff(self, other: Self) -> Self {
+        Self(self.0.abs_diff(other.0))
+    }
+}
+
+impl Add for Fraction {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self(self.0.saturating_add(other.0))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const fn mv(millivolts: u32) -> Millivolts {
+        Millivolts::new(millivolts)
+    }
+
+    #[test]
+    fn millivolts_saturate() {
+        assert_eq!(mv(2000) + mv(3000), mv(5000));
+        assert_eq!(mv(5000) - mv(500), mv(4500));
+        assert_eq!(mv(u32::MAX) + mv(1), mv(u32::MAX));
+        assert_eq!(mv(1) - mv(2), Millivolts::ZERO);
+        assert_eq!(mv(500).abs_diff(mv(4500)), mv(4000));
+        assert_eq!(mv(4500).abs_diff(mv(500)), mv(4000));
+    }
+
+    #[test]
+    fn scaling_a_voltage() {
+        assert_eq!(mv(5000) * Fraction::from_percent(10), mv(500));
+        assert_eq!(mv(5000) * Fraction::ONE, mv(5000));
+        assert_eq!(mv(5000) * Fraction::ZERO, Millivolts::ZERO);
+        // 1 mV at 99.99 % rounds down.
+        assert_eq!(
+            mv(1) * Fraction::from_hundredths_of_percent(9_999),
+            Millivolts::ZERO
+        );
+        assert_eq!(mv(u32::MAX) * Fraction::ONE, mv(u32::MAX));
+        assert_eq!(mv(u32::MAX) * Fraction::MAX, mv(u32::MAX));
+    }
+
+    #[test]
+    fn milliamperes_saturate_both_ways() {
+        let ma = Milliamperes::new;
+
+        assert_eq!(ma(-1000) + ma(1500), ma(500));
+        assert_eq!(ma(1000) - ma(1500), ma(-500));
+        assert_eq!(ma(i32::MAX) + ma(1), ma(i32::MAX));
+        assert_eq!(ma(i32::MIN) - ma(1), ma(i32::MIN));
+        assert_eq!(ma(-1500).unsigned_abs(), 1500);
+        assert_eq!(ma(i32::MIN).unsigned_abs(), 2_147_483_648);
+    }
+
+    #[test]
+    fn scaling_a_current() {
+        let ma = Milliamperes::new;
+
+        assert_eq!(ma(-20_000) * Fraction::from_percent(25), ma(-5_000));
+        // Rounds toward zero both ways.
+        assert_eq!(ma(3) * Fraction::from_percent(50), ma(1));
+        assert_eq!(ma(-3) * Fraction::from_percent(50), ma(-1));
+        assert_eq!(ma(i32::MAX) * Fraction::MAX, ma(i32::MAX));
+        assert_eq!(ma(i32::MIN) * Fraction::MAX, ma(i32::MIN));
+    }
+
+    #[test]
+    fn a_voltage_as_a_fraction_of_another() {
+        assert_eq!(
+            Fraction::of(mv(500), mv(5000)),
+            Some(Fraction::from_percent(10))
+        );
+        assert_eq!(Fraction::of(mv(5000), mv(5000)), Some(Fraction::ONE));
+        assert_eq!(
+            Fraction::of(Millivolts::ZERO, mv(5000)),
+            Some(Fraction::ZERO)
+        );
+        // 1/3 rounds down to 33.33 %.
+        assert_eq!(
+            Fraction::of(mv(1), mv(3)),
+            Some(Fraction::from_hundredths_of_percent(3_333))
+        );
+    }
+
+    #[test]
+    fn a_fraction_of_nothing_is_none() {
+        assert_eq!(Fraction::of(mv(500), Millivolts::ZERO), None);
+        assert_eq!(Fraction::of(Millivolts::ZERO, Millivolts::ZERO), None);
+    }
+
+    /// An output shorted to 12 V while the supply reads 5 V.
+    #[test]
+    fn a_fraction_above_the_whole() {
+        assert_eq!(
+            Fraction::of(mv(12_000), mv(5000)),
+            Some(Fraction::from_percent(240))
+        );
+        assert_eq!(Fraction::of(mv(u32::MAX), mv(1)), Some(Fraction::MAX));
+        assert_eq!(Fraction::of(mv(6_554), mv(1_000)), Some(Fraction::MAX));
+        assert_eq!(
+            Fraction::of(mv(6_553), mv(1_000)),
+            Some(Fraction::from_hundredths_of_percent(65_530))
+        );
+    }
+
+    #[test]
+    fn percent_saturates() {
+        assert_eq!(Fraction::from_percent(100), Fraction::ONE);
+        assert_eq!(
+            Fraction::from_percent(655),
+            Fraction::from_hundredths_of_percent(65_500)
+        );
+        assert_eq!(Fraction::from_percent(656), Fraction::MAX);
+    }
+
+    #[test]
+    fn complement() {
+        assert_eq!(
+            Fraction::from_percent(30).complement(),
+            Fraction::from_percent(70)
+        );
+        assert_eq!(Fraction::ONE.complement(), Fraction::ZERO);
+        assert_eq!(Fraction::MAX.complement(), Fraction::ZERO);
+    }
+
+    #[test]
+    fn fraction_arithmetic_saturates() {
+        assert_eq!(
+            Fraction::from_percent(10) + Fraction::from_percent(5),
+            Fraction::from_percent(15)
+        );
+        assert_eq!(Fraction::MAX + Fraction::ONE, Fraction::MAX);
+        assert_eq!(
+            Fraction::from_percent(10).abs_diff(Fraction::from_percent(90)),
+            Fraction::from_percent(80)
+        );
+    }
+}
