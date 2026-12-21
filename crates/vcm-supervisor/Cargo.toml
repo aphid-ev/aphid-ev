@@ -9,3 +9,6 @@ repository.workspace = true
 ecu-core = { path = "../ecu-core" }
 ev-can = { path = "../ev-can" }
 vcm-common = { path = "../vcm-common" }
+
+[dev-dependencies]
+proptest = "1.12.0"
