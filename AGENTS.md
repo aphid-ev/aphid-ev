@@ -68,6 +68,31 @@ install tools, restore caches and call `just`.
 - When adding a component, add its `just` module to the root `justfile` and a
   workflow with path filters under `.github/workflows/`.
 
+## Rust code
+
+These hold for every Rust crate here: `crates/`, the firmwares, the
+bootloader, `apps/` and `tools/`.
+
+- **Behaviour lives on types and traits.** Put logic in a method or an
+  associated function of the type it concerns, such as
+  `Supervisor::may_activate`, not in a free function beside the type.
+- **Use the standard traits where they fit.** Units do arithmetic through
+  `Add` and `Mul`, as `Millivolts * Fraction` does. Conversions are `From`
+  and `TryFrom`, not `to_x` and `from_x` methods.
+- **Use newtypes where they make the code easier to read.** `Millivolts`,
+  `Instant` and `Duration` put the unit in the signature, so a voltage
+  cannot be passed as a time. Leave a plain integer plain when its name
+  already says what it is, like a counter.
+- **Make illegal states unrepresentable, with care.** Prefer an enum whose
+  variants carry their data, like `MonitorState::Fault(MonitorFault)`, over
+  flags and options that must agree. Stop when the types are harder to
+  read than the check they replace. A value from outside, such as a CAN
+  frame or a parameter, is checked where it is decoded.
+- **Remove duplication with generics before macros.** `Link<R>` is one
+  type for both ends of the serial link. A macro, and a procedural macro
+  most of all, hides the code a reviewer has to read. Use one only where
+  generics and traits cannot express the code.
+
 ## Task tracking
 
 Work is tracked with [Bears](https://github.com/LHelge/bea-rs): tasks are
