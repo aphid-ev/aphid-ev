@@ -157,7 +157,6 @@ mod tests {
     use super::*;
     use ecu_core::Millivolts;
     use proptest::prelude::*;
-    use vcm_common::accelerator::at_pins;
     use vcm_common::link::MainState;
 
     const fn ms(millis: u32) -> Instant {
@@ -168,11 +167,12 @@ mod tests {
     /// mille of its travel, with a 5 V supply.
     fn pedal(position: u32) -> Accelerator {
         let signal1 = 5_000 * (100 + position * 8 / 10) / 1000;
-        at_pins(&Accelerator {
+        Accelerator {
             signal1: Millivolts::new(signal1),
             signal2: Millivolts::new(5_000 - signal1),
             supply: Millivolts::new(5_000),
-        })
+        }
+        .at_pins()
     }
 
     /// What the main MCU does at one step.
@@ -328,11 +328,12 @@ mod tests {
             signal1: Millivolts::ZERO,
             ..pedal(0)
         };
-        let low_supply = at_pins(&Accelerator {
+        let low_supply = Accelerator {
             signal1: Millivolts::new(400),
             signal2: Millivolts::new(3_600),
             supply: Millivolts::new(4_000),
-        });
+        }
+        .at_pins();
         for readings in [open_signal, low_supply] {
             let mut bench = Bench::new();
             bench.step(0, REQUESTING, true, readings);
@@ -460,11 +461,12 @@ mod tests {
 
     #[test]
     fn a_faulty_accelerator_supply_faults_after_100_ms() {
-        let high = at_pins(&Accelerator {
+        let high = Accelerator {
             signal1: Millivolts::new(560),
             signal2: Millivolts::new(5_040),
             supply: Millivolts::new(5_600),
-        });
+        }
+        .at_pins();
         let mut bench = Bench::active();
         bench.run(110, 200, REQUESTING, true, high);
         assert_eq!(bench.state(), MonitorState::Active);

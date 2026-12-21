@@ -28,7 +28,7 @@ impl Divider {
     /// The voltage at the input for a voltage at the pin, rounded to the
     /// nearest millivolt.
     pub const fn at_input(self, pin: Millivolts) -> Millivolts {
-        scale(
+        Self::scale(
             pin,
             self.top as u64 + self.bottom as u64,
             self.bottom as u64,
@@ -38,23 +38,25 @@ impl Divider {
     /// The voltage at the pin for a voltage at the input, rounded to the
     /// nearest millivolt.
     pub const fn at_pin(self, input: Millivolts) -> Millivolts {
-        scale(
+        Self::scale(
             input,
             self.bottom as u64,
             self.top as u64 + self.bottom as u64,
         )
     }
-}
 
-const fn scale(value: Millivolts, numerator: u64, denominator: u64) -> Millivolts {
-    if denominator == 0 {
-        return Millivolts::new(u32::MAX);
-    }
-    let scaled = (value.get() as u64 * numerator + denominator / 2) / denominator;
-    if scaled > u32::MAX as u64 {
-        Millivolts::new(u32::MAX)
-    } else {
-        Millivolts::new(scaled as u32)
+    /// `value` times `numerator` over `denominator`, rounded to the nearest
+    /// millivolt and saturated.
+    const fn scale(value: Millivolts, numerator: u64, denominator: u64) -> Millivolts {
+        if denominator == 0 {
+            return Millivolts::new(u32::MAX);
+        }
+        let scaled = (value.get() as u64 * numerator + denominator / 2) / denominator;
+        if scaled > u32::MAX as u64 {
+            Millivolts::new(u32::MAX)
+        } else {
+            Millivolts::new(scaled as u32)
+        }
     }
 }
 
@@ -63,21 +65,23 @@ pub const SIGNAL_DIVIDER: Divider = Divider::new(22_000, 33_000);
 /// The divider of the sensor supply: 22 kΩ over 33 kΩ, a ratio of 0.6.
 pub const SUPPLY_DIVIDER: Divider = Divider::new(22_000, 33_000);
 
-/// The readings at the ADC pins scaled back to the sensor.
-pub const fn at_sensor(pins: &Accelerator) -> Accelerator {
-    Accelerator {
-        signal1: SIGNAL_DIVIDER.at_input(pins.signal1),
-        signal2: SIGNAL_DIVIDER.at_input(pins.signal2),
-        supply: SUPPLY_DIVIDER.at_input(pins.supply),
+impl Accelerator {
+    /// The readings at the ADC pins scaled back to the sensor.
+    pub const fn at_sensor(&self) -> Self {
+        Self {
+            signal1: SIGNAL_DIVIDER.at_input(self.signal1),
+            signal2: SIGNAL_DIVIDER.at_input(self.signal2),
+            supply: SUPPLY_DIVIDER.at_input(self.supply),
+        }
     }
-}
 
-/// The readings at the ADC pins for voltages at the sensor.
-pub const fn at_pins(sensor: &Accelerator) -> Accelerator {
-    Accelerator {
-        signal1: SIGNAL_DIVIDER.at_pin(sensor.signal1),
-        signal2: SIGNAL_DIVIDER.at_pin(sensor.signal2),
-        supply: SUPPLY_DIVIDER.at_pin(sensor.supply),
+    /// The readings at the ADC pins for voltages at the sensor.
+    pub const fn at_pins(&self) -> Self {
+        Self {
+            signal1: SIGNAL_DIVIDER.at_pin(self.signal1),
+            signal2: SIGNAL_DIVIDER.at_pin(self.signal2),
+            supply: SUPPLY_DIVIDER.at_pin(self.supply),
+        }
     }
 }
 
@@ -136,8 +140,8 @@ mod tests {
             signal2: mv(2_700),
             supply: mv(3_000),
         };
-        assert_eq!(at_pins(&sensor), pins);
-        assert_eq!(at_sensor(&pins), sensor);
+        assert_eq!(sensor.at_pins(), pins);
+        assert_eq!(pins.at_sensor(), sensor);
     }
 
     #[test]
