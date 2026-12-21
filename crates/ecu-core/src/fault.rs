@@ -5,8 +5,13 @@
 use core::fmt;
 use core::marker::PhantomData;
 
-/// A list of faults, usually a fieldless enum, that a [`FaultSet`] holds.
+/// A list of faults, usually a fieldless enum, that a [`FaultSet`] holds,
+/// with the reaction to each.
 pub trait Fault: Copy + PartialEq + fmt::Debug + 'static {
+    /// What the application does about a fault. A more severe reaction
+    /// compares greater, so the most severe latched fault decides.
+    type Reaction: Ord;
+
     /// Every fault, each once. At most 64; a longer list does not compile
     /// once a `FaultSet` of it is created:
     ///
@@ -17,12 +22,18 @@ pub trait Fault: Copy + PartialEq + fmt::Debug + 'static {
     /// struct Numbered(u8);
     ///
     /// impl Fault for Numbered {
+    ///     type Reaction = ();
     ///     const ALL: &'static [Self] = &[Numbered(0); 65];
+    ///
+    ///     fn reaction(self) {}
     /// }
     ///
     /// let set = FaultSet::<Numbered>::new();
     /// ```
     const ALL: &'static [Self];
+
+    /// The reaction to this fault, from the unit's fault table.
+    fn reaction(self) -> Self::Reaction;
 }
 
 /// The faults raised since they were last cleared.
@@ -112,6 +123,12 @@ impl<F: Fault> FaultSet<F> {
         F::ALL.iter().copied().filter(|&fault| self.contains(fault))
     }
 
+    /// The most severe reaction among the faults in the set, or `None`
+    /// without a fault. A fault missing from [`Fault::ALL`] has no reaction.
+    pub fn reaction(&self) -> Option<F::Reaction> {
+        self.iter().map(F::reaction).max()
+    }
+
     fn bit(fault: F) -> Option<u64> {
         let index = F::ALL.iter().position(|&listed| listed == fault)?;
         1u64.checked_shl(u32::try_from(index).ok()?)
@@ -169,7 +186,17 @@ mod tests {
     }
 
     impl Fault for TestFault {
+        type Reaction = u8;
         const ALL: &'static [Self] = &[Self::Interlock, Self::LinkLost, Self::Accelerator];
+
+        /// Interlock is the most severe.
+        fn reaction(self) -> u8 {
+            match self {
+                Self::Interlock => 2,
+                Self::LinkLost | Self::Forgotten => 1,
+                Self::Accelerator => 0,
+            }
+        }
     }
 
     use TestFault::*;
@@ -276,6 +303,14 @@ mod tests {
     }
 
     #[test]
+    fn the_most_severe_fault_decides_the_reaction() {
+        assert_eq!(FaultSet::<TestFault>::new().reaction(), None);
+        let set = FaultSet::only(Accelerator).with(LinkLost);
+        assert_eq!(set.reaction(), Some(1));
+        assert_eq!(set.with(Interlock).reaction(), Some(2));
+    }
+
+    #[test]
     fn debug_lists_the_faults() {
         let set = FaultSet::only(Interlock).with(Accelerator);
 
@@ -299,7 +334,10 @@ mod tests {
         };
 
         impl Fault for Numbered {
+            type Reaction = ();
             const ALL: &'static [Self] = &ALL;
+
+            fn reaction(self) {}
         }
 
         let mut set = FaultSet::new();

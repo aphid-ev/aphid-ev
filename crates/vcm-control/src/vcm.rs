@@ -2,7 +2,7 @@
 
 use crate::bms::BmsFastStatus;
 use crate::config::Config;
-use crate::fault::{self, Fault, Faults, Reaction};
+use crate::fault::{Fault, Faults, Reaction};
 use crate::inputs::{Inputs, InverterStatus, Received};
 use crate::outputs::Outputs;
 use ecu_core::{Application, Duration, Heartbeat, HeartbeatStatus, Instant};
@@ -52,7 +52,7 @@ impl Vcm {
 
     /// The most severe reaction among the latched faults.
     pub fn reaction(&self) -> Option<Reaction> {
-        fault::reaction(&self.faults)
+        self.faults.reaction()
     }
 
     fn receive(&mut self, now: Instant, received: &Received) {
