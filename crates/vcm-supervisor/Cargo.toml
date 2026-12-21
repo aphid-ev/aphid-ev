@@ -1,0 +1,10 @@
+[package]
+name = "vcm-supervisor"
+version = "0.1.0"
+description = "The application of the VCM's monitor MCU"
+edition.workspace = true
+repository.workspace = true
+
+[dependencies]
+ecu-core = { path = "../ecu-core" }
+ev-can = { path = "../ev-can" }

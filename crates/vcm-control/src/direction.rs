@@ -1,4 +1,28 @@
-use crate::input::{CriticalInputs, DirectionInput};
+/// The two switches of the gear lever, as read this tick.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DirectionSwitches {
+    pub forward: bool,
+    pub reverse: bool,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum DirectionInput {
+    Forward,
+    Reverse,
+    Contradicting,
+}
+
+impl DirectionSwitches {
+    /// The direction the switches ask for, or `None` with neither closed.
+    pub fn direction(&self) -> Option<DirectionInput> {
+        match (self.forward, self.reverse) {
+            (false, false) => None,
+            (true, false) => Some(DirectionInput::Forward),
+            (false, true) => Some(DirectionInput::Reverse),
+            (true, true) => Some(DirectionInput::Contradicting),
+        }
+    }
+}
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum DirectionError {
@@ -27,7 +51,11 @@ impl DirectionController {
         self.current
     }
 
-    pub fn tick(&mut self, speed: f32, input: CriticalInputs) -> Result<Direction, DirectionError> {
+    pub fn tick(
+        &mut self,
+        speed: f32,
+        input: DirectionSwitches,
+    ) -> Result<Direction, DirectionError> {
         if let Some(input) = input.direction() {
             if speed > Self::MAX_SHIFTING_SPEED {
                 return Err(DirectionError::Overspeed);
@@ -48,8 +76,18 @@ impl DirectionController {
 mod tests {
     use super::*;
 
-    fn inputs(forward: bool, reverse: bool) -> CriticalInputs {
-        CriticalInputs::new(forward, reverse, false, 0.0, 1.0)
+    fn inputs(forward: bool, reverse: bool) -> DirectionSwitches {
+        DirectionSwitches { forward, reverse }
+    }
+
+    #[test]
+    fn direction_follows_the_switches() {
+        let direction = |forward, reverse| inputs(forward, reverse).direction();
+
+        assert_eq!(direction(false, false), None);
+        assert_eq!(direction(true, false), Some(DirectionInput::Forward));
+        assert_eq!(direction(false, true), Some(DirectionInput::Reverse));
+        assert_eq!(direction(true, true), Some(DirectionInput::Contradicting));
     }
 
     #[test]

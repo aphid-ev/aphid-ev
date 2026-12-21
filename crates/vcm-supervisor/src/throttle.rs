@@ -49,7 +49,7 @@ impl Map {
 ///
 /// # Example
 /// ```
-/// use vcm_core::throttle::Throttle;
+/// use vcm_supervisor::throttle::Throttle;
 /// // Sensor 1: 1.0 - 2.0 V
 /// // Sensor 2: 3.0 - 4.0 V
 /// let throttle = Throttle::new((1000,2000), (3000,4000), 250);

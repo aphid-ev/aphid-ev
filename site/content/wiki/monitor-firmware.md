@@ -31,7 +31,7 @@ allow it, as described under [[contactors#roles]].
 
 The firmware is written in Rust. The binary is in
 [`ecus/vcm/firmware/monitor`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/firmware/monitor), and the
-checks it runs are in [`crates/vcm-core`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-core). So far
+checks it runs are in [`crates/vcm-supervisor`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-supervisor). So far
 the binary only starts up; the throttle and torque request checks exist
 in the crate but are not wired to the hardware.
 

@@ -12,8 +12,8 @@ This page describes the split and the crates. [[Main firmware]] and
 [[Monitor firmware]] describe what the two [[vcm|VCM]] applications do.
 
 Most of this is planned. Today `crates/ecu-core`, `crates/ev-can`,
-`crates/boot-protocol` and `crates/vcm-core` exist, and the VCM binaries
-only start up.
+`crates/boot-protocol`, `crates/vcm-common`, `crates/vcm-control` and
+`crates/vcm-supervisor` exist, and the VCM binaries only start up.
 
 # Crates {#crates}
 
@@ -29,8 +29,6 @@ only start up.
 | `crates/vcm-supervisor` | VCM monitor | The monitor application |
 | `crates/bms-control` | BMS | The BMS application |
 | `ecus/common` | Every firmware binary | Clock setup, CAN controller setup, parameter storage in flash, the watchdog |
-
-`crates/vcm-common` is today's `crates/vcm-core` under a new name.
 
 Three rules keep the split:
 
