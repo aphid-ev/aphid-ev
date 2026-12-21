@@ -33,7 +33,7 @@ Agreed with the user on 2026-12-21:
 - Only the VCM and the service tool keep a node awake. A node stops sending 1 s after their last message and sleeps after 5 s, as on the `ev-can` wiki page.
 - The odometer is kept in the display unit, in FRAM.
 - Speed comes from the motor speed. The gearbox is locked in 2nd gear and there is no clutch, so the ratio is constant. The ratio is a calibration parameter of the VCM.
-- With the key in RUN the VCM closes the contactors as soon as the checks pass and precharge is complete. Turning the key to START then enters ready mode, if the contactors are closed and no fault is latched. Ready mode is required to select D or R. READY shows it.
+- With the key in RUN the VCM closes the contactors as soon as the checks pass and precharge is complete. Turning the key to START enters ready mode when the contactors are closed and no fault is latched. A turn to START before the contactors have closed is remembered until the key is turned off or a fault is latched. Ready mode is required to select D or R. READY shows it.
 - While charging, the display shows the state of charge and the charging power.
 - No warning lamps in the first version.
 - CAN2 runs VCM, rear BMS, front BMS, display. The VCM and the display have the terminations. Only the CAN pair runs from the front pack to the display, and the display adds no wires to the tunnel.
@@ -47,7 +47,7 @@ Chosen by Claude, for the user to correct:
 - An odometer write is refused while the car moves.
 
 ## Open questions
-- What a turn to START does while the contactors are still closing: the VCM remembers it, or the driver has to turn the key again.
+None.
 
 ## Safety
 - CAN2 carries the contactor commands, and a BMS opens its contactors after 100 ms without them. The display uses the lowest priorities on the bus, and a fault in it must not block the bus. Its CAN transceiver needs a dominant time-out.
