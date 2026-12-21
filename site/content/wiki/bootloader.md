@@ -140,6 +140,20 @@ An application refuses the request when a reset would be unsafe:
 - **VCM:** in the [[vcm#operating-states|Ready, Drive and Charge]] states.
 - **BMS:** while any of its contactors is closed.
 
+In the On state the VCM accepts the request, but it shuts the car down
+before it resets:
+
+1. It opens the contactors with the controlled
+   [[contactors#opening|opening sequence]], which also releases safe power.
+2. It switches the EV relay off.
+3. It resets.
+
+A reset releases every output of the VCM at once. Without the shutdown the
+EV relay would drop out under load and pull in again when the application
+starts, and the inverter and the OBC/DC-DC would see their 12 V feed come
+and go. After the update the application starts as after any wake. With the
+key still in RUN it closes the contactors again.
+
 ## Planned: watchdog {#watchdog}
 
 A valid image that hangs would start again at every power-on, with no wait

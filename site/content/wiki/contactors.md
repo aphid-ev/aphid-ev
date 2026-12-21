@@ -146,7 +146,7 @@ stateDiagram-v2
     WeldCheck --> Precharging: No welded contactor
     Precharging --> Closing: Precharge complete
     Closing --> Closed: Front positive closed, precharge open
-    Closed --> Opening: Key off or end of charge
+    Closed --> Opening: Key off, end of charge or reset request
     Opening --> Open: Current below 5 A or 1 s
     Open --> [*]: Monitor released, VCM sleeps
     Enabling --> Fault
@@ -265,16 +265,17 @@ sequenceDiagram
 
 ## Opening
 
-A controlled open is used for key off, the end of a charge and the faults
-the [[safety#fault-reactions|fault table]] marks as controlled.
+A controlled open is used for key off, the end of a charge, a
+[[bootloader#power-on|reset for an update]] and the faults the
+[[safety#fault-reactions|fault table]] marks as controlled.
 
 1. The VCM commands zero torque from the inverter and zero current from the
    OBC.
 2. It waits until the string current is below **5 A**, or at most **1 s**.
 3. It commands every output open on both BMS in the same frame.
-4. For a key off or the end of a charge, it asks the monitor to release safe
-   power. Both BMS have to report safe power gone within **100 ms**.
-   Otherwise the high-side switch is stuck on, which is a fault.
+4. For a key off, the end of a charge or a reset, it asks the monitor to
+   release safe power. Both BMS have to report safe power gone within
+   **100 ms**. Otherwise the high-side switch is stuck on, which is a fault.
 
 An immediate open skips step 2. The VCM commands every output open in the
 next frame, whatever the current.

@@ -32,9 +32,9 @@ The user decided on 2026-12-22:
 
 Each application checks its own condition when the request arrives, and a refused request has no effect later. The crate only defines the frame.
 
-Proposed by Claude, to confirm with the user before the VCM handles the frame:
-- In the On state the contactors may be closed. The VCM then runs its normal opening sequence and resets when they are open.
-- The display refuses the request while the car moves.
+- In the On state the VCM opens the contactors and switches the EV relay off before it resets, so the charger and the inverter do not see their 12 V feed flicker. `6y59.kg` builds it.
+
+Proposed by Claude, to confirm with the user: the display refuses the request while the car moves.
 
 ## Edge cases
 - `manager flash` cannot tell a refused request from a node that is not there. Say in its message that the car has to be out of ready mode with the contactors open.
