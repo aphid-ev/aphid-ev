@@ -1,0 +1,8 @@
+[package]
+name = "vcm-control"
+version = "0.1.0"
+description = "The application of the VCM's main MCU"
+edition.workspace = true
+repository.workspace = true
+
+[dependencies]

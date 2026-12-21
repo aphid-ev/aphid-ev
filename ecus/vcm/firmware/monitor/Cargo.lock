@@ -256,6 +256,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecu-core"
+version = "0.1.0"
+
+[[package]]
 name = "embassy-embedded-hal"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1107,10 +1111,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77439c1b53d2303b20d9459b1ade71a83c716e3f9c34f3228c00e6f185d6c002"
 
 [[package]]
-name = "vcm-core"
+name = "vcm-common"
 version = "0.1.0"
 dependencies = [
- "ev-can",
  "serde",
 ]
 
@@ -1127,7 +1130,16 @@ dependencies = [
  "embassy-time",
  "ev-can",
  "panic-probe",
- "vcm-core",
+ "vcm-common",
+ "vcm-supervisor",
+]
+
+[[package]]
+name = "vcm-supervisor"
+version = "0.1.0"
+dependencies = [
+ "ecu-core",
+ "ev-can",
 ]
 
 [[package]]

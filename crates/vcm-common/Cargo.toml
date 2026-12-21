@@ -1,12 +1,11 @@
 [package]
-name = "vcm-core"
+name = "vcm-common"
 version = "0.1.0"
-description = "Vehicle control logic shared by the VCM's main and monitor MCUs"
+description = "What the VCM's main and monitor MCUs share: the serial link between them"
 edition.workspace = true
 repository.workspace = true
 
 [dependencies]
-ev-can = { path = "../ev-can" }
 serde = { version = "1.0.229", features = ["derive"], default-features = false }
 
 [dev-dependencies]

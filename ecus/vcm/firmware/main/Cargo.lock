@@ -1107,12 +1107,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77439c1b53d2303b20d9459b1ade71a83c716e3f9c34f3228c00e6f185d6c002"
 
 [[package]]
-name = "vcm-core"
+name = "vcm-common"
 version = "0.1.0"
 dependencies = [
- "ev-can",
  "serde",
 ]
+
+[[package]]
+name = "vcm-control"
+version = "0.1.0"
 
 [[package]]
 name = "vcm-main"
@@ -1127,7 +1130,8 @@ dependencies = [
  "embassy-time",
  "ev-can",
  "panic-probe",
- "vcm-core",
+ "vcm-common",
+ "vcm-control",
 ]
 
 [[package]]

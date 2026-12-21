@@ -23,7 +23,8 @@ embassy-stm32 = { version = "0.6.0", features = [
 embassy-time = { version = "0.5.1", features = ["defmt", "defmt-timestamp-uptime"] }
 ev-can = { path = "../../../../crates/ev-can" }
 panic-probe = { version = "1.0.0", features = ["print-defmt"] }
-vcm-core = { path = "../../../../crates/vcm-core" }
+vcm-common = { path = "../../../../crates/vcm-common" }
+vcm-control = { path = "../../../../crates/vcm-control" }
 
 # A standalone workspace, not part of the host workspace at the root.
 [workspace]
