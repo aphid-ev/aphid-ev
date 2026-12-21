@@ -21,11 +21,23 @@ A new frame in `crates/boot-protocol` that asks a running application to reset, 
 - [ ] The frame is new and addressed to one node. No existing frame changes meaning.
 - [ ] `can-echo` answers it with a software reset, after which the bootloader sends **Wakeup** and waits for a catch.
 - [ ] `manager flash` sends it while it looks for the node, and an update of a running `can-echo` needs no reset by hand.
+- [ ] The `bootloader` wiki page says when each ECU refuses the request.
 - [ ] A bootloader that is already in an ECU ignores the frame.
 - [ ] Host tests for the frame, and for the update against the fake node.
 
+## Safety
+The user decided on 2026-12-22:
+- The VCM never resets in ready or active mode. Active is read as the Drive and Charge states of the `vcm` wiki page.
+- A BMS never resets while a contactor is closed.
+
+Each application checks its own condition when the request arrives, and a refused request has no effect later. The crate only defines the frame.
+
+Proposed by Claude, to confirm with the user before the VCM handles the frame:
+- In the On state the contactors may be closed. The VCM then runs its normal opening sequence and resets when they are open.
+- The display refuses the request while the car moves.
+
 ## Edge cases
-- The VCM and the BMS must refuse the request while a contactor is closed, and the display while the car moves. Their applications decide that, not the crate. The user confirms the conditions before each ECU handles the frame.
+- `manager flash` cannot tell a refused request from a node that is not there. Say in its message that the car has to be out of ready mode with the contactors open.
 
 ## Verification
 `just host ci`, `just bootloader ci`.
