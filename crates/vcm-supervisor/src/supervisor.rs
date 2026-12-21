@@ -78,6 +78,17 @@ impl Supervisor {
     pub const fn state(&self) -> MonitorState {
         self.state
     }
+
+    /// Whether the monitor may switch safe power on: the interlock loop is
+    /// closed and the pedal is released. A broken wire can read as a released
+    /// pedal, so the accelerator also has to be plausible at this step, not
+    /// only free of a confirmed fault.
+    fn may_activate(inputs: &Inputs) -> bool {
+        inputs.interlock
+            && !signal_implausible(&inputs.accelerator)
+            && !supply_out_of_range(&inputs.accelerator)
+            && is_released(&inputs.accelerator)
+    }
 }
 
 impl Application for Supervisor {
@@ -98,7 +109,7 @@ impl Application for Supervisor {
 
         self.state = match self.state {
             MonitorState::Init => {
-                if request == Some(true) && may_activate(inputs) {
+                if request == Some(true) && Self::may_activate(inputs) {
                     MonitorState::Active
                 } else {
                     MonitorState::Init
@@ -139,17 +150,6 @@ impl Application for Supervisor {
             },
         }
     }
-}
-
-/// Whether the monitor may switch safe power on: the interlock loop is
-/// closed and the pedal is released. A broken wire can read as a released
-/// pedal, so the accelerator also has to be plausible at this step, not
-/// only free of a confirmed fault.
-fn may_activate(inputs: &Inputs) -> bool {
-    inputs.interlock
-        && !signal_implausible(&inputs.accelerator)
-        && !supply_out_of_range(&inputs.accelerator)
-        && is_released(&inputs.accelerator)
 }
 
 #[cfg(test)]
