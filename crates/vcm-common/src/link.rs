@@ -80,6 +80,19 @@ pub enum MonitorFault {
     DirectionChange,
 }
 
+impl MonitorFault {
+    /// Whether the fault shows that the main application itself
+    /// misbehaves. The monitor then takes the main MCU off EV-CAN as well as
+    /// cutting safe power. For the other faults the main MCU stays on the
+    /// bus.
+    pub const fn blames_main(self) -> bool {
+        match self {
+            Self::MainLost | Self::TorqueRequest | Self::DirectionChange => true,
+            Self::InterlockOpen | Self::AcceleratorSignal | Self::AcceleratorSupply => false,
+        }
+    }
+}
+
 /// The monitor's state, from the `monitor-firmware` wiki page.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
