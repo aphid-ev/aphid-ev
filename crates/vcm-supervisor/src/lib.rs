@@ -26,4 +26,4 @@ pub mod accelerator;
 pub mod monitor;
 mod supervisor;
 
-pub use supervisor::{Inputs, Outputs, Supervisor, blames_main};
+pub use supervisor::{Inputs, Outputs, Supervisor};

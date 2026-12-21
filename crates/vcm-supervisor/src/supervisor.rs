@@ -30,27 +30,13 @@ pub struct Outputs {
     pub safe_power: bool,
     /// The standby pin of the main MCU's CAN1 transceiver, true for
     /// standby. Set in Fault when the fault blames the main MCU, see
-    /// [`blames_main`].
+    /// [`MonitorFault::blames_main`].
     pub main_can1_standby: bool,
     /// The reset pin of the main MCU, true to hold it in reset. The monitor
     /// does not use it yet, so it stays released.
     pub main_reset: bool,
     /// The message to the main MCU.
     pub main: MonitorToMain,
-}
-
-/// Whether `fault` shows that the main application itself misbehaves. The
-/// monitor then takes the main MCU off EV-CAN as well as cutting safe
-/// power. For the other faults the main MCU stays on the bus.
-pub const fn blames_main(fault: MonitorFault) -> bool {
-    match fault {
-        MonitorFault::MainLost | MonitorFault::TorqueRequest | MonitorFault::DirectionChange => {
-            true
-        }
-        MonitorFault::InterlockOpen
-        | MonitorFault::AcceleratorSignal
-        | MonitorFault::AcceleratorSupply => false,
-    }
 }
 
 /// The monitor application. A new one is made at every reset.
@@ -139,7 +125,7 @@ impl Application for Supervisor {
         let safe_power = self.state == MonitorState::Active;
         Outputs {
             safe_power,
-            main_can1_standby: matches!(self.state, MonitorState::Fault(fault) if blames_main(fault)),
+            main_can1_standby: matches!(self.state, MonitorState::Fault(fault) if fault.blames_main()),
             main_reset: false,
             main: MonitorToMain {
                 header: self.main.send(),
@@ -533,12 +519,12 @@ mod tests {
 
     #[test]
     fn only_faults_that_blame_the_main_application_take_it_off_ev_can() {
-        assert!(blames_main(MonitorFault::MainLost));
-        assert!(blames_main(MonitorFault::TorqueRequest));
-        assert!(blames_main(MonitorFault::DirectionChange));
-        assert!(!blames_main(MonitorFault::InterlockOpen));
-        assert!(!blames_main(MonitorFault::AcceleratorSignal));
-        assert!(!blames_main(MonitorFault::AcceleratorSupply));
+        assert!(MonitorFault::MainLost.blames_main());
+        assert!(MonitorFault::TorqueRequest.blames_main());
+        assert!(MonitorFault::DirectionChange.blames_main());
+        assert!(!MonitorFault::InterlockOpen.blames_main());
+        assert!(!MonitorFault::AcceleratorSignal.blames_main());
+        assert!(!MonitorFault::AcceleratorSupply.blames_main());
     }
 
     #[test]
