@@ -74,13 +74,16 @@ executing as expected. The two communicate over a serial link.
   sleeps on its always-on supply. The BMS controllers sleep unless they
   are keeping themselves alive; traffic on CAN2 wakes them. The
   key or a charge cable on the proximity pilot wakes the VCM.
-- **Ready:** the control networks and switched EV loads are powered. After
-  safety checks, the system performs precharge and closes the main
-  contactors; propulsion remains at zero torque until a direction is
-  accepted.
+- **On:** the key is in RUN. The control networks and switched EV loads are
+  powered. The VCM closes the main contactors as soon as its safety checks
+  pass and precharge is complete, without waiting for the driver. The gear
+  lever is ignored and the torque is zero.
+- **Ready:** the driver has turned the key to START with the contactors
+  closed and no fault latched. The [[display]] shows a green READY. The VCM
+  now accepts a direction, and the torque stays zero until it has one.
 - **Drive:** a direction has been accepted with the brake applied, the
   charge connector is absent, and the VCM may command traction or
-  regenerative torque.
+  regenerative torque. READY stays lit.
 - **Charge:** PP detection initiates the sequence, also with the key off.
   The VCM inhibits drive, locks the inlet and pulls in the EV relay, which
   powers the OBC and the coolant pump. The contactors close through the
@@ -91,6 +94,25 @@ executing as expected. The two communicate over a serial link.
   or if the main VCM processor stops responding on the internal
   communication bus, the safety processor removes the high-side
   contactor-coil supply so the contactors open.
+
+The key starts the car in two steps. RUN makes the high voltage available,
+and START makes the car ready to drive:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Off
+    Off --> On: Key to RUN
+    On --> Ready: Key to START, contactors closed, no fault
+    Ready --> Drive: Direction accepted
+    Drive --> Ready: Neutral
+    On --> Off: Key off
+    Ready --> Off: Key off
+    Drive --> Off: Key off
+```
+
+The diagram leaves out charging and faults. What a turn to START before the
+contactors have closed does is *TBD*: the VCM either remembers it or the
+driver has to turn the key again.
 
 The [[contactors]] page describes precharge, and the
 [[obc#inlet|charge inlet]] section describes the PP and CP signals.
@@ -245,7 +267,9 @@ taps its RUN and START terminals as two inputs; see
 
 ### Crank
 
-+12 V when the ignition switch is in the crank (START) position.
++12 V when the ignition switch is in the crank (START) position. The car has
+no starter. START is the driver's request to make the car ready to drive;
+see [[#operating-states]].
 
 The key hangs off the cab loom on its own branch, so the key loom unplugs as one.
 

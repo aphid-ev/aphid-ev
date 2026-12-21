@@ -108,4 +108,4 @@ generated from the wiring model. Four of the 40 positions are spare I/O.
 # Functional states
 
 The VCM's states are the vehicle [[vcm#operating-states|operating states]]:
-off, ready, drive, charge and fault.
+off, on, ready, drive, charge and fault.

@@ -22,7 +22,7 @@ parts are planned.
 | --- | --- | --- |
 | Driver inputs | Turns the accelerator signals into a pedal position with the pedal calibration, and checks the brake and gear lever switch pairs | [[accelerator]] |
 | Heartbeats | Tracks whether the inverter, each BMS and the monitor still send valid messages | [[safety#fault-reactions]] |
-| Vehicle state | Off, ready, drive, charge and fault, with wake and sleep | [[vcm#operating-states]] |
+| Vehicle state | Off, on, ready, drive, charge and fault, with wake and sleep | [[vcm#operating-states]] |
 | Contactors | Runs the closing and opening sequences through the BMS controllers and the monitor | [[contactors#states]] |
 | Direction | Steps between R, N and D | [[direction#shifting]] |
 | Torque | Turns the pedal position into the torque request, inside the BMS current limits | *TBD* |

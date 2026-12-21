@@ -170,6 +170,12 @@ fast status within **500 ms**. Then the VCM checks:
 
 ## Closing
 
+For driving, the close is requested when the key is in RUN. The VCM starts
+the sequence as soon as the checks under [[#waking]] have passed. It does
+not wait for START, which only makes the car
+[[vcm#operating-states|ready to drive]]. For charging, the charge cable
+requests the close.
+
 The car closes the contactors the same way for driving and for charging.
 Each step waits for the measurements to settle before it checks them.
 
