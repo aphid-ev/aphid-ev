@@ -140,6 +140,17 @@ An application refuses the request when a reset would be unsafe:
 - **VCM:** in the [[vcm#operating-states|Ready, Drive and Charge]] states.
 - **BMS:** while any of its contactors is closed.
 
+## Planned: watchdog {#watchdog}
+
+A valid image that hangs would start again at every power-on, with no wait
+in which to catch the node. The bootloader will therefore start the
+independent watchdog of the MCU before it starts the application. An
+application that hangs is reset by the watchdog, and the bootloader then
+waits for a catch.
+
+The watchdog cannot be stopped once it runs, so every application has to
+feed it. The [[firmware#binary|step loop]] that all ECUs share does that.
+
 ## Finding the node {#probe}
 
 The programming device does not know when the node resets, and a node

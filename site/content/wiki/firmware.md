@@ -29,7 +29,7 @@ Most of this is planned. Today `crates/ecu-core`, `crates/ev-can`,
 | `crates/vcm-control` | VCM main | The main application |
 | `crates/vcm-supervisor` | VCM monitor | The monitor application |
 | `crates/bms-control` | BMS | The BMS application |
-| `ecus/common` | Every firmware binary | Clock setup, CAN controller setup, parameter storage in flash, the watchdog |
+| `ecus/common` | Every firmware binary | Clock setup, CAN controller setup, parameter storage in flash, the step loop and its watchdog |
 
 Three rules keep the split:
 
@@ -108,7 +108,13 @@ index a slice with a value that can be out of range.
 - `board.rs` is the only module that names pins. It states which board
   revision the firmware supports.
 - One task owns the application state. Every 10 ms it gathers the
-  snapshot, calls the step function and applies the outputs.
+  snapshot, calls the step function, applies the outputs and feeds the
+  watchdog. The loop is generic over the `Application` trait and is in
+  `ecus/common`, so every ECU uses the same one.
+- Nothing else feeds the watchdog. The loop stops feeding it when another
+  task that must not stop, such as the CAN receiver, no longer reports.
+  Then the MCU resets and the [[bootloader#watchdog|bootloader]] waits for
+  an update.
 - The other tasks receive: CAN frames, bytes on the serial link and ADC
   samples. They decode what arrives and pass it to the first task. None of
   them decides anything.
