@@ -1,0 +1,12 @@
+[package]
+name = "ecu-core"
+version = "0.1.0"
+description = "Units, time, filters and the latched fault set shared by every ECU's logic"
+edition.workspace = true
+repository.workspace = true
+
+[dependencies]
+defmt = { version = "1.2.0", optional = true }
+
+[features]
+defmt = ["dep:defmt"]

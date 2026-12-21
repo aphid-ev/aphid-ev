@@ -260,6 +260,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecu-core"
+version = "0.1.0"
+dependencies = [
+ "defmt",
+]
+
+[[package]]
 name = "embedded-can"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

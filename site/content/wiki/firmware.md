@@ -11,8 +11,9 @@ runs on the MCU reads the inputs, calls the library and drives the outputs.
 This page describes the split and the crates. [[Main firmware]] and
 [[Monitor firmware]] describe what the two [[vcm|VCM]] applications do.
 
-Most of this is planned. Today `crates/ev-can`, `crates/boot-protocol` and
-`crates/vcm-core` exist, and the VCM binaries only start up.
+Most of this is planned. Today `crates/ecu-core`, `crates/ev-can`,
+`crates/boot-protocol` and `crates/vcm-core` exist, and the VCM binaries
+only start up.
 
 # Crates {#crates}
 
