@@ -5,7 +5,7 @@ use crate::config::Config;
 use crate::fault::{self, Fault, Faults, Reaction};
 use crate::inputs::{Inputs, InverterStatus, Received};
 use crate::outputs::Outputs;
-use ecu_core::{Duration, Heartbeat, HeartbeatStatus, Instant};
+use ecu_core::{Application, Duration, Heartbeat, HeartbeatStatus, Instant};
 use vcm_common::link::{self, Accelerator, Link, MainState, MainToMonitor, MonitorToMain};
 
 /// How long a unit on CAN may be silent: each BMS and the inverter. The
@@ -43,31 +43,6 @@ impl Vcm {
             rear_bms: Heartbeat::new(now, Some(BMS_FIRST_STATUS), HEARTBEAT_TIMEOUT),
             torque_counter: 0,
         }
-    }
-
-    /// Runs one step at `now`, every 10 ms. `config` has passed
-    /// [`Config::check`].
-    pub fn step(&mut self, now: Instant, inputs: &Inputs, _config: &Config) -> Outputs {
-        self.receive(now, &inputs.received);
-        let active = self.active_faults(now, inputs);
-        self.faults.latch(active);
-
-        let mut outputs = Outputs {
-            monitor: MainToMonitor {
-                header: self.monitor.send(),
-                state: MainState::Off,
-                safe_power_request: false,
-                accelerator: Accelerator {
-                    signal1: inputs.analog.accel1,
-                    signal2: inputs.analog.accel2,
-                    supply: inputs.analog.accel_supply,
-                },
-            },
-            ..Outputs::default()
-        };
-        outputs.ev_can.torque_request.counter = self.torque_counter;
-        self.torque_counter = (self.torque_counter + 1) & 0x03;
-        outputs
     }
 
     /// The faults latched since wake.
@@ -121,6 +96,37 @@ impl Vcm {
             }
         }
         active
+    }
+}
+
+impl Application for Vcm {
+    type Inputs = Inputs;
+    type Outputs = Outputs;
+    type Config = Config;
+
+    /// Runs one step at `now`, every 10 ms. `config` has passed
+    /// [`Config::check`].
+    fn step(&mut self, now: Instant, inputs: &Inputs, _config: &Config) -> Outputs {
+        self.receive(now, &inputs.received);
+        let active = self.active_faults(now, inputs);
+        self.faults.latch(active);
+
+        let mut outputs = Outputs {
+            monitor: MainToMonitor {
+                header: self.monitor.send(),
+                state: MainState::Off,
+                safe_power_request: false,
+                accelerator: Accelerator {
+                    signal1: inputs.analog.accel1,
+                    signal2: inputs.analog.accel2,
+                    supply: inputs.analog.accel_supply,
+                },
+            },
+            ..Outputs::default()
+        };
+        outputs.ev_can.torque_request.counter = self.torque_counter;
+        self.torque_counter = (self.torque_counter + 1) & 0x03;
+        outputs
     }
 }
 

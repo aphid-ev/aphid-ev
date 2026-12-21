@@ -47,7 +47,8 @@ therefore run the two applications against each other.
 
 # The step function {#step}
 
-Each application crate has one state struct with one function:
+Each application crate has one state struct that implements the
+`Application` trait from `ecu-core`:
 
 ```rust
 fn step(&mut self, now: Instant, inputs: &Inputs, config: &Config) -> Outputs
@@ -58,9 +59,16 @@ fn step(&mut self, now: Instant, inputs: &Inputs, config: &Config) -> Outputs
 - `inputs` is a snapshot: voltages in millivolts, switch levels and the
   messages received since the last step, already decoded.
 - `config` holds the parameters, each checked against its bounds before it
-  gets here. The monitor has none; see [[Monitor firmware#fixed-limits]].
+  gets here. A parameter written while the unit is awake takes effect at
+  the next step. The monitor has none, so its `Config` is `()`; see
+  [[Monitor firmware#fixed-limits]].
 - `Outputs` is complete on every step: the level of every output pin and
   every frame to send. The binary applies all of it each time.
+
+The binary makes a new application at every wake or reset. That is how a
+key cycle clears the latched faults. The binary's 10 ms task and the
+host simulation call the step through the trait, so the same code runs
+every application.
 
 The step runs every 10 ms, which is the period of the torque request and
 of the contactor command.
@@ -68,6 +76,27 @@ of the contactor command.
 Each application has one list of faults and one table that gives the
 reaction to each. The table is the code form of the table under
 [[safety#fault-reactions]].
+
+## State machines {#state-machines}
+
+An application can hold several state machines, such as the monitor's
+Init, Active and Fault or the direction between R, N and D. There is no
+framework for them. Each one follows the same form, so that a review of a
+safety change reads the transitions directly:
+
+- The state is an enum. A state that carries data, such as the fault that
+  latched it, holds it in its variant.
+- The state machine has a step that takes `now` and its inputs and returns
+  its outputs.
+- All transitions are in one `match` on the current state, which gives the
+  next state.
+- The outputs follow from the state after the transition, never from the
+  state before it or from the transition taken.
+- A state machine reads time only through the debounce and timeout
+  filters, `Heartbeat` and the serial link's `Link`. It keeps no
+  timestamps of its own.
+
+## No panics {#no-panic}
 
 The step function has no path that panics. It takes no value out of an
 `Option` or a `Result` without handling the other case, and it does not

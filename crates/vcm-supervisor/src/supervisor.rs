@@ -5,7 +5,7 @@
 //! which the binary makes at reset, so a key cycle is what clears it.
 
 use crate::accelerator::{AcceleratorCheck, is_released, signal_implausible, supply_out_of_range};
-use ecu_core::Instant;
+use ecu_core::{Application, Instant};
 use vcm_common::link::{
     Accelerator, Link, MainToMonitor, MonitorFault, MonitorState, MonitorToMain,
 };
@@ -74,8 +74,20 @@ impl Supervisor {
         }
     }
 
-    /// Runs one step at `now`, every 10 ms.
-    pub fn step(&mut self, now: Instant, inputs: &Inputs) -> Outputs {
+    /// The state after the last step.
+    pub const fn state(&self) -> MonitorState {
+        self.state
+    }
+}
+
+impl Application for Supervisor {
+    type Inputs = Inputs;
+    type Outputs = Outputs;
+    type Config = ();
+
+    /// Runs one step at `now`, every 10 ms. The monitor has no parameters;
+    /// its limits are constants.
+    fn step(&mut self, now: Instant, inputs: &Inputs, _config: &()) -> Outputs {
         if let Some(message) = inputs.main {
             self.main.receive(now, message);
         }
@@ -126,11 +138,6 @@ impl Supervisor {
                 accelerator: inputs.accelerator,
             },
         }
-    }
-
-    /// The state after the last step.
-    pub const fn state(&self) -> MonitorState {
-        self.state
     }
 }
 
@@ -221,7 +228,7 @@ mod tests {
                 accelerator: pedal,
                 main: main.sends.then_some(message),
             };
-            let outputs = self.supervisor.step(ms(now), &inputs);
+            let outputs = self.supervisor.step(ms(now), &inputs, &());
             self.from_monitor = Some(outputs.main);
             outputs
         }
@@ -420,6 +427,7 @@ mod tests {
                     accelerator: pedal(0),
                     main: Some(message),
                 },
+                &(),
             )
         };
 

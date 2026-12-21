@@ -1,7 +1,7 @@
 //! A recorded drive is a list of inputs with their times, serialised with
 //! serde. Replaying it gives the same outputs and faults as the drive did.
 
-use ecu_core::{Instant, Millivolts};
+use ecu_core::{Application, Instant, Millivolts};
 use vcm_control::bms::BmsFastStatus;
 use vcm_control::inputs::{InverterStatus, Received};
 use vcm_control::{Config, Inputs, Outputs, Vcm};
