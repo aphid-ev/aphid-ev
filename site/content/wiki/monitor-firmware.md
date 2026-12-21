@@ -32,8 +32,9 @@ allow it, as described under [[contactors#roles]].
 The firmware is written in Rust. The binary is in
 [`ecus/vcm/firmware/monitor`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/firmware/monitor), and the
 checks it runs are in [`crates/vcm-supervisor`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-supervisor). So far
-the binary only starts up. The crate has the states below and the faults
-up to the accelerator supply, and the binary does not use them yet.
+the binary only starts up. The crate has the states below, the faults up
+to the accelerator supply and the timeout on the torque request, and the
+binary does not use them yet.
 
 # Fixed limits {#fixed-limits}
 
@@ -92,7 +93,10 @@ the safe power request in a message that counts on the
 [[safety#interlock|HV interlock loop]] is open, and while the accelerator
 pedal is not released as defined under [[#torque]]. A pedal that rests
 above the released window therefore keeps the contactors open, instead
-of switching the torque checks off unnoticed.
+of switching the torque checks off unnoticed. It also refuses the request
+until a torque request has counted within the last 100 ms, as described
+under [[#torque]]. Otherwise the timeout could trip in the first step in
+`Active`.
 
 The firmware also refuses the request while the accelerator signal or
 supply is outside the limits under [[#faults]], even for less than the
@@ -186,7 +190,19 @@ torque in either direction is accelerating torque.
 The pedal is released while ACCEL 1 is below **20 %** of the supply. The
 sensor rests at 10 %.
 
-This fault is triggered when one of these holds for more than **200 ms**:
+The monitor reads the torque requests back from EV-CAN. A request counts
+when its CRC is valid and its sequence counter differs from the one in the
+request before it. When the main application resends the same frame, its
+requests therefore stop counting. A counter that skips a value still counts,
+because the monitor reads only the newest frame in each 10 ms step and can
+miss one. The first request after reset has nothing to compare with and
+does not count.
+
+This fault is triggered at once when no request has counted for
+**100 ms**, ten request periods.
+
+This fault is also triggered when one of these holds for more than
+**200 ms**:
 
 - The pedal is released and the accelerating torque is above the creep
   allowance of *TBD* Nm.

@@ -1,44 +1,83 @@
 //! Checks the monitor MCU runs on the main MCU's behaviour. Each check takes
 //! the time of the control cycle, so tests drive time by passing `now`.
 
-use ecu_core::{Duration, Instant, Timeout};
+use ecu_core::{Duration, Instant};
 use ev_can::Message;
 
-#[derive(Debug, PartialEq)]
-pub enum MonitorError {
-    Timeout,
+/// How long the monitor waits for a torque request whose counter has
+/// advanced, from the `monitor-firmware` wiki page.
+pub const TORQUE_REQUEST_TIMEOUT: Duration = Duration::from_millis(100);
+
+/// A torque request on EV-CAN, read back by the monitor. The CRC has been
+/// checked when the frame was decoded.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TorqueRequest {
+    pub torque: i16,
+    /// The frame's sequence counter, 0 to 3.
+    pub counter: u8,
 }
 
-/// Watches the main MCU's torque requests on EV-CAN. It is an error when no
-/// valid request has arrived for `timeout`.
+impl TryFrom<Message> for TorqueRequest {
+    /// The message, when it is not a torque request.
+    type Error = Message;
+
+    fn try_from(message: Message) -> Result<Self, Message> {
+        match message {
+            Message::TorqueRequest { torque, counter } => Ok(Self { torque, counter }),
+            other => Err(other),
+        }
+    }
+}
+
+/// Watches the main MCU's torque requests on EV-CAN.
 ///
-/// Incomplete: it does not yet compare the requested torque with the
-/// throttle position.
+/// A request counts only when its counter differs from the one before it,
+/// so a main MCU that resends one frame is found. A jump by more than one
+/// still counts, because the monitor misses a frame when two arrive in one
+/// step. The first request after reset has nothing to compare with and
+/// does not count.
+///
+/// Incomplete: the limits on the requested torque are added with 6y59.ej.
+#[derive(Debug, Clone)]
 pub struct TorqueMonitor {
-    frame_timeout: Timeout,
+    /// The counter of the last request received, counted or not.
+    counter: Option<u8>,
+    /// When a request last counted. `None` until one has.
+    counted_at: Option<Instant>,
 }
 
 impl TorqueMonitor {
-    /// A monitor that counts from `now` as if a request had just come.
-    pub fn new(frame_timeout: Duration, now: Instant) -> Self {
+    /// A monitor that has seen no request yet.
+    pub const fn new() -> Self {
         Self {
-            frame_timeout: Timeout::started(now, frame_timeout),
+            counter: None,
+            counted_at: None,
         }
     }
 
-    pub fn check(&self, now: Instant) -> Result<(), MonitorError> {
-        if self.frame_timeout.is_expired(now) {
-            return Err(MonitorError::Timeout);
+    /// Feed the newest torque request since the last step, with the time
+    /// of the step.
+    pub fn receive(&mut self, now: Instant, request: TorqueRequest) {
+        if self
+            .counter
+            .is_some_and(|counter| counter != request.counter)
+        {
+            self.counted_at = Some(now);
         }
-        Ok(())
+        self.counter = Some(request.counter);
     }
 
-    /// Feed every decoded EV-CAN message with the time it arrived. Torque
-    /// requests restart the timeout; other messages are ignored.
-    pub fn message(&mut self, now: Instant, message: &Message) {
-        if let Message::TorqueRequest { .. } = message {
-            self.frame_timeout.restart(now);
-        }
+    /// True while a request has counted within [`TORQUE_REQUEST_TIMEOUT`]
+    /// before `now`.
+    pub fn is_fresh(&self, now: Instant) -> bool {
+        self.counted_at
+            .is_some_and(|counted_at| now - counted_at < TORQUE_REQUEST_TIMEOUT)
+    }
+}
+
+impl Default for TorqueMonitor {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -50,30 +89,89 @@ mod tests {
         Instant::from_millis(millis)
     }
 
-    const TIMEOUT: Duration = Duration::from_millis(20);
-
-    /// The prototype never reset the timeout, so it reported an error ten
-    /// ticks after start however often requests arrived.
-    #[test]
-    fn torque_requests_keep_the_monitor_alive() {
-        let mut monitor = TorqueMonitor::new(TIMEOUT, ms(0));
-        let request = Message::TorqueRequest {
-            torque: 0,
-            counter: 0,
-        };
-
-        for now in (10..=100).step_by(10) {
-            assert_eq!(monitor.check(ms(now)), Ok(()));
-            monitor.message(ms(now), &request);
-        }
+    const fn request(counter: u8) -> TorqueRequest {
+        TorqueRequest { torque: 0, counter }
     }
 
     #[test]
-    fn missing_torque_requests_time_out() {
-        let mut monitor = TorqueMonitor::new(TIMEOUT, ms(0));
+    fn it_starts_without_a_fresh_request() {
+        let monitor = TorqueMonitor::new();
+        assert!(!monitor.is_fresh(ms(0)));
+    }
 
-        assert_eq!(monitor.check(ms(10)), Ok(()));
-        monitor.message(ms(15), &Message::VcmKeepalive2);
-        assert_eq!(monitor.check(ms(20)), Err(MonitorError::Timeout));
+    #[test]
+    fn the_first_request_does_not_count() {
+        let mut monitor = TorqueMonitor::new();
+        monitor.receive(ms(0), request(0));
+        assert!(!monitor.is_fresh(ms(0)));
+
+        monitor.receive(ms(10), request(1));
+        assert!(monitor.is_fresh(ms(10)));
+    }
+
+    /// Several rounds of the counter, through the wrap from 3 to 0.
+    #[test]
+    fn an_advancing_counter_keeps_the_requests_fresh() {
+        let mut monitor = TorqueMonitor::new();
+        for step in 0..20u8 {
+            let now = ms(u32::from(step) * 10);
+            monitor.receive(now, request(step % 4));
+            if step > 0 {
+                assert!(monitor.is_fresh(now), "step {step}");
+            }
+        }
+    }
+
+    /// The monitor reads the newest frame of a step, so a frame can be
+    /// skipped.
+    #[test]
+    fn a_skipped_counter_value_counts() {
+        let mut monitor = TorqueMonitor::new();
+        monitor.receive(ms(0), request(3));
+        monitor.receive(ms(10), request(1));
+        assert!(monitor.is_fresh(ms(10)));
+    }
+
+    #[test]
+    fn a_repeated_counter_times_out() {
+        let mut monitor = TorqueMonitor::new();
+        monitor.receive(ms(0), request(2));
+        monitor.receive(ms(10), request(3));
+        for now in (20..=100).step_by(10) {
+            monitor.receive(ms(now), request(3));
+            assert!(monitor.is_fresh(ms(now)), "{now} ms");
+        }
+
+        monitor.receive(ms(110), request(3));
+        assert!(!monitor.is_fresh(ms(110)));
+    }
+
+    #[test]
+    fn missing_requests_time_out() {
+        let mut monitor = TorqueMonitor::new();
+        monitor.receive(ms(0), request(0));
+        monitor.receive(ms(10), request(1));
+
+        assert!(monitor.is_fresh(ms(100)));
+        assert!(!monitor.is_fresh(ms(110)));
+    }
+
+    #[test]
+    fn only_torque_requests_convert() {
+        let message = Message::TorqueRequest {
+            torque: -5,
+            counter: 2,
+        };
+        assert_eq!(
+            TorqueRequest::try_from(message),
+            Ok(TorqueRequest {
+                torque: -5,
+                counter: 2
+            })
+        );
+        assert_eq!(
+            TorqueRequest::try_from(Message::VcmKeepalive2),
+            Err(Message::VcmKeepalive2)
+        );
     }
 }

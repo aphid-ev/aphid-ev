@@ -5,6 +5,7 @@
 //! which the binary makes at reset, so a key cycle is what clears it.
 
 use crate::accelerator::AcceleratorCheck;
+use crate::monitor::{TorqueMonitor, TorqueRequest};
 use ecu_core::{Application, Instant};
 use vcm_common::link::{
     Accelerator, Link, MainToMonitor, MonitorFault, MonitorState, MonitorToMain,
@@ -21,6 +22,9 @@ pub struct Inputs {
     /// The newest message from the main MCU since the last step, decoded
     /// and with a good CRC. `None` when none arrived.
     pub main: Option<MainToMonitor>,
+    /// The newest torque request on EV-CAN since the last step, decoded and
+    /// with a good CRC. `None` when none arrived.
+    pub torque_request: Option<TorqueRequest>,
 }
 
 /// Every output of the monitor MCU. The binary applies all of it each step.
@@ -48,6 +52,7 @@ pub struct Supervisor {
     /// Init until then.
     main: Link<MainToMonitor>,
     accelerator: AcceleratorCheck,
+    torque: TorqueMonitor,
 }
 
 impl Supervisor {
@@ -57,6 +62,7 @@ impl Supervisor {
             state: MonitorState::Init,
             main: Link::new(now, None),
             accelerator: AcceleratorCheck::new(),
+            torque: TorqueMonitor::new(),
         }
     }
 
@@ -66,11 +72,13 @@ impl Supervisor {
     }
 
     /// Whether the monitor may switch safe power on: the interlock loop is
-    /// closed and the pedal is released. A broken wire can read as a released
-    /// pedal, so the accelerator also has to be plausible at this step, not
-    /// only free of a confirmed fault.
-    fn may_activate(inputs: &Inputs) -> bool {
+    /// closed, the pedal is released and the main MCU's torque requests
+    /// are fresh. A broken wire can read as a released pedal, so the
+    /// accelerator also has to be plausible at this step, not only free of a
+    /// confirmed fault.
+    fn may_activate(&self, now: Instant, inputs: &Inputs) -> bool {
         inputs.interlock
+            && self.torque.is_fresh(now)
             && !AcceleratorCheck::signal_implausible(&inputs.accelerator)
             && !AcceleratorCheck::supply_out_of_range(&inputs.accelerator)
             && AcceleratorCheck::is_released(&inputs.accelerator)
@@ -88,6 +96,9 @@ impl Application for Supervisor {
         if let Some(message) = inputs.main {
             self.main.receive(now, message);
         }
+        if let Some(request) = inputs.torque_request {
+            self.torque.receive(now, request);
+        }
         // The filters run in every state, so a condition that started in
         // Init has its time counted once the monitor is active.
         let accelerator = self.accelerator.update(now, &inputs.accelerator);
@@ -95,7 +106,7 @@ impl Application for Supervisor {
 
         self.state = match self.state {
             MonitorState::Init => {
-                if request == Some(true) && Self::may_activate(inputs) {
+                if request == Some(true) && self.may_activate(now, inputs) {
                     MonitorState::Active
                 } else {
                     MonitorState::Init
@@ -109,6 +120,7 @@ impl Application for Supervisor {
                     (MonitorFault::MainLost, request.is_none()),
                     (MonitorFault::AcceleratorSignal, accelerator.signal),
                     (MonitorFault::AcceleratorSupply, accelerator.supply),
+                    (MonitorFault::TorqueRequest, !self.torque.is_fresh(now)),
                 ]
                 .into_iter()
                 .find_map(|(fault, present)| present.then_some(fault));
@@ -161,25 +173,40 @@ mod tests {
         .at_pins()
     }
 
+    /// What the main MCU sends on EV-CAN at one step.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Torque {
+        /// A torque request with the next counter.
+        Advancing,
+        /// The last torque request again.
+        Frozen,
+        /// No torque request.
+        Silent,
+    }
+
     /// What the main MCU does at one step.
     #[derive(Debug, Clone, Copy)]
     struct Main {
         /// Whether its message reaches the monitor.
         sends: bool,
         safe_power_request: bool,
+        torque: Torque,
     }
 
     const REQUESTING: Main = Main {
         sends: true,
         safe_power_request: true,
+        torque: Torque::Advancing,
     };
     const RELEASING: Main = Main {
         sends: true,
         safe_power_request: false,
+        torque: Torque::Advancing,
     };
     const SILENT: Main = Main {
         sends: false,
         safe_power_request: false,
+        torque: Torque::Silent,
     };
 
     /// The monitor with the main MCU's end of the link. The main MCU
@@ -188,6 +215,8 @@ mod tests {
         supervisor: Supervisor,
         link: Link<MonitorToMain>,
         from_monitor: Option<MonitorToMain>,
+        /// The counter of the last torque request the main MCU sent.
+        counter: u8,
     }
 
     impl Bench {
@@ -196,6 +225,7 @@ mod tests {
                 supervisor: Supervisor::new(ms(0)),
                 link: Link::new(ms(0), None),
                 from_monitor: None,
+                counter: 0,
             }
         }
 
@@ -213,10 +243,22 @@ mod tests {
                 interlock,
                 accelerator: pedal,
                 main: main.sends.then_some(message),
+                torque_request: self.torque_request(main.torque),
             };
             let outputs = self.supervisor.step(ms(now), &inputs, &());
             self.from_monitor = Some(outputs.main);
             outputs
+        }
+
+        /// The torque request the main MCU sends on EV-CAN this step.
+        fn torque_request(&mut self, torque: Torque) -> Option<TorqueRequest> {
+            if torque == Torque::Advancing {
+                self.counter = (self.counter + 1) % 4;
+            }
+            (torque != Torque::Silent).then_some(TorqueRequest {
+                torque: 0,
+                counter: self.counter,
+            })
         }
 
         /// Steps every 10 ms from `from` up to and including `to`, and
@@ -407,12 +449,14 @@ mod tests {
                 safe_power_request: true,
                 ..MainToMonitor::default()
             };
+            let torque_request = bench.torque_request(Torque::Advancing);
             bench.supervisor.step(
                 ms(now),
                 &Inputs {
                     interlock: true,
                     accelerator: pedal(0),
                     main: Some(message),
+                    torque_request,
                 },
                 &(),
             )
@@ -462,6 +506,74 @@ mod tests {
             bench.state(),
             MonitorState::Fault(MonitorFault::AcceleratorSupply)
         );
+    }
+
+    /// A main MCU that resends one torque request, or sends none, while it
+    /// still runs the link.
+    #[test]
+    fn the_request_is_refused_without_advancing_torque_requests() {
+        for torque in [Torque::Frozen, Torque::Silent] {
+            let main = Main {
+                torque,
+                ..REQUESTING
+            };
+            let mut bench = Bench::new();
+            bench.run(0, 1_000, main, true, pedal(0));
+            assert_eq!(bench.state(), MonitorState::Init, "{torque:?}");
+
+            // After silence, the first request has nothing to compare with.
+            bench.run(1_010, 1_020, REQUESTING, true, pedal(0));
+            assert_eq!(bench.state(), MonitorState::Active, "{torque:?}");
+        }
+    }
+
+    #[test]
+    fn a_frozen_torque_counter_faults_after_100_ms() {
+        let frozen = Main {
+            torque: Torque::Frozen,
+            ..REQUESTING
+        };
+        let mut bench = Bench::active();
+        bench.run(110, 190, frozen, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Active);
+
+        let outputs = bench.step(200, frozen, true, pedal(0));
+        assert_eq!(
+            bench.state(),
+            MonitorState::Fault(MonitorFault::TorqueRequest)
+        );
+        assert!(!outputs.safe_power);
+        assert!(outputs.main_can1_standby);
+    }
+
+    #[test]
+    fn missing_torque_requests_fault_after_100_ms() {
+        let silent = Main {
+            torque: Torque::Silent,
+            ..REQUESTING
+        };
+        let mut bench = Bench::active();
+        bench.run(110, 190, silent, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Active);
+
+        bench.step(200, silent, true, pedal(0));
+        assert_eq!(
+            bench.state(),
+            MonitorState::Fault(MonitorFault::TorqueRequest)
+        );
+    }
+
+    /// Requests that stop advancing for less than the timeout.
+    #[test]
+    fn a_short_freeze_does_not_fault() {
+        let frozen = Main {
+            torque: Torque::Frozen,
+            ..REQUESTING
+        };
+        let mut bench = Bench::active();
+        bench.run(110, 190, frozen, true, pedal(0));
+        bench.run(200, 1_000, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Active);
     }
 
     /// A fault and a release in the same step: the fault wins.
@@ -543,10 +655,18 @@ mod tests {
     /// pins. Most readings are a healthy pedal, so the monitor gets to
     /// Active often.
     fn arbitrary_step() -> impl Strategy<Value = (Main, bool, Accelerator)> {
-        let main = (any::<bool>(), any::<bool>()).prop_map(|(sends, safe_power_request)| Main {
-            sends,
-            safe_power_request,
-        });
+        let torque = prop_oneof![
+            3 => Just(Torque::Advancing),
+            1 => Just(Torque::Frozen),
+            1 => Just(Torque::Silent),
+        ];
+        let main = (any::<bool>(), any::<bool>(), torque).prop_map(
+            |(sends, safe_power_request, torque)| Main {
+                sends,
+                safe_power_request,
+                torque,
+            },
+        );
         let accelerator = prop_oneof![
             3 => (0..=1000u32).prop_map(pedal),
             1 => (0..=3_300u32, 0..=3_300u32, 0..=3_300u32).prop_map(|(a, b, c)| Accelerator {
