@@ -28,6 +28,7 @@ A new crate in `crates/`, and a CAN2 section on the `ev-can` wiki page or a new 
 - Cell voltages and module temperatures may be multiplexed, a few values per frame with an index, for the VCM and the manager to log and show. The receiver keeps one `ecu_core::Fresh` per value, with a timeout of two to three multiplex cycles, and one `ecu_core::Heartbeat<()>` for the stream. The assembler is defined with the frames, not before.
 
 - `crates/can2` exists since `c89b.cs`, with the frame format, the alive counter, the CRC and the two display messages from 0x600. Add the BMS messages and the node IDs to it, with identifiers below 0x600.
+- A receiver has to tell the messages from the VCM and the service tool from those of the other nodes, because only the first two keep it awake. See "Sleep and wake on CAN2" on the `ev-can` page.
 
 ## Edge cases
 - Units running different firmware versions on the same bus.

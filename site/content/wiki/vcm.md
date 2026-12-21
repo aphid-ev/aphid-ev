@@ -72,8 +72,9 @@ executing as expected. The two communicate over a serial link.
 
 - **Off:** the main contactors and EV-system relay are open. The VCM
   sleeps on its always-on supply. The BMS controllers sleep unless they
-  are keeping themselves alive; traffic on CAN2 wakes them. The
-  key or a charge cable on the proximity pilot wakes the VCM.
+  are keeping themselves alive, and so does the [[display]]. Traffic on
+  CAN2 wakes them; see [[EV-CAN#sleep]]. The key or a charge cable on the
+  proximity pilot wakes the VCM.
 - **On:** the key is in RUN. The control networks and switched EV loads are
   powered. The VCM closes the main contactors as soon as its safety checks
   pass and precharge is complete, without waiting for the driver. The gear

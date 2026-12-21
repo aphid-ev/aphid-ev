@@ -24,13 +24,16 @@ distribution box in the [[LV system#primary-distribution|LV system]]. A
 controller sleeps with only the wake receiver of its CAN transceiver
 alive. Traffic on CAN2 wakes it: the transceiver switches the board's
 supply on, and the controller then keeps itself alive from the always-on
-feed and decides when to sleep again. The VCM can therefore reach a
+feed and decides when to sleep again, by the rule under
+[[EV-CAN#sleep]]. The VCM can therefore reach a
 BMS without the contactor coil supply being on, and so can the
 [[can-usb|CAN/USB interface]] during service.
 
 The transceiver needs a sleep mode with a wake receiver on the bus and an
 output that switches the board's regulator, such as the NXP TJA1043 or the
-TI TCAN1043. The part is not chosen. Its sleep current, tens of microamps
+TI TCAN1043. The part is not chosen, and the
+schematic still has a TJA1042, which cannot do this. The [[display]] board
+uses the same part. Its sleep current, tens of microamps
 for these parts, is the drain on the 12 V battery while the car is off.
 
 Safe power from the VCM is a monitoring input on the board. It tells the

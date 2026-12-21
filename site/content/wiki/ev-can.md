@@ -49,6 +49,34 @@ it. The display messages start at `0x600`. The messages that control the
 contactors get lower identifiers, so they go first when two nodes start to
 send at the same time.
 
+## Sleep and wake on CAN2 {#sleep}
+
+The [[bms|BMS]] controllers and the [[display]] have an always-on 12 V
+supply. They sleep while the car is off, and traffic on CAN2 wakes them.
+They use the same circuit: a CAN transceiver that stays on the 12 V feed,
+listens for traffic and switches on the board's regulator, such as the NXP
+TJA1043 or the TI TCAN1043. The board stays on until its MCU puts the
+transceiver to sleep.
+
+Any traffic wakes a node, but only valid messages from the VCM or requests
+from the service tool on the [[can-usb|CAN/USB interface]] keep it awake.
+The time runs from the last of those, or from the start of the node:
+
+| Time without them | The node |
+| --- | --- |
+| 1 s | Stops sending |
+| 5 s | Goes to sleep when its outputs are off and its work is finished |
+
+The BMS controllers send status messages all the time they are in use. If
+those kept a node awake, the two controllers would keep each other awake and
+drain the 12 V battery. Every node stops sending 4 s before the first one
+sleeps, so a late message does not wake a node that has just gone to sleep.
+A node that stays awake longer, such as a BMS that balances its cells, does
+not send.
+
+The VCM does not wake on CAN2. The key or a charge cable wakes it; see
+[[vcm#operating-states]].
+
 # Electrical
 
 As any CAN bus, the EV-CAN network uses a twisted pair for differential

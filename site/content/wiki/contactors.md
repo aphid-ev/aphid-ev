@@ -110,20 +110,23 @@ monitor enabling safe power and the first close command, and after a
 controlled open. The BMS only reports it. The VCM uses that report to check
 the high-side switch.
 
-A BMS wakes on CAN2 traffic. It goes back to sleep when it has had no CAN2
-traffic for **5 s** and all its outputs are off. It may stay awake longer to
-finish cell balancing.
+A BMS wakes on CAN2 traffic. It stops sending **1 s** after the last valid
+message from the VCM or the service tool, and goes back to sleep after
+**5 s** when all its outputs are off. The status messages of the other BMS
+do not keep it awake. It may stay awake longer to finish cell balancing, but
+it does not send then. [[EV-CAN#sleep]] has the rule for every node on CAN2.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Sleep
     Sleep --> Following: CAN2 traffic
-    Following --> Sleep: No CAN2 traffic for 5 s, outputs off
     Following --> Blocked: Command lost for 100 ms, or safe power lost
+    Blocked --> Sleep: Not kept awake for 5 s
     Blocked --> Following: Command with every output open
     Following --> Tripped: Cell protection limit
     Blocked --> Tripped: Cell protection limit
     Tripped --> Following: Fault clear with every output open, cause gone
+    Tripped --> Sleep: Not kept awake for 5 s
 ```
 
 `Following` drives the outputs as commanded. `Blocked` and `Tripped` hold
