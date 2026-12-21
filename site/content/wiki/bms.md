@@ -42,6 +42,10 @@ power when the VCM cuts it. The VCM has no clamp for this, see
 
 # I/O
 
+CAN2 passes both controllers on its way from the VCM to the
+[[display|driver display]]. Neither of them is an end of the bus, so the
+120 Ω termination on the board is not fitted.
+
 The drawings show every port of each BMS controller in the wiring model and
 what it connects to inside its pack, or where it leaves the pack.
 

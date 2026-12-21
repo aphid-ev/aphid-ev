@@ -55,8 +55,8 @@ The car body is the 12 V return, as in the original Beetle.
   each have their own lead to that stud. The VCM has two, one for each of
   its ground pins. The front BMS reaches it through
   the tunnel cable from the rear pack.
-- The coolant pump, the radiator fan, the stop lamps and the reverse light
-  ground to the body where they sit.
+- The coolant pump, the radiator fan, the stop lamps, the reverse light and
+  the [[display|driver display]] ground to the body where they sit.
 - The DC-DC returns through its case, on a strap straight to battery
   negative; see [[#dcdc|DC/DC]].
 
@@ -66,7 +66,7 @@ LEDs and stop button.
 
 The battery strap is 35 mm², the same as the battery lead.
 
-![Schematic of the ground leads: the battery strap and the ECU grounds on the body's ground stud, and the pump, fan and lamps grounded to the body](/static/generated/wiring/ground_distribution.svg#inline "Ground distribution")
+![Schematic of the ground leads: the battery strap and the ECU grounds on the body's ground stud, and the pump, fan, lamps and display grounded to the body](/static/generated/wiring/ground_distribution.svg#inline "Ground distribution")
 
 # DC/DC {#dcdc}
 
@@ -167,8 +167,8 @@ each of those fuses to pin 30 of its relay.
 Three fuses supply always-on loads: the VCM, the inverter's B+ and the
 sense input of the OBC/DC-DC. The VCM fuse is 10 A, because the one feed
 also supplies the VCM's high-side outputs: safe power to the contactor
-coils, the stop and reverse lamps, and the inlet lock. The lamp outputs
-are designed for LED lamps. 10 A is also the rating of one contact of the
+coils, the stop and reverse lamps, the inlet lock and the driver display.
+The lamp outputs are designed for LED lamps. 10 A is also the rating of one contact of the
 VCM's header, so the feed splits at a splice beside the VCM into two
 1.5 mm² leads, one for each B+ pin. A fourth fuse feeds the relay stud and so the relay coils.
 

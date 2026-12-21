@@ -26,6 +26,7 @@ Mostly manual. The slave works on the HV pack, so its isolation and creepage get
 
 ## Decisions
 - Shunt BAS-M-R0001-R-5.0 with an AMC3306M05 isolated ADC, as on the `bms` page.
+- Neither BMS is an end of CAN2: the VCM and the driver display have the terminations (`c89b`). Leave the 120 ohm resistor on the CAN sheet of the master unfitted.
 - The master moves from the STM32G491CC to the STM32G491CE, the 512 KB part the VCM main MCU also uses.
 
 ## Safety

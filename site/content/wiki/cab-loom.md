@@ -53,3 +53,17 @@ loom.
 ![Harness drawing of the cab-loom side of the gear branch: plug A of the VCM to the inline connector](/static/generated/wiring/cab_loom_gear_branch.svg#inline "Cab loom, gear branch")
 
 ![Harness drawing of the gear loom from the inline connector to the gear lever and the parking brake switch](/static/generated/wiring/gear_loom.svg#inline "Gear loom")
+
+# Display branch
+
+The branch to the [[display|driver display]] does not start at the cab loom.
+The display's 12 V lead comes from IO 3 of the VCM and follows the tunnel
+loom to the front battery pack. There it joins the CAN2 pair, which
+continues from the front pack to the dash. This adds one wire to the tunnel.
+The display grounds to the body at the dash.
+
+The CAN pins of the front pack's signal connector take two conductors each.
+
+![Harness drawing of the main-loom side of the display branch: plug B of the VCM and the front pack's signal connector to the inline connector](/static/generated/wiring/main_loom_display_branch.svg#inline "Main loom, display branch")
+
+![Harness drawing of the display loom from the inline connector to the driver display](/static/generated/wiring/display_loom.svg#inline "Display loom")

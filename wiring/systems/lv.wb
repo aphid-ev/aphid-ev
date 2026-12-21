@@ -93,6 +93,7 @@ extend Vehicle {
     wire black 1.0 "GND" [bl_right.gnd,  body.gnd];
     wire black 1.0 "GND" [bl_chmsl.gnd,  body.gnd];
     wire black 1.0 "GND" [rev_light.gnd, body.gnd];
+    // The driver display also grounds to the body (looms/display_branch.wb).
 }
 
 // --- View: 12V supply ---
@@ -171,4 +172,5 @@ view schematic "Ground distribution" {
     include bl_right  at (46, 22) ports { west: gnd; }
     include bl_chmsl  at (46, 28) ports { west: gnd; }
     include rev_light at (46, 34) ports { west: gnd; }
+    include display   at (46, 40) ports { west: gnd; }
 }

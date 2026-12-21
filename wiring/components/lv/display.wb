@@ -1,0 +1,17 @@
+// Driver display
+// The round display in place of the Beetle's speedometer. It gets
+// everything it shows from the VCM over CAN2, and it ends the bus (120 Ω).
+//
+// The connector is not chosen, so the ports have no pins yet.
+
+component DriverDisplay {
+    description: "Round 4 inch display on an STM32U5G9 board";
+
+    connector x1 "Display 4p, not chosen" {
+        // 12 V from IO 3 of the VCM, on while the VCM is awake.
+        pub port pwr   "12V";
+        pub port gnd   "GND";
+        pub port can_h "CAN H";
+        pub port can_l "CAN L";
+    }
+}

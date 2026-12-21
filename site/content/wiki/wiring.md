@@ -15,7 +15,7 @@ The pages about each system show its schematic. The harness and connector
 drawings needed to build the looms are collected here:
 
 - [[Cab loom]]: the branches to the key, the accelerator sensor, the brake
-  switches and the gear lever.
+  switches, the gear lever and the driver display.
 - [[Rear loom]]: the leads around the VCM in the engine compartment, the
   battery signal loom through the tunnel and the charge inlet leads.
 - [[HV cables]]: the traction cables, the motor cables and the AC charge
@@ -36,6 +36,7 @@ drawings needed to build the looms are collected here:
 | Gear lever and parking brake switch | [[direction]] |
 | Charging control | [[obc]] |
 | Coolant pump and fan | [[waterpump]] |
+| Driver display | [[display]] |
 
 # Reading a harness drawing
 

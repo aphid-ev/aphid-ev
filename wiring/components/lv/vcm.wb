@@ -23,7 +23,7 @@ component Vcm {
         pub port can1_h "CAN1 H" pin 1;
         pub port can1_l "CAN1 L" pin 11;
 
-        // CAN2 — vehicle bus to the BMS pair. VCM terminates
+        // CAN2 — vehicle bus to the BMS pair and the display. VCM terminates
         // this end of the bus (120 Ω).
         pub port can2_h "CAN2 H" pin 2;
         pub port can2_l "CAN2 L" pin 12;
@@ -111,7 +111,7 @@ component Vcm {
 
         // Spare 12 V I/O: a high-side switch with a read-back, so firmware
         // uses the pin as an output or as an input. 4 A on the two together
-        // and 3 A on one.
+        // and 3 A on one. IO 3 feeds the driver display.
         pub port io_3 "IO 3" pin 6;
         pub port io_4 "IO 4" pin 16;
     }

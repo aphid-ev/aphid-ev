@@ -18,21 +18,21 @@ The VCM provides two independent CAN interfaces:
   Mitsubishi OBC/DC-DC. The secondary safety processor monitors this bus,
   including outgoing torque requests.
 - **CAN2 - DIY vehicle systems:** connects the VCM to the front and rear
-  [[bms|BMS]] controllers. Future DIY nodes, such as a driver display, may
-  also use this bus.
+  [[bms|BMS]] controllers. The planned [[display]] also uses this bus.
 
 Both buses use twisted pairs. CAN1 runs VCM to OBC/DC-DC to inverter and is
 terminated with 120 ohm resistors at the VCM and inverter; the OBC/DC-DC is
-an unterminated intermediate node. CAN2 runs front BMS to rear BMS to VCM
-and is terminated at the front BMS and VCM. Bus bit rates remain to be
-documented.
+an unterminated intermediate node. CAN2 runs VCM to rear BMS to front BMS to
+display and is terminated at the VCM and the display. Neither BMS has a
+termination. Both buses run at 500 kbit/s.
 
 ## Wiring
 
 ![Schematic of CAN1 and CAN2 with the VCM between them and the terminated nodes marked](/static/generated/wiring/can_bus.svg#inline "CAN buses")
 
 The harness drawing of the CAN cables is on the [[Rear loom#can|Rear loom]]
-page.
+page. The hop from the front pack to the display is on
+[[Cab loom#display-branch]].
 
 # Electrical
 

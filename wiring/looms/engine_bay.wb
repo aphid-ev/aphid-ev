@@ -38,7 +38,8 @@ view harness "Main HV harness" {
 view harness "CAN harness" {
     grid: 20;
 
-    // CAN2 (self-built): front BMS → rear BMS → VCM.
+    // CAN2 (self-built): VCM → rear BMS → front BMS. The hop to the
+    // display is in looms/display_branch.wb.
     include front.bms_signals at (0, 4);
     include rear.bms_signals  at (42, 4);
 
