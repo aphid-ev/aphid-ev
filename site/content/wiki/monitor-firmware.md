@@ -35,6 +35,31 @@ checks it runs are in [`crates/vcm-core`](https://github.com/aphid-ev/aphid-ev/t
 the binary only starts up; the throttle and torque request checks exist
 in the crate but are not wired to the hardware.
 
+# Fixed limits {#fixed-limits}
+
+The monitor has no parameters. Every limit on this page is a constant in
+the firmware, and the monitor stores nothing in flash. A limit changes
+only with a new monitor firmware.
+
+A calibration that the monitor read from flash or took over the serial
+link could be wrong, and the main application could be the one that wrote
+it. The checks therefore use only values that follow from the sensor and
+the board:
+
+- The accelerator sensor's outputs stay between 10 % and 90 % of its
+  supply, and the two add up to the supply. See [[accelerator]].
+- The dividers in front of the ADC inputs, from
+  [[VCM electrical#accelerator]].
+
+The main application calibrates the rest and full positions of the pedal
+for its torque map. The monitor does not use that calibration. The main
+application refuses a calibration whose rest position is outside the
+released window under [[#torque]], so its map stays inside what the
+monitor allows.
+
+The limits are provisional until the pedal is built and the torque scale
+of the inverter is known.
+
 # States
 
 The firmware has only three states:
@@ -42,7 +67,7 @@ The firmware has only three states:
 ```mermaid
 stateDiagram-v2
     [*] --> Init: Reset
-    Init --> Active: Main application requests activation, interlock closed
+    Init --> Active: Main application requests activation, interlock closed, pedal released
     Active --> Init: Main application releases safe power
     Active --> Fault: A fault occurs
     Fault --> [*]: Next key cycle
@@ -63,7 +88,10 @@ from the main microcontroller.
 After the activation request has been received, the high side driver is
 activated and all safety-related signals are monitored. The firmware
 refuses the request while the [[safety#interlock|HV interlock loop]] is
-open.
+open, and while the accelerator pedal is not released as defined under
+[[#torque]]. A pedal that rests above the released window therefore keeps
+the contactors open, instead of switching the torque checks off
+unnoticed.
 
 When the main application releases safe power, at key off or at the end of
 a charge, the firmware switches the high side output off and returns to
@@ -95,18 +123,45 @@ request on the serial communication, this fault is triggered.
 
 ## Faulty accelerator signal
 
-If the dual-channel accelerator pedal inputs are not within **10 %** of
-each other, this fault is triggered.
+The monitor measures ACCEL 1, ACCEL 2 and the sensor supply. This fault is
+triggered when one of these holds for more than **100 ms**:
+
+- ACCEL 1 or ACCEL 2 is below **5 %** or above **95 %** of the supply. The
+  wire is open or shorted.
+- ACCEL 1 and ACCEL 2 added together differ from the supply by more than
+  **10 %** of the supply.
+
+Neither check needs the rest or full position of the pedal.
 
 ## Faulty accelerator supply
 
 The VCM supplies 5 V to the accelerator hall-effect sensors. If this is
 outside of **±10 %**, a fault is raised.
 
-## Faulty torque request
+## Faulty torque request {#torque}
 
-If torque is outside of **10 %** of the accelerator pedal input for more
-than **200 ms**, or if accelerating torque is requested while **braking**.
+The monitor does not know the torque map of the main application. It
+checks the torque request on [[EV-CAN]] against limits that hold for any
+map. Accelerating and braking torque are defined under
+[[safety#definitions]]. Below *TBD* rpm the car counts as standing, and
+torque in either direction is accelerating torque.
+
+The pedal is released while ACCEL 1 is below **20 %** of the supply. The
+sensor rests at 10 %.
+
+This fault is triggered when one of these holds for more than **200 ms**:
+
+- The pedal is released and the accelerating torque is above the creep
+  allowance of *TBD* Nm.
+- A brake switch is closed and the accelerating torque is above the creep
+  allowance.
+- The torque in either direction is above *TBD* Nm, the highest torque the
+  main application may request.
+
+The monitor does not compare the size of the torque with the pedal
+position while the pedal is pressed. A driver who gets more torque than
+expected lifts off the pedal or brakes, and the first two limits then
+apply.
 
 ## Faulty direction change
 

@@ -72,6 +72,9 @@ four-lead redundant version fits.
 - Two return springs at the sensor lever, so the sensor goes to rest if the
   cable breaks or one spring fails.
 - A pedal stop that keeps the lever inside the ordered angle.
+- A rest position where APPS1 is between 0.5 V and 0.75 V. The monitor
+  takes the pedal as released below 1.0 V and has no calibration; see
+  [[Monitor firmware#torque]].
 - A mount that keeps steel parts away from the sensor body.
 - The connector on the fly leads.
 

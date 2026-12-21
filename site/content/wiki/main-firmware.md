@@ -7,6 +7,34 @@ created: 2024-05-25
 
 The firmware that runs on the main microcontroller of the [[vcm]].
 
-*TBD.* The firmware is in
+The binary is in
 [`ecus/vcm/firmware/main`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/firmware/main). So far it only
-starts up.
+starts up. Its behaviour will be in `crates/vcm-control`, built as
+[[firmware]] describes.
+
+# Modules
+
+The application is one [[firmware#step|step function]] made of these
+parts. Each part is planned and none is written.
+
+| Part | Does | Specified under |
+| --- | --- | --- |
+| Driver inputs | Turns the accelerator signals into a pedal position with the pedal calibration, and checks the brake and gear lever switch pairs | [[accelerator]] |
+| Peers | Tracks whether the inverter, each BMS and the monitor still send valid messages | [[safety#fault-reactions]] |
+| Vehicle state | Off, ready, drive, charge and fault, with wake and sleep | [[vcm#operating-states]] |
+| Contactors | Runs the closing and opening sequences through the BMS controllers and the monitor | [[contactors#states]] |
+| Direction | Steps between R, N and D | [[direction#shifting]] |
+| Torque | Turns the pedal position into the torque request, inside the BMS current limits | *TBD* |
+| Outputs | Stop and reverse lamps, the EV and fan relays, DCDC EN | *TBD* |
+| Faults | Latches each fault and picks the reaction | [[safety#fault-reactions]] |
+
+Charging adds the inlet lock, the status LEDs and the proximity pilot.
+
+# Pedal calibration
+
+The rest and full positions of the pedal are parameters of the main
+application. The monitor has no parameters and takes the pedal as released
+below a fixed level; see [[Monitor firmware#fixed-limits]]. The main
+application refuses a calibration whose rest position is above that level.
+A host test checks that no accepted calibration and torque map makes the
+monitor trip.
