@@ -4,7 +4,7 @@ title: Define the CAN2 messages and node IDs
 status: open
 priority: P1
 created: "2026-11-22T10:53:27.324238745Z"
-updated: "2026-11-22T10:53:27.324238745Z"
+updated: "2026-12-21T13:51:44.478420Z"
 tags:
   - crates
   - safety
@@ -22,6 +22,10 @@ A new crate in `crates/`, and a CAN2 section on the `ev-can` wiki page or a new 
 - [ ] Every message has an encoder, a decoder and a pinned-bytes test.
 - [ ] Node IDs and message IDs do not collide with the boot protocol's ranges (`0x7d0`-`0x7ff`) or with the bus test identifiers `boot_protocol::BUS_TEST_ID` (`0x7cf`) and `BUS_TEST_ECHO_ID` (`0x7ce`), used by `can-usb ping` and `throughput`. A test checks both.
 - [ ] `just host ci` passes.
+
+## Implementation notes
+- Everything the VCM acts on goes in the fast status, which is not multiplexed and has the 100 ms timeout: the limits, the open request, the trip and the faults. The BMS checks its own cells, so a stale multiplexed value never delays a reaction.
+- Cell voltages and module temperatures may be multiplexed, a few values per frame with an index, for the VCM and the manager to log and show. The receiver keeps one `ecu_core::Fresh` per value, with a timeout of two to three multiplex cycles, and one `ecu_core::Heartbeat<()>` for the stream. The assembler is defined with the frames, not before.
 
 ## Edge cases
 - Units running different firmware versions on the same bus.

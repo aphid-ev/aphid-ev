@@ -1,0 +1,426 @@
+//! Frames on the serial link.
+//!
+//! A frame is the protocol version, the postcard encoding of one message
+//! and a CRC-16 of both, little-endian, all encoded with COBS and ended by
+//! a zero byte. COBS keeps zero bytes out of the frame, so a receiver that
+//! starts in the middle of a frame, or loses bytes, finds the start of the
+//! next frame at the next zero.
+
+use super::{MainToMonitor, MonitorToMain, PROTOCOL_VERSION};
+use core::marker::PhantomData;
+use crc::{CRC_16_IBM_3740, Crc};
+use postcard::experimental::max_size::MaxSize;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+/// CRC-16/IBM-3740, also called CRC-16/CCITT-FALSE.
+const CRC: Crc<u16> = Crc::<u16>::new(&CRC_16_IBM_3740);
+const VERSION_SIZE: usize = 1;
+const CRC_SIZE: usize = 2;
+const DELIMITER: u8 = 0;
+
+/// The largest frame of `M` before COBS: version, message and CRC.
+const fn raw_size<M: MaxSize>() -> usize {
+    VERSION_SIZE + M::POSTCARD_MAX_SIZE + CRC_SIZE
+}
+
+/// The largest frame of `M` on the wire, with its zero byte.
+const fn frame_size<M: MaxSize>() -> usize {
+    cobs::max_encoding_length(raw_size::<M>()) + 1
+}
+
+const fn max(a: usize, b: usize) -> usize {
+    if a > b { a } else { b }
+}
+
+/// The scratch buffer of [`encode`], large enough for either message.
+const RAW_SIZE: usize = max(raw_size::<MainToMonitor>(), raw_size::<MonitorToMain>());
+
+/// The largest frame of [`MainToMonitor`] on the wire.
+pub const MAIN_TO_MONITOR_FRAME_SIZE: usize = frame_size::<MainToMonitor>();
+/// The largest frame of [`MonitorToMain`] on the wire.
+pub const MONITOR_TO_MAIN_FRAME_SIZE: usize = frame_size::<MonitorToMain>();
+
+/// The output buffer was smaller than the frame. A buffer of the message's
+/// frame size never is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct EncodeError;
+
+/// Why a frame was dropped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum FrameError {
+    /// More bytes than the largest frame arrived before a zero.
+    TooLong,
+    /// The bytes are not valid COBS.
+    Cobs,
+    /// The frame is too short to hold a version and a CRC.
+    TooShort,
+    /// The CRC does not match.
+    Crc,
+    /// The frame is intact but has another protocol version.
+    Version(u8),
+    /// The frame is intact but does not hold one message.
+    Message,
+}
+
+/// Encodes `message` as a frame into `out`, and returns the frame with its
+/// zero byte. `out` has to hold the message's frame size, for example
+/// [`MAIN_TO_MONITOR_FRAME_SIZE`].
+pub fn encode<'a, M: Serialize + MaxSize>(
+    message: &M,
+    out: &'a mut [u8],
+) -> Result<&'a [u8], EncodeError> {
+    const { assert!(raw_size::<M>() <= RAW_SIZE) };
+
+    let mut raw = [0; RAW_SIZE];
+    let (version, rest) = raw.split_first_mut().ok_or(EncodeError)?;
+    *version = PROTOCOL_VERSION;
+    let len = VERSION_SIZE
+        + postcard::to_slice(message, rest)
+            .map_err(|_| EncodeError)?
+            .len();
+    let (body, rest) = raw.split_at_mut_checked(len).ok_or(EncodeError)?;
+    rest.get_mut(..CRC_SIZE)
+        .ok_or(EncodeError)?
+        .copy_from_slice(&CRC.checksum(body).to_le_bytes());
+    let raw = raw.get(..len + CRC_SIZE).ok_or(EncodeError)?;
+
+    let len = cobs::try_encode(raw, out).map_err(|_| EncodeError)?;
+    *out.get_mut(len).ok_or(EncodeError)? = DELIMITER;
+    out.get(..=len).ok_or(EncodeError)
+}
+
+/// Finds the frames of `M` in a stream of bytes. `N` is the frame size of
+/// `M`; use [`MainToMonitorDecoder`] and [`MonitorToMainDecoder`].
+#[derive(Debug, Clone)]
+pub struct Decoder<M, const N: usize> {
+    buffer: [u8; N],
+    len: usize,
+    overflow: bool,
+    message: PhantomData<M>,
+}
+
+/// Decodes the frames the monitor receives.
+pub type MainToMonitorDecoder = Decoder<MainToMonitor, MAIN_TO_MONITOR_FRAME_SIZE>;
+/// Decodes the frames the main MCU receives.
+pub type MonitorToMainDecoder = Decoder<MonitorToMain, MONITOR_TO_MAIN_FRAME_SIZE>;
+
+impl<M: DeserializeOwned + MaxSize, const N: usize> Decoder<M, N> {
+    pub const fn new() -> Self {
+        const { assert!(N >= frame_size::<M>()) };
+        Self {
+            buffer: [0; N],
+            len: 0,
+            overflow: false,
+            message: PhantomData,
+        }
+    }
+
+    /// Takes the next byte received. Returns the message, or why the frame
+    /// was dropped, at the zero byte that ends a frame, and `None` for any
+    /// other byte.
+    pub fn push(&mut self, byte: u8) -> Option<Result<M, FrameError>> {
+        if byte != DELIMITER {
+            match self.buffer.get_mut(self.len) {
+                Some(slot) => {
+                    *slot = byte;
+                    self.len += 1;
+                }
+                None => self.overflow = true,
+            }
+            return None;
+        }
+
+        let len = core::mem::take(&mut self.len);
+        if core::mem::take(&mut self.overflow) {
+            return Some(Err(FrameError::TooLong));
+        }
+        if len == 0 {
+            return None;
+        }
+        Some(self.decode(len))
+    }
+
+    fn decode(&mut self, len: usize) -> Result<M, FrameError> {
+        let frame = self.buffer.get_mut(..len).ok_or(FrameError::TooLong)?;
+        let len = cobs::decode_in_place(frame).map_err(|_| FrameError::Cobs)?;
+        let raw = frame.get(..len).ok_or(FrameError::Cobs)?;
+
+        let (body, crc) = raw
+            .split_last_chunk::<CRC_SIZE>()
+            .ok_or(FrameError::TooShort)?;
+        if CRC.checksum(body) != u16::from_le_bytes(*crc) {
+            return Err(FrameError::Crc);
+        }
+        let (&version, message) = body.split_first().ok_or(FrameError::TooShort)?;
+        if version != PROTOCOL_VERSION {
+            return Err(FrameError::Version(version));
+        }
+        match postcard::take_from_bytes(message) {
+            Ok((message, [])) => Ok(message),
+            _ => Err(FrameError::Message),
+        }
+    }
+}
+
+impl<M: DeserializeOwned + MaxSize, const N: usize> Default for Decoder<M, N> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::link::{Accelerator, Header, MainState, MonitorFault, MonitorState, Sequence};
+    use ecu_core::Millivolts;
+    use proptest::prelude::*;
+
+    fn main_to_monitor() -> MainToMonitor {
+        MainToMonitor {
+            header: Header {
+                sequence: Sequence::new(300),
+                echo: Some(Sequence::new(299)),
+            },
+            state: MainState::Drive,
+            safe_power_request: true,
+            accelerator: Accelerator {
+                signal1: Millivolts::new(1200),
+                signal2: Millivolts::new(1800),
+                supply: Millivolts::new(3000),
+            },
+        }
+    }
+
+    fn monitor_to_main() -> MonitorToMain {
+        MonitorToMain {
+            header: Header {
+                sequence: Sequence::new(7),
+                echo: None,
+            },
+            state: MonitorState::Fault(MonitorFault::MainLost),
+            safe_power: false,
+            interlock: true,
+            accelerator: Accelerator {
+                signal1: Millivolts::new(0),
+                signal2: Millivolts::new(0),
+                supply: Millivolts::new(5000),
+            },
+        }
+    }
+
+    /// Version 1, the postcard bytes (varints, LSB first), then the
+    /// CRC-16/IBM-3740 of both little-endian, COBS-encoded and ended by 0.
+    const MAIN_TO_MONITOR_BYTES: [u8; 18] = [
+        0x11, // COBS: the next zero is 17 bytes on (the delimiter)
+        0x01, // version
+        0xac, 0x02, // sequence 300
+        0x01, 0xab, 0x02, // echo Some(299)
+        0x02, // state Drive
+        0x01, // safe power requested
+        0xb0, 0x09, // signal 1: 1200 mV
+        0x88, 0x0e, // signal 2: 1800 mV
+        0xb8, 0x17, // supply: 3000 mV
+        0xd2, 0xa8, // CRC 0xa8d2
+        0x00, // delimiter
+    ];
+
+    const MONITOR_TO_MAIN_BYTES: [u8; 15] = [
+        0x03, // COBS: zero after 2 bytes
+        0x01, // version
+        0x07, // sequence 7
+        0x03, // COBS (was 0x00: echo None); zero after 2 bytes
+        0x02, 0x01, // state Fault(MainLost)
+        0x02, // COBS (was 0x00: safe power off); zero after 1 byte
+        0x01, // interlock closed
+        0x01, // COBS (was 0x00: signal 1 0 mV); zero right after
+        0x05, // COBS (was 0x00: signal 2 0 mV); next zero 4 bytes on
+        0x88, 0x27, // supply: 5000 mV
+        0x9e, 0x4b, // CRC 0x4b9e
+        0x00, // delimiter
+    ];
+
+    fn decode_all<M: DeserializeOwned + MaxSize, const N: usize>(
+        decoder: &mut Decoder<M, N>,
+        bytes: &[u8],
+    ) -> Vec<Result<M, FrameError>> {
+        bytes
+            .iter()
+            .filter_map(|&byte| decoder.push(byte))
+            .collect()
+    }
+
+    #[test]
+    fn main_to_monitor_bytes() {
+        let mut out = [0; MAIN_TO_MONITOR_FRAME_SIZE];
+        let frame = encode(&main_to_monitor(), &mut out).unwrap();
+        assert_eq!(frame, MAIN_TO_MONITOR_BYTES);
+
+        let mut decoder = MainToMonitorDecoder::new();
+        assert_eq!(
+            decode_all(&mut decoder, &MAIN_TO_MONITOR_BYTES),
+            [Ok(main_to_monitor())]
+        );
+    }
+
+    #[test]
+    fn monitor_to_main_bytes() {
+        let mut out = [0; MONITOR_TO_MAIN_FRAME_SIZE];
+        let frame = encode(&monitor_to_main(), &mut out).unwrap();
+        assert_eq!(frame, MONITOR_TO_MAIN_BYTES);
+
+        let mut decoder = MonitorToMainDecoder::new();
+        assert_eq!(
+            decode_all(&mut decoder, &MONITOR_TO_MAIN_BYTES),
+            [Ok(monitor_to_main())]
+        );
+    }
+
+    #[test]
+    fn the_frame_size_holds_the_largest_message() {
+        let largest = MainToMonitor {
+            header: Header {
+                sequence: Sequence::new(u16::MAX),
+                echo: Some(Sequence::new(u16::MAX)),
+            },
+            state: MainState::Fault,
+            safe_power_request: true,
+            accelerator: Accelerator {
+                signal1: Millivolts::new(u32::MAX),
+                signal2: Millivolts::new(u32::MAX),
+                supply: Millivolts::new(u32::MAX),
+            },
+        };
+        let mut out = [0; MAIN_TO_MONITOR_FRAME_SIZE];
+        assert!(encode(&largest, &mut out).is_ok());
+    }
+
+    #[test]
+    fn a_small_buffer_is_an_error() {
+        let mut out = [0; 8];
+        assert_eq!(encode(&main_to_monitor(), &mut out), Err(EncodeError));
+    }
+
+    #[test]
+    fn a_bad_crc_drops_the_frame() {
+        let mut bytes = MAIN_TO_MONITOR_BYTES;
+        bytes[9] ^= 0x01;
+        let mut decoder = MainToMonitorDecoder::new();
+        assert_eq!(decode_all(&mut decoder, &bytes), [Err(FrameError::Crc)]);
+    }
+
+    #[test]
+    fn another_version_drops_the_frame() {
+        let mut raw = [2, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+        let crc = CRC.checksum(&raw[..8]).to_le_bytes();
+        raw[8..].copy_from_slice(&crc);
+        let mut frame = [0; 16];
+        let len = cobs::encode(&raw, &mut frame);
+
+        let mut decoder = MonitorToMainDecoder::new();
+        assert_eq!(
+            decode_all(&mut decoder, &frame[..=len]),
+            [Err(FrameError::Version(2))]
+        );
+    }
+
+    #[test]
+    fn a_short_frame_is_dropped() {
+        let mut decoder = MainToMonitorDecoder::new();
+        assert_eq!(
+            decode_all(&mut decoder, &[0x02, 0x01, 0x00]),
+            [Err(FrameError::TooShort)]
+        );
+    }
+
+    #[test]
+    fn a_frame_with_bytes_after_the_message_is_dropped() {
+        let raw_message = &MONITOR_TO_MAIN_BYTES;
+        let mut raw = [0; 16];
+        let len = cobs::decode(&raw_message[..raw_message.len() - 1], &mut raw).unwrap();
+        // Insert one byte before the CRC and recompute it.
+        let body_len = len - CRC_SIZE;
+        let mut body = raw[..body_len].to_vec();
+        body.push(0x55);
+        let crc = CRC.checksum(&body).to_le_bytes();
+        body.extend_from_slice(&crc);
+        let mut frame = [0; 20];
+        let len = cobs::encode(&body, &mut frame);
+
+        let mut decoder = MonitorToMainDecoder::new();
+        assert_eq!(
+            decode_all(&mut decoder, &frame[..=len]),
+            [Err(FrameError::Message)]
+        );
+    }
+
+    #[test]
+    fn the_decoder_resynchronises_after_garbage() {
+        let mut stream = vec![0x13, 0x37, 0xff, 0x00, 0x42];
+        stream.extend_from_slice(&MAIN_TO_MONITOR_BYTES);
+        stream.extend_from_slice(&MAIN_TO_MONITOR_BYTES);
+
+        let mut decoder = MainToMonitorDecoder::new();
+        let results = decode_all(&mut decoder, &stream);
+        assert_eq!(results.len(), 3);
+        assert!(results[0].is_err());
+        assert!(results[1].is_err());
+        assert_eq!(results[2], Ok(main_to_monitor()));
+    }
+
+    #[test]
+    fn a_frame_that_is_too_long_is_dropped() {
+        let mut stream = vec![0x01; MAIN_TO_MONITOR_FRAME_SIZE + 10];
+        stream.push(0x00);
+        stream.extend_from_slice(&MAIN_TO_MONITOR_BYTES);
+
+        let mut decoder = MainToMonitorDecoder::new();
+        assert_eq!(
+            decode_all(&mut decoder, &stream),
+            [Err(FrameError::TooLong), Ok(main_to_monitor())]
+        );
+    }
+
+    #[test]
+    fn empty_frames_are_skipped() {
+        let mut decoder = MainToMonitorDecoder::new();
+        assert!(decode_all(&mut decoder, &[0x00, 0x00, 0x00]).is_empty());
+    }
+
+    proptest! {
+        #[test]
+        fn any_bytes_decode_without_panic(bytes in proptest::collection::vec(any::<u8>(), 0..256)) {
+            let mut decoder = MonitorToMainDecoder::new();
+            decode_all(&mut decoder, &bytes);
+        }
+
+        #[test]
+        fn every_message_survives_a_round_trip(
+            sequence in any::<u16>(),
+            echo in proptest::option::of(any::<u16>()),
+            signals in any::<[u32; 3]>(),
+            flags in any::<[bool; 2]>(),
+        ) {
+            let message = MonitorToMain {
+                header: Header {
+                    sequence: Sequence::new(sequence),
+                    echo: echo.map(Sequence::new),
+                },
+                state: MonitorState::Active,
+                safe_power: flags[0],
+                interlock: flags[1],
+                accelerator: Accelerator {
+                    signal1: Millivolts::new(signals[0]),
+                    signal2: Millivolts::new(signals[1]),
+                    supply: Millivolts::new(signals[2]),
+                },
+            };
+            let mut out = [0; MONITOR_TO_MAIN_FRAME_SIZE];
+            let frame = encode(&message, &mut out).unwrap();
+            let mut decoder = MonitorToMainDecoder::new();
+            prop_assert_eq!(decode_all(&mut decoder, frame), [Ok(message)]);
+        }
+    }
+}

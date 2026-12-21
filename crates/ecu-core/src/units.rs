@@ -173,6 +173,26 @@ impl Add for Fraction {
     }
 }
 
+/// The worst-case size of each unit in postcard, so that a wire format
+/// built from units can size its buffers from its types.
+#[cfg(feature = "postcard")]
+mod max_size {
+    use super::{Fraction, Milliamperes, Millivolts};
+    use postcard::experimental::max_size::MaxSize;
+
+    impl MaxSize for Millivolts {
+        const POSTCARD_MAX_SIZE: usize = u32::POSTCARD_MAX_SIZE;
+    }
+
+    impl MaxSize for Milliamperes {
+        const POSTCARD_MAX_SIZE: usize = i32::POSTCARD_MAX_SIZE;
+    }
+
+    impl MaxSize for Fraction {
+        const POSTCARD_MAX_SIZE: usize = u16::POSTCARD_MAX_SIZE;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

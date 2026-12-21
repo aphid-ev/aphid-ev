@@ -118,8 +118,11 @@ triggered at once.
 
 ## Main application unresponsive
 
-If the main application fails to respond within **100 ms** to a status
-request on the serial communication, this fault is triggered.
+If no message from the main application has counted on the
+[[firmware#link|serial link]] for **100 ms**, this fault is triggered. A
+message counts when it is new and echoes a message the monitor sent within
+the last 100 ms, so a main application that still sends but no longer
+receives is found too.
 
 ## Faulty accelerator signal
 

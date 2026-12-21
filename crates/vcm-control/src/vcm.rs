@@ -1,25 +1,32 @@
 //! The main application's state and its step function.
 
+use crate::bms::BmsFastStatus;
 use crate::config::Config;
 use crate::fault::{self, Fault, Faults, Reaction};
-use crate::inputs::{Inputs, Received};
+use crate::inputs::{Inputs, InverterStatus, Received};
 use crate::outputs::Outputs;
 use ecu_core::{Duration, Heartbeat, HeartbeatStatus, Instant};
+use vcm_common::link::{self, Accelerator, Link, MainState, MainToMonitor, MonitorToMain};
 
-/// How long a unit may be silent: the monitor, each BMS and the inverter.
+/// How long a unit on CAN may be silent: each BMS and the inverter. The
+/// monitor has [`link::LINK_TIMEOUT`].
 pub const HEARTBEAT_TIMEOUT: Duration = Duration::from_millis(100);
 /// How long each BMS has after wake to send its first fast status.
 pub const BMS_FIRST_STATUS: Duration = Duration::from_millis(500);
 
 /// The main application. A new one is made at every wake, which is how a
 /// key cycle clears the latched faults.
+///
+/// Each unit's heartbeat keeps its last message, which the step reads only
+/// while the unit is present.
 #[derive(Debug, Clone)]
 pub struct Vcm {
     faults: Faults,
-    monitor: Heartbeat,
-    inverter: Heartbeat,
-    front_bms: Heartbeat,
-    rear_bms: Heartbeat,
+    link: Link,
+    monitor: Heartbeat<MonitorToMain>,
+    inverter: Heartbeat<InverterStatus>,
+    front_bms: Heartbeat<BmsFastStatus>,
+    rear_bms: Heartbeat<BmsFastStatus>,
     torque_counter: u8,
 }
 
@@ -29,7 +36,8 @@ impl Vcm {
         Self {
             faults: Faults::new(),
             // The monitor runs from the same wake, so it gets no grace.
-            monitor: Heartbeat::new(now, Some(HEARTBEAT_TIMEOUT), HEARTBEAT_TIMEOUT),
+            link: Link::new(),
+            monitor: Heartbeat::new(now, Some(link::LINK_TIMEOUT), link::LINK_TIMEOUT),
             // The inverter is powered through the EV relay and is only
             // tracked from its first status.
             inverter: Heartbeat::new(now, None, HEARTBEAT_TIMEOUT),
@@ -46,7 +54,19 @@ impl Vcm {
         let active = self.active_faults(now, inputs);
         self.faults.latch(active);
 
-        let mut outputs = Outputs::default();
+        let mut outputs = Outputs {
+            monitor: MainToMonitor {
+                header: self.link.send(),
+                state: MainState::Off,
+                safe_power_request: false,
+                accelerator: Accelerator {
+                    signal1: inputs.analog.accel1,
+                    signal2: inputs.analog.accel2,
+                    supply: inputs.analog.accel_supply,
+                },
+            },
+            ..Outputs::default()
+        };
         outputs.ev_can.torque_request.counter = self.torque_counter;
         self.torque_counter = (self.torque_counter + 1) & 0x03;
         outputs
@@ -63,17 +83,19 @@ impl Vcm {
     }
 
     fn receive(&mut self, now: Instant, received: &Received) {
-        if received.monitor.is_some() {
-            self.monitor.receive(now);
+        if let Some(monitor) = received.monitor
+            && self.link.accept(monitor.header)
+        {
+            self.monitor.receive(now, monitor);
         }
-        if received.inverter_status.is_some() {
-            self.inverter.receive(now);
+        if let Some(status) = received.inverter_status {
+            self.inverter.receive(now, status);
         }
-        if received.front_bms.is_some() {
-            self.front_bms.receive(now);
+        if let Some(status) = received.front_bms {
+            self.front_bms.receive(now, status);
         }
-        if received.rear_bms.is_some() {
-            self.rear_bms.receive(now);
+        if let Some(status) = received.rear_bms {
+            self.rear_bms.receive(now, status);
         }
     }
 
@@ -111,16 +133,60 @@ mod tests {
     use super::*;
     use crate::bms::BmsFastStatus;
     use crate::inputs::InverterStatus;
-    use vcm_common::link::{MonitorState, MonitorToMain};
+    use core::ops::Deref;
+    use ecu_core::Millivolts;
+    use vcm_common::link::{Header, MonitorToMain, Sequence};
 
     const fn ms(millis: u32) -> Instant {
         Instant::from_millis(millis)
     }
 
-    const MONITOR: MonitorToMain = MonitorToMain {
-        ping: 0,
-        state: MonitorState::Operational,
-    };
+    /// The main application with a monitor on the other end of the link.
+    /// The monitor answers each message it receives, as long as the inputs
+    /// say that a monitor message arrived.
+    struct Bench {
+        vcm: Vcm,
+        link: Link,
+        to_monitor: Option<MainToMonitor>,
+    }
+
+    impl Bench {
+        fn new(now: Instant) -> Self {
+            Self {
+                vcm: Vcm::new(now),
+                link: Link::new(),
+                to_monitor: None,
+            }
+        }
+
+        fn step(&mut self, now: Instant, inputs: &Inputs) -> Outputs {
+            let mut inputs = inputs.clone();
+            if let Some(from_monitor) = &mut inputs.received.monitor {
+                if let Some(to_monitor) = self.to_monitor {
+                    self.link.accept(to_monitor.header);
+                }
+                from_monitor.header = self.link.send();
+            }
+            let outputs = self.vcm.step(now, &inputs, &Config::default());
+            self.to_monitor = Some(outputs.monitor);
+            outputs
+        }
+
+        /// Steps every 10 ms from `from` up to and including `to`.
+        fn run(&mut self, from: u32, to: u32, inputs: impl Fn(u32) -> Inputs) {
+            for now in (from..=to).step_by(10) {
+                self.step(ms(now), &inputs(now));
+            }
+        }
+    }
+
+    impl Deref for Bench {
+        type Target = Vcm;
+
+        fn deref(&self) -> &Vcm {
+            &self.vcm
+        }
+    }
 
     /// Inputs with the interlock closed and every unit reporting.
     fn healthy() -> Inputs {
@@ -130,22 +196,15 @@ mod tests {
             inverter_status: Some(InverterStatus::default()),
             front_bms: Some(BmsFastStatus::default()),
             rear_bms: Some(BmsFastStatus::default()),
-            monitor: Some(MONITOR),
+            monitor: Some(MonitorToMain::default()),
         };
         inputs
     }
 
-    /// Steps every 10 ms from `from` up to and including `to`.
-    fn run(vcm: &mut Vcm, from: u32, to: u32, inputs: impl Fn(u32) -> Inputs) {
-        for now in (from..=to).step_by(10) {
-            vcm.step(ms(now), &inputs(now), &Config::default());
-        }
-    }
-
     #[test]
     fn a_healthy_car_has_no_fault() {
-        let mut vcm = Vcm::new(ms(0));
-        run(&mut vcm, 0, 2_000, |_| healthy());
+        let mut vcm = Bench::new(ms(0));
+        vcm.run(0, 2_000, |_| healthy());
 
         assert!(vcm.faults().is_empty());
         assert_eq!(vcm.reaction(), None);
@@ -153,10 +212,10 @@ mod tests {
 
     #[test]
     fn an_open_interlock_opens_at_once() {
-        let mut vcm = Vcm::new(ms(0));
+        let mut vcm = Bench::new(ms(0));
         let mut inputs = healthy();
         inputs.switches.interlock = false;
-        vcm.step(ms(0), &inputs, &Config::default());
+        vcm.step(ms(0), &inputs);
 
         assert!(vcm.faults().contains(Fault::InterlockOpen));
         assert_eq!(vcm.reaction(), Some(Reaction::ImmediateOpen));
@@ -164,18 +223,18 @@ mod tests {
 
     #[test]
     fn a_fault_stays_latched_when_its_cause_goes() {
-        let mut vcm = Vcm::new(ms(0));
+        let mut vcm = Bench::new(ms(0));
         let mut open = healthy();
         open.switches.interlock = false;
-        vcm.step(ms(0), &open, &Config::default());
-        run(&mut vcm, 10, 1_000, |_| healthy());
+        vcm.step(ms(0), &open);
+        vcm.run(10, 1_000, |_| healthy());
 
         assert_eq!(vcm.faults(), Faults::only(Fault::InterlockOpen));
     }
 
     #[test]
     fn a_silent_monitor_is_lost_after_100_ms() {
-        let mut vcm = Vcm::new(ms(0));
+        let mut vcm = Bench::new(ms(0));
         let without_monitor = |_| Inputs {
             received: Received {
                 monitor: None,
@@ -183,18 +242,18 @@ mod tests {
             },
             ..healthy()
         };
-        run(&mut vcm, 0, 90, without_monitor);
+        vcm.run(0, 90, without_monitor);
         assert!(vcm.faults().is_empty());
 
-        run(&mut vcm, 100, 100, without_monitor);
+        vcm.run(100, 100, without_monitor);
         assert_eq!(vcm.faults(), Faults::only(Fault::MonitorLost));
         assert_eq!(vcm.reaction(), Some(Reaction::ImmediateOpen));
     }
 
     #[test]
     fn a_monitor_that_stops_is_lost_100_ms_after_its_last_message() {
-        let mut vcm = Vcm::new(ms(0));
-        run(&mut vcm, 0, 500, |_| healthy());
+        let mut vcm = Bench::new(ms(0));
+        vcm.run(0, 500, |_| healthy());
         let without_monitor = |_| Inputs {
             received: Received {
                 monitor: None,
@@ -203,15 +262,79 @@ mod tests {
             ..healthy()
         };
 
-        run(&mut vcm, 510, 590, without_monitor);
+        vcm.run(510, 590, without_monitor);
         assert!(vcm.faults().is_empty());
-        run(&mut vcm, 600, 600, without_monitor);
+        vcm.run(600, 600, without_monitor);
         assert_eq!(vcm.faults(), Faults::only(Fault::MonitorLost));
     }
 
     #[test]
+    fn a_monitor_that_does_not_receive_is_lost() {
+        let mut vcm = Bench::new(ms(0));
+        vcm.run(0, 500, |_| healthy());
+
+        // The monitor still sends, but echoes what it received at 500 ms.
+        let frozen = |now: u32| {
+            let mut inputs = healthy();
+            inputs.received.monitor = Some(MonitorToMain {
+                header: Header {
+                    sequence: Sequence::new(u16::try_from(now / 10).unwrap()),
+                    echo: Some(Sequence::new(50)),
+                },
+                ..MonitorToMain::default()
+            });
+            inputs
+        };
+        for now in (510..=600).step_by(10) {
+            vcm.vcm.step(ms(now), &frozen(now), &Config::default());
+        }
+        assert!(vcm.faults().is_empty());
+        vcm.vcm.step(ms(610), &frozen(610), &Config::default());
+        assert_eq!(vcm.faults(), Faults::only(Fault::MonitorLost));
+    }
+
+    #[test]
+    fn every_step_numbers_its_message_and_echoes_the_monitor() {
+        let mut vcm = Bench::new(ms(0));
+        let mut inputs = healthy();
+        inputs.received.monitor = Some(MonitorToMain {
+            header: Header {
+                sequence: Sequence::new(7),
+                echo: None,
+            },
+            ..MonitorToMain::default()
+        });
+        let first = vcm.vcm.step(ms(0), &inputs, &Config::default());
+        let second = vcm.vcm.step(ms(10), &healthy(), &Config::default());
+
+        assert_eq!(first.monitor.header.sequence, Sequence::ZERO);
+        assert_eq!(first.monitor.header.echo, Some(Sequence::new(7)));
+        assert_eq!(second.monitor.header.sequence, Sequence::new(1));
+    }
+
+    #[test]
+    fn the_message_to_the_monitor_carries_the_accelerator() {
+        let mut vcm = Bench::new(ms(0));
+        let mut inputs = healthy();
+        inputs.analog.accel1 = Millivolts::new(600);
+        inputs.analog.accel2 = Millivolts::new(2400);
+        inputs.analog.accel_supply = Millivolts::new(3000);
+        let outputs = vcm.step(ms(0), &inputs);
+
+        assert_eq!(
+            outputs.monitor.accelerator,
+            Accelerator {
+                signal1: Millivolts::new(600),
+                signal2: Millivolts::new(2400),
+                supply: Millivolts::new(3000),
+            }
+        );
+        assert!(!outputs.monitor.safe_power_request);
+    }
+
+    #[test]
     fn a_bms_that_never_reports_blocks_the_close() {
-        let mut vcm = Vcm::new(ms(0));
+        let mut vcm = Bench::new(ms(0));
         let without_rear = |_| Inputs {
             received: Received {
                 rear_bms: None,
@@ -219,18 +342,18 @@ mod tests {
             },
             ..healthy()
         };
-        run(&mut vcm, 0, 490, without_rear);
+        vcm.run(0, 490, without_rear);
         assert!(vcm.faults().is_empty());
 
-        run(&mut vcm, 500, 500, without_rear);
+        vcm.run(500, 500, without_rear);
         assert_eq!(vcm.faults(), Faults::only(Fault::RearBmsMissing));
         assert_eq!(vcm.reaction(), Some(Reaction::NoClose));
     }
 
     #[test]
     fn a_bms_that_stops_reporting_opens_both_packs() {
-        let mut vcm = Vcm::new(ms(0));
-        run(&mut vcm, 0, 1_000, |_| healthy());
+        let mut vcm = Bench::new(ms(0));
+        vcm.run(0, 1_000, |_| healthy());
         let without_front = |_| Inputs {
             received: Received {
                 front_bms: None,
@@ -239,16 +362,16 @@ mod tests {
             ..healthy()
         };
 
-        run(&mut vcm, 1_010, 1_090, without_front);
+        vcm.run(1_010, 1_090, without_front);
         assert!(vcm.faults().is_empty());
-        run(&mut vcm, 1_100, 1_100, without_front);
+        vcm.run(1_100, 1_100, without_front);
         assert_eq!(vcm.faults(), Faults::only(Fault::FrontBmsLost));
         assert_eq!(vcm.reaction(), Some(Reaction::ImmediateOpen));
     }
 
     #[test]
     fn the_inverter_is_only_tracked_from_its_first_status() {
-        let mut vcm = Vcm::new(ms(0));
+        let mut vcm = Bench::new(ms(0));
         let without_inverter = |_| Inputs {
             received: Received {
                 inverter_status: None,
@@ -256,36 +379,36 @@ mod tests {
             },
             ..healthy()
         };
-        run(&mut vcm, 0, 5_000, without_inverter);
+        vcm.run(0, 5_000, without_inverter);
         assert!(vcm.faults().is_empty());
 
-        run(&mut vcm, 5_010, 5_010, |_| healthy());
-        run(&mut vcm, 5_020, 5_100, without_inverter);
+        vcm.run(5_010, 5_010, |_| healthy());
+        vcm.run(5_020, 5_100, without_inverter);
         assert!(vcm.faults().is_empty());
-        run(&mut vcm, 5_110, 5_110, without_inverter);
+        vcm.run(5_110, 5_110, without_inverter);
         assert_eq!(vcm.faults(), Faults::only(Fault::InverterLost));
         assert_eq!(vcm.reaction(), Some(Reaction::ControlledOpen));
     }
 
     #[test]
     fn a_new_wake_clears_the_faults() {
-        let mut vcm = Vcm::new(ms(0));
+        let mut vcm = Bench::new(ms(0));
         let mut open = healthy();
         open.switches.interlock = false;
-        vcm.step(ms(0), &open, &Config::default());
+        vcm.step(ms(0), &open);
         assert!(!vcm.faults().is_empty());
 
-        let mut vcm = Vcm::new(ms(60_000));
-        vcm.step(ms(60_000), &healthy(), &Config::default());
+        let mut vcm = Bench::new(ms(60_000));
+        vcm.step(ms(60_000), &healthy());
         assert!(vcm.faults().is_empty());
     }
 
     #[test]
     fn every_step_sends_zero_torque_with_an_advancing_counter() {
-        let mut vcm = Vcm::new(ms(0));
+        let mut vcm = Bench::new(ms(0));
         let counters: Vec<_> = (0..6)
             .map(|step| {
-                let outputs = vcm.step(ms(step * 10), &healthy(), &Config::default());
+                let outputs = vcm.step(ms(step * 10), &healthy());
                 assert_eq!(outputs.ev_can.torque_request.torque, 0);
                 outputs.ev_can.torque_request.counter
             })
@@ -296,8 +419,8 @@ mod tests {
 
     #[test]
     fn the_outputs_stay_off() {
-        let mut vcm = Vcm::new(ms(0));
-        let outputs = vcm.step(ms(0), &healthy(), &Config::default());
+        let mut vcm = Bench::new(ms(0));
+        let outputs = vcm.step(ms(0), &healthy());
 
         assert_eq!(outputs.pins, Outputs::default().pins);
         assert_eq!(outputs.front_bms, Outputs::default().front_bms);

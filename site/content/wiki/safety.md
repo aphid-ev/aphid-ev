@@ -88,8 +88,8 @@ the key or the charge cable. The monitor's latch clears the same way.
 | Fault | Detected by | Reaction |
 | --- | --- | --- |
 | HV interlock loop open | Monitor and VCM main | The monitor cuts safe power at once. The VCM main commands every output open. |
-| VCM main silent on the serial link for 100 ms | Monitor | The monitor cuts safe power. |
-| Monitor silent on the serial link for 100 ms | VCM main | Immediate open. |
+| No message from the VCM main that counts on the serial link for 100 ms, see [[firmware#sequence]] | Monitor | The monitor cuts safe power. |
+| No message from the monitor that counts on the serial link for 100 ms, see [[firmware#sequence]] | VCM main | Immediate open. |
 | Inverter status missing on EV-CAN for 100 ms, once it has reported | VCM main | Controlled open. Torque can no longer be confirmed, so the car stops driving. |
 | Any other monitor fault, see [[Monitor firmware]] | Monitor | The monitor cuts safe power. |
 | Contactor command lost for 100 ms | BMS | That BMS opens its outputs and blocks, see [[contactors#bms-rules]]. |

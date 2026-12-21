@@ -2,7 +2,7 @@
 
 use ecu_core::{Instant, Millivolts};
 use proptest::prelude::*;
-use vcm_common::link::{MonitorError, MonitorState, MonitorToMain};
+use vcm_common::link::{Accelerator, Header, MonitorFault, MonitorState, MonitorToMain, Sequence};
 use vcm_control::bms::BmsFastStatus;
 use vcm_control::inputs::{Analog, InverterStatus, Received, Switches};
 use vcm_control::{Config, Inputs, Vcm};
@@ -78,13 +78,41 @@ fn inverter_status() -> impl Strategy<Value = InverterStatus> {
 }
 
 fn monitor() -> impl Strategy<Value = MonitorToMain> {
-    let state = prop_oneof![
-        Just(MonitorState::Operational),
-        Just(MonitorState::Error(MonitorError::PingError)),
-        Just(MonitorState::Error(MonitorError::AcceleratorError)),
-        Just(MonitorState::Error(MonitorError::TorqueRequestError)),
+    let fault = prop_oneof![
+        Just(MonitorFault::InterlockOpen),
+        Just(MonitorFault::MainLost),
+        Just(MonitorFault::AcceleratorSignal),
+        Just(MonitorFault::AcceleratorSupply),
+        Just(MonitorFault::TorqueRequest),
+        Just(MonitorFault::DirectionChange),
     ];
-    (any::<u64>(), state).prop_map(|(ping, state)| MonitorToMain { ping, state })
+    let state = prop_oneof![
+        Just(MonitorState::Init),
+        Just(MonitorState::Active),
+        fault.prop_map(MonitorState::Fault),
+    ];
+    let header =
+        (any::<u16>(), proptest::option::of(any::<u16>())).prop_map(|(sequence, echo)| Header {
+            sequence: Sequence::new(sequence),
+            echo: echo.map(Sequence::new),
+        });
+    let accelerator =
+        [millivolts(), millivolts(), millivolts()].prop_map(|[signal1, signal2, supply]| {
+            Accelerator {
+                signal1,
+                signal2,
+                supply,
+            }
+        });
+    (header, state, any::<[bool; 2]>(), accelerator).prop_map(
+        |(header, state, [safe_power, interlock], accelerator)| MonitorToMain {
+            header,
+            state,
+            safe_power,
+            interlock,
+            accelerator,
+        },
+    )
 }
 
 fn received() -> impl Strategy<Value = Received> {
