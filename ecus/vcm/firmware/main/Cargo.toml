@@ -1,7 +1,7 @@
 [package]
 name = "vcm-main"
 version = "0.1.0"
-description = "VCM firmware for the main MCU, STM32F405RG"
+description = "VCM firmware for the main MCU, STM32G491VE"
 edition = "2024"
 
 [dependencies]
@@ -17,7 +17,7 @@ embassy-executor = { version = "0.10.0", features = [
 embassy-stm32 = { version = "0.6.0", features = [
     "defmt",
     "time-driver-any",
-    "stm32f405rg",
+    "stm32g491ve",
     "memory-x",
 ] }
 embassy-time = { version = "0.5.1", features = ["defmt", "defmt-timestamp-uptime"] }

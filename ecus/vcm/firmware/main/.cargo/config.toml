@@ -3,7 +3,7 @@ runner = [
     "probe-rs",
     "run",
     "--chip",
-    "STM32F405RGTx",
+    "STM32G491VETx",
     "--connect-under-reset",
     "--log-format",
     "{t} {L} {s}",
