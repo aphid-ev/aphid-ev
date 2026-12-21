@@ -14,10 +14,9 @@ mod frame;
 mod sequence;
 mod tracker;
 
-pub use end::{Link, Message};
+pub use end::Link;
 pub use frame::{
-    Decoder, EncodeError, FrameError, MAIN_TO_MONITOR_FRAME_SIZE, MONITOR_TO_MAIN_FRAME_SIZE,
-    MainToMonitorDecoder, MonitorToMainDecoder, encode,
+    Decoder, EncodeError, FrameError, MainToMonitorDecoder, Message, MonitorToMainDecoder,
 };
 pub use sequence::Sequence;
 

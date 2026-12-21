@@ -6,7 +6,7 @@
 //! starts in the middle of a frame, or loses bytes, finds the start of the
 //! next frame at the next zero.
 
-use super::{MainToMonitor, MonitorToMain, PROTOCOL_VERSION};
+use super::{Header, MainToMonitor, MonitorToMain, PROTOCOL_VERSION};
 use core::marker::PhantomData;
 use crc::{CRC_16_IBM_3740, Crc};
 use postcard::experimental::max_size::MaxSize;
@@ -19,27 +19,60 @@ const VERSION_SIZE: usize = 1;
 const CRC_SIZE: usize = 2;
 const DELIMITER: u8 = 0;
 
-/// The largest frame of `M` before COBS: version, message and CRC.
-const fn raw_size<M: MaxSize>() -> usize {
-    VERSION_SIZE + M::POSTCARD_MAX_SIZE + CRC_SIZE
+/// A message on the link, and how it is framed. Each message starts with
+/// a [`Header`].
+pub trait Message: Serialize + DeserializeOwned + MaxSize {
+    /// The largest frame of this message before COBS: version, message and
+    /// CRC.
+    const RAW_SIZE: usize = VERSION_SIZE + Self::POSTCARD_MAX_SIZE + CRC_SIZE;
+    /// The largest frame of this message on the wire, with its zero byte.
+    const FRAME_SIZE: usize = cobs::max_encoding_length(Self::RAW_SIZE) + 1;
+
+    fn header(&self) -> Header;
+
+    /// Encodes the message as a frame into `out`, and returns the frame
+    /// with its zero byte. `out` has to hold [`Self::FRAME_SIZE`].
+    fn encode<'a>(&self, out: &'a mut [u8]) -> Result<&'a [u8], EncodeError> {
+        const { assert!(Self::RAW_SIZE <= RAW_SIZE) };
+
+        let mut raw = [0; RAW_SIZE];
+        let (version, rest) = raw.split_first_mut().ok_or(EncodeError)?;
+        *version = PROTOCOL_VERSION;
+        let len = VERSION_SIZE
+            + postcard::to_slice(self, rest)
+                .map_err(|_| EncodeError)?
+                .len();
+        let (body, rest) = raw.split_at_mut_checked(len).ok_or(EncodeError)?;
+        rest.get_mut(..CRC_SIZE)
+            .ok_or(EncodeError)?
+            .copy_from_slice(&CRC.checksum(body).to_le_bytes());
+        let raw = raw.get(..len + CRC_SIZE).ok_or(EncodeError)?;
+
+        let len = cobs::try_encode(raw, out).map_err(|_| EncodeError)?;
+        *out.get_mut(len).ok_or(EncodeError)? = DELIMITER;
+        out.get(..=len).ok_or(EncodeError)
+    }
 }
 
-/// The largest frame of `M` on the wire, with its zero byte.
-const fn frame_size<M: MaxSize>() -> usize {
-    cobs::max_encoding_length(raw_size::<M>()) + 1
+impl Message for MainToMonitor {
+    fn header(&self) -> Header {
+        self.header
+    }
 }
 
-const fn max(a: usize, b: usize) -> usize {
-    if a > b { a } else { b }
+impl Message for MonitorToMain {
+    fn header(&self) -> Header {
+        self.header
+    }
 }
 
-/// The scratch buffer of [`encode`], large enough for either message.
-const RAW_SIZE: usize = max(raw_size::<MainToMonitor>(), raw_size::<MonitorToMain>());
-
-/// The largest frame of [`MainToMonitor`] on the wire.
-pub const MAIN_TO_MONITOR_FRAME_SIZE: usize = frame_size::<MainToMonitor>();
-/// The largest frame of [`MonitorToMain`] on the wire.
-pub const MONITOR_TO_MAIN_FRAME_SIZE: usize = frame_size::<MonitorToMain>();
+/// The scratch buffer of [`Message::encode`], large enough for either
+/// message.
+const RAW_SIZE: usize = if MainToMonitor::RAW_SIZE > MonitorToMain::RAW_SIZE {
+    MainToMonitor::RAW_SIZE
+} else {
+    MonitorToMain::RAW_SIZE
+};
 
 /// The output buffer was smaller than the frame. A buffer of the message's
 /// frame size never is.
@@ -65,35 +98,8 @@ pub enum FrameError {
     Message,
 }
 
-/// Encodes `message` as a frame into `out`, and returns the frame with its
-/// zero byte. `out` has to hold the message's frame size, for example
-/// [`MAIN_TO_MONITOR_FRAME_SIZE`].
-pub fn encode<'a, M: Serialize + MaxSize>(
-    message: &M,
-    out: &'a mut [u8],
-) -> Result<&'a [u8], EncodeError> {
-    const { assert!(raw_size::<M>() <= RAW_SIZE) };
-
-    let mut raw = [0; RAW_SIZE];
-    let (version, rest) = raw.split_first_mut().ok_or(EncodeError)?;
-    *version = PROTOCOL_VERSION;
-    let len = VERSION_SIZE
-        + postcard::to_slice(message, rest)
-            .map_err(|_| EncodeError)?
-            .len();
-    let (body, rest) = raw.split_at_mut_checked(len).ok_or(EncodeError)?;
-    rest.get_mut(..CRC_SIZE)
-        .ok_or(EncodeError)?
-        .copy_from_slice(&CRC.checksum(body).to_le_bytes());
-    let raw = raw.get(..len + CRC_SIZE).ok_or(EncodeError)?;
-
-    let len = cobs::try_encode(raw, out).map_err(|_| EncodeError)?;
-    *out.get_mut(len).ok_or(EncodeError)? = DELIMITER;
-    out.get(..=len).ok_or(EncodeError)
-}
-
-/// Finds the frames of `M` in a stream of bytes. `N` is the frame size of
-/// `M`; use [`MainToMonitorDecoder`] and [`MonitorToMainDecoder`].
+/// Finds the frames of `M` in a stream of bytes. `N` is
+/// [`Message::FRAME_SIZE`] of `M`; use [`MainToMonitorDecoder`] and [`MonitorToMainDecoder`].
 #[derive(Debug, Clone)]
 pub struct Decoder<M, const N: usize> {
     buffer: [u8; N],
@@ -103,13 +109,13 @@ pub struct Decoder<M, const N: usize> {
 }
 
 /// Decodes the frames the monitor receives.
-pub type MainToMonitorDecoder = Decoder<MainToMonitor, MAIN_TO_MONITOR_FRAME_SIZE>;
+pub type MainToMonitorDecoder = Decoder<MainToMonitor, { MainToMonitor::FRAME_SIZE }>;
 /// Decodes the frames the main MCU receives.
-pub type MonitorToMainDecoder = Decoder<MonitorToMain, MONITOR_TO_MAIN_FRAME_SIZE>;
+pub type MonitorToMainDecoder = Decoder<MonitorToMain, { MonitorToMain::FRAME_SIZE }>;
 
-impl<M: DeserializeOwned + MaxSize, const N: usize> Decoder<M, N> {
+impl<M: Message, const N: usize> Decoder<M, N> {
     pub const fn new() -> Self {
-        const { assert!(N >= frame_size::<M>()) };
+        const { assert!(N >= M::FRAME_SIZE) };
         Self {
             buffer: [0; N],
             len: 0,
@@ -165,7 +171,7 @@ impl<M: DeserializeOwned + MaxSize, const N: usize> Decoder<M, N> {
     }
 }
 
-impl<M: DeserializeOwned + MaxSize, const N: usize> Default for Decoder<M, N> {
+impl<M: Message, const N: usize> Default for Decoder<M, N> {
     fn default() -> Self {
         Self::new()
     }
@@ -242,7 +248,7 @@ mod tests {
         0x00, // delimiter
     ];
 
-    fn decode_all<M: DeserializeOwned + MaxSize, const N: usize>(
+    fn decode_all<M: Message, const N: usize>(
         decoder: &mut Decoder<M, N>,
         bytes: &[u8],
     ) -> Vec<Result<M, FrameError>> {
@@ -254,8 +260,8 @@ mod tests {
 
     #[test]
     fn main_to_monitor_bytes() {
-        let mut out = [0; MAIN_TO_MONITOR_FRAME_SIZE];
-        let frame = encode(&main_to_monitor(), &mut out).unwrap();
+        let mut out = [0; MainToMonitor::FRAME_SIZE];
+        let frame = main_to_monitor().encode(&mut out).unwrap();
         assert_eq!(frame, MAIN_TO_MONITOR_BYTES);
 
         let mut decoder = MainToMonitorDecoder::new();
@@ -267,8 +273,8 @@ mod tests {
 
     #[test]
     fn monitor_to_main_bytes() {
-        let mut out = [0; MONITOR_TO_MAIN_FRAME_SIZE];
-        let frame = encode(&monitor_to_main(), &mut out).unwrap();
+        let mut out = [0; MonitorToMain::FRAME_SIZE];
+        let frame = monitor_to_main().encode(&mut out).unwrap();
         assert_eq!(frame, MONITOR_TO_MAIN_BYTES);
 
         let mut decoder = MonitorToMainDecoder::new();
@@ -293,14 +299,14 @@ mod tests {
                 supply: Millivolts::new(u32::MAX),
             },
         };
-        let mut out = [0; MAIN_TO_MONITOR_FRAME_SIZE];
-        assert!(encode(&largest, &mut out).is_ok());
+        let mut out = [0; MainToMonitor::FRAME_SIZE];
+        assert!(largest.encode(&mut out).is_ok());
     }
 
     #[test]
     fn a_small_buffer_is_an_error() {
         let mut out = [0; 8];
-        assert_eq!(encode(&main_to_monitor(), &mut out), Err(EncodeError));
+        assert_eq!(main_to_monitor().encode(&mut out), Err(EncodeError));
     }
 
     #[test]
@@ -372,7 +378,7 @@ mod tests {
 
     #[test]
     fn a_frame_that_is_too_long_is_dropped() {
-        let mut stream = vec![0x01; MAIN_TO_MONITOR_FRAME_SIZE + 10];
+        let mut stream = vec![0x01; MainToMonitor::FRAME_SIZE + 10];
         stream.push(0x00);
         stream.extend_from_slice(&MAIN_TO_MONITOR_BYTES);
 
@@ -417,8 +423,8 @@ mod tests {
                     supply: Millivolts::new(signals[2]),
                 },
             };
-            let mut out = [0; MONITOR_TO_MAIN_FRAME_SIZE];
-            let frame = encode(&message, &mut out).unwrap();
+            let mut out = [0; MonitorToMain::FRAME_SIZE];
+            let frame = message.encode(&mut out).unwrap();
             let mut decoder = MonitorToMainDecoder::new();
             prop_assert_eq!(decode_all(&mut decoder, frame), [Ok(message)]);
         }

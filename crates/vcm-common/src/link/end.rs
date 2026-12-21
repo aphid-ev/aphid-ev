@@ -1,25 +1,8 @@
 //! One MCU's end of the link.
 
 use super::tracker::Tracker;
-use super::{Header, LINK_TIMEOUT, MainToMonitor, MonitorToMain};
+use super::{Header, LINK_TIMEOUT, Message};
 use ecu_core::{Duration, Heartbeat, HeartbeatStatus, Instant};
-
-/// A message on the link. Each starts with a [`Header`].
-pub trait Message {
-    fn header(&self) -> Header;
-}
-
-impl Message for MainToMonitor {
-    fn header(&self) -> Header {
-        self.header
-    }
-}
-
-impl Message for MonitorToMain {
-    fn header(&self) -> Header {
-        self.header
-    }
-}
 
 /// One MCU's end of the link, receiving messages of type `R` from the
 /// other MCU. It numbers the messages this MCU sends, keeps the last
@@ -76,7 +59,7 @@ impl<R: Message> Link<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::link::Sequence;
+    use crate::link::{MainToMonitor, MonitorToMain, Sequence};
 
     const fn ms(millis: u32) -> Instant {
         Instant::from_millis(millis)
