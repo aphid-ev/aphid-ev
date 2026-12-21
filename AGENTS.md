@@ -77,8 +77,9 @@ bootloader, `apps/` and `tools/`.
   associated function of the type it concerns, such as
   `Supervisor::may_activate`, not in a free function beside the type.
 - **Use the standard traits where they fit.** Units do arithmetic through
-  `Add` and `Mul`, as `Millivolts * Fraction` does. Conversions are `From`
-  and `TryFrom`, not `to_x` and `from_x` methods.
+  `Add` and `Mul`, as `Millivolts * Fraction` does. Conversions between
+  types are `From` and `TryFrom`. A constructor from a raw number keeps a
+  name that gives its unit, like `Duration::from_millis`.
 - **Use newtypes where they make the code easier to read.** `Millivolts`,
   `Instant` and `Duration` put the unit in the signature, so a voltage
   cannot be passed as a time. Leave a plain integer plain when its name
