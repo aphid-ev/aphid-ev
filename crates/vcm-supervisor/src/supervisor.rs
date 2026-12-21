@@ -4,7 +4,7 @@
 //! A fault latches. The only way out of Fault is a new [`Supervisor`],
 //! which the binary makes at reset, so a key cycle is what clears it.
 
-use crate::accelerator::{AcceleratorCheck, is_released, signal_implausible, supply_out_of_range};
+use crate::accelerator::AcceleratorCheck;
 use ecu_core::{Application, Instant};
 use vcm_common::link::{
     Accelerator, Link, MainToMonitor, MonitorFault, MonitorState, MonitorToMain,
@@ -85,9 +85,9 @@ impl Supervisor {
     /// only free of a confirmed fault.
     fn may_activate(inputs: &Inputs) -> bool {
         inputs.interlock
-            && !signal_implausible(&inputs.accelerator)
-            && !supply_out_of_range(&inputs.accelerator)
-            && is_released(&inputs.accelerator)
+            && !AcceleratorCheck::signal_implausible(&inputs.accelerator)
+            && !AcceleratorCheck::supply_out_of_range(&inputs.accelerator)
+            && AcceleratorCheck::is_released(&inputs.accelerator)
     }
 }
 
