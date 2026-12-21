@@ -8,3 +8,4 @@ repository.workspace = true
 [dependencies]
 ecu-core = { path = "../ecu-core" }
 ev-can = { path = "../ev-can" }
+vcm-common = { path = "../vcm-common" }

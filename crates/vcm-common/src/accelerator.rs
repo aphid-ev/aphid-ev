@@ -1,0 +1,155 @@
+//! The accelerator as both MCUs read it: the board's dividers, from the
+//! `vcm-electrical` wiki page, and the monitor's fixed limits, from the
+//! `monitor-firmware` wiki page.
+//!
+//! The checks compare the voltages at the sensor, so ACCEL 1, ACCEL 2 and
+//! the sensor supply may each have their own divider.
+
+use crate::link::Accelerator;
+use ecu_core::{Fraction, Millivolts};
+
+/// The reference of both MCUs' ADCs, VADC. A pin at or above it reads full
+/// scale.
+pub const ADC_FULL_SCALE: Millivolts = Millivolts::new(3_300);
+
+/// A resistor divider in front of an ADC pin: `top` from the input to the
+/// pin and `bottom` from the pin to ground, in ohms.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Divider {
+    top: u32,
+    bottom: u32,
+}
+
+impl Divider {
+    pub const fn new(top: u32, bottom: u32) -> Self {
+        Self { top, bottom }
+    }
+
+    /// The voltage at the input for a voltage at the pin, rounded to the
+    /// nearest millivolt.
+    pub const fn at_input(self, pin: Millivolts) -> Millivolts {
+        scale(
+            pin,
+            self.top as u64 + self.bottom as u64,
+            self.bottom as u64,
+        )
+    }
+
+    /// The voltage at the pin for a voltage at the input, rounded to the
+    /// nearest millivolt.
+    pub const fn at_pin(self, input: Millivolts) -> Millivolts {
+        scale(
+            input,
+            self.bottom as u64,
+            self.top as u64 + self.bottom as u64,
+        )
+    }
+}
+
+const fn scale(value: Millivolts, numerator: u64, denominator: u64) -> Millivolts {
+    if denominator == 0 {
+        return Millivolts::new(u32::MAX);
+    }
+    let scaled = (value.get() as u64 * numerator + denominator / 2) / denominator;
+    if scaled > u32::MAX as u64 {
+        Millivolts::new(u32::MAX)
+    } else {
+        Millivolts::new(scaled as u32)
+    }
+}
+
+/// The divider of ACCEL 1 and ACCEL 2: 22 kΩ over 33 kΩ, a ratio of 0.6.
+pub const SIGNAL_DIVIDER: Divider = Divider::new(22_000, 33_000);
+/// The divider of the sensor supply: 22 kΩ over 33 kΩ, a ratio of 0.6.
+pub const SUPPLY_DIVIDER: Divider = Divider::new(22_000, 33_000);
+
+/// The readings at the ADC pins scaled back to the sensor.
+pub const fn at_sensor(pins: &Accelerator) -> Accelerator {
+    Accelerator {
+        signal1: SIGNAL_DIVIDER.at_input(pins.signal1),
+        signal2: SIGNAL_DIVIDER.at_input(pins.signal2),
+        supply: SUPPLY_DIVIDER.at_input(pins.supply),
+    }
+}
+
+/// The readings at the ADC pins for voltages at the sensor.
+pub const fn at_pins(sensor: &Accelerator) -> Accelerator {
+    Accelerator {
+        signal1: SIGNAL_DIVIDER.at_pin(sensor.signal1),
+        signal2: SIGNAL_DIVIDER.at_pin(sensor.signal2),
+        supply: SUPPLY_DIVIDER.at_pin(sensor.supply),
+    }
+}
+
+/// A signal below this share of the supply means an open wire.
+pub const SIGNAL_MIN: Fraction = Fraction::from_percent(5);
+/// A signal above this share of the supply means a short to the supply.
+pub const SIGNAL_MAX: Fraction = Fraction::from_percent(95);
+/// How far ACCEL 1 and ACCEL 2 added together may differ from the supply,
+/// as a share of the supply.
+pub const SUM_TOLERANCE: Fraction = Fraction::from_percent(10);
+/// The sensor supply the VCM provides, at the sensor.
+pub const SUPPLY_NOMINAL: Millivolts = Millivolts::new(5_000);
+/// How far the supply may be from [`SUPPLY_NOMINAL`], as a share of it.
+pub const SUPPLY_TOLERANCE: Fraction = Fraction::from_percent(10);
+/// The pedal counts as released while ACCEL 1 is below this share of the
+/// supply. The sensor rests at 10 %.
+pub const RELEASED: Fraction = Fraction::from_percent(20);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const fn mv(millivolts: u32) -> Millivolts {
+        Millivolts::new(millivolts)
+    }
+
+    /// The figures on the `vcm-electrical` wiki page.
+    #[test]
+    fn the_signal_divider_scales_by_0_6() {
+        assert_eq!(SIGNAL_DIVIDER.at_pin(mv(500)), mv(300));
+        assert_eq!(SIGNAL_DIVIDER.at_pin(mv(4_500)), mv(2_700));
+        assert_eq!(SIGNAL_DIVIDER.at_input(mv(300)), mv(500));
+        assert_eq!(SIGNAL_DIVIDER.at_input(mv(2_700)), mv(4_500));
+    }
+
+    #[test]
+    fn the_supply_divider_reads_5_v_as_3_v() {
+        assert_eq!(SUPPLY_DIVIDER.at_pin(mv(5_000)), mv(3_000));
+        assert_eq!(SUPPLY_DIVIDER.at_input(mv(3_000)), mv(5_000));
+    }
+
+    #[test]
+    fn full_scale_of_the_supply_is_5_5_v() {
+        assert_eq!(SUPPLY_DIVIDER.at_input(ADC_FULL_SCALE), mv(5_500));
+    }
+
+    #[test]
+    fn readings_convert_both_ways() {
+        let sensor = Accelerator {
+            signal1: mv(500),
+            signal2: mv(4_500),
+            supply: mv(5_000),
+        };
+        let pins = Accelerator {
+            signal1: mv(300),
+            signal2: mv(2_700),
+            supply: mv(3_000),
+        };
+        assert_eq!(at_pins(&sensor), pins);
+        assert_eq!(at_sensor(&pins), sensor);
+    }
+
+    #[test]
+    fn scaling_rounds_to_the_nearest_millivolt() {
+        assert_eq!(SIGNAL_DIVIDER.at_input(mv(1)), mv(2));
+        assert_eq!(SIGNAL_DIVIDER.at_pin(mv(1)), mv(1));
+        assert_eq!(SIGNAL_DIVIDER.at_pin(mv(2)), mv(1));
+    }
+
+    #[test]
+    fn scaling_saturates() {
+        assert_eq!(SIGNAL_DIVIDER.at_input(mv(u32::MAX)), mv(u32::MAX));
+        assert_eq!(Divider::new(0, 0).at_input(mv(1)), mv(u32::MAX));
+    }
+}

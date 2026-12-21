@@ -32,8 +32,8 @@ allow it, as described under [[contactors#roles]].
 The firmware is written in Rust. The binary is in
 [`ecus/vcm/firmware/monitor`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/firmware/monitor), and the
 checks it runs are in [`crates/vcm-supervisor`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-supervisor). So far
-the binary only starts up; the throttle and torque request checks exist
-in the crate but are not wired to the hardware.
+the binary only starts up. The accelerator check exists in the crate, and
+the binary does not use it yet.
 
 # Fixed limits {#fixed-limits}
 
@@ -134,12 +134,24 @@ triggered when one of these holds for more than **100 ms**:
 - ACCEL 1 and ACCEL 2 added together differ from the supply by more than
   **10 %** of the supply.
 
-Neither check needs the rest or full position of the pedal.
+Neither check needs the rest or full position of the pedal. The monitor
+scales the three readings back to the sensor through the dividers under
+[[VCM electrical#accelerator]] and compares them there. With no supply the
+signals have no meaning, so a supply of 0 V also triggers this fault.
+
+A short between ACCEL 1 and ACCEL 2 is found when one output drives the
+pair, because both then read the same level and their sum is twice that
+level. When both outputs drive the pair equally, both read half the
+supply and the sum is the supply. Neither check can tell that from a pedal
+at half travel. The brake check under [[#torque]] then cuts safe power
+when the driver brakes.
 
 ## Faulty accelerator supply
 
-The VCM supplies 5 V to the accelerator hall-effect sensors. If this is
-outside of **±10 %**, a fault is raised.
+The VCM supplies 5 V to the accelerator hall-effect sensors. The monitor
+measures the supply through the divider and scales it back to the sensor.
+This fault is triggered when the supply is outside **4.5 V** to **5.5 V**,
+5 V ±10 %, for more than **100 ms**.
 
 ## Faulty torque request {#torque}
 

@@ -1,11 +1,14 @@
-//! What the VCM's main and monitor MCUs share, tested on the host.
+//! What the VCM's main and monitor MCUs share, tested on the host: the
+//! serial link between them, and the accelerator's dividers and fixed
+//! limits.
 //!
 //! The serial link is a wire format between the two MCUs: a change to it
 //! means flashing both.
 
 // Tests link the standard test harness, so std is only excluded otherwise.
 #![cfg_attr(not(test), no_std)]
-// The link is decoded on both MCUs' safety paths and must not panic.
+// The link and the limits are used on both MCUs' safety paths, which must
+// not panic.
 #![cfg_attr(
     not(test),
     deny(
@@ -16,4 +19,5 @@
     )
 )]
 
+pub mod accelerator;
 pub mod link;
