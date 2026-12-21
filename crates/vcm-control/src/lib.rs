@@ -1,8 +1,10 @@
 //! The application of the VCM's main MCU, tested on the host.
 //!
-//! One [`Vcm`] holds the application's state. The binary calls
-//! [`Vcm::step`] every 10 ms with the inputs it gathered, and applies the
-//! outputs it returns. The `firmware` wiki page describes the structure.
+//! One [`Vcm`] holds the application's state and implements
+//! [`ecu_core::Application`]. The binary calls its
+//! [`step`](ecu_core::Application::step) every 10 ms with the inputs it
+//! gathered, and applies the outputs it returns. The `firmware` wiki page
+//! describes the structure.
 //!
 //! Safety-relevant: the fault reactions, the heartbeat timeouts and the
 //! direction rules live here. Change them only with a test that covers the

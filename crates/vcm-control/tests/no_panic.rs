@@ -1,6 +1,6 @@
 //! The step function does not panic, whatever it is given.
 
-use ecu_core::{Instant, Millivolts};
+use ecu_core::{Application, Instant, Millivolts};
 use proptest::prelude::*;
 use vcm_common::link::{Accelerator, Header, MonitorFault, MonitorState, MonitorToMain, Sequence};
 use vcm_control::bms::BmsFastStatus;

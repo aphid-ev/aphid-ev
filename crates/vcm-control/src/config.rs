@@ -1,7 +1,7 @@
 //! The parameters of the main application.
 //!
 //! Every parameter has a [`Bounds`] with its default, and [`Config::check`]
-//! is the one place they are checked. A `Config` reaches `Vcm::step` only
+//! is the one place they are checked. A `Config` reaches the step function only
 //! after that check; the parameter store calls it on load and on every
 //! write.
 
