@@ -1,0 +1,140 @@
+//! The step function does not panic, whatever it is given.
+
+use ecu_core::{Instant, Millivolts};
+use proptest::prelude::*;
+use vcm_common::link::{MonitorError, MonitorState, MonitorToMain};
+use vcm_control::bms::BmsFastStatus;
+use vcm_control::inputs::{Analog, InverterStatus, Received, Switches};
+use vcm_control::{Config, Inputs, Vcm};
+
+fn millivolts() -> impl Strategy<Value = Millivolts> {
+    any::<u32>().prop_map(Millivolts::new)
+}
+
+fn switches() -> impl Strategy<Value = Switches> {
+    any::<[bool; 12]>().prop_map(
+        |[
+            ign,
+            crank,
+            brake1,
+            brake2,
+            d1,
+            d2,
+            r1,
+            r2,
+            park_brake,
+            interlock,
+            lock_fb,
+            chg_stop,
+        ]| {
+            Switches {
+                ign,
+                crank,
+                brake1,
+                brake2,
+                d1,
+                d2,
+                r1,
+                r2,
+                park_brake,
+                interlock,
+                lock_fb,
+                chg_stop,
+            }
+        },
+    )
+}
+
+fn analog() -> impl Strategy<Value = Analog> {
+    [
+        millivolts(),
+        millivolts(),
+        millivolts(),
+        millivolts(),
+        millivolts(),
+        millivolts(),
+    ]
+    .prop_map(
+        |[accel1, accel2, accel_supply, b_plus, safe_power, pp]| Analog {
+            accel1,
+            accel2,
+            accel_supply,
+            b_plus,
+            safe_power,
+            pp,
+        },
+    )
+}
+
+fn inverter_status() -> impl Strategy<Value = InverterStatus> {
+    (millivolts(), any::<i16>(), any::<i16>(), any::<u8>()).prop_map(
+        |(dc_link, current, rpm, error)| InverterStatus {
+            dc_link,
+            current,
+            rpm,
+            error,
+        },
+    )
+}
+
+fn monitor() -> impl Strategy<Value = MonitorToMain> {
+    let state = prop_oneof![
+        Just(MonitorState::Operational),
+        Just(MonitorState::Error(MonitorError::PingError)),
+        Just(MonitorState::Error(MonitorError::AcceleratorError)),
+        Just(MonitorState::Error(MonitorError::TorqueRequestError)),
+    ];
+    (any::<u64>(), state).prop_map(|(ping, state)| MonitorToMain { ping, state })
+}
+
+fn received() -> impl Strategy<Value = Received> {
+    (
+        proptest::option::of(inverter_status()),
+        proptest::option::of(Just(BmsFastStatus::default())),
+        proptest::option::of(Just(BmsFastStatus::default())),
+        proptest::option::of(monitor()),
+    )
+        .prop_map(|(inverter_status, front_bms, rear_bms, monitor)| Received {
+            inverter_status,
+            front_bms,
+            rear_bms,
+            monitor,
+        })
+}
+
+fn inputs() -> impl Strategy<Value = Inputs> {
+    (switches(), analog(), received()).prop_map(|(switches, analog, received)| Inputs {
+        switches,
+        analog,
+        received,
+    })
+}
+
+proptest! {
+    /// Arbitrary inputs at arbitrary times, the clock's wrap included.
+    #[test]
+    fn step_does_not_panic(
+        wake in any::<u32>(),
+        steps in proptest::collection::vec((any::<u32>(), inputs()), 1..200),
+    ) {
+        let mut vcm = Vcm::new(Instant::from_millis(wake));
+        let config = Config::default();
+        for (now, inputs) in steps {
+            vcm.step(Instant::from_millis(now), &inputs, &config);
+        }
+    }
+
+    /// Arbitrary inputs at the 10 ms period, across the wrap of the clock.
+    #[test]
+    fn step_does_not_panic_at_its_period(
+        wake in (u32::MAX - 1_000)..=u32::MAX,
+        inputs in proptest::collection::vec(inputs(), 1..300),
+    ) {
+        let mut vcm = Vcm::new(Instant::from_millis(wake));
+        let config = Config::default();
+        for (step, inputs) in (0u32..).zip(inputs) {
+            let now = Instant::from_millis(wake.wrapping_add(step * 10));
+            vcm.step(now, &inputs, &config);
+        }
+    }
+}

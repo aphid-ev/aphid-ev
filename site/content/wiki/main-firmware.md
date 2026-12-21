@@ -15,12 +15,13 @@ starts up. Its behaviour will be in `crates/vcm-control`, built as
 # Modules
 
 The application is one [[firmware#step|step function]] made of these
-parts. Each part is planned and none is written.
+parts. The step function, the heartbeats and the fault table exist. The other
+parts are planned.
 
 | Part | Does | Specified under |
 | --- | --- | --- |
 | Driver inputs | Turns the accelerator signals into a pedal position with the pedal calibration, and checks the brake and gear lever switch pairs | [[accelerator]] |
-| Peers | Tracks whether the inverter, each BMS and the monitor still send valid messages | [[safety#fault-reactions]] |
+| Heartbeats | Tracks whether the inverter, each BMS and the monitor still send valid messages | [[safety#fault-reactions]] |
 | Vehicle state | Off, ready, drive, charge and fault, with wake and sleep | [[vcm#operating-states]] |
 | Contactors | Runs the closing and opening sequences through the BMS controllers and the monitor | [[contactors#states]] |
 | Direction | Steps between R, N and D | [[direction#shifting]] |

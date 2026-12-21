@@ -10,6 +10,7 @@ use core::ops::{Add, Mul, Sub};
 /// A voltage in millivolts. 32 bits reach 4 MV, above any pack voltage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Millivolts(u32);
 
 impl Millivolts {
@@ -61,6 +62,7 @@ impl Mul<Fraction> for Millivolts {
 /// ways; the crate that uses it says which way is positive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Milliamperes(i32);
 
 impl Milliamperes {
@@ -115,6 +117,7 @@ impl Mul<Fraction> for Milliamperes {
 /// [`Fraction::ONE`] are allowed, up to 655.35 %.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Fraction(u16);
 
 impl Fraction {

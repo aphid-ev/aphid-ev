@@ -1,0 +1,58 @@
+//! A recorded drive is a list of inputs with their times, serialised with
+//! serde. Replaying it gives the same outputs and faults as the drive did.
+
+use ecu_core::{Instant, Millivolts};
+use vcm_control::bms::BmsFastStatus;
+use vcm_control::inputs::{InverterStatus, Received};
+use vcm_control::{Config, Inputs, Outputs, Vcm};
+
+/// A short drive: everything healthy, then the interlock opens.
+fn drive() -> Vec<(Instant, Inputs)> {
+    (0..50u32)
+        .map(|step| {
+            let mut inputs = Inputs::default();
+            inputs.switches.ign = true;
+            inputs.switches.interlock = step < 40;
+            inputs.analog.accel1 = Millivolts::new(300 + step);
+            inputs.received = Received {
+                inverter_status: Some(InverterStatus::default()),
+                front_bms: Some(BmsFastStatus::default()),
+                rear_bms: Some(BmsFastStatus::default()),
+                monitor: None,
+            };
+            (Instant::from_millis(step * 10), inputs)
+        })
+        .collect()
+}
+
+fn run(drive: &[(Instant, Inputs)]) -> (Vec<Outputs>, Vcm) {
+    let mut vcm = Vcm::new(Instant::ZERO);
+    let outputs = drive
+        .iter()
+        .map(|(now, inputs)| vcm.step(*now, inputs, &Config::default()))
+        .collect();
+    (outputs, vcm)
+}
+
+#[test]
+fn a_recorded_drive_replays_the_same() {
+    let recorded = drive();
+    let bytes = postcard::to_allocvec(&recorded).unwrap();
+    let replayed: Vec<(Instant, Inputs)> = postcard::from_bytes(&bytes).unwrap();
+    assert_eq!(replayed, recorded);
+
+    let (outputs, vcm) = run(&recorded);
+    let (replayed_outputs, replayed_vcm) = run(&replayed);
+    assert_eq!(replayed_outputs, outputs);
+    assert_eq!(replayed_vcm.faults(), vcm.faults());
+    assert!(!vcm.faults().is_empty());
+}
+
+#[test]
+fn outputs_serialise() {
+    let (outputs, _) = run(&drive());
+    let bytes = postcard::to_allocvec(&outputs).unwrap();
+    let decoded: Vec<Outputs> = postcard::from_bytes(&bytes).unwrap();
+
+    assert_eq!(decoded, outputs);
+}
