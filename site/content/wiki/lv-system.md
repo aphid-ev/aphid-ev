@@ -40,7 +40,8 @@ The Beetle's original 12 V system meets the EV systems in three places:
   [[#primary-distribution|primary distribution box]].
 - The key keeps switching the original ignition circuits on its original
   feed. The VCM taps the key's run and start terminals as inputs. The car
-  has no starter, so the start terminal carries only that signal.
+  has no starter, so the start terminal carries only that signal. It makes
+  the car [[vcm#operating-states|ready to drive]].
 - The stop lamps and the reverse light are fed by the VCM, so their
   original feeds are disconnected. The two brake switches signal the VCM
   and no longer switch the lamps.

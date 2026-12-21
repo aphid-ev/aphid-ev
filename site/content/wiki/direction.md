@@ -17,8 +17,9 @@ moves one step toward D. From D, one push forward gives N and a second
 gives R.
 
 - A step into N is always accepted, at any speed and without the brake.
-- A step into D or R is accepted only while the car is stopped with the
-  brake applied.
+- A step into D or R is accepted only in
+  [[vcm#operating-states|ready mode]], while the car is stopped with the
+  brake applied. The driver enters ready mode by turning the key to START.
 - The lever has to return to centre before the next step counts.
 - The VCM starts in N at key on.
 
