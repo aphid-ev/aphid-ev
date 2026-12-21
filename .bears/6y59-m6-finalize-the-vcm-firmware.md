@@ -19,7 +19,8 @@ depends_on:
 Main and monitor firmware that drive the car: torque from the pedal, direction, contactor authorization, cooling and lights, with the monitor supervising the main MCU.
 
 ## Scope
-- Behaviour in `crates/vcm-core` and `crates/ev-can` with host tests; `ecus/vcm/firmware/{main,monitor}` wire it to the peripherals.
+- Behaviour in `crates/vcm-control` (main), `crates/vcm-supervisor` (monitor), `crates/vcm-common` (both) and `crates/ev-can`, with host tests; `ecus/vcm/firmware/{main,monitor}` wire it to the peripherals.
+- `crates/ecu-core` and `ecus/common`, which the BMS firmware (M9) also uses.
 - Main: throttle, direction, torque requests on EV-CAN, inverter status, CAN2 messages and parameters from M1, high-side outputs.
 - Monitor: throttle plausibility, torque cross-check, main/monitor heartbeat, interlock and the contactor supply.
 - Linked behind the bootloader from M3.
@@ -27,6 +28,11 @@ Main and monitor firmware that drive the car: torque from the pedal, direction, 
 Charging is M12. Configuration pages are M7.
 
 ## Decisions
+- The structure on the `firmware` wiki page: one step function per MCU, time and inputs as arguments, complete outputs on every step. `vcm-control` and `vcm-supervisor` never depend on each other.
+- The monitor has no parameters and stores nothing in flash. Its limits are constants, specified on the `monitor-firmware` wiki page under "Fixed limits". It does not compare the size of the torque with the pedal position; it checks limits that hold for any torque map.
+- The main application calibrates the pedal and refuses a calibration that the monitor's fixed limits do not allow. A host test checks that no accepted calibration makes the monitor trip.
+- The serial link carries cyclic postcard messages with a sequence number and an echo, framed with COBS and a CRC. No requests and replies.
+- The prototype code in `crates/vcm-core` is kept only where a task says so. `link.rs` is the starting point for the link; the two pedal checks, the direction controller and the monitor checks are rewritten from the wiki.
 - Starts on Nucleo boards before revision A exists, since the logic is host-tested. Pin mapping follows the schematic once M5 fixes it; a firmware states which board revisions it supports.
 
 ## Safety
