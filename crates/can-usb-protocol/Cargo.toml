@@ -3,6 +3,7 @@ name = "can-usb-protocol"
 version = "0.1.0"
 description = "Wire format between the CAN/USB interface and the host"
 edition.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

@@ -3,6 +3,7 @@ name = "ev-can"
 version = "0.1.0"
 description = "Messages on the Nissan Leaf EV-CAN bus"
 edition.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

@@ -65,6 +65,10 @@ install tools, restore caches and call `just`.
   and cover it with a host test.
 - **Logic is tested on the host.** Put behaviour in a `crates/` library with
   tests; keep firmware binaries to wiring peripherals and tasks together.
+- **Mind the license.** The README says which license covers which directory.
+  A new crate sets `license.workspace = true`, or in a standalone workspace
+  `license = "MIT OR Apache-2.0"`. Do not copy in code, drawings or tables
+  under a license that does not allow it, such as the GPL.
 - When adding a component, add its `just` module to the root `justfile` and a
   workflow with path filters under `.github/workflows/`.
 

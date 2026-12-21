@@ -52,3 +52,28 @@ depends on the shared crates by path.
 Components are versioned and tagged separately: `<component>-fw-vX.Y.Z` for
 firmware, `<component>-hw-revX` for board revisions and `manager-vX.Y.Z` for
 the desktop app.
+
+## License
+
+Copyright 2024-2026 The Aphid EV contributors.
+
+| What | License |
+| --- | --- |
+| Hardware: `ecus/*/hardware/`, `ecus/libraries/`, the shared KiCad files in `ecus/` and `wiring/`, with the drawings made from them | [CERN-OHL-P-2.0](LICENSE-CERN-OHL-P) |
+| Text of the site: `site/content/` | [CC-BY-4.0](LICENSE-CC-BY) |
+| Everything else, including all code | [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option |
+
+These are not covered:
+
+- The name Aphid EV and the logo.
+- The images in `site/static/`.
+- Files from others, which keep their own license: Mermaid in
+  `site/theme/static/js/`, and the agent skills in `.claude/skills/unslop/`,
+  `site/.claude/` and `wiring/.claude/`. A symbol or footprint that comes from
+  a KiCad library or a part supplier also keeps its license.
+
+The design has a high-voltage battery and is not finished or tested. All
+licenses here exclude warranty and liability.
+
+Unless you say otherwise, a contribution you submit is licensed under the
+license of the files it changes, without other terms.

@@ -3,6 +3,7 @@ name = "can-usb-host"
 version = "0.1.0"
 description = "Host-side USB library and test CLI for the CAN/USB interface"
 edition.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [[bin]]
