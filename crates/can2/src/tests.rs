@@ -1,0 +1,252 @@
+use super::*;
+
+const STATUS: VehicleStatus = VehicleStatus {
+    speed: Speed::from_deci_kmh(513),
+    distance: 12_345,
+    state_of_charge: StateOfCharge::from_half_percent(153),
+    state: VehicleState::Ready,
+    direction: Direction::Drive,
+};
+
+/// The frame for `content` with a valid CRC, to test the checks after it.
+fn sealed(id: u16, content: [u8; 7]) -> [u8; 8] {
+    let [a, b, c, d, e, f, g] = content;
+    let mut data = [a, b, c, d, e, f, g, 0];
+    data[7] = Message::checksum(id, &data);
+    data
+}
+
+#[test]
+fn the_crc_is_crc_8_autosar() {
+    assert_eq!(CRC.checksum(b"123456789"), 0xdf);
+}
+
+/// The CRC bytes here come from a separate implementation in Python.
+#[test]
+fn vehicle_status_has_these_bytes() {
+    let message = Message::VehicleStatus(STATUS);
+
+    assert_eq!(message.id(), 0x600);
+    assert_eq!(
+        message.encode(AliveCounter::new(10)),
+        [0x02, 0x01, 0x30, 0x39, 0x99, 0x14, 0x0a, 0x7e]
+    );
+}
+
+#[test]
+fn energy_status_has_these_bytes() {
+    let message = Message::EnergyStatus(EnergyStatus {
+        power: Power::from_decawatts(-330),
+    });
+
+    assert_eq!(message.id(), 0x601);
+    assert_eq!(
+        message.encode(AliveCounter::new(3)),
+        [0xfe, 0xb6, 0x00, 0x00, 0x00, 0x00, 0x03, 0x94]
+    );
+}
+
+#[test]
+fn vehicle_status_round_trips() {
+    for state in [
+        VehicleState::Standby,
+        VehicleState::Ready,
+        VehicleState::Charging,
+        VehicleState::Fault,
+    ] {
+        for direction in [Direction::Neutral, Direction::Drive, Direction::Reverse] {
+            for state_of_charge in [None, Some(StateOfCharge::EMPTY), Some(StateOfCharge::FULL)] {
+                let message = Message::VehicleStatus(VehicleStatus {
+                    speed: Speed::from_deci_kmh(u16::MAX),
+                    distance: u16::MAX,
+                    state_of_charge,
+                    state,
+                    direction,
+                });
+                let counter = AliveCounter::new(15);
+
+                assert_eq!(
+                    Message::decode(message.id(), &message.encode(counter)),
+                    Ok((message, counter))
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn energy_status_round_trips() {
+    for decawatts in [i16::MIN, -330, 0, 8_000, i16::MAX] {
+        let message = Message::EnergyStatus(EnergyStatus {
+            power: Power::from_decawatts(decawatts),
+        });
+        let counter = AliveCounter::default();
+
+        assert_eq!(
+            Message::decode(message.id(), &message.encode(counter)),
+            Ok((message, counter))
+        );
+    }
+}
+
+#[test]
+fn every_flipped_bit_is_rejected() {
+    let data = Message::VehicleStatus(STATUS).encode(AliveCounter::new(5));
+
+    for bit in 0..64 {
+        let mut flipped = data;
+        flipped[bit / 8] ^= 1 << (bit % 8);
+        assert_eq!(
+            Message::decode(VEHICLE_STATUS_ID, &flipped),
+            Err(Error::BadCrc)
+        );
+    }
+}
+
+#[test]
+fn a_frame_does_not_pass_as_another_message() {
+    let data = Message::VehicleStatus(STATUS).encode(AliveCounter::default());
+
+    assert_eq!(Message::decode(ENERGY_STATUS_ID, &data), Err(Error::BadCrc));
+}
+
+#[test]
+fn a_wrong_length_is_rejected() {
+    let data = Message::VehicleStatus(STATUS).encode(AliveCounter::default());
+
+    assert_eq!(Message::decode(VEHICLE_STATUS_ID, &[]), Err(Error::BadDlc));
+    assert_eq!(
+        Message::decode(VEHICLE_STATUS_ID, &data[..7]),
+        Err(Error::BadDlc)
+    );
+}
+
+#[test]
+fn unknown_values_are_rejected() {
+    // The state of charge above 100 %, state 4 and direction 3.
+    for content in [
+        [0, 0, 0, 0, 201, 0, 0],
+        [0, 0, 0, 0, 0xfe, 0, 0],
+        [0, 0, 0, 0, 0, 0x40, 0],
+        [0, 0, 0, 0, 0, 0x0c, 0],
+    ] {
+        assert_eq!(
+            Message::decode(VEHICLE_STATUS_ID, &sealed(VEHICLE_STATUS_ID, content)),
+            Err(Error::BadValue)
+        );
+    }
+}
+
+#[test]
+fn reserved_bits_are_ignored() {
+    let data = sealed(VEHICLE_STATUS_ID, [0, 0, 0, 0, 0xff, 0x03, 0xf0]);
+    assert_eq!(
+        Message::decode(VEHICLE_STATUS_ID, &data),
+        Ok((
+            Message::VehicleStatus(VehicleStatus::default()),
+            AliveCounter::default()
+        ))
+    );
+
+    let data = sealed(ENERGY_STATUS_ID, [0, 0, 1, 2, 3, 4, 0]);
+    assert_eq!(
+        Message::decode(ENERGY_STATUS_ID, &data),
+        Ok((
+            Message::EnergyStatus(EnergyStatus::default()),
+            AliveCounter::default()
+        ))
+    );
+}
+
+#[test]
+fn another_identifier_is_unknown() {
+    for id in [0, VEHICLE_STATUS_ID - 1, ENERGY_STATUS_ID + 1, 0x7ff] {
+        assert_eq!(Message::decode(id, &[0; 8]), Err(Error::UnknownFrame));
+    }
+}
+
+#[test]
+fn the_alive_counter_wraps_after_15() {
+    assert_eq!(AliveCounter::new(14).next(), AliveCounter::new(15));
+    assert_eq!(AliveCounter::new(15).next(), AliveCounter::new(0));
+    assert_eq!(AliveCounter::new(0x25).get(), 5);
+}
+
+#[test]
+fn the_identifiers_are_free_of_the_boot_protocol_and_the_bus_tests() {
+    let boot_protocol = boot_protocol::BLOCK_DATA_BASE_ID..=boot_protocol::WAKEUP_ID;
+
+    for id in [VEHICLE_STATUS_ID, ENERGY_STATUS_ID] {
+        assert!(!boot_protocol.contains(&id));
+        assert_ne!(id, boot_protocol::BUS_TEST_ID);
+        assert_ne!(id, boot_protocol::BUS_TEST_ECHO_ID);
+    }
+}
+
+/// A driver's frame, as embassy-stm32 has one.
+#[derive(Debug, PartialEq, Eq)]
+struct DriverFrame {
+    id: embedded_can::Id,
+    remote: bool,
+    data: [u8; 8],
+}
+
+impl embedded_can::Frame for DriverFrame {
+    fn new(id: impl Into<embedded_can::Id>, data: &[u8]) -> Option<Self> {
+        Some(Self {
+            id: id.into(),
+            remote: false,
+            data: data.try_into().ok()?,
+        })
+    }
+
+    fn new_remote(id: impl Into<embedded_can::Id>, _dlc: usize) -> Option<Self> {
+        Some(Self {
+            id: id.into(),
+            remote: true,
+            data: [0; 8],
+        })
+    }
+
+    fn is_extended(&self) -> bool {
+        matches!(self.id, embedded_can::Id::Extended(_))
+    }
+
+    fn is_remote_frame(&self) -> bool {
+        self.remote
+    }
+
+    fn id(&self) -> embedded_can::Id {
+        self.id
+    }
+
+    fn dlc(&self) -> usize {
+        8
+    }
+
+    fn data(&self) -> &[u8] {
+        &self.data
+    }
+}
+
+#[test]
+fn a_driver_frame_round_trips() {
+    let message = Message::VehicleStatus(STATUS);
+    let counter = AliveCounter::new(1);
+    let frame: DriverFrame = message.to_can(counter).unwrap();
+
+    assert_eq!(Message::from_can(&frame), Ok((message, counter)));
+}
+
+#[test]
+fn extended_and_remote_driver_frames_are_unknown() {
+    let data = Message::VehicleStatus(STATUS).encode(AliveCounter::default());
+    let extended = embedded_can::ExtendedId::new(VEHICLE_STATUS_ID.into()).unwrap();
+    let standard = embedded_can::StandardId::new(VEHICLE_STATUS_ID).unwrap();
+
+    let frame = <DriverFrame as embedded_can::Frame>::new(extended, &data).unwrap();
+    assert_eq!(Message::from_can(&frame), Err(Error::UnknownFrame));
+
+    let frame = <DriverFrame as embedded_can::Frame>::new_remote(standard, 8).unwrap();
+    assert_eq!(Message::from_can(&frame), Err(Error::UnknownFrame));
+}

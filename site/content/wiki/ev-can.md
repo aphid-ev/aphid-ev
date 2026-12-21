@@ -34,6 +34,21 @@ The harness drawing of the CAN cables is on the [[Rear loom#can|Rear loom]]
 page. The hop from the front pack to the display is on
 [[Cab loom#display-branch]].
 
+## CAN2 messages {#can2-messages}
+
+CAN2 runs classic CAN at 500 kbit/s with standard 11-bit identifiers. The
+messages are defined in
+[`crates/can2`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/can2), which has the layout of each one.
+So far it holds the two that the VCM will send to the [[display]]. The
+messages between the VCM and the BMS controllers are described under
+[[contactors#can2]] and are not in the crate yet.
+
+Every message is eight bytes. Byte 6 has an alive counter that runs from 0
+to 15, and byte 7 a CRC-8/AUTOSAR over the identifier and the bytes before
+it. The display messages start at `0x600`. The messages that control the
+contactors get lower identifiers, so they go first when two nodes start to
+send at the same time.
+
 # Electrical
 
 As any CAN bus, the EV-CAN network uses a twisted pair for differential

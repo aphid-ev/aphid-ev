@@ -1,0 +1,13 @@
+[package]
+name = "can2"
+version = "0.1.0"
+description = "Messages between the DIY ECUs on the CAN2 bus"
+edition.workspace = true
+repository.workspace = true
+
+[dependencies]
+crc = "3.4.0"
+embedded-can = "0.4.1"
+
+[dev-dependencies]
+boot-protocol = { path = "../boot-protocol" }
