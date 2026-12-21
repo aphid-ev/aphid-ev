@@ -1,91 +1,115 @@
-//! Messages on the serial link between the VCM's main and monitor MCUs,
-//! encoded with postcard. The two MCUs are flashed separately, so this is a
-//! wire format: changing it is a breaking change.
+//! The serial link between the VCM's main and monitor MCUs.
+//!
+//! Each MCU sends its whole state every [`SEND_PERIOD`], as a postcard
+//! message framed with COBS and protected by a CRC. There are no requests
+//! and no replies. Every message carries a sequence number and echoes the
+//! last sequence number received, so each side can tell that the other
+//! still sends and still receives; see [`Link`].
+//!
+//! The two MCUs are flashed separately, so this is a wire format: a change
+//! to a message changes [`PROTOCOL_VERSION`] and means flashing both.
 
+mod frame;
+mod sequence;
+mod tracker;
+
+pub use frame::{
+    Decoder, EncodeError, FrameError, MAIN_TO_MONITOR_FRAME_SIZE, MONITOR_TO_MAIN_FRAME_SIZE,
+    MainToMonitorDecoder, MonitorToMainDecoder, encode,
+};
+pub use sequence::Sequence;
+pub use tracker::Link;
+
+use ecu_core::{Duration, Millivolts};
+use postcard::experimental::max_size::MaxSize;
 use serde::{Deserialize, Serialize};
 
-/// The buffer size needed to receive either message: their worst-case
-/// postcard encoding.
-pub const MONITOR_MESSAGE_BUFFER_SIZE: usize = 32;
+/// The version of the messages below. Each frame starts with it, and a
+/// frame with another version is dropped.
+pub const PROTOCOL_VERSION: u8 = 1;
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-pub enum MonitorError {
-    PingError,
-    AcceleratorError,
-    TorqueRequestError,
+/// How often each MCU sends its message: every step.
+pub const SEND_PERIOD: Duration = Duration::from_millis(10);
+
+/// How long the other MCU may go without a message that counts, see
+/// [`Link`], before it is lost.
+pub const LINK_TIMEOUT: Duration = Duration::from_millis(100);
+
+/// The sequence numbers and the echo every message starts with.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct Header {
+    /// One more than in the sender's previous message.
+    pub sequence: Sequence,
+    /// The sequence number of the last message the sender accepted from the
+    /// other MCU. `None` until it has accepted one.
+    pub echo: Option<Sequence>,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-pub enum MainError {
-    AcceleratorError,
+/// The accelerator as one MCU measures it, at its ADC pins.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct Accelerator {
+    pub signal1: Millivolts,
+    pub signal2: Millivolts,
+    pub supply: Millivolts,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-pub enum MonitorState {
-    Operational,
-    Error(MonitorError),
-}
-
-#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+/// The main application's operating state, from the `vcm` wiki page.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum MainState {
     #[default]
-    Operational,
-    Error(MainError),
+    Off,
+    Ready,
+    Drive,
+    Charge,
+    Fault,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-pub struct MonitorToMain {
-    pub ping: u64,
-    pub state: MonitorState,
+/// The fault that latched the monitor, from the `monitor-firmware` wiki
+/// page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum MonitorFault {
+    InterlockOpen,
+    MainLost,
+    AcceleratorSignal,
+    AcceleratorSupply,
+    TorqueRequest,
+    DirectionChange,
 }
 
-#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+/// The monitor's state, from the `monitor-firmware` wiki page.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum MonitorState {
+    #[default]
+    Init,
+    Active,
+    Fault(MonitorFault),
+}
+
+/// What the main MCU sends to the monitor.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct MainToMonitor {
-    pub pong: u64,
+    pub header: Header,
     pub state: MainState,
-    pub accelerator: u16,
-    pub high_side_on: bool,
+    /// The main application asks the monitor to switch safe power on.
+    pub safe_power_request: bool,
+    pub accelerator: Accelerator,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn monitor_to_main() {
-        let msg = MonitorToMain {
-            ping: 12345,
-            state: MonitorState::Error(MonitorError::PingError),
-        };
-
-        let mut buf = [0u8; MONITOR_MESSAGE_BUFFER_SIZE];
-
-        let bytes = postcard::to_slice(&msg, &mut buf).unwrap();
-
-        let msg_out: MonitorToMain = postcard::from_bytes(bytes).unwrap();
-
-        assert_eq!(msg.ping, msg_out.ping);
-        assert_eq!(msg.state, msg_out.state);
-    }
-
-    #[test]
-    fn main_to_monitor() {
-        let msg = MainToMonitor {
-            pong: 12345,
-            state: MainState::Error(MainError::AcceleratorError),
-            accelerator: 54321,
-            high_side_on: true,
-        };
-
-        let mut buf = [0u8; MONITOR_MESSAGE_BUFFER_SIZE];
-
-        let bytes = postcard::to_slice(&msg, &mut buf).unwrap();
-
-        let msg_out: MainToMonitor = postcard::from_bytes(bytes).unwrap();
-
-        assert_eq!(msg.pong, msg_out.pong);
-        assert_eq!(msg.state, msg_out.state);
-        assert_eq!(msg.accelerator, msg_out.accelerator);
-        assert_eq!(msg.high_side_on, msg_out.high_side_on);
-    }
+/// What the monitor sends to the main MCU.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct MonitorToMain {
+    pub header: Header,
+    pub state: MonitorState,
+    /// The monitor drives safe power on.
+    pub safe_power: bool,
+    /// The level of the interlock input at the monitor, true when closed.
+    pub interlock: bool,
+    pub accelerator: Accelerator,
 }

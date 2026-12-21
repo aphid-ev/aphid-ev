@@ -7,9 +7,14 @@ repository.workspace = true
 
 [dependencies]
 defmt = { version = "1.2.0", optional = true }
+postcard = { version = "1.2.0", default-features = false, features = ["experimental-derive"], optional = true }
 serde = { version = "1.0.229", features = ["derive"], default-features = false, optional = true }
 
 [features]
 defmt = ["dep:defmt"]
-# Serialize and deserialize units and time, to record inputs and replay them.
+# Serialize and deserialize units and time, to record inputs and replay them
+# and to send units in a wire format.
 serde = ["dep:serde"]
+# The worst-case postcard size of each unit, for wire formats that size
+# their buffers from their types.
+postcard = ["serde", "dep:postcard"]

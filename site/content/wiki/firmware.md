@@ -104,10 +104,45 @@ check in CI.
 
 The two MCUs of the VCM exchange [postcard](https://docs.rs/postcard)
 messages over a UART, each framed with COBS and protected by a CRC. Each
-MCU sends its whole state at a fixed period. There are no requests and no
-replies, so a lost frame needs no retry.
+MCU sends its whole state every 10 ms, once per step. There are no
+requests and no replies, so a lost frame needs no retry.
 
-Every message carries a protocol version, a sequence number and the last
-sequence number received from the other MCU. An MCU that still sends but
-no longer receives is found by the sequence number it returns. The 100 ms
-timeouts are in the table under [[safety#fault-reactions]].
+| Message | Carries |
+| --- | --- |
+| Main to monitor | The main application's state, the safe power request, and ACCEL 1, ACCEL 2 and the sensor supply as the main MCU measures them |
+| Monitor to main | The monitor's state with the fault that latched it, whether safe power is on, the interlock input, and ACCEL 1, ACCEL 2 and the sensor supply as the monitor measures them |
+
+A frame holds the protocol version in one byte, the message, and a
+CRC-16/IBM-3740 of both. COBS encodes the frame and a zero byte ends it.
+A receiver that starts in the middle of a frame or loses bytes drops that
+frame and finds the next one at the next zero byte. A frame with a bad
+CRC is dropped.
+
+## Sequence numbers {#sequence}
+
+Every message carries a 16-bit sequence number, one more than in the
+sender's previous message. It also carries the echo: the last sequence
+number the sender received from the other MCU. Both wrap from 65535 to 0
+and are compared within half their range, so the wrap happens about every
+11 minutes and needs no special case.
+
+A message counts when all of these hold:
+
+- Its sequence number is newer than that of the last message received.
+- Its echo is one of the numbers the receiver sent in the last 100 ms.
+- Its echo is newer than the echo of the last message that counted.
+
+The other MCU is lost when no message has counted for 100 ms. An MCU that
+still sends but no longer receives keeps sending the same echo, so the
+other side loses it like an MCU that has stopped. The reactions are in the table under
+[[safety#fault-reactions]].
+
+## Protocol version {#version}
+
+A change to a message changes the protocol version, and both MCUs have to
+be flashed. A frame with another version is dropped like a damaged frame,
+so two MCUs on different versions never accept each other's messages.
+The main application then finds the monitor missing and does not close
+the contactors. The monitor never receives a safe power request and stays
+in `Init`. The decoder returns the version it received, and the binary
+logs it.
