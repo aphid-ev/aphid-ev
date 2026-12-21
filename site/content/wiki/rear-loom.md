@@ -47,11 +47,10 @@ from the front pack to the driver display, which is on
 # Battery signals
 
 The tunnel cable between the two battery packs carries safe power, CAN2, the
-interlock and ground. The 12 V lead of the driver display runs beside it.
-The drawing also shows the interlock lead to the HV junction box, the rear
-pack's ground lead to the ground stud and the CAN2 hop from the rear pack to
-the VCM. The interlock lead from the emergency stop into the front pack is
-not drawn. See [[safety#interlock]].
+interlock and ground. The drawing also shows the interlock lead to the HV
+junction box, the rear pack's ground lead to the ground stud and the CAN2
+hop from the rear pack to the VCM. The interlock lead from the emergency
+stop into the front pack is not drawn. See [[safety#interlock]].
 
 ![Harness drawing of the signal leads at the two battery packs: the tunnel cable, the interlock lead, the ground lead and CAN2 to the VCM](/static/generated/wiring/battery_signal_harness.svg#inline "Battery signal harness")
 

@@ -29,13 +29,14 @@ Out of scope for now: warning lamps, turn signal and high beam indicators, touch
 Agreed with the user on 2026-12-21:
 - Display: Waveshare 4-DSI-TOUCH-C. Round, 720x720, 2-lane DSI, JD9365 controller, 5 V.
 - MCU: STM32U5G9 in LQFP. Its 3 MB of internal RAM holds two RGB565 frames, so the board needs no SDRAM and no QSPI flash. It is the one DIY ECU that is not an STM32G4, because no G4 has a DSI host.
-- Power comes from IO 3 of the VCM, not from the EV relay. The EV relay circuit shares a fuse with the inverter ignition and brake switch 2, and IO 3 stays on while the VCM reports a fault.
+- Since 2026-12-22: the display has an always-on 12 V supply and wakes on CAN2 traffic, with the same circuit and the same sleep rule as the BMS controllers. The supply comes from an always-live circuit of the Beetle's own fuse box, through a separate fuse in the dash. This replaces IO 3 of the VCM, which is spare again.
+- Only the VCM and the service tool keep a node awake. A node stops sending 1 s after their last message and sleeps after 5 s, as on the `ev-can` wiki page.
 - The odometer is kept in the display unit, in FRAM.
 - Speed comes from the motor speed. The gearbox is locked in 2nd gear and there is no clutch, so the ratio is constant. The ratio is a calibration parameter of the VCM.
 - With the key in RUN the VCM closes the contactors as soon as the checks pass and precharge is complete. Turning the key to START then enters ready mode, if the contactors are closed and no fault is latched. Ready mode is required to select D or R. READY shows it.
 - While charging, the display shows the state of charge and the charging power.
 - No warning lamps in the first version.
-- CAN2 runs VCM, rear BMS, front BMS, display. The VCM and the display have the terminations. The 12 V lead from IO 3 follows the tunnel loom to the front pack and joins CAN2 there, to keep the number of wires in the tunnel down.
+- CAN2 runs VCM, rear BMS, front BMS, display. The VCM and the display have the terminations. Only the CAN pair runs from the front pack to the display, and the display adds no wires to the tunnel.
 - The odometer reading can be written as a calibration parameter of the display.
 
 Chosen by Claude, for the user to correct:
@@ -61,5 +62,6 @@ Chosen by Claude, for the user to correct:
 
 ## Verified on hardware
 - The panel runs from an STM32U5G9, first on a development kit and then on the revision A board.
-- With the display powered, unpowered and reset, the contactor traffic on CAN2 shows no lost frames.
+- The display wakes on CAN2 traffic, and its sleep current is measured.
+- With the display powered, unpowered, asleep and reset, the contactor traffic on CAN2 shows no lost frames.
 - The shown speed is compared with GPS.

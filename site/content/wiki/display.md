@@ -21,6 +21,10 @@ firmware in
 | Ready or driving | The same, and a green READY |
 | Charging | State of charge and charging power |
 | No message from the VCM for 500 ms | The odometer only. Every other value is blank |
+| Not kept awake for 1 s | Nothing, the backlight is off |
+| Not kept awake for 5 s | Asleep |
+
+[[EV-CAN#sleep]] says what keeps the display awake.
 
 READY tells the driver that the car can be put into gear. It comes on when
 the driver turns the key to START with the contactors closed and no fault,
@@ -99,19 +103,30 @@ protocol that it has to follow.
 
 # Supply {#supply}
 
-IO 3 of the [[vcm#io|VCM]], a high-side output, feeds the display. The VCM
-switches it on while it is awake, so the display also works while the car
-charges. The lead follows the tunnel loom to the front battery pack and
-joins CAN2 there. The display grounds to the body at the dash.
+The display has an always-on 12 V supply from the Beetle's original fuse
+box, through a fuse of its own in the dash. It grounds to the body there.
+Which terminal of the fuse box is always live has to be checked in the car,
+and the fuse is sized when the board's current is known.
 
-![Schematic of the driver display with its 12 V from the VCM, CAN2 from the front battery pack and its ground to the body](/static/generated/wiring/driver_display.svg#inline "Driver display")
+The display sleeps while the car is off. Traffic on CAN2 wakes it, in the
+same way as the [[bms|BMS]] controllers; see [[EV-CAN#sleep]]. It also wakes
+for the [[can-usb|CAN/USB interface]], so its parameters and firmware can be
+changed with the key off. A watchdog resets a display that hangs, because it
+would otherwise stay on and drain the 12 V battery.
+
+![Schematic of the driver display with CAN2 from the front battery pack, its ground to the body and a note about the 12 V supply](/static/generated/wiring/driver_display.svg#inline "Driver display")
 
 The loom drawings are on [[Cab loom#display-branch]].
 
-The EV relay was considered. Its circuit has one fuse for the inverter
-ignition, the OBC/DC-DC and brake switch 2, so a short in the lead to the
-dash would take those out as well. The display would also go dark if the VCM
-opened the relay because of a fault.
+Three other supplies were rejected:
+
+- **An output of the VCM:** the lead has to go through the tunnel, and only
+  the VCM can switch the display on.
+- **The feed of the front BMS:** a short in the dash would blow the fuse of
+  the BMS, which could open the contactors while driving.
+- **The EV relay:** its fuse also feeds the inverter ignition, the OBC/DC-DC
+  and brake switch 2, and the display would go dark if the VCM opened the
+  relay because of a fault.
 
 # CAN2 {#can}
 

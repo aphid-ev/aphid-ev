@@ -34,7 +34,7 @@ The harness drawings are on the [[Rear loom]] page.
 
 # Original system {#original-system}
 
-The Beetle's original 12 V system meets the EV systems in three places:
+The Beetle's original 12 V system meets the EV systems in four places:
 
 - Its supply is the third MIDI fuse of the
   [[#primary-distribution|primary distribution box]].
@@ -45,6 +45,9 @@ The Beetle's original 12 V system meets the EV systems in three places:
 - The stop lamps and the reverse light are fed by the VCM, so their
   original feeds are disconnected. The two brake switches signal the VCM
   and no longer switch the lamps.
+- The [[display|driver display]] takes its supply from an always-live circuit
+  of the original fuse box, through a fuse of its own; see
+  [[display#supply]].
 
 # Grounding {#grounding}
 
@@ -92,6 +95,7 @@ other original loads stay on the Beetle's own fuse box.
 | Inverter B+ | 10 A | Rear | Always on |
 | OBC/DC-DC sense | 7.5 A | Rear | Always on |
 | Relay coils | 3 A | Rear | Always on |
+| Driver display | *TBD* | In the dash, from the Beetle's fuse box | Always on |
 | Inverter ignition, OBC/DC-DC IGCT and brake switch 2 | 7.5 A | Rear | EV relay |
 | Coolant water pump | 10 A | Rear | Pump relay |
 | Cooling fan | 10 A | Rear | Fan relay |
@@ -168,8 +172,8 @@ each of those fuses to pin 30 of its relay.
 Three fuses supply always-on loads: the VCM, the inverter's B+ and the
 sense input of the OBC/DC-DC. The VCM fuse is 10 A, because the one feed
 also supplies the VCM's high-side outputs: safe power to the contactor
-coils, the stop and reverse lamps, the inlet lock and the driver display.
-The lamp outputs are designed for LED lamps. 10 A is also the rating of one contact of the
+coils, the stop and reverse lamps, and the inlet lock. The lamp outputs
+are designed for LED lamps. 10 A is also the rating of one contact of the
 VCM's header, so the feed splits at a splice beside the VCM into two
 1.5 mm² leads, one for each B+ pin. A fourth fuse feeds the relay stud and so the relay coils.
 

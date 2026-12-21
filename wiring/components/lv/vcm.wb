@@ -111,7 +111,7 @@ component Vcm {
 
         // Spare 12 V I/O: a high-side switch with a read-back, so firmware
         // uses the pin as an output or as an input. 4 A on the two together
-        // and 3 A on one. IO 3 feeds the driver display.
+        // and 3 A on one.
         pub port io_3 "IO 3" pin 6;
         pub port io_4 "IO 4" pin 16;
     }
