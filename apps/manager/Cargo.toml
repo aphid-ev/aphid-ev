@@ -3,6 +3,7 @@ name = "manager"
 version = "0.1.0"
 description = "Core library and CLI of the desktop app that manages the ECUs over CAN"
 edition.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

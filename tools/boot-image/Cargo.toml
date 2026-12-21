@@ -3,6 +3,7 @@ name = "boot-image"
 version = "0.1.0"
 description = "Seals a linked application ELF into an image the bootloader accepts"
 edition.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

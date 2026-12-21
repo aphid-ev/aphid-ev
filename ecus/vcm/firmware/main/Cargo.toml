@@ -3,6 +3,7 @@ name = "vcm-main"
 version = "0.1.0"
 description = "VCM firmware for the main MCU, STM32G491VE"
 edition = "2024"
+license = "MIT OR Apache-2.0"
 
 [dependencies]
 cortex-m = { version = "0.7.10", features = ["critical-section-single-core"] }
