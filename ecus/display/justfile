@@ -1,0 +1,10 @@
+# Driver display. The hardware recipes cover every KiCad project under
+# ./hardware, which has none yet.
+
+ecu := 'display'
+
+import '../firmware.just'
+import '../hardware.just'
+
+# Everything CI runs for this unit
+ci: ci-firmware ci-hardware

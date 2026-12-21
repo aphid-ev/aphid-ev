@@ -13,6 +13,7 @@ exclude = [
     "ecus/can-usb/firmware",
     "ecus/vcm/firmware",
     "ecus/bms/firmware",
+    "ecus/display/firmware",
     "ecus/bootloader",
 ]
 

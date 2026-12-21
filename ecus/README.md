@@ -7,6 +7,7 @@ One directory per unit, with its KiCad hardware and Rust firmware side by side.
 | [`can-usb/`](can-usb/) | CAN/USB interface | one board | embassy, plus a host USB library in `host/` |
 | [`vcm/`](vcm/) | Vehicle control module, the car's main controller | one board | embassy |
 | [`bms/`](bms/) | Battery management system | master board and one slave board per battery module | embassy, master only |
+| [`display/`](display/) | Driver display, in place of the speedometer | one board | embassy |
 | [`bootloader/`](bootloader/) | Bootloader shared by all ECUs | — | plain Rust, one build per MCU family |
 
 Each firmware is a standalone cargo workspace: its target and probe-rs runner

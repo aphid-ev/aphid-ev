@@ -1,0 +1,30 @@
+name: Display
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - ecus/display/**
+      - ecus/libraries/**
+      - ecus/*.just
+      - crates/**
+      - justfile
+      - rust-toolchain.toml
+      - .github/actions/**
+      - .github/scripts/**
+      - .github/workflows/ecu.yml
+      - .github/workflows/display.yml
+  pull_request:
+    paths: *paths
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ecu:
+    uses: ./.github/workflows/ecu.yml
+    with:
+      component: display
+      # There is no KiCad project to check yet. Task: c89b.sw
+      hardware: false
