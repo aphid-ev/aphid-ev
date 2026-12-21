@@ -24,6 +24,8 @@ mod can-usb 'ecus/can-usb'
 mod vcm 'ecus/vcm'
 # Battery management system
 mod bms 'ecus/bms'
+# Driver display
+mod display 'ecus/display'
 # ECU bootloader
 mod bootloader 'ecus/bootloader'
 
@@ -32,7 +34,7 @@ default:
     @just --list --list-submodules
 
 # Export KiCad schematics for every board into site/static/generated/hardware
-hardware-export: can-usb::export vcm::export bms::export
+hardware-export: can-usb::export vcm::export bms::export display::export
 
 # Generate every artifact the site embeds
 artifacts: hardware-export wiring::render
@@ -41,20 +43,20 @@ artifacts: hardware-export wiring::render
 docs: artifacts site::build
 
 # Everything CI runs, across all components
-ci: host::ci can-usb::ci vcm::ci bms::ci bootloader::ci wiring::check site::check-stack docs
+ci: host::ci can-usb::ci vcm::ci bms::ci display::ci bootloader::ci wiring::check site::check-stack docs
 
 # Remove the cargo target directory of every Rust workspace
-clean: host::clean can-usb::clean vcm::clean bms::clean bootloader::clean
+clean: host::clean can-usb::clean vcm::clean bms::clean display::clean bootloader::clean
 
-# Release notes since a component's last tag (vcm, vcm-hw, bms, bms-hw, can-usb, can-usb-hw, bootloader, manager)
+# Release notes since a component's last tag (vcm, vcm-hw, bms, bms-hw, display, display-hw, can-usb, can-usb-hw, bootloader, manager)
 changelog component:
     #!/usr/bin/env bash
     set -euo pipefail
     case "{{ component }}" in
-        vcm | bms | can-usb)
+        vcm | bms | display | can-usb)
             paths=("ecus/{{ component }}/firmware/**" "crates/**")
             tags='^{{ component }}-fw-v[0-9]' ;;
-        vcm-hw | bms-hw | can-usb-hw)
+        vcm-hw | bms-hw | display-hw | can-usb-hw)
             unit="{{ trim_end_match(component, '-hw') }}"
             paths=("ecus/$unit/hardware/**")
             tags="^$unit-hw-rev" ;;

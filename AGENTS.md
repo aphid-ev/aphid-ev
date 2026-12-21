@@ -26,7 +26,7 @@ Use `just` for everything; run `just` to list recipes. CI runs the same
 recipes, so a change that passes `just <component> ci` locally passes CI.
 
 - `just host ci` — fmt, clippy and tests for the host workspace.
-- `just <ecu> build | check | flash` — firmware (`can-usb`, `vcm`, `bms`).
+- `just <ecu> build | check | flash` — firmware (`can-usb`, `vcm`, `bms`, `display`).
 - `just <ecu> erc | drc | export` — KiCad checks and schematic export.
 - `just bootloader ci` — build the bootloader for every MCU family.
 - `just wiring check | render` and `just site build | serve`.
@@ -135,9 +135,9 @@ Conventional Commits: `type(scope): summary`. One logical change per commit.
 - **Types:** `feat`, `fix`, `perf`, `docs`, `refactor`, `test`, `build`, `ci`,
   `chore`. Wiki pages and blog posts are both `docs(site)`.
 - **Scopes**, from this list only: `site`, `wiring`, `crates`, `can-usb`,
-  `vcm`, `bms`, `bootloader`, `manager`, `ci`, `repo`. KiCad work takes the
-  unit's scope with `-hw`: `fix(bms-hw): …`. A commit that spans components
-  takes the scope where the change originates, usually `crates`.
+  `vcm`, `bms`, `display`, `bootloader`, `manager`, `ci`, `repo`. KiCad work
+  takes the unit's scope with `-hw`: `fix(bms-hw): …`. A commit that spans
+  components takes the scope where the change originates, usually `crates`.
 - **Breaking (`!`)** means a change to a CAN message, a parameter, the
   bootloader protocol or the flash layout. Add a `BREAKING CHANGE:` footer
   that says which units must be reflashed and in what order.
