@@ -180,6 +180,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "can2"
+version = "0.1.0"
+dependencies = [
+ "boot-protocol",
+ "crc",
+ "embedded-can",
+]
+
+[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"

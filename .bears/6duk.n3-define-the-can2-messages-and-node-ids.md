@@ -27,6 +27,8 @@ A new crate in `crates/`, and a CAN2 section on the `ev-can` wiki page or a new 
 - Everything the VCM acts on goes in the fast status, which is not multiplexed and has the 100 ms timeout: the limits, the open request, the trip and the faults. The BMS checks its own cells, so a stale multiplexed value never delays a reaction.
 - Cell voltages and module temperatures may be multiplexed, a few values per frame with an index, for the VCM and the manager to log and show. The receiver keeps one `ecu_core::Fresh` per value, with a timeout of two to three multiplex cycles, and one `ecu_core::Heartbeat<()>` for the stream. The assembler is defined with the frames, not before.
 
+- `crates/can2` exists since `c89b.cs`, with the frame format, the alive counter, the CRC and the two display messages from 0x600. Add the BMS messages and the node IDs to it, with identifiers below 0x600.
+
 ## Edge cases
 - Units running different firmware versions on the same bus.
 
