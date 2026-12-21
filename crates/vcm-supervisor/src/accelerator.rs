@@ -3,7 +3,7 @@
 //!
 //! The check needs no calibration. It uses only the sensor's ratiometric
 //! outputs and the board's dividers, through the fixed limits in
-//! `vcm_common::accelerator`. Each function takes the readings at the ADC
+//! `vcm_common::accelerator`. Each check takes the readings at the ADC
 //! pins and compares them at the sensor.
 
 use ecu_core::{Debounce, Duration, Fraction, Instant, Millivolts};
@@ -14,34 +14,6 @@ use vcm_common::link::Accelerator;
 
 /// How long a fault condition has to hold before it is a fault.
 pub const FAULT_DELAY: Duration = Duration::from_millis(100);
-
-/// Whether a signal is outside its window, or the two signals do not add up
-/// to the supply. Without a supply the signals have no meaning, so a supply
-/// of 0 V makes them implausible.
-pub fn signal_implausible(pins: &Accelerator) -> bool {
-    let readings = pins.at_sensor();
-    let supply = readings.supply;
-    let outside = |signal: Millivolts| {
-        Fraction::of(signal, supply).is_none_or(|share| share < SIGNAL_MIN || share > SIGNAL_MAX)
-    };
-    let sum = readings.signal1 + readings.signal2;
-
-    outside(readings.signal1)
-        || outside(readings.signal2)
-        || sum.abs_diff(supply) > supply * SUM_TOLERANCE
-}
-
-/// Whether the supply is outside its tolerance.
-pub fn supply_out_of_range(pins: &Accelerator) -> bool {
-    let supply = pins.at_sensor().supply;
-    supply.abs_diff(SUPPLY_NOMINAL) > SUPPLY_NOMINAL * SUPPLY_TOLERANCE
-}
-
-/// Whether the pedal is released: ACCEL 1 below its share of the supply.
-pub fn is_released(pins: &Accelerator) -> bool {
-    let readings = pins.at_sensor();
-    readings.signal1 < readings.supply * RELEASED
-}
 
 /// The accelerator faults found at one step.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -72,9 +44,38 @@ impl AcceleratorCheck {
     /// Checks the readings at the ADC pins, taken at `now`.
     pub fn update(&mut self, now: Instant, pins: &Accelerator) -> AcceleratorFaults {
         AcceleratorFaults {
-            signal: self.signal.update(now, signal_implausible(pins)),
-            supply: self.supply.update(now, supply_out_of_range(pins)),
+            signal: self.signal.update(now, Self::signal_implausible(pins)),
+            supply: self.supply.update(now, Self::supply_out_of_range(pins)),
         }
+    }
+
+    /// Whether a signal is outside its window, or the two signals do not add up
+    /// to the supply. Without a supply the signals have no meaning, so a supply
+    /// of 0 V makes them implausible.
+    pub fn signal_implausible(pins: &Accelerator) -> bool {
+        let readings = pins.at_sensor();
+        let supply = readings.supply;
+        let outside = |signal: Millivolts| {
+            Fraction::of(signal, supply)
+                .is_none_or(|share| share < SIGNAL_MIN || share > SIGNAL_MAX)
+        };
+        let sum = readings.signal1 + readings.signal2;
+
+        outside(readings.signal1)
+            || outside(readings.signal2)
+            || sum.abs_diff(supply) > supply * SUM_TOLERANCE
+    }
+
+    /// Whether the supply is outside its tolerance.
+    pub fn supply_out_of_range(pins: &Accelerator) -> bool {
+        let supply = pins.at_sensor().supply;
+        supply.abs_diff(SUPPLY_NOMINAL) > SUPPLY_NOMINAL * SUPPLY_TOLERANCE
+    }
+
+    /// Whether the pedal is released: ACCEL 1 below its share of the supply.
+    pub fn is_released(pins: &Accelerator) -> bool {
+        let readings = pins.at_sensor();
+        readings.signal1 < readings.supply * RELEASED
     }
 }
 
@@ -150,17 +151,17 @@ mod tests {
                     NONE,
                     "{position} ‰ at {supply} mV"
                 );
-                assert!(!signal_implausible(&readings));
+                assert!(!AcceleratorCheck::signal_implausible(&readings));
             }
         }
     }
 
     #[test]
     fn the_released_window() {
-        assert!(is_released(&pedal(0, 5_000)));
-        assert!(is_released(&pedal(120, 5_000)));
-        assert!(!is_released(&pedal(130, 5_000)));
-        assert!(!is_released(&pedal(1000, 5_000)));
+        assert!(AcceleratorCheck::is_released(&pedal(0, 5_000)));
+        assert!(AcceleratorCheck::is_released(&pedal(120, 5_000)));
+        assert!(!AcceleratorCheck::is_released(&pedal(130, 5_000)));
+        assert!(!AcceleratorCheck::is_released(&pedal(1000, 5_000)));
     }
 
     /// Each open wire reads 0 V through the divider's pull-down.
@@ -197,10 +198,10 @@ mod tests {
             signal2: mv(3_000 - signal1),
             supply: mv(3_000),
         };
-        assert!(signal_implausible(&at(149)));
-        assert!(!signal_implausible(&at(150)));
-        assert!(!signal_implausible(&at(2_850)));
-        assert!(signal_implausible(&at(2_851)));
+        assert!(AcceleratorCheck::signal_implausible(&at(149)));
+        assert!(!AcceleratorCheck::signal_implausible(&at(150)));
+        assert!(!AcceleratorCheck::signal_implausible(&at(2_850)));
+        assert!(AcceleratorCheck::signal_implausible(&at(2_851)));
     }
 
     #[test]
@@ -258,7 +259,7 @@ mod tests {
             supply: ADC_FULL_SCALE,
             ..pedal(0, 5_500)
         };
-        assert!(!supply_out_of_range(&pins));
+        assert!(!AcceleratorCheck::supply_out_of_range(&pins));
     }
 
     #[test]
