@@ -8,7 +8,7 @@
 
 use ecu_core::{Debounce, Duration, Fraction, Instant, Millivolts};
 use vcm_common::accelerator::{
-    RELEASED, SIGNAL_MAX, SIGNAL_MIN, SUM_TOLERANCE, SUPPLY_NOMINAL, SUPPLY_TOLERANCE, at_sensor,
+    RELEASED, SIGNAL_MAX, SIGNAL_MIN, SUM_TOLERANCE, SUPPLY_NOMINAL, SUPPLY_TOLERANCE,
 };
 use vcm_common::link::Accelerator;
 
@@ -19,7 +19,7 @@ pub const FAULT_DELAY: Duration = Duration::from_millis(100);
 /// to the supply. Without a supply the signals have no meaning, so a supply
 /// of 0 V makes them implausible.
 pub fn signal_implausible(pins: &Accelerator) -> bool {
-    let readings = at_sensor(pins);
+    let readings = pins.at_sensor();
     let supply = readings.supply;
     let outside = |signal: Millivolts| {
         Fraction::of(signal, supply).is_none_or(|share| share < SIGNAL_MIN || share > SIGNAL_MAX)
@@ -33,13 +33,13 @@ pub fn signal_implausible(pins: &Accelerator) -> bool {
 
 /// Whether the supply is outside its tolerance.
 pub fn supply_out_of_range(pins: &Accelerator) -> bool {
-    let supply = at_sensor(pins).supply;
+    let supply = pins.at_sensor().supply;
     supply.abs_diff(SUPPLY_NOMINAL) > SUPPLY_NOMINAL * SUPPLY_TOLERANCE
 }
 
 /// Whether the pedal is released: ACCEL 1 below its share of the supply.
 pub fn is_released(pins: &Accelerator) -> bool {
-    let readings = at_sensor(pins);
+    let readings = pins.at_sensor();
     readings.signal1 < readings.supply * RELEASED
 }
 
@@ -87,7 +87,7 @@ impl Default for AcceleratorCheck {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vcm_common::accelerator::{ADC_FULL_SCALE, at_pins};
+    use vcm_common::accelerator::ADC_FULL_SCALE;
 
     const fn ms(millis: u32) -> Instant {
         Instant::from_millis(millis)
@@ -99,11 +99,12 @@ mod tests {
 
     /// The readings at the pins for voltages at the sensor.
     fn sensor(signal1: u32, signal2: u32, supply: u32) -> Accelerator {
-        at_pins(&Accelerator {
+        Accelerator {
             signal1: mv(signal1),
             signal2: mv(signal2),
             supply: mv(supply),
-        })
+        }
+        .at_pins()
     }
 
     /// A healthy pedal at `position` per mille of its travel: ACCEL 1 rises
