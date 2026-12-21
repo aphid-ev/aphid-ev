@@ -1,5 +1,6 @@
 //! The pieces every ECU's logic needs: units over integers, time in
-//! milliseconds, debounce and timeout filters, and the latched fault set.
+//! milliseconds, debounce and timeout filters, a heartbeat that tracks
+//! another unit's messages, and the latched fault set.
 //!
 //! The crate reads no clock. Everything that depends on time takes `now`
 //! as an argument, so a test sets the time.
@@ -22,10 +23,12 @@
 
 pub mod fault;
 pub mod filter;
+pub mod heartbeat;
 pub mod time;
 pub mod units;
 
 pub use fault::{Fault, FaultSet};
 pub use filter::{Debounce, Timeout};
+pub use heartbeat::{Heartbeat, HeartbeatStatus};
 pub use time::{Duration, Instant};
 pub use units::{Fraction, Milliamperes, Millivolts};

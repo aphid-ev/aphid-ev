@@ -6,3 +6,18 @@ edition.workspace = true
 repository.workspace = true
 
 [dependencies]
+ecu-core = { path = "../ecu-core" }
+ev-can = { path = "../ev-can" }
+serde = { version = "1.0.229", features = ["derive"], default-features = false, optional = true }
+vcm-common = { path = "../vcm-common" }
+
+[dev-dependencies]
+postcard = { version = "1.2.0", features = ["alloc"] }
+proptest = "1.12.0"
+# Tests build with serde, so CI checks the derives and the replay test.
+vcm-control = { path = ".", features = ["serde"] }
+
+[features]
+# Serialize and deserialize `Inputs` and `Outputs`, to record a drive and
+# replay it in a test.
+serde = ["dep:serde", "ecu-core/serde"]

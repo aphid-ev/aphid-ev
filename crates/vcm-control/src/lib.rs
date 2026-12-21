@@ -1,9 +1,36 @@
 //! The application of the VCM's main MCU, tested on the host.
 //!
-//! Safety-relevant: the direction rules live here. Change them only with a
-//! test that covers the change.
+//! One [`Vcm`] holds the application's state. The binary calls
+//! [`Vcm::step`] every 10 ms with the inputs it gathered, and applies the
+//! outputs it returns. The `firmware` wiki page describes the structure.
+//!
+//! Safety-relevant: the fault reactions, the heartbeat timeouts and the
+//! direction rules live here. Change them only with a test that covers the
+//! change.
 
 // Tests link the standard test harness, so std is only excluded otherwise.
 #![cfg_attr(not(test), no_std)]
+// The step function must not panic.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing
+    )
+)]
 
+pub mod bms;
+pub mod config;
 pub mod direction;
+pub mod fault;
+pub mod inputs;
+pub mod outputs;
+mod vcm;
+
+pub use config::Config;
+pub use fault::{Fault, Faults, Reaction};
+pub use inputs::Inputs;
+pub use outputs::Outputs;
+pub use vcm::{BMS_FIRST_STATUS, HEARTBEAT_TIMEOUT, Vcm};

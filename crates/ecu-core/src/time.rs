@@ -17,6 +17,7 @@ use core::ops::{Add, Sub};
 /// A point in time, in milliseconds since the ECU started, modulo 2³².
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Instant(u32);
 
 impl Instant {
@@ -55,6 +56,7 @@ impl Sub for Instant {
 /// A span of time in milliseconds, at most 49.7 days.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Duration(u32);
 
 impl Duration {

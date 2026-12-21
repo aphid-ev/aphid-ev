@@ -56,7 +56,7 @@ impl Debounce {
 }
 
 /// Expires when it has not been restarted for its period, for example when
-/// a peer has sent nothing for 100 ms.
+/// another unit has sent nothing for 100 ms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Timeout {

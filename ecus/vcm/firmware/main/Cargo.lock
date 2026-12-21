@@ -256,6 +256,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecu-core"
+version = "0.1.0"
+
+[[package]]
 name = "embassy-embedded-hal"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1116,6 +1120,11 @@ dependencies = [
 [[package]]
 name = "vcm-control"
 version = "0.1.0"
+dependencies = [
+ "ecu-core",
+ "ev-can",
+ "vcm-common",
+]
 
 [[package]]
 name = "vcm-main"

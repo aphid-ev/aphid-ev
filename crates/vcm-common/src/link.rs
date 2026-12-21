@@ -8,37 +8,38 @@ use serde::{Deserialize, Serialize};
 /// postcard encoding.
 pub const MONITOR_MESSAGE_BUFFER_SIZE: usize = 32;
 
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum MonitorError {
     PingError,
     AcceleratorError,
     TorqueRequestError,
 }
 
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum MainError {
     AcceleratorError,
 }
 
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum MonitorState {
     Operational,
     Error(MonitorError),
 }
 
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub enum MainState {
+    #[default]
     Operational,
     Error(MainError),
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub struct MonitorToMain {
     pub ping: u64,
     pub state: MonitorState,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct MainToMonitor {
     pub pong: u64,
     pub state: MainState,
