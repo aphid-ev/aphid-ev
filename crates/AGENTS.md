@@ -14,8 +14,9 @@ These crates are compiled into firmware, the bootloader and desktop code.
   duplicate a constant in a firmware or in the app.
 - Wire formats are compatibility surfaces between ECUs that may run different
   firmware versions. Changing one is a breaking change: update every user in
-  the same commit and say so in the commit message (`feat(protocol)!: …`).
+  the same commit and say so in the commit message (`feat(crates)!: …`).
 - Behaviour belongs here with tests, not in firmware binaries. Time-dependent
   logic takes time as an input so tests can drive it.
-- Verify with `just host ci`, and build at least one firmware to confirm the
-  crate still compiles without `std`.
+- Verify with the `crates/` row of "Which checks a change needs" in the root
+  `AGENTS.md`. The firmware and bootloader builds show that the crate still
+  compiles without `std`, which `just host ci` does not.

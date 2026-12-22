@@ -139,7 +139,7 @@ implementer whose task it concerns.
 Discovered work from the implementers' reports becomes Bears tasks now: under the epic if
 the epic is not done without it, otherwise on its own with the right priority. Anything
 that needs a board, a probe or KiCad is tagged `manual`. Commit new and changed `.bears/`
-files that no implementer committed (`chore: track work found in the <name> epic (<epic>)`).
+files that no implementer committed (`chore(repo): track work found in the <name> epic (<epic>)`).
 
 ## Finishing the epic
 
@@ -156,7 +156,7 @@ When the loop has ended, with every task done or with the rest blocked (a partia
    the flash layout, the `Cargo.toml` files, the justfiles, `.github/`, the `AGENTS.md`
    files and the wiki pages in `site/`. Check them against the epic's body.
 4. `bea done <epic>` if it did not auto-close, and commit it:
-   `chore: complete the <name> epic (<epic>)`. In a partial run, leave the epic open and
+   `chore(repo): complete the <name> epic (<epic>)`. In a partial run, leave the epic open and
    skip this step; the pull request's title and description say that it is a part, and list
    each open task with what blocks it.
 5. Rebase on `origin/main` if it moved, push, and open the pull request with
