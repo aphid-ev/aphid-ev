@@ -20,7 +20,7 @@ impl Ecu {
         let (values, _) = STORE.load(&mut memory, &TABLE);
         Self {
             node: NodeId::VCM,
-            server: Server::new(values),
+            server: Server::new(values, VERSION),
             memory,
         }
     }

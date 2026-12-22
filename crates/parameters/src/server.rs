@@ -3,8 +3,8 @@
 use embedded_storage::Storage;
 
 use crate::{
-    Access, Answer, Info, PROTOCOL_VERSION, ParameterId, Persistence, Refusal, Request, Store,
-    Value, Values,
+    Access, Answer, Info, PROTOCOL_VERSION, ParameterId, Persistence, Refusal, Request, SemVer,
+    Store, Value, Values,
 };
 
 /// Whether the ECU is in its safe state, such as every contactor open. A
@@ -55,14 +55,17 @@ pub struct NotLive;
 #[derive(Debug, Clone)]
 pub struct Server<const N: usize> {
     values: Values<N>,
+    firmware: SemVer,
     unsaved_changes: bool,
 }
 
 impl<const N: usize> Server<N> {
     /// Starts with `values`, as [`Store::load`] returned them.
-    pub const fn new(values: Values<N>) -> Self {
+    /// `firmware` is the version in the image header of this firmware.
+    pub const fn new(values: Values<N>, firmware: SemVer) -> Self {
         Self {
             values,
+            firmware,
             unsaved_changes: false,
         }
     }
@@ -103,6 +106,7 @@ impl<const N: usize> Server<N> {
                 self.unsaved_changes |= self.values.restore_defaults();
                 Answer::DefaultsRestored
             }
+            Request::FirmwareVersion => Answer::FirmwareVersion(self.firmware),
             Request::Unknown { .. } => return Err(Refusal::UnknownCommand),
         };
 

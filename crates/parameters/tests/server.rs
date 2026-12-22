@@ -8,7 +8,7 @@ use parameters::{
 };
 
 fn server() -> Server<4> {
-    Server::new(Values::defaults(&TABLE))
+    Server::new(Values::defaults(&TABLE), VERSION)
 }
 
 fn refused(request: Request, reason: Refusal) -> Action {
@@ -40,6 +40,16 @@ fn info_has_the_version_and_the_fingerprint() {
             fingerprint: FINGERPRINT,
         }))
     );
+}
+
+#[test]
+fn the_firmware_version_is_answered_in_any_state() {
+    for state in [EcuState::Safe, EcuState::NotSafe] {
+        assert_eq!(
+            server().handle(Request::FirmwareVersion, state),
+            Action::Answer(Answer::FirmwareVersion(VERSION))
+        );
+    }
 }
 
 #[test]

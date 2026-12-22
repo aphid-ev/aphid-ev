@@ -12,7 +12,7 @@
 //! Bytes that a command does not use are sent as zero and ignored by the
 //! decoder.
 
-use crate::{NodeId, ParameterId, Value};
+use crate::{NodeId, ParameterId, SemVer, Value};
 
 /// A [`Request`], `REQUEST_BASE_ID + node`, from the service tool to a node.
 pub const REQUEST_BASE_ID: u16 = 0x700;
@@ -27,6 +27,7 @@ const READ: u8 = 1;
 const WRITE: u8 = 2;
 const SAVE: u8 = 3;
 const RESTORE_DEFAULTS: u8 = 4;
+const FIRMWARE_VERSION: u8 = 5;
 
 const STATUS_OK: u8 = 0;
 
@@ -100,6 +101,7 @@ pub enum Request {
     },
     Save,
     RestoreDefaults,
+    FirmwareVersion,
     /// A command from a later version. The ECU answers that it does not know
     /// it.
     Unknown {
@@ -124,6 +126,7 @@ impl Request {
             Self::Write { id, bits } => (WRITE, id.get(), bits),
             Self::Save => (SAVE, 0, 0),
             Self::RestoreDefaults => (RESTORE_DEFAULTS, 0, 0),
+            Self::FirmwareVersion => (FIRMWARE_VERSION, 0, 0),
             Self::Unknown { command, id } => (command, id.get(), 0),
         };
         Frame::new(REQUEST_BASE_ID, node, [command, 0], id, bits)
@@ -144,6 +147,7 @@ impl Request {
             },
             SAVE => Self::Save,
             RESTORE_DEFAULTS => Self::RestoreDefaults,
+            FIRMWARE_VERSION => Self::FirmwareVersion,
             command => Self::Unknown { command, id },
         };
 
@@ -205,6 +209,9 @@ pub enum Answer {
     },
     Saved,
     DefaultsRestored,
+    /// Major, minor and patch in bytes 4 to 6. It does not depend on the
+    /// table, so an app with any table can read it.
+    FirmwareVersion(SemVer),
     /// The request changed nothing. `command` and `id` are those of the
     /// request.
     Refused {
@@ -224,6 +231,7 @@ impl Answer {
             Request::Write { id, .. } => (WRITE, id),
             Request::Save => (SAVE, none),
             Request::RestoreDefaults => (RESTORE_DEFAULTS, none),
+            Request::FirmwareVersion => (FIRMWARE_VERSION, none),
             Request::Unknown { command, id } => (command, id),
         };
         Self::Refused {
@@ -246,6 +254,12 @@ impl Answer {
             Self::Written { id, bits } => (WRITE, STATUS_OK, id.get(), bits),
             Self::Saved => (SAVE, STATUS_OK, 0, 0),
             Self::DefaultsRestored => (RESTORE_DEFAULTS, STATUS_OK, 0, 0),
+            Self::FirmwareVersion(version) => (
+                FIRMWARE_VERSION,
+                STATUS_OK,
+                0,
+                u32::from_be_bytes([version.major, version.minor, version.patch, 0]),
+            ),
             Self::Refused {
                 command,
                 id,
@@ -272,6 +286,11 @@ impl Answer {
             (STATUS_OK, WRITE) => Self::Written { id, bits },
             (STATUS_OK, SAVE) => Self::Saved,
             (STATUS_OK, RESTORE_DEFAULTS) => Self::DefaultsRestored,
+            (STATUS_OK, FIRMWARE_VERSION) => Self::FirmwareVersion(SemVer {
+                major: a,
+                minor: b,
+                patch: c,
+            }),
             (STATUS_OK, _) => return Err(Error::BadValue),
             (status, command) => Self::Refused {
                 command,

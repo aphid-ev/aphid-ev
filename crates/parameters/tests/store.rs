@@ -14,7 +14,7 @@ const SAVED: Loaded = Loaded::Saved {
 
 /// The defaults with another pedal value.
 fn with_pedal(millivolts: u32) -> Values<4> {
-    let mut server = Server::new(Values::defaults(&TABLE));
+    let mut server = Server::new(Values::defaults(&TABLE), VERSION);
     let _ = server.handle(
         Request::write(PEDAL, Value::U32(millivolts)),
         EcuState::Safe,
@@ -158,7 +158,7 @@ fn a_byte_that_does_not_stick_fails_the_save_and_keeps_the_old_values() {
 #[test]
 fn a_live_parameter_is_not_stored() {
     let mut memory = Memory::blank();
-    let mut server = Server::new(Values::defaults(&TABLE));
+    let mut server = Server::new(Values::defaults(&TABLE), VERSION);
     server.update_live(ODOMETER, Value::U32(77)).unwrap();
 
     STORE.save(&mut memory, server.values()).unwrap();
@@ -200,7 +200,7 @@ fn a_later_firmware_loads_what_it_still_knows() {
         },
     ]);
     let mut memory = Memory::blank();
-    let mut server = Server::new(with_pedal(800));
+    let mut server = Server::new(with_pedal(800), VERSION);
     let _ = server.handle(Request::write(FAN, Value::Bool(false)), EcuState::Safe);
     STORE.save(&mut memory, server.values()).unwrap();
 

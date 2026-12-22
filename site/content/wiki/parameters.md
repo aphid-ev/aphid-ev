@@ -9,15 +9,15 @@ A parameter is a value that can be changed without new firmware, such as
 the pedal calibration of the [[vcm|VCM]] or the cell limits of the
 [[bms|BMS]]. This page specifies how the ECUs define and store their
 parameters, and the protocol that the manager app uses to read and write
-them on CAN2. None of it is implemented yet.
+them on CAN2. `crates/parameters` implements it. No ECU uses the crate yet.
 
 The VCM main application, both BMS controllers and the [[display]] have
 parameters. The VCM monitor has none, see [[Monitor firmware#fixed-limits]].
 
 # Parameter table {#table}
 
-A shared crate has one table for each kind of ECU. The firmware and the
-manager app are built from the same table. It gives each parameter:
+There is one table for each kind of ECU, in a shared crate. The firmware
+and the manager app are built from the same table. It gives each parameter:
 
 | Field | Content |
 | --- | --- |
@@ -85,6 +85,7 @@ command does not use are 0.
 | 2 | Write | ID and value | The value now in use |
 | 3 | Save | | Sent when the values are stored |
 | 4 | Restore defaults | | Sent when the defaults are in use |
+| 5 | Firmware version | | Bytes 4 to 6: major, minor and patch |
 
 - **Write** changes the value in RAM. The application uses it from its next
   [[firmware#step|step]], and it is lost when the ECU sleeps or resets
@@ -92,6 +93,11 @@ command does not use are 0.
 - **Save** stores every saved parameter. It is allowed at any time.
 - **Restore defaults** also changes only the values in RAM. It needs the
   safe state.
+- **Firmware version** is the version in the image header of the running
+  application. It is a command and not a parameter, so an app with any
+  table can read it, and a release does not change the fingerprint.
+
+The protocol version is 1.
 
 ## Status {#status}
 
@@ -114,6 +120,19 @@ bounds, write access and storage. The name is not part of it. When it
 differs from the app's own, the app was built from another table and warns
 the user.
 
+The CRC-32 is the one that zlib and Ethernet use. It covers these bytes for
+each parameter, in ascending order of the IDs:
+
+| Bytes | Content |
+| --- | --- |
+| 2 | ID |
+| 1 | Type: 0 for `bool`, 1 for `u32`, 2 for `i32` |
+| 1 | Length of the unit in bytes |
+| Length | Unit, in UTF-8 |
+| 4, 4 and 4 | Default, minimum and maximum. A `bool` has the bounds 0 and 1 |
+| 1 | Write access: 0 for always, 1 for only in the safe state |
+| 1 | Storage: 0 for saved, 1 for live |
+
 The app can still be used. A parameter that the firmware does not have
 answers with status 2. A parameter that only the firmware has does not show
 in the app. A value outside the bounds of the firmware answers with
@@ -131,10 +150,22 @@ Each ECU has an FRAM for its parameters. The flash of the MCU was rejected:
 
 The VCM, the BMS and the display use the same part. It is not chosen.
 
-The FRAM holds two copies of the parameters. A copy is a list of IDs and
-values with a sequence number and a CRC-32. A save writes over the older
-copy and then reads it back to check it. If the power fails during a save,
-the other copy is still valid.
+The FRAM holds two copies of the parameters. A copy is, with numbers
+big-endian:
+
+| Bytes | Content |
+| --- | --- |
+| 4 | Sequence number, one more than in the copy before it |
+| 2 | Number of parameters |
+| 2 and 4 for each | ID and value |
+| 4 | The same CRC-32 as in the [fingerprint](#versions), over all bytes before it |
+
+The place of each copy and the space reserved for it stay the same in every
+version of a firmware. Otherwise a new version does not find the values that
+an old one saved.
+
+A save writes over the older copy and then reads it back to check it. If
+the power fails during a save, the other copy is still valid.
 
 At start the ECU loads the newest valid copy:
 
@@ -143,7 +174,11 @@ At start the ECU loads the newest valid copy:
 - A stored value outside the bounds is replaced by the default, and the ECU
   reports it.
 
-A blank FRAM is normal on a new board, and the ECU runs on its defaults.
-When the FRAM does not answer, or holds only damaged copies, the ECU also
-runs on its defaults and reports a fault. The VCM then refuses to become
-Ready, so the car never drives on the wrong pedal calibration.
+An FRAM is blank when both copies are only `0x00` or only `0xff`. That is
+normal on a new board, and the ECU runs on its defaults. When the FRAM does
+not answer, or holds only damaged copies, the ECU also runs on its defaults
+and reports a fault. The VCM then refuses to become Ready, so the car never
+drives on the wrong pedal calibration.
+
+When the power fails during the very first save, the FRAM is damaged and not
+blank. The ECU reports the fault until the values are saved again.
