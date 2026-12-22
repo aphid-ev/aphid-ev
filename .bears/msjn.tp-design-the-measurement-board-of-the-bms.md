@@ -27,7 +27,7 @@ Design the board that measures the string current, `V_stack` and `V_out` at pack
 - [ ] A blown fuse, a broken lead on either side, a lost sensor and a dead isolated supply are all seen as unknown, never as 0 V. A floating but intact `V_out` still reads about 0 V, as the `contactors` page expects.
 - [ ] The fuses break the pack's fault current. Estimate it from Zoe cell data and compare with the 10 kA of the Eaton 3250HVA. Whether the shunt pair needs fuses, and what they do to the reading.
 - [ ] The divider's drain on a parked pack.
-- [ ] Creepage and clearance on the board, from the basis in `msjn.uk`, also to the aluminium case and across a blown fuse.
+- [ ] Creepage and clearance on the board, from the Insulation section of the `bms` page and checked against IEC 60664-1, also to the aluminium case and across a blown fuse.
 - [ ] Order numbers and stock for the 4-way and 2-way Phoenix GMSTB 7.62 plugs, their board headers, and gold Micro-Fit 3.0 parts.
 - [ ] 3.3 V or 5 V for the supply from the master, and the filter at the master's ADC.
 - [ ] Board size, mounting, the box, and a check that the leads are too short to reach another potential if they come loose.

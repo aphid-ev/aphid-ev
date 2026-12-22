@@ -10,13 +10,15 @@ component MeasurementBoard {
     description: "BMS measurement board";
 
     // Pack voltage. Each lead has a fuse on the board, right behind the
-    // connector. The two pairs are at different potentials: up to about
-    // 400 V is between OUT+ and STACK+ in the front pack before precharge.
+    // connector. The leads of a pair are side by side, so each of the two
+    // circuits has its own part of the board. The circuits are at different
+    // potentials: up to about 400 V is between OUT+ and STACK+ in the front
+    // pack before precharge.
     connector hv "Phoenix GMSTB 7.62 4p" {
         pub port out_p   "OUT+"   pin 1;
-        pub port stack_p "STACK+" pin 2;
-        pub port stack_n "STACK-" pin 3;
-        pub port out_n   "OUT-"   pin 4;
+        pub port out_n   "OUT-"   pin 2;
+        pub port stack_p "STACK+" pin 3;
+        pub port stack_n "STACK-" pin 4;
     }
 
     // Sense pair of the shunt, also at pack voltage.
