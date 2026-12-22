@@ -5,10 +5,16 @@ Applies to everything under `ecus/`. The bootloader has additional rules in
 
 ## Firmware
 
-- Each `firmware/` is its own cargo workspace with its own `Cargo.lock`,
-  `.cargo/config.toml` (target, runner) and `memory.x`. Run cargo from inside
-  it, or use `just <ecu> build | check`. Do not add firmware crates to the
-  root workspace.
+- Each firmware is its own cargo workspace with its own `Cargo.lock` and
+  `.cargo/config.toml` (target, runner). It sits in `firmware/`, except on
+  the VCM, which has one per MCU in `firmware/main` and `firmware/monitor`.
+  Run cargo from inside the workspace, or use `just <ecu> build | check`. Do
+  not add firmware crates to the root workspace.
+- During development the ECU firmwares do not run behind the bootloader. They
+  link at `0x08000000` with the `memory.x` that embassy's `memory-x` feature
+  generates. A firmware that moves behind the bootloader drops the feature
+  and gets its own `memory.x` at the application offset, like
+  `bootloader/can-echo/memory.x`. Task `yng2` tracks the move.
 - Application firmware is `no_std` Rust on embassy.
 - Keep the binary thin: peripheral setup, task spawning and glue. Behaviour
   (state machines, limits, protocol handling) goes in a `crates/` library with
@@ -16,8 +22,8 @@ Applies to everything under `ecus/`. The bootloader has additional rules in
   first.
 - CAN messages, parameters and the bootloader protocol come from the shared
   crates. Never hard-code an ID or layout in a firmware.
-- Shared crates are path dependencies (`../../../crates/<name>`). Keep embassy
-  and HAL versions aligned across the firmwares when bumping one.
+- Shared crates are relative path dependencies on `crates/<name>`. Keep
+  embassy and HAL versions aligned across the firmwares when bumping one.
 - No `unwrap`/`expect`/panicking indexing on paths that run while the vehicle
   is driving or charging. Handle the error and enter a defined fault state.
 - A firmware must build with `just <ecu> build` before a change is done. There

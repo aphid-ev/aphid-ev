@@ -27,6 +27,7 @@ recipes, so a change that passes `just <component> ci` locally passes CI.
 
 - `just host ci` — fmt, clippy and tests for the host workspace.
 - `just <ecu> build | check | flash` — firmware (`can-usb`, `vcm`, `bms`, `display`).
+  `just vcm flash` takes the MCU: `main` or `monitor`.
 - `just <ecu> erc | drc | export` — KiCad checks and schematic export.
 - `just bootloader ci` — build the bootloader for every MCU family.
 - `just wiring check | render` and `just site build | serve`.
@@ -103,7 +104,8 @@ bootloader, `apps/` and `tools/`.
 Work is tracked with [Bears](https://github.com/LHelge/bea-rs): tasks are
 Markdown files under `.bears/`, committed with the code they describe. Bears
 is registered as an MCP server in `.mcp.json`; use its tools, or the `bea`
-CLI verbs of the same names when the server is not connected.
+CLI when the server is not connected. The CLI's commands are listed in
+`.claude/skills/bears-planning/references/cli-fallback.md`.
 
 - `list_ready` shows tasks whose dependencies are done. Pick from there.
 - `start_task` before working on a task; `release_task` if you stop without
@@ -163,5 +165,5 @@ Tags are per component and never moved:
 
 Agents never create tags or releases.
 
-Images committed to `site/` are resized web formats (JPEG or WebP, at most
-2000 px on the long side). No originals, no Git LFS.
+Images committed to `site/` are resized web formats (JPEG, WebP or PNG, at
+most 2000 px on the long side). No originals, no Git LFS.

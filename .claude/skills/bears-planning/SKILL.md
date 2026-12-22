@@ -131,7 +131,7 @@ one's result.
 | Tag | For |
 | --- | --- |
 | `crates` | shared crates |
-| `bootloader`, `can-usb`, `vcm`, `bms` | that unit; add `hw` for its KiCad project |
+| `bootloader`, `can-usb`, `vcm`, `bms`, `display` | that unit; add `hw` for its KiCad project |
 | `manager` | desktop app, core library and CLI |
 | `wiring` | wirebug model |
 | `site` | documentation |

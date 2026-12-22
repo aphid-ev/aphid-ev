@@ -16,4 +16,4 @@ In addition to `ecus/AGENTS.md`.
   caches the WinUSB binding against it.
 - This unit runs from `0x08000000` with no CAN bootloader; it is reachable
   over USB. Its `memory.x` comes from embassy's `memory-x` feature, which an
-  ECU application must not use.
+  application behind the bootloader must not use.

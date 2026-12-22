@@ -55,7 +55,7 @@ hyphens stay.
   hero is cropped to 480 px high with `object-fit: cover`, so keep the subject
   centred.
 - Use WebP for photos. Keep PNG for diagrams with hard edges or small text
-  (`vcm_pinout.png`) and for `static/logo.png`, the favicon source.
+  (`inverter_pinout.png`) and for `static/logo.png`, the favicon source.
 
 ## Deployment
 
