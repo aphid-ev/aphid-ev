@@ -5,13 +5,14 @@ type: epic
 status: open
 priority: P1
 created: "2026-11-22T10:52:13.873907220Z"
-updated: "2026-11-22T10:52:13.873907220Z"
+updated: "2026-12-22T17:51:42.521332456Z"
 tags:
   - bms
   - hw
   - safety
 depends_on:
   - 6duk
+  - msjn
 ---
 
 ## Goal
