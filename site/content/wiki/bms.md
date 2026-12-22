@@ -155,6 +155,41 @@ busbars and the board's fuses have no protection. The board therefore sits
 beside the shunt and both contactors, and each lead is too short to reach
 another potential or the case if it comes loose.
 
+## Insulation {#insulation}
+
+The basis is IEC 60664-1 with pollution degree 2 and material group III. The
+pack is 408 V when every cell is at its 4.25 V trip limit, and the distances
+are for 500 V.
+
+| Between | Insulation | Creepage |
+| --- | --- | --- |
+| Circuits at different pack potentials, such as STACK+ and OUT+ | Basic | at least 5 mm |
+| Pack voltage and the 12 V side | Reinforced | at least 10 mm |
+| Pack voltage and the aluminium case | Reinforced | at least 10 mm |
+
+The distances follow from the extract of the standard's table in TI SLUP419,
+table 3. They have to be checked against the standard itself. The conformal
+coating does not reduce them.
+
+The same distances apply on the BMS controller, where only the isoSPI pair can
+reach pack voltage. The amplifiers have at least 8 mm creepage across the
+package, so the board has a slot under each of them.
+
+## Placement
+
+![Placement sketch of the BMS controller and the measurement board with the high-voltage areas and the isolation barriers](/static/images/bms_placement.png "Placement of both boards, top side")
+
+The outline and the pins of the BMS controller are from Cinch drawing
+581 01 40 011. The sizes of the parts and the measurement board's outline of
+about 78 mm by 112 mm are estimates.
+
+- On the BMS controller, the barrier runs through the empty pins of plug B and
+  under the isoSPI transformer.
+- On the measurement board, each voltage circuit runs in one direction from
+  the connector through the fuses and the divider to the amplifier. The shunt
+  circuit has a filter and no fuse. The barrier is a straight line, and only
+  the amplifiers cross it.
+
 ## Enclosure
 
 The battery case is aluminium with a gasket. The measurement board is
