@@ -2,7 +2,13 @@
 #![allow(dead_code)]
 
 use embedded_storage::{ReadStorage, Storage};
-use parameters::{Access, Parameter, ParameterId, Persistence, Range, Store, Table};
+use parameters::{Access, Parameter, ParameterId, Persistence, Range, SemVer, Store, Table};
+
+pub const VERSION: SemVer = SemVer {
+    major: 1,
+    minor: 4,
+    patch: 2,
+};
 
 pub const PEDAL: ParameterId = ParameterId::new(1);
 pub const TEMPERATURE: ParameterId = ParameterId::new(2);

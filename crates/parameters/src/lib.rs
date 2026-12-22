@@ -15,7 +15,8 @@
 //! ```
 //! # use embedded_storage::Storage;
 //! use parameters::{
-//!     Access, Loaded, Parameter, ParameterId, Persistence, Range, Server, Store, Table,
+//!     Access, Loaded, Parameter, ParameterId, Persistence, Range, SemVer, Server, Store,
+//!     Table,
 //! };
 //!
 //! const CREEP: ParameterId = ParameterId::new(1);
@@ -32,12 +33,12 @@
 //! /// Two copies of 512 bytes from address 0.
 //! const STORE: Store<512> = Store::new(0);
 //!
-//! fn start(fram: &mut impl Storage) -> Server<1> {
+//! fn start(fram: &mut impl Storage, version: SemVer) -> Server<1> {
 //!     let (values, loaded) = STORE.load(fram, &TABLE);
 //!     if matches!(loaded, Loaded::Damaged | Loaded::Unavailable) {
 //!         // Raise a fault.
 //!     }
-//!     Server::new(values)
+//!     Server::new(values, version)
 //! }
 //! ```
 
@@ -60,7 +61,7 @@ mod server;
 mod store;
 mod table;
 
-pub use boot_protocol::NodeId;
+pub use boot_protocol::{NodeId, SemVer};
 pub use parameter::{Access, Parameter, ParameterId, Persistence, Range, Value};
 pub use protocol::{
     ANSWER_BASE_ID, Answer, Error, Frame, Info, PROTOCOL_VERSION, REQUEST_BASE_ID, Refusal, Request,

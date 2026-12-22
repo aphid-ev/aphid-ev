@@ -1,10 +1,12 @@
 //! The bytes on the bus.
 
-use parameters::{Answer, Error, Frame, Info, NodeId, ParameterId, Refusal, Request, Value};
+use parameters::{
+    Answer, Error, Frame, Info, NodeId, ParameterId, Refusal, Request, SemVer, Value,
+};
 
 const ID: ParameterId = ParameterId::new(0x1234);
 
-const REQUESTS: [(Request, [u8; 8]); 7] = [
+const REQUESTS: [(Request, [u8; 8]); 8] = [
     (Request::Info, [0, 0, 0, 0, 0, 0, 0, 0]),
     (Request::Read(ID), [1, 0x12, 0x34, 0, 0, 0, 0, 0]),
     (
@@ -21,9 +23,10 @@ const REQUESTS: [(Request, [u8; 8]); 7] = [
     ),
     (Request::Save, [3, 0, 0, 0, 0, 0, 0, 0]),
     (Request::RestoreDefaults, [4, 0, 0, 0, 0, 0, 0, 0]),
+    (Request::FirmwareVersion, [5, 0, 0, 0, 0, 0, 0, 0]),
 ];
 
-const ANSWERS: [(Answer, [u8; 8]); 7] = [
+const ANSWERS: [(Answer, [u8; 8]); 8] = [
     (
         Answer::Info(Info {
             protocol_version: 1,
@@ -50,6 +53,14 @@ const ANSWERS: [(Answer, [u8; 8]); 7] = [
     ),
     (Answer::Saved, [3, 0, 0, 0, 0, 0, 0, 0]),
     (Answer::DefaultsRestored, [4, 0, 0, 0, 0, 0, 0, 0]),
+    (
+        Answer::FirmwareVersion(SemVer {
+            major: 1,
+            minor: 4,
+            patch: 2,
+        }),
+        [5, 0, 0, 0, 1, 4, 2, 0],
+    ),
     (
         Answer::Refused {
             command: 2,
@@ -105,22 +116,22 @@ fn refusals_have_these_codes() {
 fn a_request_with_an_unknown_command_is_decoded_to_be_refused() {
     let frame = Frame {
         id: 0x700,
-        data: [5, 0x12, 0x34, 0, 0, 0, 0, 0],
+        data: [6, 0x12, 0x34, 0, 0, 0, 0, 0],
     };
-    let request = Request::Unknown { command: 5, id: ID };
+    let request = Request::Unknown { command: 6, id: ID };
 
     assert_eq!(Request::from_frame(&frame), Ok((NodeId::VCM, request)));
     assert_eq!(
         Answer::refuse(request, Refusal::UnknownCommand)
             .to_frame(NodeId::VCM)
             .data,
-        [5, 0x12, 0x34, 1, 0, 0, 0, 0]
+        [6, 0x12, 0x34, 1, 0, 0, 0, 0]
     );
 }
 
 #[test]
 fn an_answer_with_an_unknown_command_or_status_is_an_error() {
-    for (command, status) in [(5, 0), (1, 6), (1, 0xff)] {
+    for (command, status) in [(6, 0), (1, 6), (1, 0xff)] {
         let frame = Frame {
             id: 0x710,
             data: [command, 0, 0, status, 0, 0, 0, 0],
