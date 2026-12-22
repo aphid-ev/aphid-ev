@@ -1,6 +1,6 @@
 ---
 id: n7j9
-title: "M8: Finalize the BMS hardware, master and slave"
+title: "M8: Finalize the BMS master hardware"
 type: epic
 status: open
 priority: P1
@@ -16,14 +16,15 @@ depends_on:
 ---
 
 ## Goal
-BMS master boards for the front and rear packs and a cell-monitoring slave board for each Renault Zoe module, designed, built and brought up.
+BMS master boards for the front and rear packs, drawn, built and brought up.
 
 ## Scope
 - The master in `ecus/bms/hardware/master`: clean ERC and DRC, current shunt and isolated ADC, contactor coil drivers, CAN2.
-- The slave in `ecus/bms/hardware/slave`, which is empty today: the analog front end, isoSPI daisy chain and mounting on the module.
-- Ordering, assembly and bring-up. Tags `bms-hw-revA` per board.
+- Ordering, assembly and bring-up. Tag `bms-hw-revA`.
 
-Mostly manual. The slave works on the HV pack, so its isolation and creepage get their own review.
+Out of scope: the cell module board (`u7ek`).
+
+Mostly manual.
 
 ## Decisions
 - Shunt BAS-M-R0001-R-5.0 with an AMC3306M05 isolated ADC, as on the `bms` page.
@@ -32,11 +33,11 @@ Mostly manual. The slave works on the HV pack, so its isolation and creepage get
 - The master moves from the STM32G491CC to the STM32G491CE, the 512 KB part the VCM main MCU also uses.
 
 ## Safety
-Isolation between the pack and the LV side holds on every board. The master can open its contactor whatever CAN2 says.
+Isolation between the pack and the LV side holds on the board. The master can open its contactor whatever CAN2 says.
 
 ## Acceptance
-- [ ] `just bms ci-hardware` passes for both boards.
-- [ ] Bring-up checklist completed for both.
+- [ ] `just bms ci-hardware` passes for the master.
+- [ ] Bring-up checklist completed for the front and the rear board.
 
 ## Verified on hardware
-- Cell voltages and temperatures from one module read correctly over isoSPI against a meter; shunt current against a reference; isolation tested before connecting a pack.
+- Shunt current against a reference; isolation tested before connecting a pack.

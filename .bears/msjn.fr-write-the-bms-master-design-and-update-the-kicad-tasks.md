@@ -4,7 +4,7 @@ title: Write the BMS master design and update the KiCad tasks
 status: open
 priority: P1
 created: "2026-12-22T17:51:42.434354331Z"
-updated: "2026-12-22T17:51:42.434354331Z"
+updated: "2026-12-22T21:00:25.796602799Z"
 tags:
   - bms
   - site
@@ -12,7 +12,6 @@ tags:
 depends_on:
   - msjn.f8
   - msjn.uk
-  - msjn.zr
 ---
 
 ## Summary
