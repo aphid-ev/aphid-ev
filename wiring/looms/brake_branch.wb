@@ -35,10 +35,10 @@ extend Vehicle {
     cable brake_feed "Brake feed" {
         type: "4-core";
 
-        wire red   0.75 "FEED1"  [main_fuses.sw,   ic_brake.feed1];
-        wire brown 0.5  "BRAKE1" [vcm.brake_1,     ic_brake.brake1];
-        wire pink  0.75 "FEED2"  [ev_fuses.ev_sig, ic_brake.feed2];
-        wire grey  0.5  "BRAKE2" [vcm.brake_2,     ic_brake.brake2];
+        wire red   0.75 "FEED1"  [sp_sw_feed,  ic_brake.feed1];
+        wire brown 0.5  "BRAKE1" [vcm.brake_1, ic_brake.brake1];
+        wire pink  0.75 "FEED2"  [sp_ev_sig,   ic_brake.feed2];
+        wire grey  0.5  "BRAKE2" [vcm.brake_2, ic_brake.brake2];
     }
 
     // Brake loom: the ~2 m run from the branch point to the front sensors.
@@ -69,12 +69,14 @@ view harness "Brake loom" {
 
 // --- View: cab side ---
 // VCM to the branch point; the inline shows its female half, the housing
-// crimped onto the cab loom. The fuse box feeds have no connector and are
-// not drawn.
+// crimped onto the cab loom. The two feeds come from the splices behind the
+// fuse boxes.
 
 view harness "Cab loom — brake branch" {
     grid: 20;
 
     include vcm.a           at (0, 0);
     include ic_brake.female at (36, 0);
+    include sp_sw_feed      at (0, 12);
+    include sp_ev_sig       at (0, 16);
 }

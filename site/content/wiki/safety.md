@@ -33,7 +33,8 @@ tester during construction, commissioning, and service.
 ## HV interlock loop {#interlock}
 
 A high-voltage interlock loop passes through the HV components and
-enclosures, except the [[obc|Mitsubishi OBC/DC-DC]], and includes a
+enclosures, except the [[obc|Mitsubishi OBC/DC-DC]] and the
+[[inverter#interlock|inverter]], and includes a
 driver-accessible emergency switch. A valid loop permits the secondary
 processor in the VCM to enable a high-side driver that supplies the
 battery contactor coils. The BMS controllers independently complete the
@@ -47,7 +48,7 @@ Inside the front pack the loop passes through the MSD, so pulling the MSD
 opens it. The schematic shows the loop from its fuse to the VCM, and the safe power
 the VCM feeds to the contactor coils in both packs while the loop is closed.
 
-![Schematic of the interlock loop from the primary fuse box through the emergency stop, the battery packs, HV junction box and inverter to the VCM, and the safe power from the VCM to both packs](/static/generated/wiring/interlock_and_safe_power.svg#inline "Interlock and safe power")
+![Schematic of the interlock loop from the primary fuse box through the emergency stop, the battery packs and the HV junction box to the VCM, and the safe power from the VCM to both packs](/static/generated/wiring/interlock_and_safe_power.svg#inline "Interlock and safe power")
 
 The harness drawing of the interlock leads at the battery packs is on the
 [[Rear loom#battery-signals|Rear loom]] page.
@@ -145,6 +146,10 @@ emergency switch is part of the [[#interlock|HV interlock loop]]. Pushing
 it breaks the loop, and the VCM secondary processor removes the high-side
 supply to the contactor coils.
 
+The switch is an [Auspicious LEB22-1/C](https://www.electrokit.com/nodstopp-22mm-1-pol-nc-230vac-/-3a)
+with one normally closed contact. It latches when pushed, so the loop stays
+open until someone twists the button to reset it.
+
 ## Definitions
 
 ### Torque
@@ -225,8 +230,8 @@ supervision regardless.
 # Access to high voltage
 
 This error case is mainly relevant when servicing the drivetrain
-components. To prevent access to high voltage busbars and similar while
-they are powered, the built-in interlock circuit of the
-[[inverter#interlock|inverter]] is connected in series with the
-[[#interlock|HV interlock loop]]. The Mitsubishi OBC/DC-DC has no
-interlock functionality and is not part of the loop.
+components. The [[#interlock|HV interlock loop]] opens the contactors when
+someone unplugs the MSD or a unit in the loop. It does not cover the inverter
+or the Mitsubishi OBC/DC-DC. Opening either of those does not open the
+contactors, so pull the MSD first. The [[inverter#interlock|inverter]] joins
+the loop if measuring it finds an interlock circuit.

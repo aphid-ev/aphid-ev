@@ -79,11 +79,18 @@ is under [[pinouts]].
 
 ## Interlock {#interlock}
 
-The inverter contains an interlock circuit that breaks a connection if
-the top lid of the inverter is opened. The interlock pins are *TBD* on
-the signal connector. The interlock is wired in series with the rest of
-the high-voltage interlock; see the [[safety]] post for how
-that fits into the overall safety system.
+The inverter's signal connector has no interlock pins. The 2013 service
+manual lists every wired pin on page TMS-25, and they are the ones in the
+table above.
+
+In the Leaf the switch is in the PDM, the charger and DC-DC unit that sits on
+top of the inverter. The PDM's cover and its bus bar cover press the switch,
+and the circuit is on pins 12 and 15 of the PDM connector F23 (pages EVC-159
+to EVC-161). The Aphid does not use the PDM.
+
+The [[safety#interlock|HV interlock loop]] therefore passes the inverter by.
+The connector may have pins that the manual leaves out. If measuring the
+inverter finds an interlock circuit, it goes into the loop.
 
 # CAN interface
 

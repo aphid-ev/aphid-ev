@@ -33,6 +33,12 @@ extend Vehicle {
     wire red 2.5 "BMS F 12V" [main_fuses.bms_front, front.b_pos];
     wire red 2.5 "BMS R 12V" [main_fuses.bms_rear,  rear.b_pos];
 
+    // The switch feed splits at a splice to the brake branch
+    // (looms/brake_branch.wb) and the gear branch (looms/gear_branch.wb).
+    splice sp_sw_feed "Switch feed splice";
+
+    wire red 1.0 "SW FEED" [main_fuses.sw, sp_sw_feed];
+
     // --- Rear EV distribution ---
     // Always live: the VCM, the inverter's B+ and the OBC's SENSE.
     // The VCM takes B+ on two pins, because the 10 A fuse is the rating of
@@ -51,11 +57,21 @@ extend Vehicle {
     // the relay in for driving and for charging. Brake switch 2
     // is on the same relay (looms/brake_branch.wb). The coolant pump has
     // its own relay on the same control line (systems/cooling.wb).
-    wire red 1.0 "EV SIG" [ev_fuses.ev_sig, inv.ignition, charger.igct];
+    // The box's cavity seals around one wire, so the rail splits at a splice.
+    splice sp_ev_sig "EV signal splice";
+
+    wire red 1.0 "EV SIG" [ev_fuses.ev_sig, sp_ev_sig];
+    wire red 1.0 "EV SIG" [sp_ev_sig,       inv.ignition];
+    wire red 1.0 "EV SIG" [sp_ev_sig,       charger.igct];
 
     // The VCM switches the relay coils on the low side and enables the
-    // DC/DC output once precharge is complete.
-    wire blue 0.5 "EV CTRL"  [vcm.ev_ctrl,  ev_fuses.ev_ctrl];
+    // DC/DC output once precharge is complete. One output pulls in the EV
+    // and pump relays, whose coils join at a splice.
+    splice sp_ev_ctrl "EV control splice";
+
+    wire blue 0.5 "EV CTRL"  [vcm.ev_ctrl,  sp_ev_ctrl];
+    wire blue 0.5 "EV CTRL"  [sp_ev_ctrl,   ev_fuses.ev_ctrl];
+    wire blue 0.5 "EV CTRL"  [sp_ev_ctrl,   ev_fuses.pump_ctrl];
     wire blue 0.5 "FAN CTRL" [vcm.fan_ctrl, ev_fuses.fan_ctrl];
     wire blue 0.5 "DCDC EN"  [vcm.dcdc_en,  charger.dc_sw];
 

@@ -4,6 +4,11 @@
 // the BMS controllers) when the DC-DC is down.
 
 component LvBattery {
-    pub port pos "B+";
-    pub port neg "B-";
+    connector pos "Battery post +" {
+        pub port pos "B+" pin 1;
+    }
+
+    connector neg "Battery post -" {
+        pub port neg "B-" pin 1;
+    }
 }

@@ -182,6 +182,73 @@ connector_type Mx150_20B "Molex MX150 20p, key B" {
     }
 }
 
+// Eaton Bussmann RTMR with the micro relay base (1530x-2), seen from below,
+// where the wires enter. The housing letters its columns A to D and numbers
+// its rows 1 to 10. Pins here are numbers, so column A is pin 1 to 10, B 11
+// to 20, C 21 to 30 and D 31 to 40: cavity D2 is pin 32. Column A has the
+// fuse outputs. Relay n has the rows 2n - 1 and 2n: contact 30 in B and coil
+// 86 in D on the odd row, coil 85 in B, contact 87a in C and contact 87 in D
+// on the even row. Coil 86 is on the relay stud, so D has no cavity on the
+// odd rows, and C is not connected there.
+// Source: Eaton data sheet 15300 RTMR; Prolec data sheet 9004, page 12.
+
+connector_type RtmrMicroRelay "RTMR cavities" {
+    layout face {
+        cavity 1 at (0, 0);
+        cavity 2 at (0, 1);
+        cavity 3 at (0, 2);
+        cavity 4 at (0, 3);
+        cavity 5 at (0, 4);
+        cavity 6 at (0, 5);
+        cavity 7 at (0, 6);
+        cavity 8 at (0, 7);
+        cavity 9 at (0, 8);
+        cavity 10 at (0, 9);
+        cavity 11 at (2, 0);
+        cavity 12 at (2, 1);
+        cavity 13 at (2, 2);
+        cavity 14 at (2, 3);
+        cavity 15 at (2, 4);
+        cavity 16 at (2, 5);
+        cavity 17 at (2, 6);
+        cavity 18 at (2, 7);
+        cavity 19 at (2, 8);
+        cavity 20 at (2, 9);
+        cavity 21 at (3, 0);
+        cavity 22 at (3, 1);
+        cavity 23 at (3, 2);
+        cavity 24 at (3, 3);
+        cavity 25 at (3, 4);
+        cavity 26 at (3, 5);
+        cavity 27 at (3, 6);
+        cavity 28 at (3, 7);
+        cavity 29 at (3, 8);
+        cavity 30 at (3, 9);
+        cavity 32 at (4, 1);
+        cavity 34 at (4, 3);
+        cavity 36 at (4, 5);
+        cavity 38 at (4, 7);
+        cavity 40 at (4, 9);
+    }
+}
+
+// FCI APEX 2.8 sealed 4-way, the plug on the Littelfuse XT 880073. Seen from
+// the wire side with the box as on its drawing, the small fuses are D, C, B
+// and A from left to right. Pins are numbered to follow the letters: pin 1
+// is fuse A, at the right.
+// Source: Littelfuse drawing OL-880073. It shows no pin numbers and no
+// connection from fuse to pin. That the two run in the same order is an
+// assumption, to check with a meter on the box.
+
+connector_type Apex28_4p "FCI APEX 2.8 4p" {
+    layout face {
+        cavity 4 at (0, 0);
+        cavity 3 at (1, 0);
+        cavity 2 at (2, 0);
+        cavity 1 at (3, 0);
+    }
+}
+
 // OBD-2 socket, SAE J1962 type A. The mating face has pins 1 to 8 on the
 // wide row from left to right and 9 to 16 below them. This is the wire
 // side, so both rows are mirrored.

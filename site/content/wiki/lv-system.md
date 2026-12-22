@@ -142,7 +142,11 @@ are assigned to:
    switch and terminating at the VCM.
 
 The switch fuse is 5 A, the BMS fuses 5 A each and the interlock fuse 3 A.
-The connector pin order remains to be decided.
+The housing letters these fuses A to D in the same order. Littelfuse's
+drawing does not say which pin each fuse feeds. The model assumes that the
+pins run in the order of the fuses, with fuse A at the right on the drawing.
+Check it with a meter before crimping. The switch feed splits to the brake and gear branches at a
+splice, because a sealed terminal takes one wire.
 
 # Rear EV distribution {#rear-distribution}
 
@@ -154,7 +158,9 @@ datasheet:
 
 - The feed connects to an M6 stud that is bussed to one side of every fuse.
   The stud is rated for 80 A.
-- A second M6 stud is bussed to coil pin 86 of every relay.
+- A second M6 stud is bussed to coil pin 86 of every relay. It does not feed
+  pin 30, as [Prolec's data sheet](https://www.swe-check.com.au/catalog/9004.pdf)
+  for the same box states.
 - Each output terminal is rated for 30 A and takes 12 to 22 AWG wire.
 - The box is sealed to IP66 with its cover, cable seals and cavity plugs
   fitted, and is rated from -40 °C to 125 °C.
@@ -192,9 +198,28 @@ Three relays supply loads that should be off while the car is idle:
 
 Three fuse positions and two relay positions are spare.
 
-> [!NOTE]
-> The datasheet says the relay stud is bussed to pin 86. Check on the 2D
-> print that it does not also feed pin 30 before ordering.
+The housing letters its columns A to D and numbers its rows 1 to 10, seen
+from below where the wires enter. The [[pinouts#rear-fuse-box|pinout]] uses
+plain numbers: A1 to A10 are 1 to 10, column B is 11 to 20, C is 21 to 30
+and D is 31 to 40. Each relay takes two rows.
+
+| Load | Fuse | Relay | Pin 30 | Pin 85 | Pin 87 |
+| --- | --- | --- | --- | --- | --- |
+| EV signals | A1 | 1 | B1 | B2 | D2 |
+| VCM | A2 | | | | |
+| Coolant pump | A3 | 2 | B3 | B4 | D4 |
+| Inverter B+ | A4 | | | | |
+| Cooling fan | A5 | 3 | B5 | B6 | D6 |
+| OBC/DC-DC sense | A6 | | | | |
+| Spare | A7 to A9 | 4 and 5 | B7, B9 | B8, B10 | D8, D10 |
+| Relay coils | A10 | | | | |
+
+A jumper links A1 to B1, A3 to B3 and A5 to B5, and A10 to the relay stud.
+Unused cavities take a plug.
+
+A cable seal fits one wire, so two circuits split at a splice outside the
+box. The EV-signal output goes to the inverter, the OBC/DC-DC and brake
+switch 2. The VCM's EV control goes to the coils of the EV and pump relays.
 
 # Brake switch feeds {#brake-switch-feeds}
 

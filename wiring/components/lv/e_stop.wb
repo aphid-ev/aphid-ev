@@ -1,7 +1,16 @@
 // Emergency stop button
-// Normally-closed series switch in the HV interlock loop
+// Normally-closed series switch in the HV interlock loop. The button latches
+// when pushed and is reset by twisting it, so the loop stays open until then.
 
 component EStop {
-    pub port interlock_in  "INTLK IN";
-    pub port interlock_out "INTLK OUT";
+    part:         "LEB22-1/C";
+    manufacturer: "Auspicious";
+    description:  "22 mm latching emergency stop, twist to reset, 1 NC";
+
+    // The NC contact block of a 22 mm mushroom button, with two screw
+    // terminals. The contact works either way round.
+    connector x1 "NC contact" {
+        pub port interlock_in  "INTLK IN"  pin 1;
+        pub port interlock_out "INTLK OUT" pin 2;
+    }
 }

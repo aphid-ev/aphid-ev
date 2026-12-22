@@ -35,7 +35,7 @@ view schematic "Cooling system" {
     }
 
     include ev_fuses at (10, 16) ports {
-        west: ev_ctrl, fan_ctrl;
+        west: ev_ctrl, pump_ctrl, fan_ctrl;
         east: pump, fan;
     }
 

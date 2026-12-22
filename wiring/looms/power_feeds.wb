@@ -1,0 +1,69 @@
+// Aphid EV — 12 V feed harness drawings.
+//
+// The harness views for the leads at the 12 V battery, the primary fuse box
+// under the rear seat and the rear EV fuse box in the engine compartment.
+// Like looms/engine_bay.wb it adds no instances or wires of its own: they
+// belong to systems/lv.wb and systems/safety.wb.
+
+extend Vehicle {}
+
+// --- View: 12V power harness ---
+// The heavy leads: the battery and the DC-DC on the left, the primary box's
+// studs, the rear EV box's fuse stud and the ground stud on the right.
+
+view harness "12V power harness" {
+    grid: 20;
+
+    include charger.lv      at (0, 0);
+    include aux.pos         at (0, 6);
+    include main_fuses.m2   at (0, 12);
+    include charger.case    at (0, 18);
+    include body.x1         at (0, 24);
+    include main_fuses.m1   at (36, 0);
+    include main_fuses.batt at (36, 6);
+    include ev_fuses.l1     at (36, 12);
+    include aux.neg         at (36, 21);
+}
+
+// --- View: primary fuse box harness ---
+// Three of the four small fuses: the switch feed to its splice, the supply
+// of the front BMS, and the interlock through the emergency stop to the
+// front pack. The supply of the rear BMS is on the rear LV harness
+// (looms/engine_bay.wb).
+
+view harness "Primary fuse box harness" {
+    grid: 20;
+
+    include main_fuses.x1     at (0, 6);
+    include sp_sw_feed        at (36, 0);
+    include front.bms_signals at (44, 8);
+    include e_stop.x1         at (0, 16);
+}
+
+// --- View: rear EV fuse box loads ---
+// The fuse and relay outputs to the VCM's feed splice, the inverter, the
+// EV-signal splice, the pump and the fan.
+
+view harness "Rear EV fuse box loads" {
+    grid: 20;
+
+    include ev_fuses.x1 at (0, 12);
+    include sp_vcm_feed at (36, 0);
+    include inv.control at (56, 5);
+    include sp_ev_sig   at (36, 13);
+    include pump.x1     at (56, 18);
+    include fan.x1      at (56, 24);
+}
+
+// --- View: rear EV fuse box controls ---
+// The two relay controls from plug B of the VCM, one of them split to two
+// relays, and the sense lead of the OBC/DC-DC with its enable.
+
+view harness "Rear EV fuse box controls" {
+    grid: 20;
+
+    include ev_fuses.x1 at (0, 4);
+    include charger.sig at (56, -4);
+    include sp_ev_ctrl  at (34, 8);
+    include vcm.b       at (56, 12);
+}

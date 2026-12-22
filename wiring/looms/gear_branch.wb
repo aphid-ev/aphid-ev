@@ -36,12 +36,12 @@ extend Vehicle {
     cable gear_feed "Gear feed" {
         type: "6-core";
 
-        wire red          1.0 "FEED"     [main_fuses.sw, ic_gear.feed];
-        wire green        0.5 "D1"       [ic_gear.d1,    vcm.d1];
-        wire green/white  0.5 "D2"       [ic_gear.d2,    vcm.d2];
-        wire yellow       0.5 "R1"       [ic_gear.r1,    vcm.r1];
-        wire yellow/white 0.5 "R2"       [ic_gear.r2,    vcm.r2];
-        wire violet       0.5 "PARK BRK" [ic_gear.park,  vcm.park_brake];
+        wire red          1.0 "FEED"     [sp_sw_feed,   ic_gear.feed];
+        wire green        0.5 "D1"       [ic_gear.d1,   vcm.d1];
+        wire green/white  0.5 "D2"       [ic_gear.d2,   vcm.d2];
+        wire yellow       0.5 "R1"       [ic_gear.r1,   vcm.r1];
+        wire yellow/white 0.5 "R2"       [ic_gear.r2,   vcm.r2];
+        wire violet       0.5 "PARK BRK" [ic_gear.park, vcm.park_brake];
     }
 
     // Gear loom: the ~2 m run from the branch point to the tunnel.
@@ -103,12 +103,13 @@ view harness "Gear loom" {
 
 // --- View: cab side ---
 // VCM to the branch point; the inline shows its female half, the housing
-// crimped onto the cab loom. The fuse box feed has no connector and is not
-// drawn.
+// crimped onto the cab loom. The feed comes from the splice behind the
+// primary fuse box.
 
 view harness "Cab loom — gear branch" {
     grid: 20;
 
     include vcm.a          at (0, 0);
     include ic_gear.female at (36, 0);
+    include sp_sw_feed     at (0, 14);
 }

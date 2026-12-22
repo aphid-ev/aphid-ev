@@ -54,6 +54,5 @@ Each loom's drawing shows the half that is crimped onto that loom, marked F
 for the female half and M for the male half.
 
 A harness drawing only shows a conductor when both of its ends are on a
-connector in the model. The two fuse boxes, the 12 V battery and the
-emergency stop have no connectors in the model yet, so the leads to them are
-missing from the harness drawings. The schematics show them.
+connector or a splice in the model. The lamps, the pump and the fan ground to
+the body where they sit, and those leads are only on the schematics.

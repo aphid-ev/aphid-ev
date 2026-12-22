@@ -15,10 +15,9 @@ component Inverter {
         pub port phase_w "W" pin 3;
     }
 
-    // Interlock — cavities parked until the datasheet is at hand
-    pub port interlock_in  "INTLK IN";
-    pub port interlock_out "INTLK OUT";
-
+    // No interlock: the Leaf service manual lists no pins for one. The
+    // connector may have pins that the manual leaves out, so it is to be
+    // measured on the unit.
     connector control: InverterControl {
         // CAN-bus
         pub port can_h "CAN H" pin 14;
