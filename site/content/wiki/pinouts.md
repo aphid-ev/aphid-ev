@@ -18,6 +18,16 @@ and terminal part numbers.
 
 ![Pinout of the two VCM plugs](/static/generated/wiring/vcm_pinouts.svg#inline "VCM plugs")
 
+# BMS plugs {#bms}
+
+The two 20-way Molex MX-150 plugs of each [[bms#i-o|BMS controller]]: plug A,
+black, with the low voltage above plug B, light grey, with the high voltage.
+The table shows the conductors in the front pack. The rear pack has the same
+pinout and leaves PACK ID, the precharge coil and the shunt pair open. The
+housings and terminals are the VCM's.
+
+![Pinout of the two BMS plugs](/static/generated/wiring/bms_pinouts.svg#inline "BMS plugs")
+
 # Inverter control connector
 
 See [[inverter#connector]] for the housing and terminal part numbers.

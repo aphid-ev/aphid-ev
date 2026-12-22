@@ -72,13 +72,14 @@ component RearBattery {
     wire black 0.25 [module_5.iso_spi_down_l, module_6.iso_spi_up_l];
 
     // --- Contactor control ---
-    // Safe power feeds coil high side of both contactors
-    // and a monitoring input on the BMS
-    // BMS low-side drivers control coil ground
+    // Safe power goes to the BMS, which passes it on to the high side of
+    // both coils and drives their low side.
 
-    wire red   1.0 [safe_pwr,     c_pos.coil_p, c_neg.coil_p, bms.safe_pwr];
-    wire black 1.0 [bms.cont_1_n, c_pos.coil_n];
-    wire black 1.0 [bms.cont_2_n, c_neg.coil_n];
+    wire red   2.5 [safe_pwr,       bms.safe_pwr];
+    wire red   1.0 [bms.pos_coil_p, c_pos.coil_p];
+    wire black 1.0 [bms.pos_coil_n, c_pos.coil_n];
+    wire red   1.0 [bms.neg_coil_p, c_neg.coil_p];
+    wire black 1.0 [bms.neg_coil_n, c_neg.coil_n];
 
     // --- HV voltage sense ---
     // The BMS measures the cell stack between the contactors and the
@@ -86,10 +87,10 @@ component RearBattery {
     // once the contactors have closed, and a voltage on the output with
     // the contactors open shows a welded contactor.
 
-    wire orange 0.5 [bms.pack_sense_p, module_1.hv_pos];
-    wire orange 0.5 [bms.pack_sense_n, module_6.hv_neg];
-    wire orange 0.5 [bms.out_sense_p,  c_pos.in];
-    wire orange 0.5 [bms.out_sense_n,  c_neg.out];
+    wire orange 0.5 [bms.stack_p, module_1.hv_pos];
+    wire orange 0.5 [bms.stack_n, module_6.hv_neg];
+    wire orange 0.5 [bms.out_p,   c_pos.in];
+    wire orange 0.5 [bms.out_n,   c_neg.out];
 
     // --- CAN bus ---
     // Same twisted-pair colors as the vehicle bus it joins.
@@ -119,12 +120,12 @@ view schematic "Rear Battery" {
         hv_pos at (west, 2);
         hv_neg at (east, 2);
 
-        safe_pwr at (38, south);
+        safe_pwr at (41, south);
 
-        b_pos at (42, south);
-        gnd   at (44, south);
-        can_h at (46, south);
-        can_l at (48, south);
+        b_pos at (43, south);
+        gnd   at (45, south);
+        can_h at (47, south);
+        can_l at (49, south);
 
         interlock_in  at (east, 8);
         interlock_out at (east, 12);
@@ -168,9 +169,9 @@ view schematic "Rear Battery" {
     }
 
     include bms at (45, 25) ports {
-        west:  safe_pwr, out_sense_p, pack_sense_p, iso_spi_l, iso_spi_h, cont_1_n;
-        east:  pack_sense_n, out_sense_n, cont_2_n;
-        south: b_pos, gnd, can_h, can_l;
+        west:  out_p, stack_p, iso_spi_l, iso_spi_h, pos_coil_p, pos_coil_n;
+        east:  stack_n, out_n, neg_coil_p, neg_coil_n;
+        south: safe_pwr, b_pos, gnd, can_h, can_l;
     }
 }
 
@@ -182,7 +183,7 @@ view schematic "Rear BMS I/O" {
     grid: 20;
 
     include bms at (20, 10) ports {
-        west: b_pos, gnd, safe_pwr, can_h, can_l;
-        east: iso_spi_h, iso_spi_l, cont_1_n, cont_2_n, cont_3_n, shunt_p, shunt_n, pack_sense_p, pack_sense_n, out_sense_p, out_sense_n;
+        west: b_pos, gnd, safe_pwr, can_h, can_l, pack_id, io_1, aux_pos_p, aux_pos_n, aux_neg_p, aux_neg_n, aux_pre_p, aux_pre_n;
+        east: iso_spi_h, iso_spi_l, shunt_p, shunt_n, stack_p, stack_n, out_p, out_n, pos_coil_p, pos_coil_n, neg_coil_p, neg_coil_n, pre_coil_p, pre_coil_n;
     }
 }

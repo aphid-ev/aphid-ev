@@ -1,10 +1,10 @@
 ---
-id: 6duk.y6
+id: qg2z.bz
 title: Find the interlock pins on the inverter control connector
 status: open
 priority: P2
 created: "2026-11-23T18:12:37.812405Z"
-updated: "2026-11-23T18:12:37.812405Z"
+updated: "2026-12-22T12:47:49.666698Z"
 tags:
   - wiring
   - site

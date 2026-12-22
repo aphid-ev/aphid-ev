@@ -22,9 +22,11 @@ negative contactor, the front cell stack, the front positive contactor, the
 series link, the rear negative contactor, the rear cell stack and the rear
 positive contactor to the pack positive.
 
-The contactors have mechanically linked auxiliary contacts. They are not
-wired. Welded contactors are found from the BMS voltage measurements
-instead, so any contactor can be used, with or without auxiliary contacts.
+The main contactors have mechanically linked auxiliary contacts. The
+[[bms#plug-a|BMS plug]] has a pair of pins for each contactor's auxiliary
+contact, but they are not wired. Welded contactors are found from the BMS
+voltage measurements instead, so any contactor can be used, with or without
+auxiliary contacts. The precharge contactor has none.
 
 # Precharge
 
@@ -65,7 +67,14 @@ Each BMS measures two voltages in its pack and reports both on CAN2:
   when they differ by more than **2 %**.
 - `V_out`, across the pack's two HV terminals, outside both main
   contactors. With either contactor open, the sense divider pulls it to
-  about 0 V.
+  about 0 V, unless the rest of the string is closed.
+
+The output terminals can be reversed. When the rest of the string is closed
+and the DC link is discharged, the other pack puts about -200 V across them.
+This happens to the front pack on every close, just before precharge. The
+BMS reports a negative `V_out` as 0 V, not as unknown. No check on this page
+needs the negative value: a pack can only be reversed while the `V_out` of
+the other pack is about 200 V, and that pack then fails the weld check.
 
 The front BMS also measures the string current on the shunt. The rear BMS
 has no shunt and takes the current from the front BMS's CAN2 message.
@@ -217,7 +226,8 @@ Each step waits for the measurements to settle before it checks them.
    `V_out` of the rear pack has to be within **5 V** of its `V_stack`.
 5. **Precharge.** The VCM closes the precharge contactor. Current flows
    through the resistor into the DC link, and `V_out` of the front pack
-   rises toward its `V_stack`.
+   rises toward its `V_stack`. It reads 0 V until the DC link has charged to
+   the voltage of the rear pack.
 6. **Close the front positive.** The VCM closes it, waits **50 ms**, opens
    the precharge contactor and waits another 50 ms. `V_out` of the front
    pack then has to be within 5 V of its `V_stack`.
