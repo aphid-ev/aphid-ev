@@ -17,6 +17,7 @@ fragment "systems/lighting.wb";
 fragment "systems/driver_inputs.wb";
 fragment "looms/tunnel.wb";
 fragment "looms/engine_bay.wb";
+fragment "looms/power_feeds.wb";
 fragment "looms/ac_charge.wb";
 fragment "looms/pedal_branch.wb";
 fragment "looms/brake_branch.wb";
@@ -60,9 +61,8 @@ view schematic "HV System Overview" {
     }
 
     include inv at (80, 9) ports {
-        west:  dc_pos, dc_neg;
-        east:  phase_u, phase_v, phase_w;
-        south: interlock_in, interlock_out;
+        west: dc_pos, dc_neg;
+        east: phase_u, phase_v, phase_w;
     }
 
     include charger at (75, 25) ports {

@@ -52,15 +52,18 @@ view harness "CAN harness" {
 }
 
 // --- View: rear LV harness ---
-// The VCM's plug B on the left. On the right the rear pack, which takes
-// safe power, and the lamps. The lamps ground to the body where they sit,
+// The VCM's plug B and the primary fuse box on the left. On the right the
+// rear pack, which takes safe power and the always-on BMS supply, and the
+// lamps. The lamps ground to the body where they sit,
 // on leads this view does not draw. The pump and the fan have no lead from
-// the VCM: their feeds come from the rear EV fuse box.
+// the VCM: their feeds come from the rear EV fuse box
+// (looms/power_feeds.wb).
 
 view harness "Rear LV harness" {
     grid: 20;
 
-    include vcm.b at (0, 12);
+    include vcm.b         at (0, 12);
+    include main_fuses.x1 at (0, 0);
 
     include rear.bms_signals at (44, 0);
     include bl_left.x1       at (44, 8);
@@ -72,9 +75,10 @@ view harness "Rear LV harness" {
 // --- View: powertrain signal harness ---
 // The leads between the VCM, the OBC/DC-DC and the inverter: CAN1 from the
 // VCM through the OBC to the inverter, the ground of each of the three
-// units on its own lead to the body's ground stud, and the EV-signal link
-// from the inverter's ignition input to the OBC's IGCT. Plug B of the VCM
-// also shows the DC/DC enable and the two B+ leads from the feed splice.
+// units on its own lead to the body's ground stud, and the EV-signal leads
+// from their splice to the inverter's ignition input and the OBC's IGCT.
+// Plug B of the VCM also shows the DC/DC enable and the two B+ leads from
+// the feed splice.
 
 view harness "Powertrain signal harness" {
     grid: 20;
@@ -85,4 +89,5 @@ view harness "Powertrain signal harness" {
     include charger.sig at (44, 4);
     include inv.control at (0, 24);
     include body.x1     at (44, 20);
+    include sp_ev_sig   at (32, 28);
 }

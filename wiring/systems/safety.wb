@@ -11,22 +11,21 @@ extend Vehicle {
     e_stop: EStop "E-Stop";
 
     // --- HV interlock chain ---
-    // Primary fuse box sources 12V → e-stop → front (through its MSD) → rear → hvjb → inverter → VCM
+    // Primary fuse box sources 12V → e-stop → front (through its MSD) → rear → hvjb → VCM
     // The Mitsubishi Outlander OBC/DC-DC has no interlock functionality.
+    // The inverter is left out until its interlock pins are found.
     // (the front → rear link runs in the tunnel loom, looms/tunnel.wb)
 
     wire green 0.5 "INTLK" [main_fuses.interlock, e_stop.interlock_in];
     wire green 0.5 "INTLK" [e_stop.interlock_out, front.interlock_in];
     wire green 0.5 "INTLK" [rear.interlock_out,   hvjb.interlock_in];
-    wire green 0.5 "INTLK" [hvjb.interlock_out,   inv.interlock_in];
-    wire green 0.5 "INTLK" [inv.interlock_out,    vcm.interlock];
+    wire green 0.5 "INTLK" [hvjb.interlock_out,   vcm.interlock];
 }
 
 // --- View: interlock and safe power ---
 // The interlock loop runs left to right along the top, from its fuse
 // through the e-stop and the front pack with its MSD, then back along the
-// row below through the rear pack, the junction box and the inverter, and
-// down to the VCM. The VCM switches safe power on while the loop is closed; it feeds
+// row below through the rear pack and the junction box to the VCM. The VCM switches safe power on while the loop is closed; it feeds
 // the contactor coils in the rear pack and, through the tunnel loom, the
 // front pack.
 
@@ -57,13 +56,8 @@ view schematic "Interlock and safe power" {
         west: interlock_out;
     }
 
-    include inv at (4, 18) ports {
-        east: interlock_in;
-        west: interlock_out;
-    }
-
-    include vcm at (4, 30) ports {
-        west: interlock;
-        east: safe_pwr;
+    include vcm at (4, 18) ports {
+        east:  interlock;
+        south: safe_pwr;
     }
 }

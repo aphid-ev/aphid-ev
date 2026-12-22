@@ -4,7 +4,10 @@
 // bus to M8 output studs; four small fuses take it to a 4-way FCI APEX
 // 2.8 connector (housing 54200409). The stud is rated 300 A.
 //
-// The ports are not on connectors yet: the APEX pin order is not fixed.
+// The housing numbers the MIDI fuses 1 to 3 and letters the blade fuses A to
+// D. The APEX pins are assumed to be in the order of the fuses.
+
+use Apex28_4p from "../connectors.wb";
 
 component PrimaryFuseBox {
     part:         "880073";
@@ -22,26 +25,38 @@ component PrimaryFuseBox {
     f_beetle: Fuse "MIDI 3 Beetle 60 A";
 
     // Blade fuses, always live.
-    f_sw:        Fuse "F1 Switches 5 A";
-    f_bms_front: Fuse "F2 BMS front 5 A";
-    f_bms_rear:  Fuse "F3 BMS rear 5 A";
-    f_interlock: Fuse "F4 Interlock 3 A";
+    f_sw:        Fuse "A Switches 5 A";
+    f_bms_front: Fuse "B BMS front 5 A";
+    f_bms_rear:  Fuse "C BMS rear 5 A";
+    f_interlock: Fuse "D Interlock 3 A";
 
     // M8 input stud, straight to the 12V battery.
-    pub port batt "BATT";
+    connector batt "Input stud M8" {
+        pub port batt "BATT" pin 1;
+    }
 
     // M8 output studs. BEETLE feeds the car's original electrical system,
     // which this model does not describe.
-    pub port dcdc   "DC-DC";
-    pub port ev     "EV BOX";
-    pub port beetle "BEETLE";
+    connector m1 "MIDI 1 stud M8" {
+        pub port dcdc "DC-DC" pin 1;
+    }
+
+    connector m2 "MIDI 2 stud M8" {
+        pub port ev "EV BOX" pin 1;
+    }
+
+    connector m3 "MIDI 3 stud M8" {
+        pub port beetle "BEETLE" pin 1;
+    }
 
     // Blade-fuse outputs. SW feeds the driver's switches: the gear
     // lever, the parking brake switch and brake switch 1.
-    pub port sw        "SW";
-    pub port bms_front "BMS F";
-    pub port bms_rear  "BMS R";
-    pub port interlock "INTLK";
+    connector x1: Apex28_4p {
+        pub port sw        "SW"    pin 1;
+        pub port bms_front "BMS F" pin 2;
+        pub port bms_rear  "BMS R" pin 3;
+        pub port interlock "INTLK" pin 4;
+    }
 
     wire red 35 [batt, f_dcdc.a, f_ev.a, f_beetle.a, f_sw.a, f_bms_front.a, f_bms_rear.a, f_interlock.a];
 
@@ -99,4 +114,12 @@ view schematic "Primary fuse box" {
         west: a;
         east: b;
     }
+}
+
+// --- View: primary fuse box plug ---
+
+view pinout "Primary fuse box pinout" {
+    grid: 20;
+
+    include x1 at (0, 0);
 }

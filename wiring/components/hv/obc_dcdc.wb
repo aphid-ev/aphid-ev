@@ -30,7 +30,9 @@ component ObcDcdc {
 
     // The aluminium case is the DC-DC negative: it takes a ground strap as
     // heavy as the output cable.
-    pub port case_gnd "CASE GND";
+    connector case "Case ground" {
+        pub port case_gnd "CASE GND" pin 1;
+    }
 
     // 13-pin signal connector (D-208, mates with Sumitomo 6189-1092).
     // Carries the CAN control bus, the DC/DC enable and its supply and

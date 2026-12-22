@@ -11,8 +11,12 @@
 // the coil fuse by another jumper, so the VCM switches the coils on the
 // low side, pin 85. The EV and pump relays share one control line.
 //
-// To check on the 2D print: whether the relay stud also feeds pin 30.
-// The ports are not on connectors yet: the cavity layout is not fixed.
+// Each switched load's fuse is in the row where contact 30 of its relay is,
+// so its jumper crosses straight over. The always-live fuses take the rows
+// between. The coil fuse is in row 10, next to the relay stud. Rows 7 to 9
+// and relays 4 and 5 are spare.
+
+use RtmrMicroRelay from "../connectors.wb";
 
 component EvFuseBox {
     part:         "15304-2-2-4";
@@ -32,40 +36,60 @@ component EvFuseBox {
     }
 
     // Always-live loads.
-    f_vcm: Fuse "VCM 10 A";
-    f_inv: Fuse "Inverter B+ 10 A";
-    f_obc: Fuse "OBC sense 7.5 A";
+    f_vcm: Fuse "A2 VCM 10 A";
+    f_inv: Fuse "A4 Inverter B+ 10 A";
+    f_obc: Fuse "A6 OBC sense 7.5 A";
 
     // Relay coils, through the relay stud.
-    f_coils: Fuse "Relay coils 3 A";
+    f_coils: Fuse "A10 Relay coils 3 A";
 
     // Switched loads, one fuse and one relay each.
-    f_ev_sig: Fuse "EV signals 7.5 A";
-    f_pump:   Fuse "Pump 10 A";
-    f_fan:    Fuse "Fan 10 A";
+    f_ev_sig: Fuse "A1 EV signals 7.5 A";
+    f_pump:   Fuse "A3 Pump 10 A";
+    f_fan:    Fuse "A5 Fan 10 A";
 
-    ev_relay:   Relay "EV relay";
-    pump_relay: Relay "Pump relay";
-    fan_relay:  Relay "Fan relay";
+    ev_relay:   Relay "R1 EV relay";
+    pump_relay: Relay "R2 Pump relay";
+    fan_relay:  Relay "R3 Fan relay";
 
     // M6 fuse stud: the feed from the primary box's EV MIDI fuse.
-    pub port feed "FEED";
+    connector l1 "Fuse stud M6" {
+        pub port feed "FEED" pin 1;
+    }
 
-    // Always-live outputs.
-    pub port vcm "VCM";
-    pub port inv "INV B+";
-    pub port obc "OBC SENSE";
+    // M6 relay stud, fed from the coil fuse.
+    connector l2 "Relay stud M6" {
+        port coil_stud "COILS" pin 1;
+    }
 
-    // Low-side coil controls from the VCM. EV CTRL pulls in the EV and
-    // pump relays together.
-    pub port ev_ctrl  "EV CTRL";
-    pub port fan_ctrl "FAN CTRL";
+    connector x1: RtmrMicroRelay {
+        // Always-live outputs.
+        pub port vcm "VCM"       pin 2;
+        pub port inv "INV B+"    pin 4;
+        pub port obc "OBC SENSE" pin 6;
 
-    // Switched outputs. EV SIG is the low-current rail: inverter ignition,
-    // OBC IGCT and brake switch 2.
-    pub port ev_sig "EV SIG";
-    pub port pump   "PUMP";
-    pub port fan    "FAN";
+        // Low-side coil controls from the VCM, on pin 85. A cavity seals
+        // around one wire, so the EV and pump relays, which pull in
+        // together, are joined at a splice outside the box.
+        pub port ev_ctrl   "EV CTRL"   pin 12;
+        pub port pump_ctrl "PUMP CTRL" pin 14;
+        pub port fan_ctrl  "FAN CTRL"  pin 16;
+
+        // Switched outputs, on contact 87. EV SIG is the low-current rail:
+        // inverter ignition, OBC IGCT and brake switch 2.
+        pub port ev_sig "EV SIG" pin 32;
+        pub port pump   "PUMP"   pin 34;
+        pub port fan    "FAN"    pin 36;
+
+        // Ends of the jumpers: fuse outputs and contacts 30.
+        port ev_fused   "EV FUSE"   pin 1;
+        port ev_30      "EV 30"     pin 11;
+        port pump_fused "PUMP FUSE" pin 3;
+        port pump_30    "PUMP 30"   pin 13;
+        port fan_fused  "FAN FUSE"  pin 5;
+        port fan_30     "FAN 30"    pin 15;
+        port coil_fused "COIL FUSE" pin 10;
+    }
 
     // Fuse bus bar.
     wire red 10 [feed, f_vcm.a, f_inv.a, f_obc.a, f_coils.a, f_ev_sig.a, f_pump.a, f_fan.a];
@@ -85,8 +109,16 @@ component EvFuseBox {
     wire red 2.5 [f_fan.b,       fan_relay.com];
     wire red 2.5 [fan_relay.no,  fan];
 
-    wire blue 0.5 [ev_ctrl,  ev_relay.coil_n, pump_relay.coil_n];
-    wire blue 0.5 [fan_ctrl, fan_relay.coil_n];
+    // The same four jumpers by cavity, for the pinout. They are not extra
+    // wires: above they are the leads from fuse to relay.
+    wire red 1.0 [ev_fused,   ev_30];
+    wire red 1.5 [pump_fused, pump_30];
+    wire red 2.5 [fan_fused,  fan_30];
+    wire red 0.5 [coil_fused, coil_stud];
+
+    wire blue 0.5 [ev_ctrl,   ev_relay.coil_n];
+    wire blue 0.5 [pump_ctrl, pump_relay.coil_n];
+    wire blue 0.5 [fan_ctrl,  fan_relay.coil_n];
 }
 
 // --- View: rear EV fuse box ---
@@ -97,15 +129,16 @@ view schematic "Rear EV fuse box" {
     grid: 20;
 
     enclosure {
-        feed     at (west, 12);
-        vcm      at (east, 2);
-        inv      at (east, 7);
-        obc      at (east, 12);
-        ev_sig   at (east, 26);
-        ev_ctrl  at (east, 30);
-        pump     at (east, 34);
-        fan      at (east, 42);
-        fan_ctrl at (east, 46);
+        feed      at (west, 12);
+        vcm       at (east, 2);
+        inv       at (east, 7);
+        obc       at (east, 12);
+        ev_sig    at (east, 26);
+        ev_ctrl   at (east, 30);
+        pump_ctrl at (east, 38);
+        pump      at (east, 34);
+        fan       at (east, 42);
+        fan_ctrl  at (east, 46);
     }
 
     include f_vcm at (12, 2) ports {
@@ -151,4 +184,12 @@ view schematic "Rear EV fuse box" {
         west: coil_p, com;
         east: coil_n, no;
     }
+}
+
+// --- View: rear EV fuse box cavities ---
+
+view pinout "Rear EV fuse box pinout" {
+    grid: 20;
+
+    include x1 at (0, 0);
 }

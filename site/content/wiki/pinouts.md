@@ -28,6 +28,21 @@ housings and terminals are the VCM's.
 
 ![Pinout of the two BMS plugs](/static/generated/wiring/bms_pinouts.svg#inline "BMS plugs")
 
+# Primary fuse box {#primary-fuse-box}
+
+The four-way plug of the small fuses. The pin order is an assumption, see
+[[LV system#primary-distribution]].
+
+![Pinout of the primary fuse box plug](/static/generated/wiring/primary_fuse_box_pinout.svg#inline "Primary fuse box plug")
+
+# Rear EV fuse box {#rear-fuse-box}
+
+The box from below. See [[LV system#rear-distribution]] for the cavity
+letters of the housing. The table shows what is on each cavity, with the
+fuse or relay contact behind it and the jumpers.
+
+![Pinout of the rear EV fuse box](/static/generated/wiring/rear_ev_fuse_box_pinout.svg#inline "Rear EV fuse box")
+
 # Inverter control connector
 
 See [[inverter#connector]] for the housing and terminal part numbers.

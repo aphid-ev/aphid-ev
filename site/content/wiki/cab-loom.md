@@ -13,8 +13,9 @@ inline connector and the branch carries the male half.
 The [[vcm#io|VCM I/O]] section has the schematic of these circuits, and
 [[wiring]] explains how to read the drawings.
 
-The 12 V feeds from the fuse boxes to the brake and gear branches are not
-drawn, because the fuse boxes have no connectors in the model yet.
+The 12 V feeds of the brake and gear branches come from two splices behind
+the fuse boxes. [[Rear loom#fuse-boxes]] shows the leads from the boxes to
+the splices.
 
 # Key branch
 
