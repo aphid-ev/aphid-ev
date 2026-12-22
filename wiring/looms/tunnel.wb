@@ -35,9 +35,12 @@ extend Vehicle {
 view harness "Battery signal harness" {
     grid: 20;
 
-    include body.x1           at (100, 18);
-    include front.bms_signals at (30, 4);
-    include rear.bms_signals  at (70, 4);
-    include vcm.a             at (100, -2);
-    include hvjb.intlk        at (100, 8);
+    // Every lead but the one from the junction box to the VCM ends at the rear
+    // pack, so it has the right-hand column to itself and both cable boxes land
+    // between their connectors.
+    include front.bms_signals at (0, 4);
+    include vcm.a             at (0, 18);
+    include hvjb.intlk        at (0, 28);
+    include body.x1           at (0, 36);
+    include rear.bms_signals  at (42, 12);
 }
