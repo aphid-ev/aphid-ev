@@ -9,7 +9,7 @@
 aphid_version := 'v0.6.0'
 wirebug_version := 'v0.2.3'
 # The hoster release running on hoster.lhelge.se, for `hoster stack check`.
-hoster_version := 'v0.11.0'
+hoster_version := 'v0.16.0'
 bin := env('HOME') / '.local/bin'
 
 # Host workspace: shared crates, host library, desktop app, tools
