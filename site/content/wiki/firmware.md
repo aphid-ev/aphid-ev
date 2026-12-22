@@ -12,8 +12,8 @@ This page describes the split and the crates. [[Main firmware]] and
 [[Monitor firmware]] describe what the two [[vcm|VCM]] applications do.
 
 Most of this is planned. Today `crates/ecu-core`, `crates/ev-can`,
-`crates/can2`, `crates/boot-protocol`, `crates/vcm-common`,
-`crates/vcm-control` and `crates/vcm-supervisor` exist, and the VCM and
+`crates/can2`, `crates/parameters`, `crates/boot-protocol`,
+`crates/vcm-common`, `crates/vcm-control` and `crates/vcm-supervisor` exist, and the VCM and
 [[display]] binaries only start up.
 
 # Crates {#crates}
@@ -23,7 +23,7 @@ Most of this is planned. Today `crates/ecu-core`, `crates/ev-can`,
 | `crates/ecu-core` | Every ECU | Units, time, debounce and timeout filters, the latched fault set |
 | `crates/ev-can` | VCM main and monitor | The [[EV-CAN]] messages on CAN1 |
 | `crates/can2` | VCM main, BMS, display, manager | The messages between the DIY ECUs, with their alive counter and CRC, see [[EV-CAN#can2-messages]] |
-| Parameter crate | Every ECU that has parameters, manager | The parameter tables, the protocol and the storage format, see [[Parameters]] |
+| `crates/parameters` | Every ECU that has parameters, manager | The parameter model, the protocol and the storage format, see [[Parameters]] |
 | `crates/boot-protocol` | Bootloader, every application, manager | The [[bootloader]] protocol and the image header |
 | `crates/vcm-common` | VCM main and monitor | The serial link between the two MCUs, the scaling of the board's dividers, the diagnosis of the high-side switches, the monitor's fixed limits |
 | `crates/vcm-control` | VCM main | The main application |

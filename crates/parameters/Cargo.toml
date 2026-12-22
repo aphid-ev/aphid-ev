@@ -1,0 +1,13 @@
+[package]
+name = "parameters"
+version = "0.1.0"
+description = "Parameter tables of the DIY ECUs, their protocol on CAN2 and their storage"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+boot-protocol = { path = "../boot-protocol" }
+crc = "3.4.0"
+embedded-can = "0.4.1"
+embedded-storage = "0.3.1"

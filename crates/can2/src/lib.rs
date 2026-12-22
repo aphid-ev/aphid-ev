@@ -16,7 +16,7 @@
 //! | 0x600 | [`VehicleStatus`] | VCM |
 //! | 0x610 | [`EnergyStatus`] | VCM |
 //!
-//! 0x700 to 0x71f are kept free for the parameter protocol, task 6duk.qm.
+//! 0x700 to 0x71f belong to the parameter protocol, in `parameters`.
 //! From 0x7ce the identifiers belong to `boot-protocol`.
 //!
 //! Every message is eight bytes and ends the same way:
