@@ -78,10 +78,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "boot-protocol"
+version = "0.1.0"
+dependencies = [
+ "crc",
+]
+
+[[package]]
 name = "byteorder"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b"
+
+[[package]]
+name = "can2"
+version = "0.1.0"
+dependencies = [
+ "boot-protocol",
+ "crc",
+ "ecu-core",
+ "embedded-can",
+]
 
 [[package]]
 name = "cc"
@@ -1175,6 +1192,7 @@ dependencies = [
 name = "vcm-control"
 version = "0.1.0"
 dependencies = [
+ "can2",
  "ecu-core",
  "ev-can",
  "vcm-common",

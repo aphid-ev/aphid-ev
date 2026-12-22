@@ -185,7 +185,9 @@ version = "0.1.0"
 dependencies = [
  "boot-protocol",
  "crc",
+ "ecu-core",
  "embedded-can",
+ "serde",
 ]
 
 [[package]]
@@ -1081,6 +1083,7 @@ dependencies = [
 name = "vcm-control"
 version = "0.1.0"
 dependencies = [
+ "can2",
  "ecu-core",
  "ev-can",
  "postcard",

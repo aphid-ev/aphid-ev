@@ -107,7 +107,7 @@ the key or the charge cable. The monitor's latch clears the same way.
 ## Cell protection {#cell-protection}
 
 Each BMS looks after its own cells. It estimates the state of charge and
-reports, every 100 ms, the charge and discharge current the pack can take.
+reports, every 10 ms, the charge and discharge current the pack can take.
 It lowers these limits as a cell approaches its voltage or temperature
 limits. The VCM keeps the inverter torque and the OBC current request
 within the lower limit of the two packs. The packs are in series, so the

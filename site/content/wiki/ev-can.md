@@ -39,15 +39,38 @@ page. The hop from the front pack to the display is on
 CAN2 runs classic CAN at 500 kbit/s with standard 11-bit identifiers. The
 messages are defined in
 [`crates/can2`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/can2), which has the layout of each one.
-So far it holds the two that the VCM will send to the [[display]]. The
-messages between the VCM and the BMS controllers are described under
-[[contactors#can2]] and are not in the crate yet.
+An identifier is a base plus the node ID of the sender in the low four bits:
+
+| Identifier | Message | Sender | Period |
+| --- | --- | --- | --- |
+| `0x100` | Contactor command | VCM | 10 ms |
+| `0x110` + node | BMS status | Each BMS | 10 ms |
+| `0x120` + node | BMS measurements | Each BMS | 10 ms |
+| `0x200` + node | Cell extremes | Each BMS | 100 ms |
+| `0x300` + node | Cell values | Each BMS | 20 ms |
+| `0x600` | Vehicle status | VCM | 50 ms |
+| `0x610` | Energy status | VCM | 200 ms |
+
+[[contactors#can2]] says what the contactor command and the BMS messages
+carry, and [[display#can]] describes the last two. The identifiers `0x700`
+to `0x71f` are kept free for the parameter protocol, which is not designed
+yet. The [[bootloader]] and the bus tests use those from `0x7ce`. The lower
+identifier goes first when two nodes start to send at the same time, so the
+contactor command goes before everything else.
+
+The node IDs are the ones the [[bootloader#node-ids|bootloader]] uses:
+
+| Node ID | Node |
+| --- | --- |
+| 0 | VCM |
+| 1 | Front BMS |
+| 2 | Rear BMS |
+| 3 | Display |
+| 15 | Service tool on the [[can-usb|CAN/USB interface]] |
 
 Every message is eight bytes. Byte 6 has an alive counter that runs from 0
 to 15, and byte 7 a CRC-8/AUTOSAR over the identifier and the bytes before
-it. The display messages start at `0x600`. The messages that control the
-contactors get lower identifiers, so they go first when two nodes start to
-send at the same time.
+it. All the messages together take about 17 % of the bus.
 
 ## Sleep and wake on CAN2 {#sleep}
 

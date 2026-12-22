@@ -1,4 +1,7 @@
 use super::*;
+use ecu_core::Fraction;
+
+mod bms;
 
 const STATUS: VehicleStatus = VehicleStatus {
     speed: Speed::from_deci_kmh(513),
@@ -39,10 +42,10 @@ fn energy_status_has_these_bytes() {
         power: Power::from_decawatts(-330),
     });
 
-    assert_eq!(message.id(), 0x601);
+    assert_eq!(message.id(), 0x610);
     assert_eq!(
         message.encode(AliveCounter::new(3)),
-        [0xfe, 0xb6, 0x00, 0x00, 0x00, 0x00, 0x03, 0x94]
+        [0xfe, 0xb6, 0x00, 0x00, 0x00, 0x00, 0x03, 0x52]
     );
 }
 
@@ -160,8 +163,36 @@ fn reserved_bits_are_ignored() {
 
 #[test]
 fn another_identifier_is_unknown() {
-    for id in [0, VEHICLE_STATUS_ID - 1, ENERGY_STATUS_ID + 1, 0x7ff] {
-        assert_eq!(Message::decode(id, &[0; 8]), Err(Error::UnknownFrame));
+    let known = every_message().map(|message| message.id());
+
+    for id in 0..=0x7ff {
+        let unknown = Message::decode(id, &[0; 8]) == Err(Error::UnknownFrame);
+        assert_eq!(unknown, !known.contains(&id), "{id:#x}");
+    }
+}
+
+#[test]
+fn a_state_of_charge_converts_to_a_fraction_and_back() {
+    for half_percent in 0..=200 {
+        let charge = StateOfCharge::from_half_percent(half_percent).unwrap();
+        assert_eq!(StateOfCharge::from(Fraction::from(charge)), charge);
+    }
+    assert_eq!(Fraction::from(StateOfCharge::EMPTY), Fraction::ZERO);
+    assert_eq!(Fraction::from(StateOfCharge::FULL), Fraction::ONE);
+}
+
+#[test]
+fn a_fraction_rounds_down_to_a_state_of_charge_and_stops_at_full() {
+    for (hundredths, half_percent) in [(49, 0), (50, 1), (7_699, 153), (9_999, 199)] {
+        let fraction = Fraction::from_hundredths_of_percent(hundredths);
+        assert_eq!(
+            StateOfCharge::from(fraction).as_half_percent(),
+            half_percent
+        );
+    }
+    for hundredths in [10_050, 12_800, u16::MAX] {
+        let fraction = Fraction::from_hundredths_of_percent(hundredths);
+        assert_eq!(StateOfCharge::from(fraction), StateOfCharge::FULL);
     }
 }
 
@@ -172,11 +203,58 @@ fn the_alive_counter_wraps_after_15() {
     assert_eq!(AliveCounter::new(0x25).get(), 5);
 }
 
+/// One message of each kind from each sender.
+fn every_message() -> [Message; 11] {
+    let values = CellValues::Voltages(VoltageGroup::default(), [None; 2]);
+
+    [
+        Message::ContactorCommand(ContactorCommand::default()),
+        Message::BmsStatus(Bms::Front, BmsStatus::default()),
+        Message::BmsStatus(Bms::Rear, BmsStatus::default()),
+        Message::BmsMeasurements(Bms::Front, BmsMeasurements::default()),
+        Message::BmsMeasurements(Bms::Rear, BmsMeasurements::default()),
+        Message::CellExtremes(Bms::Front, CellExtremes::default()),
+        Message::CellExtremes(Bms::Rear, CellExtremes::default()),
+        Message::CellValues(Bms::Front, values),
+        Message::CellValues(Bms::Rear, values),
+        Message::VehicleStatus(VehicleStatus::default()),
+        Message::EnergyStatus(EnergyStatus::default()),
+    ]
+}
+
+#[test]
+fn every_message_has_its_own_identifier() {
+    assert_eq!(
+        every_message().map(|message| message.id()),
+        [
+            0x100, 0x111, 0x112, 0x121, 0x122, 0x201, 0x202, 0x301, 0x302, 0x600, 0x610
+        ]
+    );
+}
+
+#[test]
+fn the_low_bits_of_an_identifier_are_the_sender() {
+    for message in every_message() {
+        assert_eq!(message.id() & 0x0f, u16::from(message.sender().get()));
+    }
+}
+
+#[test]
+fn only_messages_from_the_vcm_keep_a_node_awake() {
+    for message in every_message() {
+        let from_vcm = matches!(
+            message,
+            Message::ContactorCommand(_) | Message::VehicleStatus(_) | Message::EnergyStatus(_)
+        );
+        assert_eq!(message.keeps_awake(), from_vcm);
+    }
+}
+
 #[test]
 fn the_identifiers_are_free_of_the_boot_protocol_and_the_bus_tests() {
     let boot_protocol = boot_protocol::BLOCK_DATA_BASE_ID..=boot_protocol::WAKEUP_ID;
 
-    for id in [VEHICLE_STATUS_ID, ENERGY_STATUS_ID] {
+    for id in every_message().map(|message| message.id()) {
         assert!(!boot_protocol.contains(&id));
         assert_ne!(id, boot_protocol::BUS_TEST_ID);
         assert_ne!(id, boot_protocol::BUS_TEST_ECHO_ID);

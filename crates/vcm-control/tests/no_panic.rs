@@ -1,9 +1,12 @@
 //! The step function does not panic, whatever it is given.
 
-use ecu_core::{Application, Instant, Millivolts};
+use can2::{
+    BlockReason, Bms, BmsMeasurements, BmsState, BmsStatus, Contactors, Message, OpenReason,
+    PackVoltage, StateOfCharge, StringCurrent, TripReason,
+};
+use ecu_core::{Application, Instant, Milliamperes, Millivolts};
 use proptest::prelude::*;
 use vcm_common::link::{Accelerator, Header, MonitorFault, MonitorState, MonitorToMain, Sequence};
-use vcm_control::bms::BmsFastStatus;
 use vcm_control::inputs::{Analog, InverterStatus, Received, Switches};
 use vcm_control::{Config, Inputs, Vcm};
 
@@ -115,18 +118,78 @@ fn monitor() -> impl Strategy<Value = MonitorToMain> {
     )
 }
 
+/// A status or measurements from either BMS, with any content that decodes.
+fn bms_message() -> impl Strategy<Value = Message> {
+    let bms = prop_oneof![Just(Bms::Front), Just(Bms::Rear)];
+    let status = (
+        any::<[bool; 5]>(),
+        prop_oneof![
+            Just(BmsState::Following),
+            Just(BmsState::Blocked(BlockReason::CommandLost)),
+            Just(BmsState::Tripped(TripReason::CellVoltageHigh)),
+        ],
+        proptest::option::of(Just(OpenReason::CurrentHigh)),
+        any::<[i32; 2]>(),
+        any::<u8>(),
+    )
+        .prop_map(
+            |(
+                [
+                    negative,
+                    positive,
+                    precharge,
+                    safe_power,
+                    stack_voltage_fault,
+                ],
+                state,
+                open_request,
+                [discharge, charge],
+                state_of_charge,
+            )| BmsStatus {
+                state,
+                contactors: Contactors {
+                    negative,
+                    positive,
+                    precharge,
+                },
+                safe_power,
+                stack_voltage_fault,
+                open_request,
+                discharge_limit: Milliamperes::new(discharge).into(),
+                charge_limit: Milliamperes::new(charge).into(),
+                state_of_charge: StateOfCharge::from_half_percent(state_of_charge),
+            },
+        );
+    let measurements =
+        (any::<[u16; 2]>(), any::<i16>()).prop_map(|([stack, output], current)| BmsMeasurements {
+            stack: PackVoltage::from_centivolts(stack),
+            output: PackVoltage::from_centivolts(output),
+            current: StringCurrent::from_deciamperes(current),
+        });
+
+    prop_oneof![
+        (bms.clone(), status).prop_map(|(bms, status)| Message::BmsStatus(bms, status)),
+        (bms, measurements)
+            .prop_map(|(bms, measurements)| Message::BmsMeasurements(bms, measurements)),
+    ]
+}
+
 fn received() -> impl Strategy<Value = Received> {
     (
         proptest::option::of(inverter_status()),
-        proptest::option::of(Just(BmsFastStatus::default())),
-        proptest::option::of(Just(BmsFastStatus::default())),
+        proptest::collection::vec(bms_message(), 0..8),
         proptest::option::of(monitor()),
     )
-        .prop_map(|(inverter_status, front_bms, rear_bms, monitor)| Received {
-            inverter_status,
-            front_bms,
-            rear_bms,
-            monitor,
+        .prop_map(|(inverter_status, bms_messages, monitor)| {
+            let mut received = Received {
+                inverter_status,
+                monitor,
+                ..Received::default()
+            };
+            for message in bms_messages {
+                received.receive_can2(message);
+            }
+            received
         })
 }
 

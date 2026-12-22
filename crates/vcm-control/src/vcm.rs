@@ -1,18 +1,50 @@
 //! The main application's state and its step function.
 
-use crate::bms::BmsFastStatus;
 use crate::config::Config;
 use crate::fault::{Fault, Faults, Reaction};
-use crate::inputs::{Inputs, InverterStatus, Received};
+use crate::inputs::{Inputs, InverterStatus, Received, ReceivedBms};
 use crate::outputs::Outputs;
+use can2::{BmsMeasurements, BmsStatus};
 use ecu_core::{Application, Duration, Heartbeat, HeartbeatStatus, Instant};
 use vcm_common::link::{self, Accelerator, Link, MainState, MainToMonitor, MonitorToMain};
 
 /// How long a unit on CAN may be silent: each BMS and the inverter. The
 /// monitor has [`link::LINK_TIMEOUT`].
 pub const HEARTBEAT_TIMEOUT: Duration = Duration::from_millis(100);
-/// How long each BMS has after wake to send its first fast status.
+/// How long each BMS has after wake to send its first status and
+/// measurements.
 pub const BMS_FIRST_STATUS: Duration = Duration::from_millis(500);
+
+/// The messages from one BMS. The VCM needs both kinds, so the BMS is lost
+/// when either stops.
+#[derive(Debug, Clone)]
+struct BmsLink {
+    status: Heartbeat<BmsStatus>,
+    measurements: Heartbeat<BmsMeasurements>,
+}
+
+impl BmsLink {
+    const fn new(now: Instant) -> Self {
+        Self {
+            status: Heartbeat::new(now, Some(BMS_FIRST_STATUS), HEARTBEAT_TIMEOUT),
+            measurements: Heartbeat::new(now, Some(BMS_FIRST_STATUS), HEARTBEAT_TIMEOUT),
+        }
+    }
+
+    fn receive(&mut self, now: Instant, received: &ReceivedBms) {
+        if let Some(status) = received.status {
+            self.status.receive(now, status);
+        }
+        if let Some(measurements) = received.measurements {
+            self.measurements.receive(now, measurements);
+        }
+    }
+
+    /// The status of each kind of message.
+    fn heartbeats(&self, now: Instant) -> [HeartbeatStatus; 2] {
+        [self.status.status(now), self.measurements.status(now)]
+    }
+}
 
 /// The main application. A new one is made at every wake, which is how a
 /// key cycle clears the latched faults.
@@ -24,8 +56,8 @@ pub struct Vcm {
     faults: Faults,
     monitor: Link<MonitorToMain>,
     inverter: Heartbeat<InverterStatus>,
-    front_bms: Heartbeat<BmsFastStatus>,
-    rear_bms: Heartbeat<BmsFastStatus>,
+    front_bms: BmsLink,
+    rear_bms: BmsLink,
     torque_counter: u8,
 }
 
@@ -39,8 +71,8 @@ impl Vcm {
             // The inverter is powered through the EV relay and is only
             // tracked from its first status.
             inverter: Heartbeat::new(now, None, HEARTBEAT_TIMEOUT),
-            front_bms: Heartbeat::new(now, Some(BMS_FIRST_STATUS), HEARTBEAT_TIMEOUT),
-            rear_bms: Heartbeat::new(now, Some(BMS_FIRST_STATUS), HEARTBEAT_TIMEOUT),
+            front_bms: BmsLink::new(now),
+            rear_bms: BmsLink::new(now),
             torque_counter: 0,
         }
     }
@@ -62,12 +94,8 @@ impl Vcm {
         if let Some(status) = received.inverter_status {
             self.inverter.receive(now, status);
         }
-        if let Some(status) = received.front_bms {
-            self.front_bms.receive(now, status);
-        }
-        if let Some(status) = received.rear_bms {
-            self.rear_bms.receive(now, status);
-        }
+        self.front_bms.receive(now, &received.front_bms);
+        self.rear_bms.receive(now, &received.rear_bms);
     }
 
     /// The faults whose cause is present at `now`.
@@ -85,15 +113,13 @@ impl Vcm {
             Fault::InverterLost,
             self.inverter.status(now) == HeartbeatStatus::Lost,
         );
-        for (heartbeat, lost, missing) in [
+        for (bms, lost, missing) in [
             (&self.front_bms, Fault::FrontBmsLost, Fault::FrontBmsMissing),
             (&self.rear_bms, Fault::RearBmsLost, Fault::RearBmsMissing),
         ] {
-            match heartbeat.status(now) {
-                HeartbeatStatus::Lost => active.raise(lost),
-                HeartbeatStatus::Missing => active.raise(missing),
-                HeartbeatStatus::Waiting | HeartbeatStatus::Present => {}
-            }
+            let heartbeats = bms.heartbeats(now);
+            active.raise_if(lost, heartbeats.contains(&HeartbeatStatus::Lost));
+            active.raise_if(missing, heartbeats.contains(&HeartbeatStatus::Missing));
         }
         active
     }
@@ -133,7 +159,6 @@ impl Application for Vcm {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bms::BmsFastStatus;
     use crate::inputs::InverterStatus;
     use core::ops::Deref;
     use ecu_core::Millivolts;
@@ -190,14 +215,22 @@ mod tests {
         }
     }
 
+    /// Both messages from a BMS.
+    fn reporting() -> ReceivedBms {
+        ReceivedBms {
+            status: Some(BmsStatus::default()),
+            measurements: Some(BmsMeasurements::default()),
+        }
+    }
+
     /// Inputs with the interlock closed and every unit reporting.
     fn healthy() -> Inputs {
         let mut inputs = Inputs::default();
         inputs.switches.interlock = true;
         inputs.received = Received {
             inverter_status: Some(InverterStatus::default()),
-            front_bms: Some(BmsFastStatus::default()),
-            rear_bms: Some(BmsFastStatus::default()),
+            front_bms: reporting(),
+            rear_bms: reporting(),
             monitor: Some(MonitorToMain::default()),
         };
         inputs
@@ -339,7 +372,7 @@ mod tests {
         let mut vcm = Bench::new(ms(0));
         let without_rear = |_| Inputs {
             received: Received {
-                rear_bms: None,
+                rear_bms: ReceivedBms::default(),
                 ..healthy().received
             },
             ..healthy()
@@ -358,7 +391,7 @@ mod tests {
         vcm.run(0, 1_000, |_| healthy());
         let without_front = |_| Inputs {
             received: Received {
-                front_bms: None,
+                front_bms: ReceivedBms::default(),
                 ..healthy().received
             },
             ..healthy()
@@ -369,6 +402,42 @@ mod tests {
         vcm.run(1_100, 1_100, without_front);
         assert_eq!(vcm.faults(), Faults::only(Fault::FrontBmsLost));
         assert_eq!(vcm.reaction(), Some(Reaction::ImmediateOpen));
+    }
+
+    #[test]
+    fn a_bms_that_stops_one_of_its_messages_is_lost() {
+        let without_status = ReceivedBms {
+            status: None,
+            ..reporting()
+        };
+        let without_measurements = ReceivedBms {
+            measurements: None,
+            ..reporting()
+        };
+
+        for rear_bms in [without_status, without_measurements] {
+            let inputs = |_| Inputs {
+                received: Received {
+                    rear_bms,
+                    ..healthy().received
+                },
+                ..healthy()
+            };
+            let mut vcm = Bench::new(ms(0));
+            vcm.run(0, 1_000, |_| healthy());
+            vcm.run(1_010, 1_090, inputs);
+            assert!(vcm.faults().is_empty());
+            vcm.run(1_100, 1_100, inputs);
+            assert_eq!(vcm.faults(), Faults::only(Fault::RearBmsLost));
+            assert_eq!(vcm.reaction(), Some(Reaction::ImmediateOpen));
+
+            // From wake it is missing, not lost.
+            let mut vcm = Bench::new(ms(0));
+            vcm.run(0, 490, inputs);
+            assert!(vcm.faults().is_empty());
+            vcm.run(500, 500, inputs);
+            assert_eq!(vcm.faults(), Faults::only(Fault::RearBmsMissing));
+        }
     }
 
     #[test]
@@ -425,7 +494,6 @@ mod tests {
         let outputs = vcm.step(ms(0), &healthy());
 
         assert_eq!(outputs.pins, Outputs::default().pins);
-        assert_eq!(outputs.front_bms, Outputs::default().front_bms);
-        assert_eq!(outputs.rear_bms, Outputs::default().rear_bms);
+        assert_eq!(outputs.contactors, Outputs::default().contactors);
     }
 }

@@ -137,7 +137,7 @@ The VCM sends two messages to the display. Their layout is in
 | Message | Identifier | Period | Content |
 | --- | --- | --- | --- |
 | Vehicle status | `0x600` | 50 ms | Speed, distance, state of charge, state, direction |
-| Energy status | `0x601` | 200 ms | Battery power |
+| Energy status | `0x610` | 200 ms | Battery power |
 
 CAN2 also carries the [[contactors#can2|contactor commands]], and a BMS that
 gets none for 100 ms opens its contactors. The display therefore sends only
