@@ -18,7 +18,7 @@ depends_on:
 The user reads the design on the `bms` page and approves it. After this the schematic starts from a blank sheet.
 
 ## Steps
-- Check the isolation, the contactor outputs and the coil clamp first.
+- Check the isolation, the measurement board's fuses and open-input detection, the contactor outputs and the coil clamp first.
 
 ## Expected result
 No open question is left in the epic, and the KiCad tasks in `n7j9` are ready to start.

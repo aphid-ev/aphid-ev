@@ -14,13 +14,14 @@ tags:
 ---
 
 ## Goal
-The user can open KiCad with a blank sheet and draw the BMS master without looking for parts or making design decisions.
+The user can open KiCad with a blank sheet and draw the BMS master and the measurement board without looking for parts or making design decisions.
 
 ## Scope
-- The master: every circuit, its main components, the MCU pin allocation, the isolation barrier and a rough placement.
+- The master: every circuit, its main components, the MCU pin allocation and a rough placement.
+- The measurement board beside the shunt and the contactors: its circuits, components, connectors, fuses and the isolation barrier.
 - The result goes on the `bms` wiki page, with a block diagram and a list of the main components.
 
-Out of scope: the cell module board (`u7ek`), drawing the schematic and the layout (`n7j9`), firmware (`2h7v`), and any change to the pinout in `wiring/` unless a task here shows that it is needed.
+Out of scope: the cell module board (`u7ek`), drawing the schematic and the layout (`n7j9`), firmware (`2h7v`), and any further change to the pinout in `wiring/` unless a task here shows that it is needed.
 
 ## Decisions
 Made by the user on 2026-12-22:
@@ -28,6 +29,9 @@ Made by the user on 2026-12-22:
 - The cell monitoring is built around the ST L9963.
 - The master has the L9963T, which is also the interface for the bench test of the cell module board in `u7ek`.
 - The design and its approval do not wait for the cell module board or its bench test.
+- The current and the two voltages are measured on a separate board in each pack, with an AMC3302-Q1 and two AMC3330-Q1. The master gets isolated analog signals and no pack voltage. One PCB for both packs, and the rear one has no current channel.
+- The measurement board has SMD fuses on STACK+, STACK-, OUT+ and OUT-. A blown fuse means a new board. The board sits beside the shunt and both contactors, with short leads.
+- The board is conformal coated in a covered box, not potted. The battery case is aluminium with a gasket.
 - One isoSPI chain, not a ring. A broken wire makes the BMS request a controlled open after 500 ms.
 
 Already settled in `6duk`:
@@ -49,7 +53,7 @@ None.
 - The limits, times and reactions on the `safety` and `contactors` pages are the requirement. A task that finds that a circuit cannot meet one asks the user. It does not change the page.
 
 ## Acceptance
-- [ ] Every circuit of the master has a chosen part and the reason for it on the `bms` page.
+- [ ] Every circuit of the master and the measurement board has a chosen part and the reason for it on the `bms` page.
 - [ ] The user has approved the design, and the KiCad tasks in `n7j9` match it.
 
 ## Verified on hardware

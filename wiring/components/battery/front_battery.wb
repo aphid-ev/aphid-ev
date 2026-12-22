@@ -6,12 +6,13 @@
 // The current shunt for the whole string is also on the negative leg,
 // between the last module and the negative contactor.
 
-use CellModule from "cell_module.wb";
-use BmsMaster  from "bms_master.wb";
-use Contactor  from "contactor.wb";
-use Resistor   from "resistor.wb";
-use Shunt      from "shunt.wb";
-use Msd        from "../hv/msd.wb";
+use CellModule       from "cell_module.wb";
+use BmsMaster        from "bms_master.wb";
+use MeasurementBoard from "measurement_board.wb";
+use Contactor        from "contactor.wb";
+use Resistor         from "resistor.wb";
+use Shunt            from "shunt.wb";
+use Msd              from "../hv/msd.wb";
 
 component FrontBattery {
     component PrechargeSystem {
@@ -40,7 +41,8 @@ component FrontBattery {
     module_5: CellModule "Module 5";
     module_6: CellModule "Module 6";
 
-    bms: BmsMaster "BMS Master";
+    bms:  BmsMaster        "BMS Master";
+    meas: MeasurementBoard "Measurement board";
 
     c_pos:     Contactor       "Contactor +";
     c_neg:     Contactor       "Contactor -";
@@ -115,24 +117,36 @@ component FrontBattery {
     wire black 1.0 [bms.pre_coil_n, precharge.coil_n];
 
     // --- HV voltage sense ---
-    // The BMS measures the cell stack between the contactors and the
-    // pack's output behind them. It reports both on CAN2. The two agree
+    // The measurement board measures the cell stack between the contactors and the
+    // pack's output behind them. The BMS reports both on CAN2. The two agree
     // once the contactors have closed, and a voltage on the output with
     // the contactors open shows a welded contactor. The output
     // terminals are reversed while the rest of the string is closed onto an
     // empty DC link, and the BMS reports that as 0 V.
 
-    wire orange 0.5 [bms.stack_p, module_1.hv_pos];
-    wire orange 0.5 [bms.stack_n, module_6.hv_neg];
-    wire orange 0.5 [bms.out_p,   c_pos.in];
-    wire orange 0.5 [bms.out_n,   c_neg.out];
+    wire orange 0.5 [meas.stack_p, module_1.hv_pos];
+    wire orange 0.5 [meas.stack_n, module_6.hv_neg];
+    wire orange 0.5 [meas.out_p,   c_pos.in];
+    wire orange 0.5 [meas.out_n,   c_neg.out];
 
     // --- Current sense ---
     // SENSE+ is the shunt's module side, so the reading is positive while
     // the pack charges.
 
-    wire orange 0.5 [bms.shunt_p, shunt.sense_p];
-    wire orange 0.5 [bms.shunt_n, shunt.sense_n];
+    wire orange 0.5 [meas.shunt_p, shunt.sense_p];
+    wire orange 0.5 [meas.shunt_n, shunt.sense_n];
+
+    // --- Measurement board to BMS ---
+
+    wire red          0.5 [bms.meas_vdd,     meas.vdd];
+    wire black        0.5 [bms.meas_gnd,     meas.gnd];
+    wire grey         0.5 [bms.meas_diag,    meas.diag];
+    wire yellow       0.5 [bms.meas_i_p,     meas.i_p];
+    wire yellow/black 0.5 [bms.meas_i_n,     meas.i_n];
+    wire blue         0.5 [bms.meas_stack_p, meas.v_stack_p];
+    wire blue/black   0.5 [bms.meas_stack_n, meas.v_stack_n];
+    wire violet       0.5 [bms.meas_out_p,   meas.v_out_p];
+    wire violet/black 0.5 [bms.meas_out_n,   meas.v_out_n];
 
     // --- CAN bus ---
     // Same twisted-pair colors as the vehicle bus it joins.
@@ -155,89 +169,134 @@ component FrontBattery {
     wire green 0.5 [msd.interlock_out, interlock_out];
 }
 
-// --- View: Front Battery Detail ---
+// --- View: Front Battery, high voltage ---
+// The string is drawn as a U, so both ends are beside the contactors and the
+// measurement board. The signals are in the next view.
 
 view schematic "Front Battery" {
     grid: 20;
 
-    // The pack's external interface, drawn on the wrapping enclosure: HV
-    // terminals leave east/west, safe power, 12V and CAN leave south, and
-    // the interlock loop enters and leaves on the east edge, through the
-    // MSD.
     enclosure {
-        hv_pos at (west, 2);
-        hv_neg at (east, 2);
-
-        safe_pwr at (40, south);
-
-        b_pos at (42, south);
-        gnd   at (46, south);
-        can_h at (48, south);
-        can_l at (50, south);
-
-        interlock_in  at (east, 12);
-        interlock_out at (east, 16);
+        hv_pos at (east, 6);
+        hv_neg at (east, 34);
     }
 
-    include c_pos at (-4, 2) ports {
-        west:  in;
-        east:  out;
-        south: coil_p, coil_n;
+    include module_3 at (0, 6) ports {
+        west: hv_neg;
+        east: hv_pos;
+    }
+    include module_2 at (12, 6) ports {
+        west: hv_neg;
+        east: hv_pos;
+    }
+    include module_1 at (24, 6) ports {
+        west: hv_neg;
+        east: hv_pos;
+    }
+    include module_4 at (0, 34) ports {
+        west: hv_pos;
+        east: hv_neg;
+    }
+    include module_5 at (12, 34) ports {
+        west: hv_pos;
+        east: hv_neg;
+    }
+    include module_6 at (24, 34) ports {
+        west: hv_pos;
+        east: hv_neg;
     }
 
-    include precharge at (-4, 14) ports {
-        west:  in;
-        east:  out;
-        south: coil_p, coil_n;
+    include c_pos at (62, 6) ports {
+        west: out;
+        east: in;
+    }
+    include precharge at (62, -2) ports {
+        west: out;
+        east: in;
     }
 
-    include module_1 at (18, 4) ports {
-        west: hv_pos, iso_spi_up_h, iso_spi_up_l;
-        east: hv_neg, iso_spi_down_h, iso_spi_down_l;
-    }
-    include module_2 at (29, 4) ports {
-        west: hv_pos, iso_spi_up_h, iso_spi_up_l;
-        east: hv_neg, iso_spi_down_h, iso_spi_down_l;
-    }
-    include module_3 at (40, 4) ports {
-        west: hv_pos, iso_spi_up_h, iso_spi_up_l;
-        east: hv_neg, iso_spi_down_h, iso_spi_down_l;
-    }
-    include module_4 at (51, 4) ports {
-        west: hv_pos, iso_spi_up_h, iso_spi_up_l;
-        east: hv_neg, iso_spi_down_h, iso_spi_down_l;
-    }
-    include module_5 at (62, 4) ports {
-        west: hv_pos, iso_spi_up_h, iso_spi_up_l;
-        east: hv_neg, iso_spi_down_h, iso_spi_down_l;
-    }
-    include module_6 at (73, 4) ports {
-        west: hv_pos, iso_spi_up_h, iso_spi_up_l;
-        east: hv_neg, iso_spi_down_h, iso_spi_down_l;
+    include meas at (46, 20) ports {
+        west: stack_p, stack_n, shunt_p;
+        east: out_p, out_n, shunt_n;
     }
 
-    include shunt at (84, 3) ports {
-        west:  a;
-        east:  b;
-        south: sense_p, sense_n;
+    include shunt at (46, 33) ports {
+        west: sense_p, a;
+        east: sense_n, b;
+    }
+    include c_neg at (62, 34) ports {
+        west: in;
+        east: out;
+    }
+    include msd at (78, 34) ports {
+        west: hv_in;
+        east: hv_out;
+    }
+}
+
+// --- View: Front Battery, signals ---
+// The BMS controller with the measurement board, the contactor coils, the
+// ISO-SPI chain and the pack's signal connector.
+
+view schematic "Front Battery Signals" {
+    grid: 20;
+
+    enclosure {
+        safe_pwr at (west, 5);
+        b_pos    at (west, 7);
+        gnd      at (west, 11);
+        can_h    at (west, 13);
+        can_l    at (west, 15);
+
+        interlock_in  at (east, 5);
+        interlock_out at (east, 7);
     }
 
-    include c_neg at (96, 2) ports {
-        west:  in;
-        east:  out;
-        south: coil_p, coil_n;
+    include bms at (22, 10) ports {
+        west:  safe_pwr, b_pos, pack_id, gnd, can_h, can_l;
+        east:  meas_vdd, meas_gnd, meas_diag, meas_i_p, meas_i_n, meas_stack_p, meas_stack_n, meas_out_p, meas_out_n;
+        south: iso_spi_l, iso_spi_h, pos_coil_n, pos_coil_p, neg_coil_n, neg_coil_p, pre_coil_n, pre_coil_p;
+    }
+    include meas at (54, 10) ports {
+        west: vdd, gnd, diag, i_p, i_n, v_stack_p, v_stack_n, v_out_p, v_out_n;
     }
 
-    include msd at (108, 2) ports {
-        west:  hv_in;
-        east:  hv_out;
-        south: interlock_in, interlock_out;
+    include c_pos at (34, 32) ports {
+        west: coil_p, coil_n;
+    }
+    include c_neg at (48, 32) ports {
+        west: coil_p, coil_n;
+    }
+    include precharge at (62, 32) ports {
+        west: coil_p, coil_n;
+    }
+    include msd at (68, 6) ports {
+        east: interlock_in, interlock_out;
     }
 
-    include bms at (45, 28) ports {
-        west:  out_p, stack_p, iso_spi_l, iso_spi_h, pos_coil_p, pos_coil_n, pre_coil_p, pre_coil_n;
-        east:  shunt_p, shunt_n, stack_n, out_n, neg_coil_p, neg_coil_n;
-        south: safe_pwr, b_pos, pack_id, gnd, can_h, can_l;
+    include module_1 at (4, 44) ports {
+        west: iso_spi_up_h, iso_spi_up_l;
+        east: iso_spi_down_h, iso_spi_down_l;
+    }
+    include module_2 at (18, 44) ports {
+        west: iso_spi_up_h, iso_spi_up_l;
+        east: iso_spi_down_h, iso_spi_down_l;
+    }
+    include module_3 at (32, 44) ports {
+        west: iso_spi_up_h, iso_spi_up_l;
+        east: iso_spi_down_h, iso_spi_down_l;
+    }
+    include module_4 at (46, 44) ports {
+        west: iso_spi_up_h, iso_spi_up_l;
+        east: iso_spi_down_h, iso_spi_down_l;
+    }
+    include module_5 at (60, 44) ports {
+        west: iso_spi_up_h, iso_spi_up_l;
+        east: iso_spi_down_h, iso_spi_down_l;
+    }
+    include module_6 at (74, 44) ports {
+        west: iso_spi_up_h, iso_spi_up_l;
+        east: iso_spi_down_h, iso_spi_down_l;
     }
 }
 
@@ -251,6 +310,6 @@ view schematic "Front BMS I/O" {
 
     include bms at (20, 10) ports {
         west: b_pos, gnd, safe_pwr, can_h, can_l, pack_id, io_1, aux_pos_p, aux_pos_n, aux_neg_p, aux_neg_n, aux_pre_p, aux_pre_n;
-        east: iso_spi_h, iso_spi_l, shunt_p, shunt_n, stack_p, stack_n, out_p, out_n, pos_coil_p, pos_coil_n, neg_coil_p, neg_coil_n, pre_coil_p, pre_coil_n;
+        east: iso_spi_h, iso_spi_l, meas_vdd, meas_gnd, meas_diag, meas_i_p, meas_i_n, meas_stack_p, meas_stack_n, meas_out_p, meas_out_n, pos_coil_p, pos_coil_n, neg_coil_p, neg_coil_n, pre_coil_p, pre_coil_n;
     }
 }

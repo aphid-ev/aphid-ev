@@ -1,0 +1,41 @@
+// BMS measurement board
+// Measures the string current, the stack voltage and the pack's output
+// voltage with isolated amplifiers, and sends them to the BMS master as
+// low-voltage analog pairs. It sits beside the shunt and the contactors, so
+// the leads at pack voltage are short and none of them goes to the master.
+// The front and the rear pack have the same board. The rear pack has no
+// shunt, so its board has no current channel fitted.
+
+component MeasurementBoard {
+    description: "BMS measurement board";
+
+    // Pack voltage. Each lead has a fuse on the board, right behind the
+    // connector. The two pairs are at different potentials: up to about
+    // 400 V is between OUT+ and STACK+ in the front pack before precharge.
+    connector hv "Phoenix GMSTB 7.62 4p" {
+        pub port out_p   "OUT+"   pin 1;
+        pub port stack_p "STACK+" pin 2;
+        pub port stack_n "STACK-" pin 3;
+        pub port out_n   "OUT-"   pin 4;
+    }
+
+    // Sense pair of the shunt, also at pack voltage.
+    connector shunt "Phoenix GMSTB 7.62 2p" {
+        pub port shunt_p "SHUNT+" pin 1;
+        pub port shunt_n "SHUNT-" pin 2;
+    }
+
+    // Isolated side. Each signal pair is on facing pins. DIAG reports a
+    // dead isolated supply.
+    connector master "Molex Micro-Fit 3.0 10p" {
+        pub port vdd       "VDD"      pin 1;
+        pub port gnd       "GND"      pins [6, 7];
+        pub port diag      "DIAG"     pin 2;
+        pub port i_p       "I+"       pin 3;
+        pub port i_n       "I-"       pin 8;
+        pub port v_stack_p "V STACK+" pin 4;
+        pub port v_stack_n "V STACK-" pin 9;
+        pub port v_out_p   "V OUT+"   pin 5;
+        pub port v_out_n   "V OUT-"   pin 10;
+    }
+}

@@ -22,7 +22,7 @@ Put the results together as one design that the schematic can be drawn from.
 Also the tasks under `n7j9`.
 
 ## Acceptance criteria
-- [ ] A block diagram of the master with the isolation barrier, and one section per circuit with its parts, values and nets.
+- [ ] A block diagram of the master and the measurement board with the isolation barrier, and one section per circuit with its parts, values and nets.
 - [ ] A list of the main components with manufacturer number, package and stock at the time.
 - [ ] The parts agree with each other: rails, logic levels, ADC ranges and the current budget.
 - [ ] `n7j9` and its tasks describe the new design. Tasks that only patched the old schematic are changed or cancelled with the user's approval.
