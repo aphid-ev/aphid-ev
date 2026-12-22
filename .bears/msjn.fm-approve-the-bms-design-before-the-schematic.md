@@ -4,7 +4,7 @@ title: Approve the BMS design before the schematic
 status: open
 priority: P1
 created: "2026-12-22T17:51:42.446275208Z"
-updated: "2026-12-22T17:51:42.446275208Z"
+updated: "2026-12-22T21:00:25.805320065Z"
 tags:
   - manual
   - bms
@@ -12,7 +12,6 @@ tags:
   - safety
 depends_on:
   - msjn.fr
-  - msjn.e7
 ---
 
 ## Summary
@@ -20,7 +19,6 @@ The user reads the design on the `bms` page and approves it. After this the sche
 
 ## Steps
 - Check the isolation, the contactor outputs and the coil clamp first.
-- Check that the bench test showed nothing that changes the master.
 
 ## Expected result
 No open question is left in the epic, and the KiCad tasks in `n7j9` are ready to start.
