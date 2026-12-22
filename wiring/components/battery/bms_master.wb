@@ -5,8 +5,8 @@
 //
 // The board carries the 40-position Cinch ModICE ME-MX header of the VCM,
 // which takes two 20-way Molex MX150 plugs. Plug A has everything at 12 V,
-// plug B everything that is at pack voltage or comes from the cell modules,
-// so the isolation barrier of the board runs between the two plugs.
+// plug B the cell modules' ISO-SPI pair and the measurement board. The
+// measurement board has the isolation between the pack and this board.
 
 use Mx150_20A from "../connectors.wb";
 use Mx150_20B from "../connectors.wb";
@@ -60,31 +60,32 @@ component BmsMaster {
         pub port pre_coil_n "PRE COIL-" pin 20;
     }
 
-    // Plug B, light grey: high voltage. Pins at different potentials are at
-    // least 7 mm apart, centre to centre, since up to about 400 V is across
-    // the open positive contactor of the front pack before precharge. The
-    // other 12 pins are pulled from the header and have no hole in the
-    // board, and their cavities are blocked in the plug, so that it does
-    // not fit a VCM.
+    // Plug B, light grey: the ISO-SPI pair to the cell modules and the
+    // measurement board. No pin is wired to pack voltage. The ISO-SPI pair is
+    // isolated, but it runs between the modules, so damaged insulation there
+    // can put it at pack voltage. Pins 2 to 4 and 12 to 14 stay empty to keep
+    // the pair 14 mm from the other pins, centre to centre.
     //
-    // The ISO-SPI pair is isolated, but it runs between the modules, so it
-    // is kept on this side of the barrier.
-    //
-    // The stack pair is on the cell stack and the output pair on the pack's
-    // terminals, past the contactors. The BMS reports both voltages on
-    // CAN2. They agree once precharge is complete, and the VCM takes that
-    // decision from them. They also show a welded contactor. The output
-    // pair can be reversed, which the BMS reports as 0 V. The current shunt is in the front pack, so
-    // only the front BMS uses the shunt pair.
+    // The measurement board sends the string current and two voltages as
+    // analog pairs, each on facing pins. The stack pair is on the cell stack
+    // and the output pair on the pack's terminals, past the contactors. The
+    // BMS reports both voltages on CAN2. They agree once precharge is
+    // complete, and the VCM takes that decision from them. They also show a
+    // welded contactor. The output voltage can be negative, which the BMS
+    // reports as 0 V. The current shunt is in the front pack, so only the
+    // front BMS uses the current pair.
     connector b: Mx150_20B {
-        pub port iso_spi_h "ISO SPI+" pin 1;
-        pub port iso_spi_l "ISO SPI-" pin 11;
-        pub port shunt_p   "SHUNT+"   pin 3;
-        pub port shunt_n   "SHUNT-"   pin 13;
-        pub port stack_n   "STACK-"   pin 4;
-        pub port out_n     "OUT-"     pin 16;
-        pub port stack_p   "STACK+"   pin 8;
-        pub port out_p     "OUT+"     pin 20;
+        pub port iso_spi_h    "ISO SPI+"    pin 1;
+        pub port iso_spi_l    "ISO SPI-"    pin 11;
+        pub port meas_vdd     "MEAS VDD"    pin 5;
+        pub port meas_gnd     "MEAS GND"    pins [15, 16];
+        pub port meas_diag    "MEAS DIAG"   pin 6;
+        pub port meas_i_p     "MEAS I+"     pin 7;
+        pub port meas_i_n     "MEAS I-"     pin 17;
+        pub port meas_stack_p "MEAS STACK+" pin 8;
+        pub port meas_stack_n "MEAS STACK-" pin 18;
+        pub port meas_out_p   "MEAS OUT+"   pin 9;
+        pub port meas_out_n   "MEAS OUT-"   pin 19;
     }
 }
 

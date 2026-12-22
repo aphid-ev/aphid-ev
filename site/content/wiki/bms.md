@@ -79,35 +79,20 @@ contactor coils, the auxiliary contacts and one spare I/O.
 - Each contactor has a pair of pins for an auxiliary contact. Nothing is
   wired to them, see [[contactors#main-contactors]].
 
-## High-voltage plug {#plug-b}
+## Measurement plug {#plug-b}
 
-Plug B, light grey, has everything at pack voltage and the isoSPI pair to
-the cell modules. The isolation barrier of the board runs between the two
-plugs. The isoSPI pair is isolated, but it runs between the modules, so a
-damaged insulation there can put it at pack voltage. It is on this plug to
-keep it away from the 12 V side. The other pins are:
+Plug B, light grey, has the isoSPI pair to the cell modules and the cable to
+the [[bms#measurement-board|measurement board]]. No pin is wired to pack
+voltage.
 
-- A sense pair for the current shunt.
-- A voltage sense pair on the cell stack, before the contactors.
-- A voltage sense pair on the pack's output terminals, after the
-  contactors.
-
-Up to about 400 V is across the open positive contactor of the front pack
-just before precharge: 200 V from its own cells and 200 V from the rear
-pack. The voltage across the front pack's output terminals is then about
--200 V. The measuring input has to withstand that, and the BMS reports it as
-0 V. See [[contactors#measurements]].
-
-Pins at different potentials are at least 7 mm apart, centre to centre. The
-pins of the header are 3.5 mm apart in a row, and the rows are 4 mm apart
-(Cinch drawing 581 01 40 011). The voltage ratings of the header and the
-MX-150 plug are not confirmed.
-
-Only eight of the 20 positions are used. The other 12 pins are pulled from
-the header and the holes sealed, and the board has no holes or copper for
-them. A header with all its pins does not fit the board. The same 12
-cavities of the plug are blocked from the mating side, so the plug does not
-fit a VCM, where it would put pack voltage on the lamp and LED outputs.
+- The isoSPI pair is isolated, but it runs between the modules, so damaged
+  insulation there can put it at pack voltage. Pins 2 to 4 and 12 to 14 stay
+  empty. This puts the pair 14 mm from the other pins, centre to centre. The
+  pins of the header are 3.5 mm apart in a row (Cinch drawing 581 01 40 011).
+- The string current and the two voltages arrive as analog pairs. The two
+  leads of a pair are on facing pins.
+- MEAS DIAG tells the BMS that an isolated supply on the measurement board
+  has failed.
 
 ## Measurements
 
@@ -116,8 +101,8 @@ complete, and the VCM takes that decision from them; see
 [[contactors#closing]]. A voltage on the output terminals while only one
 contactor of the pack is closed shows that the other one has welded.
 
-Both packs wire the two voltage sense pairs. The current shunt is in the
-front pack, so only the front BMS uses its shunt input. The packs are in
+Both packs measure the two voltages. The current shunt is in the front pack,
+so only the front BMS uses its current input. The packs are in
 series, so that one shunt measures the current of the whole string, and the
 front BMS reports it on CAN2.
 
@@ -125,9 +110,61 @@ The precharge contactor is in the front pack, on the front BMS's third
 output. Every board has the third output, and the rear BMS leaves it
 unused.
 
+# Measurement board {#measurement-board}
+
+Each pack has a small board that measures at pack voltage and sends isolated
+low-voltage signals to the BMS controller. The Cinch header has no published
+voltage rating, and Molex describes the MX-150 for use up to 60 V only
+(PS-33472-000, revision F16). With this board, no lead at pack voltage goes to
+those connectors.
+
+The front and the rear pack have the same board. The rear one is built
+without the current channel. The board is not designed in detail yet.
+
+| Channel | Part | Input |
+| --- | --- | --- |
+| String current | AMC3302-Q1 | ±50 mV from the shunt, which is ±500 A |
+| `V_stack` | AMC3330-Q1 | ±1 V from a divider |
+| `V_out` | AMC3330-Q1 | ±1 V from a divider |
+
+Each amplifier has reinforced isolation and makes its own isolated supply.
+`V_stack` and `V_out` have separate channels because STACK- and OUT- are at
+different potentials while the negative contactor is open. `V_out` can be
+about -200 V, and the amplifier measures negative voltages too.
+
+A blown fuse or a broken lead must read as unknown, never as 0 V. A plain
+divider reads 0 V in both cases, and a `V_out` near 0 V passes the
+[[contactors#measurements|weld check]]. The circuit that detects an open input
+is not designed yet.
+
+## Connectors and fuses
+
+- STACK+, STACK-, OUT+ and OUT- are on a 4-way Phoenix Contact GMSTB plug
+  with 7.62 mm pitch and screw flanges, rated 630 V (III/2). The shunt pair
+  is on the 2-way plug of the same series.
+- The cable to the BMS controller is on a 10-way Molex Micro-Fit 3.0 with
+  gold contacts.
+- STACK+, STACK-, OUT+ and OUT- each have a surface-mount fuse on the board.
+  The first choice is the Eaton 3250HVA, 1000 V DC with 10 kA breaking
+  capacity. A blown fuse means a new board. The fault current of the pack has
+  to be checked against the 10 kA.
+
+The main fuse does not protect against a short from STACK+ to STACK-, because
+it is on the other side of the negative contactor. The leads between the
+busbars and the board's fuses have no protection. The board therefore sits
+beside the shunt and both contactors, and each lead is too short to reach
+another potential or the case if it comes loose.
+
+## Enclosure
+
+The battery case is aluminium with a gasket. The measurement board is
+conformal coated and sits in a covered box inside the case. It is not potted,
+so it can be measured and repaired.
+
 # Packaging
 
-The pack-level BMS controllers are enclosed ECUs. The cell-monitoring front
+The pack-level BMS controllers are enclosed ECUs. The measurement board has
+its own box in the pack. The cell-monitoring front
 ends are an exception: each is a bare PCB mounted directly on its Renault
 Zoe cell module rather than housed in a separate ECU enclosure.
 
@@ -144,5 +181,6 @@ the 256 KB version in the same package.
 
 # Current shunt
 
-- Shunt resistor: **BAS-M-R0001-R-5.0**
-- Isolated ADC: **AMC3306M05**
+- Shunt resistor: **BAS-M-R0001-R-5.0**, 100 µΩ
+- Isolated amplifier: **AMC3302-Q1**, on the
+  [[bms#measurement-board|measurement board]]
