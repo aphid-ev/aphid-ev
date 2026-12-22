@@ -1,0 +1,31 @@
+// OBD-2 service socket
+// Under the dash, for the CAN/USB interface. It uses the standard socket
+// and the standard pins of a CAN bus, but the bus is CAN2 and speaks none
+// of the OBD-2 protocols. A generic scan tool sends on identifiers of the
+// CAN bootloader, so the socket carries a label that says CAN2 service only.
+//
+// CAN2 passes through the socket: each CAN contact takes the lead from the
+// front pack and the lead to the display, so the socket adds no branch.
+// Pin 16, the battery supply of the standard, is left empty. The interface
+// is powered from USB, and a reader left in the socket cannot drain the
+// 12 V battery.
+
+use Obd2Socket from "../connectors.wb";
+
+component ObdSocket {
+    description: "OBD-2 socket for service, CAN2 only";
+
+    connector x1: Obd2Socket {
+        pub port gnd   "GND"    pins [4, 5];
+        pub port can_h "CAN2 H" pin 6;
+        pub port can_l "CAN2 L" pin 14;
+    }
+}
+
+// --- View: OBD-2 socket pinout ---
+
+view pinout "OBD-2 socket pinout" {
+    grid: 20;
+
+    include x1 at (0, 0);
+}

@@ -115,7 +115,7 @@ for the [[can-usb|CAN/USB interface]], so its parameters and firmware can be
 changed with the key off. A watchdog resets a display that hangs, because it
 would otherwise stay on and drain the 12 V battery.
 
-![Schematic of the driver display with CAN2 from the front battery pack, its ground to the body and a note about the 12 V supply](/static/generated/wiring/driver_display.svg#inline "Driver display")
+![Schematic of the driver display with CAN2 from the front battery pack through the service socket, its ground to the body and a note about the 12 V supply](/static/generated/wiring/driver_display.svg#inline "Driver display")
 
 The loom drawings are on [[Cab loom#display-branch]].
 
@@ -145,6 +145,7 @@ its bootloader's frames and the answers to parameter requests, and its
 transceiver has to release the bus by itself when the MCU holds the transmit
 pin active.
 
-CAN2 reaches the display from the front battery pack. The display is the end
+CAN2 reaches the display from the front battery pack, through the
+[[EV-CAN#service-socket|service socket]] under the dash. The display is the end
 of the bus and has a 120 Ω termination; the other one is in the VCM. With
 the display unplugged the bus has one termination left.

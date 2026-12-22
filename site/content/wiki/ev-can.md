@@ -18,20 +18,41 @@ The VCM provides two independent CAN interfaces:
   Mitsubishi OBC/DC-DC. The secondary safety processor monitors this bus,
   including outgoing torque requests.
 - **CAN2 - DIY vehicle systems:** connects the VCM to the front and rear
-  [[bms|BMS]] controllers. The planned [[display]] also uses this bus.
+  [[bms|BMS]] controllers. The planned [[display]] also uses this bus, and
+  the [[#service-socket|service socket]] is on it.
 
 Both buses use twisted pairs. CAN1 runs VCM to OBC/DC-DC to inverter and is
 terminated with 120 ohm resistors at the VCM and inverter; the OBC/DC-DC is
 an unterminated intermediate node. CAN2 runs VCM to rear BMS to front BMS to
-display and is terminated at the VCM and the display. Neither BMS has a
+service socket to display and is terminated at the VCM and the display. Neither BMS has a
 termination. Both buses run at 500 kbit/s.
+
+## Service socket {#service-socket}
+
+An OBD-2 socket under the dash connects the [[can-usb|CAN/USB interface]] to
+CAN2. It has the standard CAN pins: 6 for CAN H, 14 for CAN L, and 4 and 5
+for ground. The bus runs through the socket's contacts on its way to the
+display, so the socket adds no branch to the bus.
+
+- Pin 16, the 12 V supply of the standard, is empty. The interface takes its
+  power from USB, and a reader left in the socket cannot drain the battery.
+- CAN1 is not on the socket, so a service tool cannot send to the inverter or
+  the OBC/DC-DC.
+- The socket is not for generic scan tools. CAN2 has none of the OBD-2
+  protocols, and a scan tool sends on `0x7df` and `0x7e0` to `0x7e7`, which
+  the [[bootloader#frames|bootloader]] uses. It could disturb a firmware
+  update, and its traffic wakes the ECUs. A label on the socket says "CAN2
+  service only".
+
+![Pinout of the OBD-2 service socket](/static/generated/wiring/obd_2_socket_pinout.svg#inline "OBD-2 service socket")
 
 ## Wiring
 
 ![Schematic of CAN1 and CAN2 with the VCM between them and the terminated nodes marked](/static/generated/wiring/can_bus.svg#inline "CAN buses")
 
 The harness drawing of the CAN cables is on the [[Rear loom#can|Rear loom]]
-page. The hop from the front pack to the display is on
+page. The hops from the front pack to the socket and
+the display are on
 [[Cab loom#display-branch]].
 
 ## CAN2 messages {#can2-messages}

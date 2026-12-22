@@ -1,7 +1,8 @@
 // Aphid EV — display loom.
 //
 // The branch to the driver display in the dash. CAN2 continues from the
-// front battery pack to the display, which is the end of the bus. Only the
+// front battery pack through the OBD-2 service socket under the dash to the
+// display, which is the end of the bus. Only the
 // CAN pair comes from the pack. The display takes its always-on 12 V from
 // the Beetle's own fuse box, which is not modelled, and grounds to the body.
 // Both leads stay in the dash.
@@ -35,38 +36,56 @@ extend Vehicle {
         }
     }
 
-    // Display loom: from the branch point to the dash.
-    cable display_loom "Display loom" {
+    // Display loom: from the branch point to the service socket under the
+    // dash, and on to the display. The socket's CAN contacts take two
+    // conductors each.
+    cable display_loom_obd "Display loom · to socket" {
         type: "Twisted pair";
 
         twisted {
-            wire white/blue 0.5 "CAN2 H" [ic_display.can_h, display.can_h];
-            wire white/red  0.5 "CAN2 L" [ic_display.can_l, display.can_l];
+            wire white/blue 0.5 "CAN2 H" [ic_display.can_h, obd.can_h];
+            wire white/red  0.5 "CAN2 L" [ic_display.can_l, obd.can_l];
+        }
+    }
+
+    cable display_loom "Display loom · to display" {
+        type: "Twisted pair";
+
+        twisted {
+            wire white/blue 0.5 "CAN2 H" [obd.can_h, display.can_h];
+            wire white/red  0.5 "CAN2 L" [obd.can_l, display.can_l];
         }
     }
 
     wire black 0.5 "GND" [display.gnd, body.gnd];
+    wire black 0.5 "GND" [obd.gnd,     body.gnd];
 }
 
 // --- View: driver display ---
-// CAN2 from the front pack and the ground to the body. The 12 V feed comes
+// CAN2 from the front pack through the service socket, and the grounds to
+// the body. The 12 V feed comes
 // from a circuit that is not modelled.
 
 view schematic "Driver display" {
     grid: 20;
 
-    text "12 V: the Beetle's own fuse box, always on" at (24, 4);
+    text "12 V: the Beetle's own fuse box, always on" at (40, 4);
 
     include front at (4, 10) ports {
         east: can_h, can_l;
     }
 
-    include display at (24, 10) ports {
+    include obd at (22, 10) ports {
         west: can_h, can_l;
         east: gnd;
     }
 
-    include body at (42, 10) ports {
+    include display at (40, 10) ports {
+        west: can_h, can_l;
+        east: gnd;
+    }
+
+    include body at (58, 10) ports {
         west: gnd;
     }
 }
@@ -89,5 +108,6 @@ view harness "Display loom" {
     grid: 20;
 
     include ic_display.male at (0, 0);
-    include display.x1      at (40, 0);
+    include obd.x1          at (42, 5);
+    include display.x1      at (0, 10);
 }

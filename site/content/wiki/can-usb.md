@@ -26,11 +26,15 @@ flowchart LR
 
 The interface is not an ECU and has no CAN bootloader. It runs from the
 start of flash and is flashed with a debug probe on the STDC14 connector.
+In the car it connects to CAN2 at the OBD-2
+[[EV-CAN#service-socket|service socket]].
 
 # Hardware
 
 The board is an STM32G431CB with a 16 MHz crystal and a TJA1042
-transceiver between FDCAN1 and the bus. The KiCad project is in
+transceiver between FDCAN1 and the bus. The bus is on a DE-9 connector with
+CAN L on pin 2, ground on pin 3 and CAN H on pin 7. The other pins are not
+connected. The KiCad project is in
 `ecus/can-usb/hardware`. The firmware supports revision A of the board,
 tagged `can-usb-hw-revA`, and no other. The firmware names its pins in
 `firmware/src/board.rs` and nowhere else:

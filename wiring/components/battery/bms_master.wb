@@ -1,50 +1,99 @@
 // Battery Management System — master board
-// Communicates with slaves via daisy-chained ISO-SPI,
-// controls up to 3 contactors (low-side drivers),
-// reports on CAN bus.
+// Communicates with slaves via daisy-chained ISO-SPI, drives up to 3
+// contactors and reports on the CAN bus. The front and the rear pack have
+// the same board.
 //
-// The high-voltage inputs are on their own connector so the board can keep
-// them isolated from the low-voltage side: a shunt current sense pair, a
-// voltage sense pair on the cell stack and a second voltage sense pair on
-// the pack's output terminals, past the contactors. The BMS reports both
-// voltages on CAN2. They agree once precharge is complete, and the VCM
-// takes that decision from them. They also show a welded contactor. Both
-// packs wire the two voltage sense pairs. The current shunt is in the
-// front pack, so only the front BMS uses the shunt pair.
+// The board carries the 40-position Cinch ModICE ME-MX header of the VCM,
+// which takes two 20-way Molex MX150 plugs. Plug A has everything at 12 V,
+// plug B everything that is at pack voltage or comes from the cell modules,
+// so the isolation barrier of the board runs between the two plugs.
+
+use Mx150_20A from "../connectors.wb";
+use Mx150_20B from "../connectors.wb";
 
 component BmsMaster {
-    connector iso_spi "ISO-SPI 2p" {
+    part:         "581-01-40-011";
+    manufacturer: "Cinch";
+    description:  "DIY BMS master on a ModICE ME-MX 40-position header";
+
+    // Plug A, black: low voltage. No COIL- pin is beside or facing ground
+    // or another COIL- pin, so a short between two such pins closes no
+    // contactor. B+ is away from safe power and the coils, because a short
+    // there would feed the coils past the VCM's monitor.
+    connector a: Mx150_20A {
+        // B+ is always live. The board sleeps until traffic on CAN2 wakes
+        // it through its transceiver, then holds itself on from B+.
+        pub port b_pos "B+"  pin 1;
+        pub port gnd   "GND" pins [7, 11];
+
+        // CAN2. Bus traffic also wakes the board from sleep.
+        pub port can_h "CAN2 H" pin 2;
+        pub port can_l "CAN2 L" pin 12;
+
+        // Auxiliary contacts of the contactors, each on its own pair. The
+        // pins are allocated and nothing is wired to them yet.
+        pub port aux_pos_p "AUX POS"     pin 3;
+        pub port aux_pos_n "AUX POS RTN" pin 13;
+        pub port aux_neg_p "AUX NEG"     pin 4;
+        pub port aux_neg_n "AUX NEG RTN" pin 14;
+        pub port aux_pre_p "AUX PRE"     pin 5;
+        pub port aux_pre_n "AUX PRE RTN" pin 15;
+
+        // Spare 12 V I/O.
+        pub port io_1 "IO 1" pin 6;
+
+        // Tells the board which pack it is in: tied to ground in the front
+        // pack, open in the rear pack. It faces no supply but sits beside
+        // SAFE PWR, so the input has to stand 12 V.
+        pub port pack_id "PACK ID" pin 16;
+
+        // Contactor coil supply from the VCM. The board passes it on to
+        // every COIL+ pin, monitors it and clamps the coils' energy.
+        pub port safe_pwr "SAFE PWR" pin 17;
+
+        // Contactor coils. COIL+ is safe power, COIL- a low-side switch.
+        pub port pos_coil_p "POS COIL+" pin 8;
+        pub port pos_coil_n "POS COIL-" pin 18;
+        pub port neg_coil_p "NEG COIL+" pin 19;
+        pub port neg_coil_n "NEG COIL-" pin 9;
+        pub port pre_coil_p "PRE COIL+" pin 10;
+        pub port pre_coil_n "PRE COIL-" pin 20;
+    }
+
+    // Plug B, light grey: high voltage. Pins at different potentials are at
+    // least 7 mm apart, centre to centre, since up to about 400 V is across
+    // the open positive contactor of the front pack before precharge. The
+    // other 12 pins are pulled from the header and have no hole in the
+    // board, and their cavities are blocked in the plug, so that it does
+    // not fit a VCM.
+    //
+    // The ISO-SPI pair is isolated, but it runs between the modules, so it
+    // is kept on this side of the barrier.
+    //
+    // The stack pair is on the cell stack and the output pair on the pack's
+    // terminals, past the contactors. The BMS reports both voltages on
+    // CAN2. They agree once precharge is complete, and the VCM takes that
+    // decision from them. They also show a welded contactor. The output
+    // pair can be reversed, which the BMS reports as 0 V. The current shunt is in the front pack, so
+    // only the front BMS uses the shunt pair.
+    connector b: Mx150_20B {
         pub port iso_spi_h "ISO SPI+" pin 1;
-        pub port iso_spi_l "ISO SPI-" pin 2;
+        pub port iso_spi_l "ISO SPI-" pin 11;
+        pub port shunt_p   "SHUNT+"   pin 3;
+        pub port shunt_n   "SHUNT-"   pin 13;
+        pub port stack_n   "STACK-"   pin 4;
+        pub port out_n     "OUT-"     pin 16;
+        pub port stack_p   "STACK+"   pin 8;
+        pub port out_p     "OUT+"     pin 20;
     }
+}
 
-    // CAN2. Bus traffic also wakes the board from sleep.
-    connector can "CAN 4p" {
-        pub port can_h "CAN H" pin 1;
-        pub port can_l "CAN L" pin 2;
-    }
+// --- View: BMS pinouts ---
+// Both plugs seen from the wire side, with the conductor on each pin.
 
-    // B+ is always live. The board sleeps until traffic on CAN2 wakes
-    // it through its transceiver, then holds itself on from B+. Safe power
-    // from the VCM is a monitoring input: the board sees whether the
-    // contactor coil supply is present.
-    connector power "Power 4p" {
-        pub port b_pos    "B+"       pin 1;
-        pub port gnd      "GND"      pins [2, 3];
-        pub port safe_pwr "SAFE PWR" pin 4;
-    }
+view pinout "BMS pinouts" {
+    grid: 20;
 
-    connector hv_sense "HV sense 6p" {
-        pub port shunt_p      "SHUNT+"      pin 1;
-        pub port shunt_n      "SHUNT-"      pin 2;
-        pub port pack_sense_p "PACK+ SENSE" pin 3;
-        pub port pack_sense_n "PACK- SENSE" pin 4;
-        pub port out_sense_p  "OUT+ SENSE"  pin 5;
-        pub port out_sense_n  "OUT- SENSE"  pin 6;
-    }
-
-    // Low-side contactor drivers
-    pub port cont_1_n "CONT1-";
-    pub port cont_2_n "CONT2-";
-    pub port cont_3_n "CONT3-";
+    include a at (0, 0);
+    include b at (0, 34);
 }

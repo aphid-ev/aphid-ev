@@ -3,13 +3,19 @@
 // Two independent buses gatewayed by the VCM:
 //   CAN1 (OEM powertrain) — VCM → OBC → inverter. The two OEM units share a
 //     baudrate and have non-colliding IDs, so they sit on one bus.
-//   CAN2 (self-built vehicle bus) — VCM → rear BMS → front BMS → driver
-//     display, the ECUs built in-house. The rear → front hop rides in the
-//     tunnel loom (looms/tunnel.wb), and the hop to the display is in
-//     looms/display_branch.wb.
+//   CAN2 (self-built vehicle bus) — VCM → rear BMS → front BMS → OBD-2
+//     service socket → driver display, the ECUs built in-house. The rear → front hop rides in the
+//     tunnel loom (looms/tunnel.wb), and the hops to the socket and
+//     the display are in looms/display_branch.wb.
 // Two-tone twisted pairs: CAN H white/blue, CAN L white/red.
 
+use ObdSocket from "../components/lv/obd_socket.wb";
+
 extend Vehicle {
+    // The service socket on CAN2, in the dash between the front pack and the
+    // display.
+    obd: ObdSocket "OBD-2 socket";
+
     // --- CAN1 (OEM powertrain): VCM → OBC → inverter ---
     // The OBC taps in the middle so the bus terminates at two proper 120 Ω
     // nodes (VCM and inverter) — the Outlander OBC is ~3.7 kΩ, not a
@@ -47,18 +53,22 @@ extend Vehicle {
 }
 
 // --- View: CAN bus ---
-// The VCM gateway with CAN2 (driver display, front and rear BMS) to its left
+// The VCM gateway with CAN2 (driver display, service socket, front and rear BMS) to its left
 // and CAN1 (OBC and inverter) to its right. CAN2 terminates at the display
 // and the VCM, CAN1 at the VCM and the inverter.
 
 view schematic "CAN bus" {
     grid: 20;
 
-    text "120 Ω termination" at (8, 4);
+    text "120 Ω termination" at (-8, 4);
     text "120 Ω termination" at (56, 4);
     text "120 Ω termination" at (88, 4);
 
-    include display at (8, 12) ports {
+    include display at (-8, 12) ports {
+        south: can_h, can_l;
+    }
+
+    include obd at (8, 12) ports {
         south: can_h, can_l;
     }
 

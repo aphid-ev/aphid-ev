@@ -18,17 +18,17 @@ component FrontBattery {
         c_pre: Contactor "Precharge";
         r_pre: Resistor  "Precharge R";
 
-        pub port in       "IN";
-        pub port out      "OUT";
-        pub port safe_pwr "SAFE PWR";
-        pub port coil_n   "COIL-";
+        pub port in     "IN";
+        pub port out    "OUT";
+        pub port coil_p "COIL+";
+        pub port coil_n "COIL-";
 
         wire orange 50 [in,        c_pre.in];
         wire orange 50 [c_pre.out, r_pre.a];
         wire orange 50 [r_pre.b,   out];
 
-        wire red   1.0 [safe_pwr, c_pre.coil_p];
-        wire black 1.0 [coil_n,   c_pre.coil_n];
+        wire red   1.0 [coil_p, c_pre.coil_p];
+        wire black 1.0 [coil_n, c_pre.coil_n];
     }
 
     // --- Instances ---
@@ -103,25 +103,29 @@ component FrontBattery {
     wire black 0.25 [module_5.iso_spi_down_l, module_6.iso_spi_up_l];
 
     // --- Contactor control ---
-    // Safe power feeds coil high side of all 3 contactors
-    // and a monitoring input on the BMS
-    // BMS low-side drivers control coil ground
+    // Safe power goes to the BMS, which passes it on to the high side of
+    // all 3 coils and drives their low side.
 
-    wire red   1.0 [safe_pwr,     c_pos.coil_p, c_neg.coil_p, precharge.safe_pwr, bms.safe_pwr];
-    wire black 1.0 [bms.cont_1_n, c_pos.coil_n];
-    wire black 1.0 [bms.cont_2_n, c_neg.coil_n];
-    wire black 1.0 [bms.cont_3_n, precharge.coil_n];
+    wire red   2.5 [safe_pwr,       bms.safe_pwr];
+    wire red   1.0 [bms.pos_coil_p, c_pos.coil_p];
+    wire black 1.0 [bms.pos_coil_n, c_pos.coil_n];
+    wire red   1.0 [bms.neg_coil_p, c_neg.coil_p];
+    wire black 1.0 [bms.neg_coil_n, c_neg.coil_n];
+    wire red   1.0 [bms.pre_coil_p, precharge.coil_p];
+    wire black 1.0 [bms.pre_coil_n, precharge.coil_n];
 
     // --- HV voltage sense ---
     // The BMS measures the cell stack between the contactors and the
     // pack's output behind them. It reports both on CAN2. The two agree
     // once the contactors have closed, and a voltage on the output with
-    // the contactors open shows a welded contactor.
+    // the contactors open shows a welded contactor. The output
+    // terminals are reversed while the rest of the string is closed onto an
+    // empty DC link, and the BMS reports that as 0 V.
 
-    wire orange 0.5 [bms.pack_sense_p, module_1.hv_pos];
-    wire orange 0.5 [bms.pack_sense_n, module_6.hv_neg];
-    wire orange 0.5 [bms.out_sense_p,  c_pos.in];
-    wire orange 0.5 [bms.out_sense_n,  c_neg.out];
+    wire orange 0.5 [bms.stack_p, module_1.hv_pos];
+    wire orange 0.5 [bms.stack_n, module_6.hv_neg];
+    wire orange 0.5 [bms.out_p,   c_pos.in];
+    wire orange 0.5 [bms.out_n,   c_neg.out];
 
     // --- Current sense ---
     // SENSE+ is the shunt's module side, so the reading is positive while
@@ -140,6 +144,9 @@ component FrontBattery {
 
     wire red   2.5 [b_pos, bms.b_pos];
     wire black 2.5 [gnd,   bms.gnd];
+
+    // Marks the front pack to the BMS. The rear pack leaves the pin open.
+    wire black 0.5 [gnd, bms.pack_id];
 
     // --- Interlock ---
     // The loop passes through the MSD, so pulling it opens the loop.
@@ -161,27 +168,27 @@ view schematic "Front Battery" {
         hv_pos at (west, 2);
         hv_neg at (east, 2);
 
-        safe_pwr at (38, south);
+        safe_pwr at (40, south);
 
         b_pos at (42, south);
-        gnd   at (44, south);
-        can_h at (46, south);
-        can_l at (48, south);
+        gnd   at (46, south);
+        can_h at (48, south);
+        can_l at (50, south);
 
         interlock_in  at (east, 12);
         interlock_out at (east, 16);
     }
 
-    include c_pos at (2, 2) ports {
+    include c_pos at (-4, 2) ports {
         west:  in;
         east:  out;
         south: coil_p, coil_n;
     }
 
-    include precharge at (2, 14) ports {
+    include precharge at (-4, 14) ports {
         west:  in;
         east:  out;
-        south: safe_pwr, coil_n;
+        south: coil_p, coil_n;
     }
 
     include module_1 at (18, 4) ports {
@@ -228,9 +235,9 @@ view schematic "Front Battery" {
     }
 
     include bms at (45, 28) ports {
-        west:  out_sense_p, pack_sense_p, iso_spi_l, iso_spi_h, cont_1_n, cont_3_n, safe_pwr;
-        east:  shunt_p, shunt_n, pack_sense_n, out_sense_n, cont_2_n;
-        south: b_pos, gnd, can_h, can_l;
+        west:  out_p, stack_p, iso_spi_l, iso_spi_h, pos_coil_p, pos_coil_n, pre_coil_p, pre_coil_n;
+        east:  shunt_p, shunt_n, stack_n, out_n, neg_coil_p, neg_coil_n;
+        south: safe_pwr, b_pos, pack_id, gnd, can_h, can_l;
     }
 }
 
@@ -243,7 +250,7 @@ view schematic "Front BMS I/O" {
     grid: 20;
 
     include bms at (20, 10) ports {
-        west: b_pos, gnd, safe_pwr, can_h, can_l;
-        east: iso_spi_h, iso_spi_l, cont_1_n, cont_2_n, cont_3_n, shunt_p, shunt_n, pack_sense_p, pack_sense_n, out_sense_p, out_sense_n;
+        west: b_pos, gnd, safe_pwr, can_h, can_l, pack_id, io_1, aux_pos_p, aux_pos_n, aux_neg_p, aux_neg_n, aux_pre_p, aux_pre_n;
+        east: iso_spi_h, iso_spi_l, shunt_p, shunt_n, stack_p, stack_n, out_p, out_n, pos_coil_p, pos_coil_n, neg_coil_p, neg_coil_n, pre_coil_p, pre_coil_n;
     }
 }

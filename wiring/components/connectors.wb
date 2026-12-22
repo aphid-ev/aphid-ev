@@ -157,7 +157,7 @@ connector_type FastonF63 "Faston 6.3 female" {
 }
 
 // Molex MX150 sealed 20-way receptacles — the two harness plugs of the
-// VCM's Cinch ModICE ME-MX header. Seen from the wire side, cavities 1 to
+// Cinch ModICE ME-MX header on the VCM and both BMS controllers. Seen from the wire side, cavities 1 to
 // 10 are on one row and 11 to 20 face them on the other, so cavity n faces
 // cavity n + 10. Key A is black, key B light grey.
 // Source: Cinch drawing 581 01 40 011, sheet 1.
@@ -179,5 +179,30 @@ connector_type Mx150_20B "Molex MX150 20p, key B" {
         rows:      2;
         cols:      10;
         numbering: row_major;
+    }
+}
+
+// OBD-2 socket, SAE J1962 type A. The mating face has pins 1 to 8 on the
+// wide row from left to right and 9 to 16 below them. This is the wire
+// side, so both rows are mirrored.
+
+connector_type Obd2Socket "OBD-2 socket 16p" {
+    layout face {
+        cavity 1 at (7, 0);
+        cavity 2 at (6, 0);
+        cavity 3 at (5, 0);
+        cavity 4 at (4, 0);
+        cavity 5 at (3, 0);
+        cavity 6 at (2, 0);
+        cavity 7 at (1, 0);
+        cavity 8 at (0, 0);
+        cavity 9 at (7, 1);
+        cavity 10 at (6, 1);
+        cavity 11 at (5, 1);
+        cavity 12 at (4, 1);
+        cavity 13 at (3, 1);
+        cavity 14 at (2, 1);
+        cavity 15 at (1, 1);
+        cavity 16 at (0, 1);
     }
 }

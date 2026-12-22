@@ -1,10 +1,10 @@
 ---
-id: 6duk.vm
+id: qg2z.sf
 title: Check the open electrical values on the bench
 status: open
 priority: P2
 created: "2026-11-23T18:12:37.848590Z"
-updated: "2026-11-23T18:12:37.848590Z"
+updated: "2026-12-22T12:47:49.699219Z"
 tags:
   - wiring
   - site
