@@ -1,36 +1,30 @@
 ---
 id: 6duk.qm
 title: Define the parameter model and protocol
-status: open
+status: done
 priority: P1
 created: "2026-11-22T10:53:27.339508961Z"
-updated: "2026-12-22T12:47:49.731975Z"
+updated: "2026-12-22T13:46:48.546087Z"
 tags:
   - crates
+attempts: 1
 ---
 
 ## Summary
-A shared crate for configuration: how a parameter is identified, typed, bounded and stored in flash, and the CAN protocol the manager uses to list, read and write them on any ECU.
+Specify the configuration of the ECUs: how a parameter is identified, typed, bounded and stored, and the CAN protocol the manager uses to read and write them. The specification is the `parameters` wiki page. The code is `6duk.pp`, which the user reviews on its own.
 
 ## Component
-A new crate in `crates/`, and a wiki page for the protocol.
+`site/`: the `parameters` page, and the pages that refer to it.
 
 ## Decisions
-Approved by the user on 2026-12-22.
-- **Identity:** each ECU has fixed 16-bit parameter IDs that are never reused. The ECU reports type, unit, bounds and default itself, so the app can handle parameters it does not know.
-- **CAN identifiers:** requests on `0x700` + node ID, answers on `0x710` + node ID. This fills the range reserved on the `ev-can` page.
-- **Saving:** a write takes effect in RAM at the next step. A separate save command stores the parameters in flash, in two alternating pages with a CRC.
-- **Safety:** an ECU refuses a write to a safety-relevant parameter, such as the BMS cell limits, unless the contactors are open. Reads always work.
+Made by the user on 2026-12-22.
+- **Text stays off the bus.** Name, unit, default and bounds are in the shared crate, as `defmt` does with its strings. The ECU still checks every write.
+- **CAN identifiers:** requests on `0x700` + node ID, answers on `0x710` + node ID.
+- **Saving** is a separate command and is allowed at any time.
+- **Safety:** a write to a safety-relevant parameter and a restore of the defaults need open contactors.
+- **Storage** is an FRAM on the VCM and the BMS as well as on the display, not the MCU's flash.
 
 ## Acceptance criteria
-- [ ] Parameters carry a type, unit, default and bounds; writes outside the bounds are refused by the ECU.
-- [ ] A write to a safety-relevant parameter is refused unless the contactors are open, with a host test.
-- [ ] The protocol has encode and decode functions with pinned-bytes tests and a round trip against a fake ECU.
-- [ ] `just host ci` passes.
-
-## Edge cases
-- An app talking to firmware with more or fewer parameters than it knows.
-- Flash wear and a power loss during a write.
-
-## Verification
-`just host ci`; a wiki page documents the protocol.
+- [x] The wiki page has the parameter table, the frames, the commands, the status codes and the storage rules.
+- [x] The page covers an app and a firmware of different versions, and a power loss during a save.
+- [x] `just site build` passes.

@@ -1,0 +1,149 @@
+---
+title: Parameters
+category: Firmware
+tags: [software, canbus, vcm, bms]
+created: 2026-12-22
+---
+
+A parameter is a value that can be changed without new firmware, such as
+the pedal calibration of the [[vcm|VCM]] or the cell limits of the
+[[bms|BMS]]. This page specifies how the ECUs define and store their
+parameters, and the protocol that the manager app uses to read and write
+them on CAN2. None of it is implemented yet.
+
+The VCM main application, both BMS controllers and the [[display]] have
+parameters. The VCM monitor has none, see [[Monitor firmware#fixed-limits]].
+
+# Parameter table {#table}
+
+A shared crate has one table for each kind of ECU. The firmware and the
+manager app are built from the same table. It gives each parameter:
+
+| Field | Content |
+| --- | --- |
+| ID | 16 bits, unique in the ECU |
+| Name | Text for the app |
+| Unit | Such as mV, mA or 0.01 % |
+| Type | `bool`, `u32` or `i32` |
+| Default, minimum and maximum | In the type of the parameter |
+| Write access | Always, or only in the safe state |
+| Storage | Saved, or live |
+
+Only IDs and values go over the bus. The app takes the name, the unit and
+the bounds from its own copy of the table. The ECU checks every write
+against the table in its firmware, whatever the app has checked.
+
+An ID keeps its meaning for good. When a parameter is removed, or its type
+or unit changes, the new parameter gets a new ID and the old one is never
+used again.
+
+A live parameter is one that the ECU itself changes and stores, such as the
+odometer of the display. Saving, loading and restoring the defaults leave
+it alone.
+
+## Safe state {#safe-state}
+
+A parameter that affects safety can only be written in the safe state of
+the ECU. The other parameters can be written at any time.
+
+| ECU | Safe state |
+| --- | --- |
+| VCM | Every contactor open |
+| BMS | Every contactor of its pack open |
+| Display | Speed known and zero |
+
+# Protocol {#protocol}
+
+The service tool is the only node that sends requests. It sends one at a
+time and waits for the answer. When no answer comes, it sends the same
+request again. Every request is safe to repeat.
+
+| Identifier | Frame | Sent by |
+| --- | --- | --- |
+| `0x700` + node | Request | Service tool |
+| `0x710` + node | Answer | The ECU with that [[bootloader#node-ids|node ID]] |
+
+Requests and answers are eight bytes. An ECU ignores a frame of another
+length. Values of more than one byte are big-endian.
+
+| Byte | Content |
+| --- | --- |
+| 0 | Command |
+| 1 to 2 | Parameter ID |
+| 3 | 0 in a request, the status in an answer |
+| 4 to 7 | Value. An `i32` is in two's complement, and a `bool` is 0 or 1 |
+
+An answer repeats the command and the ID of its request. Bytes that a
+command does not use are 0.
+
+## Commands {#commands}
+
+| Code | Command | Request | Answer |
+| --- | --- | --- | --- |
+| 0 | Info | | Byte 1: protocol version. Byte 2, bit 0: unsaved changes. Bytes 4 to 7: fingerprint |
+| 1 | Read | ID | The value in use |
+| 2 | Write | ID and value | The value now in use |
+| 3 | Save | | Sent when the values are stored |
+| 4 | Restore defaults | | Sent when the defaults are in use |
+
+- **Write** changes the value in RAM. The application uses it from its next
+  [[firmware#step|step]], and it is lost when the ECU sleeps or resets
+  unless it is saved.
+- **Save** stores every saved parameter. It is allowed at any time.
+- **Restore defaults** also changes only the values in RAM. It needs the
+  safe state.
+
+## Status {#status}
+
+A request that is refused changes nothing. The value in the answer is then
+0.
+
+| Code | Meaning |
+| --- | --- |
+| 0 | OK |
+| 1 | Unknown command |
+| 2 | Unknown parameter |
+| 3 | Outside the bounds |
+| 4 | Not in the safe state |
+| 5 | The values could not be stored |
+
+## App and firmware of different versions {#versions}
+
+The fingerprint is a CRC-32 over every parameter's ID, type, unit, default,
+bounds, write access and storage. The name is not part of it. When it
+differs from the app's own, the app was built from another table and warns
+the user.
+
+The app can still be used. A parameter that the firmware does not have
+answers with status 2. A parameter that only the firmware has does not show
+in the app. A value outside the bounds of the firmware answers with
+status 3.
+
+# Storage {#storage}
+
+Each ECU has an FRAM for its parameters. The flash of the MCU was rejected:
+
+- The [[bootloader]] erases the whole application region in an update, and
+  the parameters would go with it.
+- An erase can stop the MCU for tens of milliseconds.
+- An FRAM has no practical limit on the number of writes. It can also hold
+  values that change all the time, such as the state of charge.
+
+The VCM, the BMS and the display use the same part. It is not chosen.
+
+The FRAM holds two copies of the parameters. A copy is a list of IDs and
+values with a sequence number and a CRC-32. A save writes over the older
+copy and then reads it back to check it. If the power fails during a save,
+the other copy is still valid.
+
+At start the ECU loads the newest valid copy:
+
+- A stored ID that the firmware does not have is skipped.
+- A parameter that is not in the copy gets its default.
+- A stored value outside the bounds is replaced by the default, and the ECU
+  reports it.
+
+A blank FRAM is normal on a new board, and the ECU runs on its defaults.
+When the FRAM does not answer, or holds only damaged copies, the ECU also
+runs on its defaults and reports a fault. The VCM then refuses to become
+Ready, so the car never drives on the wrong pedal calibration.

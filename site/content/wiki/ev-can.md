@@ -74,8 +74,7 @@ An identifier is a base plus the node ID of the sender in the low four bits:
 
 [[contactors#can2]] says what the contactor command and the BMS messages
 carry, and [[display#can]] describes the last two. The identifiers `0x700`
-to `0x71f` are kept free for the parameter protocol, which is not designed
-yet. The [[bootloader]] and the bus tests use those from `0x7ce`. The lower
+to `0x71f` are for the [[parameters#protocol|parameter protocol]]. The [[bootloader]] and the bus tests use those from `0x7ce`. The lower
 identifier goes first when two nodes start to send at the same time, so the
 contactor command goes before everything else.
 
