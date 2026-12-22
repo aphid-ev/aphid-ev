@@ -49,6 +49,12 @@ view harness "CAN harness" {
     // CAN1 (OEM): VCM → OBC → inverter.
     include charger.sig at (42, 22);
     include inv.control at (0, 32);
+
+    // The tunnel cable also carries these between the packs. They are drawn
+    // in "Battery signal harness".
+    exclude rear.gnd;
+    exclude rear.safe_pwr;
+    exclude rear.interlock_in;
 }
 
 // --- View: rear LV harness ---
