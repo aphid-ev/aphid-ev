@@ -53,11 +53,15 @@ view harness "Rear EV fuse box loads" {
     include sp_ev_sig   at (36, 13);
     include pump.x1     at (56, 18);
     include fan.x1      at (56, 24);
+
+    // The leads from the EV-signal splice are drawn in "Powertrain signal
+    // harness".
+    exclude inv.ignition;
 }
 
 // --- View: rear EV fuse box controls ---
 // The two relay controls from plug B of the VCM, one of them split to two
-// relays, and the sense lead of the OBC/DC-DC with its enable.
+// relays, and the sense lead of the OBC/DC-DC.
 
 view harness "Rear EV fuse box controls" {
     grid: 20;
@@ -66,4 +70,8 @@ view harness "Rear EV fuse box controls" {
     include charger.sig at (56, -4);
     include sp_ev_ctrl  at (34, 8);
     include vcm.b       at (56, 12);
+
+    // Runs from the VCM to the OBC, past this box. It is drawn in
+    // "Powertrain signal harness".
+    exclude vcm.dcdc_en;
 }

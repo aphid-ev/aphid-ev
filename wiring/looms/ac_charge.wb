@@ -88,7 +88,7 @@ view schematic "Charging control" {
 // --- View: charge signal harness ---
 // The VCM's plug B on the left. On the right the inlet's pilot
 // and LED connectors, the lock, the stop button and the OBC signal
-// connector, which takes CP from the inlet and the DC/DC enable.
+// connector, which takes CP from the inlet.
 
 view harness "Charge signal harness" {
     grid: 20;
@@ -100,4 +100,7 @@ view harness "Charge signal harness" {
     include ac_inlet.leds at (44, 18);
     include inlet_lock.x1 at (44, 28);
     include chg_button.x1 at (44, 38);
+
+    // Drawn in "Powertrain signal harness".
+    exclude vcm.dcdc_en;
 }
