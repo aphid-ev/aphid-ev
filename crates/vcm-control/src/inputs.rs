@@ -1,6 +1,6 @@
 //! The snapshot the main application takes each step.
 
-use crate::bms::BmsFastStatus;
+use can2::{Bms, BmsMeasurements, BmsStatus};
 use ecu_core::Millivolts;
 use vcm_common::link::MonitorToMain;
 
@@ -59,9 +59,17 @@ pub struct Analog {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Received {
     pub inverter_status: Option<InverterStatus>,
-    pub front_bms: Option<BmsFastStatus>,
-    pub rear_bms: Option<BmsFastStatus>,
+    pub front_bms: ReceivedBms,
+    pub rear_bms: ReceivedBms,
     pub monitor: Option<MonitorToMain>,
+}
+
+/// The newest valid messages from one BMS since the last step.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct ReceivedBms {
+    pub status: Option<BmsStatus>,
+    pub measurements: Option<BmsMeasurements>,
 }
 
 /// The inverter's status on EV-CAN. Only `dc_link` is verified; see the
@@ -93,6 +101,25 @@ impl Received {
                 rpm,
                 error,
             });
+        }
+    }
+
+    /// Sorts a decoded CAN2 message into its slot, as
+    /// [`Received::receive_ev_can`] does.
+    pub fn receive_can2(&mut self, message: can2::Message) {
+        match message {
+            can2::Message::BmsStatus(bms, status) => self.bms_mut(bms).status = Some(status),
+            can2::Message::BmsMeasurements(bms, measurements) => {
+                self.bms_mut(bms).measurements = Some(measurements);
+            }
+            _ => {}
+        }
+    }
+
+    fn bms_mut(&mut self, bms: Bms) -> &mut ReceivedBms {
+        match bms {
+            Bms::Front => &mut self.front_bms,
+            Bms::Rear => &mut self.rear_bms,
         }
     }
 }
@@ -152,6 +179,40 @@ mod tests {
             inverter_temperature: 35,
         });
 
+        received.receive_can2(can2::Message::ContactorCommand(
+            can2::ContactorCommand::default(),
+        ));
+
         assert_eq!(received, Received::default());
+    }
+
+    #[test]
+    fn each_bms_message_lands_in_the_slot_of_its_bms() {
+        let status = BmsStatus {
+            safe_power: true,
+            ..BmsStatus::default()
+        };
+        let measurements = BmsMeasurements {
+            stack: Some(Millivolts::new(177_600).into()),
+            ..BmsMeasurements::default()
+        };
+        let mut received = Received::default();
+        received.receive_can2(can2::Message::BmsStatus(Bms::Front, status));
+        received.receive_can2(can2::Message::BmsMeasurements(Bms::Rear, measurements));
+
+        assert_eq!(
+            received,
+            Received {
+                front_bms: ReceivedBms {
+                    status: Some(status),
+                    measurements: None,
+                },
+                rear_bms: ReceivedBms {
+                    status: None,
+                    measurements: Some(measurements),
+                },
+                ..Received::default()
+            }
+        );
     }
 }

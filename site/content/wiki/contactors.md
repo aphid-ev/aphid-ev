@@ -61,7 +61,8 @@ monitor.
 Each BMS measures two voltages in its pack and reports both on CAN2:
 
 - `V_stack`, across the cell stack, inside the contactors. The BMS checks
-  it against the sum of its cell voltages.
+  it against the sum of its cell voltages and reports a stack voltage fault
+  when they differ by more than **2 %**.
 - `V_out`, across the pack's two HV terminals, outside both main
   contactors. With either contactor open, the sense divider pulls it to
   about 0 V.
@@ -80,12 +81,26 @@ page sets what they carry and how often.
 
 | Message | From | Period | Content |
 | --- | --- | --- | --- |
-| Contactor command | VCM, one per BMS | 10 ms | One bit per output: negative, positive and, for the front BMS, precharge. A fault clear bit. Alive counter and CRC. |
-| Fast status | Each BMS | 10 ms | Output states, safe power seen, `V_stack`, `V_out`, string current from the front BMS, open request and trip reason. Alive counter and CRC. |
-| Pack status | Each BMS | 100 ms | State of charge, allowed charge and discharge current, minimum and maximum cell voltage and temperature. |
+| Contactor command | VCM, one frame for both BMS | 10 ms | One bit per contactor: negative and positive of each pack, and precharge of the front pack. A fault clear bit. |
+| Status | Each BMS | 10 ms | State with the reason for a block or a trip, output states, safe power seen, stack voltage fault, open request with its reason, allowed charge and discharge current, state of charge. |
+| Measurements | Each BMS | 10 ms | `V_stack`, `V_out`, and the string current from the front BMS. |
+| Cell extremes | Each BMS | 100 ms | Lowest and highest cell voltage and temperature. |
+| Cell values | Each BMS | 20 ms | Two cell voltages or four temperatures. All 48 cells and 12 sensors take 540 ms. |
 
-A receiver treats a frame with a wrong CRC, or with the same alive counter
-as the previous frame, as missing. Both directions time out after
+The status and the measurements together are the fast status on this page.
+The VCM needs both, so a BMS that stops sending either of them is lost. The
+VCM acts on nothing in the cell messages. They are there to log and show.
+
+A BMS marks a voltage or a current that it cannot measure as unknown. The
+VCM must never take an unknown voltage for 0 V, because `V_out` near 0 V is
+what passes a weld check.
+
+A BMS may report a reason that an older VCM does not know. The VCM still
+acts on the request, the block or the trip.
+
+Every message has an alive counter and a CRC. A receiver treats a frame
+with a wrong CRC, or with the same alive counter as the previous frame, as
+missing. The contactor command and the fast status time out after
 **100 ms**, which is ten missed frames.
 
 # BMS rules {#bms-rules}
@@ -171,7 +186,7 @@ starts the application at once, which is
   cut.
 - `V_out` is below **20 V** on both packs. A higher voltage with every
   contactor open means both contactors of that pack have welded.
-- `V_stack` of each pack agrees with the sum of its cells within **2 %**.
+- Neither BMS reports a stack voltage fault.
 
 ## Closing
 
@@ -272,7 +287,8 @@ A controlled open is used for key off, the end of a charge, a
 1. The VCM commands zero torque from the inverter and zero current from the
    OBC.
 2. It waits until the string current is below **5 A**, or at most **1 s**.
-3. It commands every output open on both BMS in the same frame.
+3. It commands every output open on both BMS. One frame has the command for
+   both.
 4. For a key off, the end of a charge or a reset, it asks the monitor to
    release safe power. Both BMS have to report safe power gone within
    **100 ms**. Otherwise the high-side switch is stuck on, which is a fault.

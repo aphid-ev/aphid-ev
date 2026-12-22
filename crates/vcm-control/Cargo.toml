@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+can2 = { path = "../can2" }
 ecu-core = { path = "../ecu-core" }
 ev-can = { path = "../ev-can" }
 serde = { version = "1.0.229", features = ["derive"], default-features = false, optional = true }
@@ -21,4 +22,4 @@ vcm-control = { path = ".", features = ["serde"] }
 [features]
 # Serialize and deserialize `Inputs` and `Outputs`, to record a drive and
 # replay it in a test.
-serde = ["dep:serde", "ecu-core/serde"]
+serde = ["dep:serde", "can2/serde", "ecu-core/serde"]

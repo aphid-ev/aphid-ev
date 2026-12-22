@@ -96,8 +96,11 @@ node ID to a base, so the frames for node 3 at base `0x7f0` use `0x7f3`.
 
 | Node ID | Role |
 | --- | --- |
-| 0 | Bus master |
-| 1 to 14 | Other nodes |
+| 0 | Bus master, the VCM |
+| 1 | Front BMS |
+| 2 | Rear BMS |
+| 3 | Display |
+| 4 to 14 | Free |
 | 15 | Programming device |
 
 The programming device never runs a bootloader. Its own catch identifier

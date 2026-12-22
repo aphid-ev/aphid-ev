@@ -42,7 +42,7 @@ Agreed with the user on 2026-12-21:
 Chosen by Claude, for the user to correct:
 - The display grounds to the body at the dash, so it needs no ground lead through the tunnel.
 - READY stays lit while driving.
-- The message layouts in `crates/can2`: `VehicleStatus` on 0x600 every 50 ms and `EnergyStatus` on 0x601 every 200 ms.
+- The message layouts in `crates/can2`: `VehicleStatus` on 0x600 every 50 ms and `EnergyStatus` on 0x610 every 200 ms.
 - The display sends only its bootloader's frames and the answers to parameter requests on CAN2.
 - An odometer write is refused while the car moves.
 

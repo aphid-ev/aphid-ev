@@ -1,7 +1,7 @@
 //! What the main application sets each step. The binary applies all of it
 //! every time.
 
-use crate::bms::ContactorCommand;
+use can2::ContactorCommand;
 use vcm_common::link::MainToMonitor;
 
 /// Every output of the main MCU. `Default` has every pin off, zero torque
@@ -11,8 +11,8 @@ use vcm_common::link::MainToMonitor;
 pub struct Outputs {
     pub pins: Pins,
     pub ev_can: EvCanFrames,
-    pub front_bms: ContactorCommand,
-    pub rear_bms: ContactorCommand,
+    /// Sent to both BMS controllers on CAN2.
+    pub contactors: ContactorCommand,
     pub monitor: MainToMonitor,
 }
 
@@ -102,10 +102,14 @@ mod tests {
         assert_eq!(outputs.pins, Pins::default());
         assert!(!outputs.pins.keep_alive && !outputs.pins.ev_ctrl && !outputs.pins.dcdc_en);
         assert_eq!(outputs.ev_can.torque_request.torque, 0);
-        assert_eq!(outputs.front_bms, ContactorCommand::default());
-        assert!(!outputs.front_bms.negative && !outputs.front_bms.positive);
-        assert!(!outputs.front_bms.precharge);
-        assert_eq!(outputs.rear_bms, ContactorCommand::default());
+        let ContactorCommand {
+            front,
+            rear,
+            fault_clear,
+        } = outputs.contactors;
+        assert!(!front.negative && !front.positive && !front.precharge);
+        assert!(!rear.negative && !rear.positive);
+        assert!(!fault_clear);
     }
 
     #[test]

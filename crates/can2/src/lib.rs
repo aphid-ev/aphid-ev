@@ -1,9 +1,23 @@
 //! Messages between the DIY ECUs on CAN2, the vehicle bus.
 //!
 //! The bus runs classic CAN at 500 kbit/s with standard identifiers. Fields
-//! of more than one byte are big-endian. So far the crate has the two
-//! messages the VCM sends to the display. The messages between the VCM and
-//! the BMS controllers are task 6duk.n3.
+//! of more than one byte are big-endian.
+//!
+//! An identifier is a base plus the [`NodeId`] of the sender in the low four
+//! bits:
+//!
+//! | Identifier | Message | Sender |
+//! | --- | --- | --- |
+//! | 0x100 | [`ContactorCommand`] | VCM |
+//! | 0x110 + node | [`BmsStatus`] | Each BMS |
+//! | 0x120 + node | [`BmsMeasurements`] | Each BMS |
+//! | 0x200 + node | [`CellExtremes`] | Each BMS |
+//! | 0x300 + node | [`CellValues`] | Each BMS |
+//! | 0x600 | [`VehicleStatus`] | VCM |
+//! | 0x610 | [`EnergyStatus`] | VCM |
+//!
+//! 0x700 to 0x71f are kept free for the parameter protocol, task 6duk.qm.
+//! From 0x7ce the identifiers belong to `boot-protocol`.
 //!
 //! Every message is eight bytes and ends the same way:
 //!
@@ -18,18 +32,45 @@
 
 #![no_std]
 
+mod bms;
 mod quantity;
 
-pub use quantity::{Power, Speed, StateOfCharge};
+pub use bms::{
+    BlockReason, Bms, BmsMeasurements, BmsState, BmsStatus, CellExtremes, CellValues,
+    ContactorCommand, Contactors, Group, OpenReason, RearContactors, TemperatureGroup, TripReason,
+    VoltageGroup,
+};
+pub use boot_protocol::NodeId;
+pub use quantity::{
+    CellVoltage, Celsius, CurrentLimit, PackVoltage, Power, Speed, StateOfCharge, StringCurrent,
+};
 
+/// [`ContactorCommand`], VCM to both BMS controllers, every
+/// [`CONTACTOR_COMMAND_PERIOD_MS`]. The lowest identifier on the bus, so it
+/// wins the arbitration.
+pub const CONTACTOR_COMMAND_ID: u16 = 0x100;
+/// [`BmsStatus`], `BMS_STATUS_BASE_ID + node`, every
+/// [`BMS_STATUS_PERIOD_MS`].
+pub const BMS_STATUS_BASE_ID: u16 = 0x110;
+/// [`BmsMeasurements`], `BMS_MEASUREMENTS_BASE_ID + node`, every
+/// [`BMS_MEASUREMENTS_PERIOD_MS`].
+pub const BMS_MEASUREMENTS_BASE_ID: u16 = 0x120;
+/// [`CellExtremes`], `CELL_EXTREMES_BASE_ID + node`, every
+/// [`CELL_EXTREMES_PERIOD_MS`].
+pub const CELL_EXTREMES_BASE_ID: u16 = 0x200;
+/// [`CellValues`], `CELL_VALUES_BASE_ID + node`, one group every
+/// [`CELL_VALUES_PERIOD_MS`]. All 27 groups take 540 ms.
+pub const CELL_VALUES_BASE_ID: u16 = 0x300;
 /// [`VehicleStatus`], VCM to the display, every [`VEHICLE_STATUS_PERIOD_MS`].
-///
-/// The display messages start at 0x600. The messages that control the
-/// contactors go below it, so they win the arbitration.
 pub const VEHICLE_STATUS_ID: u16 = 0x600;
 /// [`EnergyStatus`], VCM to the display, every [`ENERGY_STATUS_PERIOD_MS`].
-pub const ENERGY_STATUS_ID: u16 = 0x601;
+pub const ENERGY_STATUS_ID: u16 = 0x610;
 
+pub const CONTACTOR_COMMAND_PERIOD_MS: u32 = 10;
+pub const BMS_STATUS_PERIOD_MS: u32 = 10;
+pub const BMS_MEASUREMENTS_PERIOD_MS: u32 = 10;
+pub const CELL_EXTREMES_PERIOD_MS: u32 = 100;
+pub const CELL_VALUES_PERIOD_MS: u32 = 20;
 pub const VEHICLE_STATUS_PERIOD_MS: u32 = 50;
 pub const ENERGY_STATUS_PERIOD_MS: u32 = 200;
 
@@ -146,9 +187,6 @@ pub struct VehicleStatus {
 }
 
 impl VehicleStatus {
-    /// The byte for an unknown state of charge.
-    const UNKNOWN: u8 = 0xff;
-
     fn to_bytes(self) -> [u8; 6] {
         let [speed_high, speed_low] = self.speed.as_deci_kmh().to_be_bytes();
         let [distance_high, distance_low] = self.distance.to_be_bytes();
@@ -158,8 +196,7 @@ impl VehicleStatus {
             speed_low,
             distance_high,
             distance_low,
-            self.state_of_charge
-                .map_or(Self::UNKNOWN, StateOfCharge::as_half_percent),
+            StateOfCharge::encode(self.state_of_charge),
             (self.state as u8) << 4 | (self.direction as u8) << 2,
         ]
     }
@@ -177,10 +214,7 @@ impl VehicleStatus {
         Ok(Self {
             speed: Speed::from_deci_kmh(u16::from_be_bytes([speed_high, speed_low])),
             distance: u16::from_be_bytes([distance_high, distance_low]),
-            state_of_charge: match charge {
-                Self::UNKNOWN => None,
-                charge => Some(StateOfCharge::from_half_percent(charge).ok_or(Error::BadValue)?),
-            },
+            state_of_charge: StateOfCharge::decode(charge)?,
             state: VehicleState::try_from(state >> 4)?,
             direction: Direction::try_from(state >> 2 & 0x03)?,
         })
@@ -215,24 +249,110 @@ impl EnergyStatus {
     }
 }
 
-/// The content of a CAN2 message.
+/// Which message an identifier stands for, and which BMS sent it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    ContactorCommand,
+    BmsStatus(Bms),
+    BmsMeasurements(Bms),
+    CellExtremes(Bms),
+    CellValues(Bms),
+    VehicleStatus,
+    EnergyStatus,
+}
+
+impl Kind {
+    const fn id(self) -> u16 {
+        let (base, bms) = match self {
+            Self::ContactorCommand => return CONTACTOR_COMMAND_ID,
+            Self::VehicleStatus => return VEHICLE_STATUS_ID,
+            Self::EnergyStatus => return ENERGY_STATUS_ID,
+            Self::BmsStatus(bms) => (BMS_STATUS_BASE_ID, bms),
+            Self::BmsMeasurements(bms) => (BMS_MEASUREMENTS_BASE_ID, bms),
+            Self::CellExtremes(bms) => (CELL_EXTREMES_BASE_ID, bms),
+            Self::CellValues(bms) => (CELL_VALUES_BASE_ID, bms),
+        };
+        base + bms.node().get() as u16
+    }
+}
+
+impl TryFrom<u16> for Kind {
+    type Error = Error;
+
+    fn try_from(id: u16) -> Result<Self, Error> {
+        let kind = match id {
+            CONTACTOR_COMMAND_ID => return Ok(Self::ContactorCommand),
+            VEHICLE_STATUS_ID => return Ok(Self::VehicleStatus),
+            ENERGY_STATUS_ID => return Ok(Self::EnergyStatus),
+            id => match id & !0x0f {
+                BMS_STATUS_BASE_ID => Self::BmsStatus,
+                BMS_MEASUREMENTS_BASE_ID => Self::BmsMeasurements,
+                CELL_EXTREMES_BASE_ID => Self::CellExtremes,
+                CELL_VALUES_BASE_ID => Self::CellValues,
+                _ => return Err(Error::UnknownFrame),
+            },
+        };
+        let node = NodeId::new((id & 0x0f) as u8).ok_or(Error::UnknownFrame)?;
+
+        Ok(kind(Bms::try_from(node)?))
+    }
+}
+
+/// The content of a CAN2 message, and the BMS that sent it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
+    ContactorCommand(ContactorCommand),
+    BmsStatus(Bms, BmsStatus),
+    BmsMeasurements(Bms, BmsMeasurements),
+    CellExtremes(Bms, CellExtremes),
+    CellValues(Bms, CellValues),
     VehicleStatus(VehicleStatus),
     EnergyStatus(EnergyStatus),
 }
 
 impl Message {
-    pub const fn id(&self) -> u16 {
+    const fn kind(&self) -> Kind {
         match self {
-            Self::VehicleStatus(_) => VEHICLE_STATUS_ID,
-            Self::EnergyStatus(_) => ENERGY_STATUS_ID,
+            Self::ContactorCommand(_) => Kind::ContactorCommand,
+            Self::BmsStatus(bms, _) => Kind::BmsStatus(*bms),
+            Self::BmsMeasurements(bms, _) => Kind::BmsMeasurements(*bms),
+            Self::CellExtremes(bms, _) => Kind::CellExtremes(*bms),
+            Self::CellValues(bms, _) => Kind::CellValues(*bms),
+            Self::VehicleStatus(_) => Kind::VehicleStatus,
+            Self::EnergyStatus(_) => Kind::EnergyStatus,
         }
+    }
+
+    pub const fn id(&self) -> u16 {
+        self.kind().id()
+    }
+
+    /// The node that sends this message.
+    pub const fn sender(&self) -> NodeId {
+        match self.kind() {
+            Kind::ContactorCommand | Kind::VehicleStatus | Kind::EnergyStatus => NodeId::VCM,
+            Kind::BmsStatus(bms)
+            | Kind::BmsMeasurements(bms)
+            | Kind::CellExtremes(bms)
+            | Kind::CellValues(bms) => bms.node(),
+        }
+    }
+
+    /// Whether this message keeps a node on CAN2 awake. Only those
+    /// from the VCM do. If the messages of a BMS did, the two controllers
+    /// would keep each other awake.
+    pub fn keeps_awake(&self) -> bool {
+        self.sender() == NodeId::VCM
     }
 
     /// The payload, with `counter` and the CRC.
     pub fn encode(&self, counter: AliveCounter) -> [u8; 8] {
         let [a, b, c, d, e, f] = match self {
+            Self::ContactorCommand(command) => command.to_bytes(),
+            Self::BmsStatus(_, status) => status.to_bytes(),
+            Self::BmsMeasurements(_, measurements) => measurements.to_bytes(),
+            Self::CellExtremes(_, extremes) => extremes.to_bytes(),
+            Self::CellValues(_, values) => values.to_bytes(),
             Self::VehicleStatus(status) => status.to_bytes(),
             Self::EnergyStatus(status) => status.to_bytes(),
         };
@@ -244,10 +364,7 @@ impl Message {
     /// The message and its alive counter. The caller compares the counter
     /// with that of the message before it.
     pub fn decode(id: u16, data: &[u8]) -> Result<(Self, AliveCounter), Error> {
-        if !matches!(id, VEHICLE_STATUS_ID | ENERGY_STATUS_ID) {
-            return Err(Error::UnknownFrame);
-        }
-
+        let kind = Kind::try_from(id)?;
         let data: &[u8; 8] = data.try_into().map_err(|_| Error::BadDlc)?;
         let [a, b, c, d, e, f, counter, crc] = *data;
         if crc != Self::checksum(id, data) {
@@ -255,9 +372,16 @@ impl Message {
         }
 
         let content = [a, b, c, d, e, f];
-        let message = match id {
-            VEHICLE_STATUS_ID => Self::VehicleStatus(VehicleStatus::from_bytes(content)?),
-            _ => Self::EnergyStatus(EnergyStatus::from_bytes(content)),
+        let message = match kind {
+            Kind::ContactorCommand => Self::ContactorCommand(ContactorCommand::from_bytes(content)),
+            Kind::BmsStatus(bms) => Self::BmsStatus(bms, BmsStatus::from_bytes(content)?),
+            Kind::BmsMeasurements(bms) => {
+                Self::BmsMeasurements(bms, BmsMeasurements::from_bytes(content))
+            }
+            Kind::CellExtremes(bms) => Self::CellExtremes(bms, CellExtremes::from_bytes(content)),
+            Kind::CellValues(bms) => Self::CellValues(bms, CellValues::from_bytes(content)?),
+            Kind::VehicleStatus => Self::VehicleStatus(VehicleStatus::from_bytes(content)?),
+            Kind::EnergyStatus => Self::EnergyStatus(EnergyStatus::from_bytes(content)),
         };
 
         Ok((message, AliveCounter::new(counter)))

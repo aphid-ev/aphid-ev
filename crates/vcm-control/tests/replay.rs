@@ -1,23 +1,27 @@
 //! A recorded drive is a list of inputs with their times, serialised with
 //! serde. Replaying it gives the same outputs and faults as the drive did.
 
+use can2::{BmsMeasurements, BmsStatus};
 use ecu_core::{Application, Instant, Millivolts};
-use vcm_control::bms::BmsFastStatus;
-use vcm_control::inputs::{InverterStatus, Received};
+use vcm_control::inputs::{InverterStatus, Received, ReceivedBms};
 use vcm_control::{Config, Inputs, Outputs, Vcm};
 
 /// A short drive: everything healthy, then the interlock opens.
 fn drive() -> Vec<(Instant, Inputs)> {
     (0..50u32)
         .map(|step| {
+            let bms = ReceivedBms {
+                status: Some(BmsStatus::default()),
+                measurements: Some(BmsMeasurements::default()),
+            };
             let mut inputs = Inputs::default();
             inputs.switches.ign = true;
             inputs.switches.interlock = step < 40;
             inputs.analog.accel1 = Millivolts::new(300 + step);
             inputs.received = Received {
                 inverter_status: Some(InverterStatus::default()),
-                front_bms: Some(BmsFastStatus::default()),
-                rear_bms: Some(BmsFastStatus::default()),
+                front_bms: bms,
+                rear_bms: bms,
                 monitor: None,
             };
             (Instant::from_millis(step * 10), inputs)
