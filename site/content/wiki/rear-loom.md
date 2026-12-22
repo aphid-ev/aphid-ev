@@ -76,7 +76,8 @@ stop into the front pack is under [[#fuse-boxes|Fuse boxes]]. See [[safety#inter
 
 # Charge inlet
 
-The leads from plug B of the VCM to the inlet, the lock, the stop
-button and the OBC/DC-DC. See [[obc#inlet]].
+The leads from plug B of the VCM to the inlet, the lock and the stop
+button, and the CP lead from the inlet to the OBC/DC-DC. The DC-DC enable
+is on the powertrain drawing above. See [[obc#inlet]].
 
-![Harness drawing of the leads between plug B of the VCM, the inlet, the lock, the stop button and the OBC/DC-DC](/static/generated/wiring/charge_signal_harness.svg#inline "Charge signal harness")
+![Harness drawing of the leads from plug B of the VCM to the inlet, the lock and the stop button, and the CP lead from the inlet to the OBC/DC-DC](/static/generated/wiring/charge_signal_harness.svg#inline "Charge signal harness")
