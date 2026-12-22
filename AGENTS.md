@@ -154,8 +154,9 @@ Conventional Commits: `type(scope): summary`. One logical change per commit.
 
 Branches are `<type>/<short-slug>`, with the epic ID appended when there is
 one. Code reaches `main` through a pull request, merged by rebase: no merge
-commits and no squashing, so the per-component commits survive. Site content
-and small fixes may be committed to `main` directly.
+commits and no squashing, so the per-component commits survive. Site content,
+small fixes and planning changes that touch only `.bears/` may be committed to
+`main` directly.
 
 Tags are per component and never moved:
 
