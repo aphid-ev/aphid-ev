@@ -285,14 +285,12 @@ another source is named.
 
 | Coil | Current | Source |
 | --- | --- | --- |
-| DCNHE250MFA-B, main | 2.4 A at the start, from 12 V | Littelfuse datasheet |
+| DCNHE250MFA-B, main | 2.4 A at the start from 12 V, then about 2.5 W, or 0.2 A | Littelfuse datasheet, Rev 052226 |
 | DCNSEV30-B, precharge | 25 Ω ±5 %, 0.67 A at 16 V | Littelfuse datasheet |
 
 - The switch limits at 13 A or more. At 2.4 A and 180 mΩ, its resistance at
   150 °C, it dissipates 1 W. The package has 47 °C/W on a four-layer board, so it
   can carry the start current without a time limit.
-- The holding current of the main contactor is not known. It is lower than the
-  start current, because the contactor has a coil economiser.
 - The DRV8803 of the old schematic allows 2 A on one channel and 1 A on each of
   four. That is below the start current.
 
@@ -341,7 +339,11 @@ part is rated 600 W for a 10/1000 µs pulse. At 0.67 A even 1 H stores only
 0.22 J.
 
 The diode takes about 0.5 V from the coil. A coil rated from 8 V then needs 8.5 V
-of safe power.
+of safe power. The main contactors need up to 9 V to pick up.
+
+The precharge contactor will be replaced by one from the newer Littelfuse DCNHE
+series. The part is not chosen, so the figures here are for the DCNSEV30-B. The
+new coil has to be checked against the clamps, the diode and the switch.
 
 | What opens the coil | Decay of the coil current |
 | --- | --- |
@@ -350,7 +352,8 @@ of safe power.
 | For comparison, a plain diode across the coil | 3 times |
 
 These are calculated for 16 V. The armature adds its own time, and distributors
-list 10 ms for the release of the DCNSEV30-B. The
+list 10 ms for the release of the DCNSEV30-B. The DCNHE250 releases in at most
+10 ms and picks up in at most 25 ms. The
 [[contactors#closing|closing sequence]] waits 50 ms after it opens the precharge
 contactor. The release times of both contactors have to be measured on this
 circuit.
@@ -619,6 +622,11 @@ These three inputs are switches to ground. They have the circuit of the VCM's
 3.3 V through a 1N4148W, then 10 kΩ, 100 nF and a BAV99 at the MCU pin. The return
 pin of each auxiliary contact is ground. The input withstands a short to 12 V, and
 the pins are 5 V tolerant.
+
+The auxiliary contact of the DCNHE250 is rated for at least 100 mA at 8 V, and
+this circuit puts 2.7 mA through it. The contact may then read open when it is
+closed. The contacts are not wired, and no function may depend on them with this
+circuit.
 
 The BMS reads PACK ID once, when it starts, and keeps the value until it sleeps. A
 wire that breaks while the car drives then changes nothing. If the wire is

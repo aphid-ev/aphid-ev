@@ -32,7 +32,8 @@ auxiliary contacts. The precharge contactor has none.
 
 Precharge is a Littelfuse `DCNSEV30-B` in series with a `10 Ω 100 W` power
 resistor, connected in parallel with the positive main contactor in the
-[[batteries#front-battery|front battery]].
+[[batteries#front-battery|front battery]]. It will be replaced by a contactor from
+the newer DCNHE series. The part is not chosen.
 
 The DC-link capacitance of the inverter and the OBC/DC-DC is not known yet.
 It will be measured. The precharge timeouts below are provisional until
