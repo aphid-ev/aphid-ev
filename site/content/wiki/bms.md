@@ -74,14 +74,21 @@ The front and the rear pack have the same board and the same connectors.
 | Main | B+, ground, safe power, CAN2, PACK ID, one spare I/O | Molex Micro-Fit 3.0, 10-way |
 
 GMSTB is rated 630 V (III/2). The drawings above show the pins. The order
-numbers are not chosen. The main connector has a short stub to the pack's MX-150 signal connector on the battery case.
+numbers of the Micro-Fit parts are not chosen. The main connector has a short
+stub to the pack's MX-150 signal connector on the battery case.
 
-- A Micro-Fit 3.0 terminal takes wire up to 18 AWG, 0.75 mm² (Molex catalogue,
-  43030 series), so the stub and the coil leads are 0.75 mm².
+| Phoenix Contact part | Plug | Angled header |
+| --- | --- | --- |
+| 4-way, GMSTB 2,5/ 4-STF-7,62 and 4-GF-7,62 | 1858785 | 1806245 |
+| 2-way, GMSTB 2,5/ 2-STF-7,62 and 2-GF-7,62 | 1858769 | 1806229 |
+
+- A Micro-Fit 3.0 terminal takes wire up to 18 AWG with an insulation of at most
+  1.85 mm (the same section), so the stub and the coil leads are 0.75 mm².
 - Ground and safe power have two pins each on the main connector. The rear pack
   [[contactors#closing|closes both contactors at once]], and each coil starts
-  at 2.4 A. Distributors list 8.5 A for the terminal and 5 A for a header. The
-  Molex product specification has not been checked.
+  at 2.4 A. With 0.75 mm² wire a pin carries 5 A in a 12-way connector with every
+  pin loaded, for a 30 °C rise (Molex PS-43045, 2017-10-27, section 4.2). The
+  peak is 4.8 A.
 - B+ is not beside or facing safe power. A short there would feed the coils
   past the VCM monitor.
 - COIL- is not beside or facing the return pin of the auxiliary contact. If that
@@ -120,7 +127,7 @@ unused.
 The BMS controller measures the current and both voltages itself, on the
 high-voltage side of its board. Isolated amplifiers send the signals to the
 ADC of the microcontroller on the 12 V side. The rear board is built without
-the current channel. The circuits are not designed in detail yet.
+the current channel.
 
 | Channel | Part | Input |
 | --- | --- | --- |
@@ -141,15 +148,94 @@ voltage across it:
 - On `V_out`, the BMS can find it only while the pack is closed. It then
   stores the fault, see [[contactors#broken-v-out-lead]].
 
-A dead isolated supply must read as unknown, never as 0 V. The input circuit
-for that is not designed yet.
+The figures for the amplifiers are from the TI datasheets SBASA35B (AMC3330-Q1)
+and SBASA84A (AMC3302-Q1), and those for the ADC from ST DS13122 Rev 4.
+
+## Voltage channels
+
+Each voltage goes through five 1 MΩ resistors in series and a 20 kΩ resistor to
+the high-side ground, which is STACK- or OUT-. All are 0.1 % and 25 ppm/°C. A
+10 nF capacitor across the 20 kΩ filters the input.
+
+- The ratio is 251. The amplifier is linear to ±251 V and clips at about
+  ±314 V. A pack is at most 204 V, with 48 cells at 4.25 V.
+- Each 1 MΩ resistor has at most 41 V across it. A 1206 part is rated 200 V.
+- A reversed `V_out` of -200 V puts -0.8 V on the amplifier, inside its linear
+  range. It reads as negative, and the BMS reports it as 0 V.
+- The divider draws 41 µA. On `V_stack` this never stops, and takes 0.36 Ah a
+  year from the cells.
+
+| Error of one channel at 204 V | Worst case |
+| --- | --- |
+| Amplifier gain, 0.2 % and 45 ppm/°C over 60 °C | 1.0 V |
+| Divider, 0.1 % and 25 ppm/°C in each part | 1.0 V |
+| Amplifier offset, bias current and linearity | 0.2 V |
+| ADC, 5.6 LSB of 12 bits | 1.0 V |
+| **Sum** | **3.2 V** |
+
+The [[contactors#closing|closing sequence]] needs `V_out` within 5 V of
+`V_stack`. Two channels at opposite limits differ by 6.4 V, so each channel is
+calibrated at 0 V and at one known voltage when the board is brought up. The
+drift that is left is about 1.5 V for a channel and 3 V between two. The 10 V
+limit of the precharge holds without calibration. The error of the ADC reference
+is the same in both channels and cancels in the comparison.
+
+## Current channel
+
+The shunt gives 35 mV at the 350 A trip limit. The amplifier is linear to
+±500 A and clips at about ±640 A. Its two inputs have 10 Ω each and 10 nF
+between them, as in the TI datasheet. The delay is far below the 100 ms of the
+trip.
+
+- The offset is up to 50 µV, or 0.5 A. That would be 12 Ah in a day, 9 % of the
+  pack.
+- The string current is zero while the contactors are open. The BMS measures the
+  offset then and subtracts it. A drift of 0.5 µV/°C leaves 0.1 A after a 20 °C
+  change, or 2.4 Ah in a day of driving.
+- A broken shunt lead drives the reading to a limit. The bias current of the
+  amplifier, 28 to 49 µA, lifts an open input past 64 mV. This is calculated
+  from the input resistance and has to be checked on the bench.
+- The BMS treats a current reading at the limit as above 350 A. It cannot tell a
+  broken lead from a short circuit, so both trip after 100 ms.
+- The shunt pair has no fuses. Its two leads are at the same potential within
+  millivolts, and every other pack potential on the board is behind a fuse.
+
+## From the amplifiers to the ADC
+
+The amplifiers and the MCU run on the same 3.3 V rail. The amplifiers draw up to
+122 mA together, the same at 3.3 V as at 5 V, so 3.3 V gives less heat.
+
+Each amplifier has two outputs around 1.44 V. Both go through 1 kΩ to an ADC
+pin, with 10 nF and 1 MΩ from the pin to ground. The ADC measures the
+difference between them. The internal reference of the STM32G491 is set to
+2.9 V. Its midpoint of 1.45 V fits the 1.39 to 1.49 V of the amplifiers, and the
+ADC allows 0.18 V from the midpoint. No operational amplifier is needed. The
+2.9 V setting needs at least 3.135 V on the 3.3 V rail.
+
+A channel is unknown when one of these holds:
+
+| Check | Fault it finds |
+| --- | --- |
+| The common DIAG line is low | The isolated supply of an amplifier is dead. The three open-drain outputs share one MCU input with a 47 kΩ pull-up. |
+| The mean of the two outputs is outside 1.3 to 1.6 V | The amplifier has no 3.3 V supply, or a connection to the ADC is broken. DIAG cannot show a lost 3.3 V supply. |
+| A voltage reads more than ±270 V | The input is open at the 20 kΩ resistor. |
+
+For the mean, the ADC also measures each of the two pins against ground.
+
+An intact `V_out` with nothing connected passes these checks and reads 0 V. A
+blown fuse passes them too, and is found as described above.
 
 ## Fuses
 
-STACK+, STACK-, OUT+ and OUT- each have a surface-mount fuse on the board. The
-first choice is the Eaton 3250HVA, 1000 V DC with 10 kA breaking capacity. A
-blown fuse means a new BMS board. The fault current of the pack has to be
-checked against the 10 kA.
+STACK+, STACK-, OUT+ and OUT- each have an Eaton 3250HVA800-R on the board. It is
+0.8 A, 1000 V DC, with 10 kA breaking capacity and 0.56 Ω (Eaton ELX1440). It
+measures 33 mm by 5.3 mm. A blown fuse means a new BMS board.
+
+The current in a short between STACK+ and STACK- is not known well enough. No
+source gives the resistance of the Zoe cells. For 0.5 to 1 mΩ per cell, a pack at
+204 V gives 17 to 8.5 kA. A total of 0.3 m of 0.5 mm² sense lead brings this
+down to 9 to 6 kA. The resistance of a module has to be measured before the
+fuse is approved.
 
 The main fuse does not protect against a short from STACK+ to STACK-, because
 it is on the other side of the negative contactor. The leads between the
@@ -174,8 +260,9 @@ table 3. They have to be checked against the standard itself. The conformal
 coating does not reduce them.
 
 The same distances apply to the isoSPI pair and its connector. The amplifiers
-have at least 8 mm creepage across the package, so the board has a slot under
-each of them.
+have at least 8 mm creepage across the package. That is enough for the package,
+because its material is in group I, which needs half the distance of group III.
+The board under it is group III and needs the 10 mm, so it has a slot there.
 
 ## Placement
 
