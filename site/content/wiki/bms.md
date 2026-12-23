@@ -41,10 +41,8 @@ through the board to the high side of every coil in the pack, and the board
 switches the low side. A monitoring input tells the BMS whether safe power
 is present.
 
-The board also clamps the voltage that the contactor coils put on safe
-power when the VCM cuts it, and the voltage on a low-side switch when the
-BMS opens a coil. The VCM has no clamp for this, see
-[[vcm-electrical#safe-pwr|SAFE PWR]]. The clamp is not designed yet.
+The board also takes up the energy of the precharge coil, so that it does not
+reach the VCM, see [[#outputs]].
 
 # I/O
 
@@ -281,6 +279,97 @@ board.
 - The programming header and the test points are at the edge farthest from the
   pack voltage. Firmware work on the bench is done with the pack voltage and
   shunt plugs out.
+
+# Contactor outputs {#outputs}
+
+Three ST VNL5090S5-E switch the low side of the coils. It is the low-side switch
+of the VCM, and it has the same circuit here, see
+[[vcm-electrical#low-side-outputs]]. The figures are from its datasheet unless
+another source is named.
+
+| Coil | Current | Source |
+| --- | --- | --- |
+| DCNHE250MFA-B, main | 2.4 A at the start, from 12 V | Littelfuse datasheet |
+| DCNSEV30-B, precharge | 25 Ω ±5 %, 0.67 A at 16 V | Littelfuse datasheet |
+
+- The switch limits at 13 A or more. At 2.4 A and 180 mΩ, its resistance at
+  150 °C, it dissipates 1 W. The package has 47 °C/W on a four-layer board, so it
+  can carry the start current without a time limit.
+- The holding current of the main contactor is not known. It is lower than the
+  start current, because the contactor has a coil economiser.
+- The DRV8803 of the old schematic allows 2 A on one channel and 1 A on each of
+  four. That is below the start current.
+
+A 100 kΩ resistor pulls each input low. The outputs are off while the MCU is in
+reset, has no supply or runs the bootloader, which leaves these pins alone.
+
+## Feedback
+
+The status output of each switch goes to its own MCU input. While safe power is
+present it shows these faults:
+
+| Switch | Status | Meaning |
+| --- | --- | --- |
+| Off | High | Normal |
+| Off | Low | The coil is open, the output is shorted to ground, or the switch does not open |
+| On | High | Normal, or the coil is open |
+| On | Low | The switch has overheated, as with a shorted coil |
+
+- The status is valid 1.1 ms after the switch turns off. Without safe power it is
+  always low while the switch is off.
+- The status cannot tell an open coil from a switch that does not open. The checks
+  under [[contactors#closing]] stop the close in both cases.
+- The off state needs a small current through the coil to lift the output above
+  1.7 V. The electronics in the main contactor may pass too little, which has to
+  be checked on the bench.
+
+## Coil energy {#coil-energy}
+
+A main contactor puts no voltage of its own on its terminals when the current
+stops. That was measured on the bench, see
+[[vcm-electrical#safe-pwr|SAFE PWR]]. The precharge contactor is treated as a
+plain coil. Its circuit has three more parts:
+
+- A 100 V, 1 A Schottky diode from safe power to COIL+. When the VCM cuts safe
+  power, COIL+ goes negative. The diode keeps that voltage away from the VCM and
+  from the main contactors, which are on the same supply.
+- An SMBJ30CA from COIL+ to ground. It takes the energy when the VCM cuts safe
+  power.
+- An SMBJ30CA from COIL- to ground. It takes the energy when the BMS opens the
+  switch.
+
+The SMBJ30CA breaks down between 33.3 and 36.8 V (Vishay SMBJ datasheet). That is
+above the 32.4 V clamp of the VCM's supply and below the 41 V at which the switch
+clamps. The coil's inductance is not published. The peak is about 25 W, and the
+part is rated 600 W for a 10/1000 µs pulse. At 0.67 A even 1 H stores only
+0.22 J.
+
+The diode takes about 0.5 V from the coil. A coil rated from 8 V then needs 8.5 V
+of safe power.
+
+| What opens the coil | Decay of the coil current |
+| --- | --- |
+| VCM cuts safe power | 0.4 times the coil's time constant |
+| BMS opens the switch | 0.7 times |
+| For comparison, a plain diode across the coil | 3 times |
+
+These are calculated for 16 V. The armature adds its own time, and distributors
+list 10 ms for the release of the DCNSEV30-B. The
+[[contactors#closing|closing sequence]] waits 50 ms after it opens the precharge
+contactor. The release times of both contactors have to be measured on this
+circuit.
+
+If the clamp at COIL- fails short, the precharge contactor closes with safe power.
+The check of the positive contactors finds that. If the clamp at COIL+ fails
+short, the VCM's switch limits the current and every contactor in both packs
+opens.
+
+## Safe power input
+
+Safe power goes through 100 kΩ over 10 kΩ with 100 nF to an ADC input, as on the
+VCM. 12 V reads as 1.09 V. The delay is 0.9 ms, against the 100 ms that the
+[[contactors]] page allows. The main contactors get safe power straight from the
+connector, so the input shows their supply. The threshold is set in the firmware.
 
 # Packaging
 
