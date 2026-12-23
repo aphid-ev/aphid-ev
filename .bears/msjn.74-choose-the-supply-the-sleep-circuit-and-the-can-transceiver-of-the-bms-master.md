@@ -31,7 +31,7 @@ Design the path from the always-on 12 V to the 5 V and 3.3 V rails, switched by 
 - Every value has its source: document, revision and page or table.
 
 ## Implementation notes
-The `ev-can` page has the sleep rule. `n7j9.yb` is the KiCad task for this circuit.
+The `ev-can` page has the sleep rule. `n7j9.rt` is the KiCad task for this circuit.
 
 ## Not found
 The stock of both transceivers could not be confirmed. The search results were old or had no date.

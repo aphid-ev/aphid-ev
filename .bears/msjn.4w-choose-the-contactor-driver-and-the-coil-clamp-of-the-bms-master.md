@@ -28,7 +28,7 @@ Choose the three low-side switches and the clamp for the energy of the coils on 
 - [x] The SAFE PWR monitor input.
 
 ## Implementation notes
-- `n7j9.te` has the background, with the user's measurement on the main contactor.
+- `n7j9.rt` has the background, with the user's measurement on the main contactor.
 - If the datasheet does not give the precharge coil's inductance, create a `manual` task for the measurement. Do not guess it.
 
 ## Verification
