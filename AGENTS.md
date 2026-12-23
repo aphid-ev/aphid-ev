@@ -6,6 +6,25 @@ firmware (Rust, Arm Cortex-M), shared Rust crates and a desktop management
 app. Subdirectories have their own `AGENTS.md` with local rules; read the one
 for the area you are changing.
 
+## Ambition
+
+This is a one-off car for leisure driving in the Swedish summer. It has to pass
+the SFRO inspection for a rebuilt vehicle ("ombyggt fordon"). It is not a
+product: there is no series production, EMC test or UL review.
+
+- **Choose the simplest design that is safe.** Cost, part count and the time to
+  build it count as much as performance.
+- **Name the fault a protection is for.** Before adding a part, a check or a
+  redundant channel, say which fault it handles and what already handles it.
+  Leave it out if the answer is "nothing new".
+- **Do not require automotive grade parts or compliance with a standard** for its
+  own sake. Use standards as guidance for safe values, and buy what is in stock.
+- **Do not save on protection against electric shock, fire or unintended
+  torque.** Not everyone who works on the car is trained for high voltage. If a
+  simplification touches one of these, explain the risk and let the user decide.
+- **Say so when something looks overengineered**, also when it is already
+  decided or documented.
+
 ## Map
 
 - `site/` — aphid site published at bladlus.se. The single source of truth for documentation.
