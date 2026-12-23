@@ -1,0 +1,136 @@
+<svg class="placement" viewBox="-2 -2 685 1012" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Placement of the VCM board">
+  <defs>
+    <pattern id="placement-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path class="hatch" d="M0 0V9"/>
+    </pattern>
+  </defs>
+
+  <!-- Areas, 8 units per mm, origin in the top left corner of the board -->
+  <path class="lv" d="M0 0H680.8V837.6L656.8 861.6H24L0 837.6Z"/>
+  <path class="hv" d="M308 124H680.8V313H453V380H348V226H308Z"/>
+  <rect class="hv" x="0" y="156" width="120" height="184"/>
+  <path class="barrier" d="M0 168.8H36V861.6H24L0 837.6Z" fill="url(#placement-hatch)"/>
+  <path class="barrier" d="M680.8 168.8H644.8V861.6H656.8L680.8 837.6Z" fill="url(#placement-hatch)"/>
+  <rect class="barrier" x="328" y="784.8" width="24" height="76.8" fill="url(#placement-hatch)"/>
+
+  <!-- Header -->
+  <rect class="part" x="4" y="8" width="284" height="108"/>
+  <text x="146" y="52.4">Plug A</text>
+  <text x="146" y="71.6">inputs and CAN</text>
+  <rect class="part" x="392" y="8" width="284.8" height="108"/>
+  <text x="534.4" y="52.4">Plug B</text>
+  <text x="534.4" y="71.6">supply and outputs</text>
+  <rect class="area" x="76" y="125.6" width="212" height="28"/>
+  <text class="net" x="182" y="139.6">Header capacitors</text>
+  <rect class="part" x="373.6" y="129.6" width="208" height="24"/>
+  <text class="net" x="477.6" y="141.6">Header capacitors</text>
+
+  <!-- Placed in KiCad -->
+  <rect class="part" x="195.2" y="168" width="32.8" height="27.2"/>
+  <text class="net" x="211.6" y="181.6">5 V</text>
+  <rect class="part" x="325.6" y="167.2" width="56" height="45.6"/>
+  <text class="net" x="353.6" y="182">Lock</text>
+  <text class="net" x="353.6" y="198">bridge</text>
+  <rect class="part" x="434.4" y="161.6" width="58.4" height="44"/>
+  <text class="net" x="463.6" y="175.6">High</text>
+  <text class="net" x="463.6" y="191.6">side 2</text>
+  <rect class="part" x="506.4" y="161.6" width="58.4" height="44"/>
+  <text class="net" x="535.6" y="175.6">High</text>
+  <text class="net" x="535.6" y="191.6">side 1</text>
+  <rect class="part" x="585.6" y="128" width="56" height="88.8"/>
+  <text class="net" x="613.6" y="156.4">Reverse</text>
+  <text class="net" x="613.6" y="172.4">battery</text>
+  <text class="net" x="613.6" y="188.4">FET</text>
+  <rect class="part" x="545.6" y="236" width="56" height="75.2"/>
+  <text class="net" x="573.6" y="265.6">Bulk</text>
+  <text class="net" x="573.6" y="281.6">cap.</text>
+  <rect class="part" x="605.6" y="238.4" width="36" height="58.4"/>
+  <text class="net" x="623.6" y="267.6">TVS</text>
+
+  <!-- Suggested areas -->
+  <rect class="area" x="40" y="160" width="76" height="176"/>
+  <text x="78" y="209.6">IO 1</text>
+  <text x="78" y="228.8">and</text>
+  <text x="78" y="248">IO 2</text>
+  <text x="78" y="267.2">low</text>
+  <text x="78" y="286.4">side</text>
+  <rect class="area" x="236.8" y="160" width="40" height="64"/>
+  <text class="net" x="256.8" y="184">CAN</text>
+  <text class="net" x="256.8" y="200">ESD</text>
+  <rect class="area" x="236.8" y="232" width="107.2" height="216"/>
+  <text x="290.4" y="301.6">CAN</text>
+  <text x="290.4" y="320.8">chokes,</text>
+  <text x="290.4" y="340">termination,</text>
+  <text x="290.4" y="359.2">three</text>
+  <text x="290.4" y="378.4">transceivers</text>
+  <rect class="area" x="352" y="264" width="98.4" height="112"/>
+  <text x="401.2" y="300.8">EV CTRL,</text>
+  <text x="401.2" y="320">FAN CTRL</text>
+  <text x="401.2" y="339.2">low side</text>
+  <rect class="area" x="456" y="220" width="85.6" height="80"/>
+  <text x="498.8" y="250.4">High-side</text>
+  <text x="498.8" y="269.6">resistors</text>
+  <rect class="area" x="352" y="384" width="98.4" height="144"/>
+  <text x="401.2" y="436.8">PP,</text>
+  <text x="401.2" y="456">LOCK FB,</text>
+  <text x="401.2" y="475.2">CHG STOP</text>
+  <rect class="area" x="40" y="344" width="188" height="164"/>
+  <text x="134" y="397.2">Switch inputs</text>
+  <text x="134" y="416.4">D1, D2, R1, R2, IGN,</text>
+  <text x="134" y="435.6">CRANK, PARK BRK,</text>
+  <text x="134" y="454.8">BRAKE, INTLK</text>
+  <rect class="area" x="456" y="308.8" width="184" height="147.2"/>
+  <rect class="part" x="460.8" y="316" width="32.8" height="28"/>
+  <text class="net" x="477.2" y="330">Buck</text>
+  <rect class="part" x="502.4" y="322.4" width="54.4" height="54.4"/>
+  <text class="net" x="529.6" y="349.6">Coil</text>
+  <text x="548" y="412">5 V supply</text>
+  <rect class="area" x="456" y="468" width="82.4" height="68"/>
+  <text class="net" x="497.2" y="502">Read-backs</text>
+  <rect class="part" x="148" y="516" width="32.8" height="28"/>
+  <text class="net" x="164.4" y="530">3.3 V</text>
+  <rect class="part" x="116" y="576" width="139.2" height="139.2"/>
+  <text x="185.6" y="636">Main MCU</text>
+  <text x="185.6" y="655.2">turned 180°</text>
+  <rect class="area" x="264" y="628" width="32" height="40"/>
+  <text class="net" x="280" y="648">Xtal</text>
+  <rect class="area" x="304" y="568" width="66.4" height="152"/>
+  <text class="net" x="337.2" y="628">Accel.</text>
+  <text class="net" x="337.2" y="644">for</text>
+  <text class="net" x="337.2" y="660">main</text>
+  <rect class="area" x="376" y="568" width="66.4" height="152"/>
+  <text class="net" x="409.2" y="612">Accel.,</text>
+  <text class="net" x="409.2" y="628">brakes,</text>
+  <text class="net" x="409.2" y="644">INTLK</text>
+  <text class="net" x="409.2" y="660">for</text>
+  <text class="net" x="409.2" y="676">monitor</text>
+  <rect class="part" x="460.8" y="582.4" width="82.4" height="82.4"/>
+  <text class="net" x="502" y="607.6">Monitor</text>
+  <text class="net" x="502" y="623.6">turned</text>
+  <text class="net" x="502" y="639.6">180°</text>
+  <rect class="part" x="545.6" y="545.6" width="32.8" height="28"/>
+  <text class="net" x="562" y="559.6">3.3 V</text>
+  <rect class="area" x="552" y="608" width="32" height="40"/>
+  <text class="net" x="568" y="628">Xtal</text>
+  <rect class="part" x="118.4" y="761.6" width="64" height="68"/>
+  <text x="150.4" y="795.6">Debug</text>
+  <rect class="part" x="490.4" y="761.6" width="64" height="68"/>
+  <text x="522.4" y="795.6">Debug</text>
+
+  <!-- Island of the 3.3 V rail of the monitor -->
+  <path class="split" d="M370 560H536V536H600V726H370Z"/>
+
+  <!-- Legend -->
+  <rect class="hv" x="0" y="888" width="40" height="27.2"/>
+  <text class="legend" x="52" y="901.6">Carries load current</text>
+  <rect class="lv" x="0" y="932" width="40" height="27.2"/>
+  <text class="legend" x="52" y="945.6">Signals and logic</text>
+  <rect class="barrier" x="0" y="976" width="40" height="27.2" fill="url(#placement-hatch)"/>
+  <text class="legend" x="52" y="989.6">Keep-out</text>
+  <rect class="part" x="368" y="888" width="40" height="27.2"/>
+  <text class="legend" x="420" y="901.6">Placed in KiCad</text>
+  <rect class="area" x="368" y="932" width="40" height="27.2"/>
+  <text class="legend" x="420" y="945.6">Suggested area</text>
+  <path class="split" d="M368 990h40"/>
+  <text class="legend" x="420" y="989.6">3.3 V island of the monitor</text>
+</svg>

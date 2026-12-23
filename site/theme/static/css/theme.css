@@ -2014,8 +2014,17 @@ pre.mermaid svg {
   text-anchor: start;
 }
 
-.placement rect {
+.placement rect,
+.placement .hv,
+.placement .lv,
+.placement .barrier {
   stroke: var(--border-strong);
+}
+
+.placement .area {
+  fill: color-mix(in srgb, var(--bg-page) 45%, transparent);
+  stroke: var(--fg-muted);
+  stroke-dasharray: 4 3;
 }
 
 .placement .part {
