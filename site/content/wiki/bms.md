@@ -132,10 +132,17 @@ Each amplifier has reinforced isolation and makes its own isolated supply.
 different potentials while the negative contactor is open. `V_out` can be
 about -200 V, and the amplifier measures negative voltages too.
 
-A blown fuse or a broken lead must read as unknown, never as 0 V. A plain
-divider reads 0 V in both cases, and a `V_out` near 0 V passes the
-[[contactors#measurements|weld check]]. The circuit that detects an open input
-is not designed yet.
+A blown fuse or a broken lead reads 0 V, because the divider then has no
+voltage across it:
+
+- On `V_stack`, the BMS finds it by comparing with the sum of the cell
+  voltages.
+- On `V_out`, the BMS can find it only while the pack is closed. It then
+  stores the fault, see [[contactors#broken-v-out-lead]].
+
+A dead isolated supply on the board and a broken cable to the BMS controller
+must read as unknown, never as 0 V. The input circuit for that is not designed
+yet.
 
 ## Connectors and fuses
 

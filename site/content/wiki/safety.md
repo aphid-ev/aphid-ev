@@ -85,6 +85,8 @@ Every fault latches. The VCM refuses to close the contactors again until
 the next key cycle, and clears the BMS trips with the fault clear bit only
 if the cause has gone. A key cycle is the VCM going to sleep and waking on
 the key or the charge cable. The monitor's latch clears the same way.
+A broken `V_out` lead is the exception. It stays stored in the BMS until the
+service tool clears it.
 
 | Fault | Detected by | Reaction |
 | --- | --- | --- |
@@ -100,7 +102,8 @@ the key or the charge cable. The monitor's latch clears the same way.
 | Safe power present before the monitor enabled it, or still present 100 ms after release | VCM main | No close. |
 | Welded contactor | VCM main | No close. The driver is warned. |
 | Precharge failed | VCM main | Every output open. Two retries 30 s apart, then latched. |
-| `V_out` more than 5 V below `V_stack` while closed | VCM main | Controlled open. A contactor or a connection has a high resistance. |
+| `V_out` unknown, or more than 5 V below `V_stack`, for 100 ms while closed | VCM main | Controlled open. A contactor or a connection has a high resistance, or `V_out` is not measured. |
+| `V_out` lead broken, see [[contactors#broken-v-out-lead]] | BMS | The BMS reports `V_out` as unknown until the service tool clears the fault. The VCM main makes a controlled open and refuses every close. |
 | `V_link` and the BMS voltages more than 20 V apart for 1 s | VCM main | Recorded. The contactors stay closed, and the next close is refused. |
 | BMS open request, see [[#cell-protection]] | BMS | Controlled open. |
 | BMS trip, see [[#cell-protection]] | BMS | The BMS has opened its own outputs. The VCM main commands every output open on both packs. |
