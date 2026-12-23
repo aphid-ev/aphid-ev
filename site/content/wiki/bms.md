@@ -67,14 +67,25 @@ The front and the rear pack have the same board and the same connectors.
 | Precharge contactor | COIL+, COIL- | Molex Micro-Fit 3.0, 2-way |
 | Main | B+, ground, safe power, CAN2, PACK ID | Molex Micro-Fit 3.0, 10-way |
 
-GMSTB is rated 630 V (III/2). The drawings above show the pins. The order
-numbers of the Micro-Fit parts are not chosen. The main connector has a short
-stub to the pack's MX-150 signal connector on the battery case.
+GMSTB is rated 630 V (III/2). The drawings above show the pins. The main connector
+has a short stub to the pack's MX-150 signal connector on the battery case.
 
 | Phoenix Contact part | Plug | Angled header |
 | --- | --- | --- |
 | 4-way, GMSTB 2,5/ 4-STF-7,62 and 4-GF-7,62 | 1858785 | 1806245 |
 | 2-way, GMSTB 2,5/ 2-STF-7,62 and 2-GF-7,62 | 1858769 | 1806229 |
+
+| Molex Micro-Fit 3.0 part | Plug | Angled header |
+| --- | --- | --- |
+| Main, 10-way, dual row | 43025-1000 | 43045-1001 |
+| Positive and negative contactor, 4-way, dual row | 43025-0400 | 43045-0401 |
+| Precharge contactor, 2-way, dual row | 43025-0200 | 43045-0201 |
+| isoSPI, 2-way, single row | 43645-0200 | 43650-0201 |
+| Terminal, 18 AWG, gold | 43030-0039 | |
+
+The headers and the terminals have 0.38 µm of gold. The numbers are from Molex's
+series lists and distributor pages. The stock is known for two of them: DigiKey had
+14,177 of the 43045-0201 and none of the tin version of the 10-way header.
 
 - A Micro-Fit 3.0 terminal takes wire up to 18 AWG with an insulation of at most
   1.85 mm (the same section), so the stub and the coil leads are 0.75 mm².
@@ -90,7 +101,9 @@ stub to the pack's MX-150 signal connector on the battery case.
 - The two 4-way plugs fit in each other's headers, so they need labels. If they
   are swapped in the front pack, the negative contactor stays open during
   precharge. `V_out` then stays at 0 V and the precharge fails.
-- The isoSPI and precharge plugs must not fit in each other's headers.
+- The isoSPI and precharge plugs must not fit in each other's headers. The isoSPI
+  connector is therefore from the single-row family and the precharge connector from
+  the dual-row family. Molex lists no mating between the two. Try it with samples.
 - The isoSPI pair is isolated, but it runs between the modules, so damaged
   insulation there can put it at pack voltage. Its connector is on the
   high-voltage side of the board.
@@ -116,6 +129,78 @@ front BMS reports it on CAN2.
 The precharge contactor is in the front pack, on the front BMS's third
 output. Every board has the third output, and the rear BMS leaves it
 unused.
+
+# Design overview {#design}
+
+The schematic starts from a blank sheet and is drawn from this page. The sections
+below have the circuits and their values. The parts are listed under [[#parts]].
+
+```mermaid
+flowchart TB
+    subgraph HV["Pack voltage"]
+        HVC["Pack voltage plug<br/>OUT+, OUT-, STACK+, STACK-"]
+        SHC["Shunt plug<br/>front pack only"]
+        ISC["isoSPI plug<br/>to cell module 1"]
+        FUSE["4 fuses"]
+        DIVO["V_out divider"]
+        DIVS["V_stack divider"]
+        FILT["Shunt filter"]
+        HVC --> FUSE
+        FUSE --> DIVO
+        FUSE --> DIVS
+        SHC --> FILT
+    end
+    subgraph BAR["Isolation barrier, 10 mm"]
+        AMPO["AMC3330-Q1"]
+        AMPS["AMC3330-Q1"]
+        AMPI["AMC3302-Q1"]
+        TRAFO["SM91501AL"]
+    end
+    subgraph LV["12 V side"]
+        MCU["STM32G491RE"]
+        ISO["L9963T"]
+        FRAM["FRAM"]
+        CAN["TCAN1043A-Q1"]
+        PSU["5 V converter<br/>3.3 V regulator"]
+        SW["3 low-side switches"]
+        COIL["3 diodes and 6 clamps"]
+        AUX["Pulse circuit for the<br/>auxiliary contacts"]
+        CON["3 contactor plugs"]
+        MAIN["Main plug"]
+        MCU --- FRAM
+        ISO --- MCU
+        MCU --- CAN
+        MCU --> SW
+        MCU --> AUX
+        SW --> COIL
+        COIL --- CON
+        AUX --- CON
+        CAN -- INH --> PSU
+        CAN --- MAIN
+        MAIN -- B+ --> PSU
+        MAIN -- Safe power --> COIL
+    end
+    DIVO --> AMPO
+    DIVS --> AMPS
+    FILT --> AMPI
+    ISC --- TRAFO
+    AMPO --> MCU
+    AMPS --> MCU
+    AMPI --> MCU
+    TRAFO --- ISO
+```
+
+| Rail | Made by | Supplies |
+| --- | --- | --- |
+| Protected 12 V | B+ through the clamp and the diode | CAN transceiver, converter, pulse for the auxiliary contacts |
+| 5 V | LMR51610, off in sleep | 3.3 V regulator, L9963T, CAN transceiver, supply pins of the switches |
+| 3.3 V | TLV75533 | MCU, amplifiers, FRAM, logic pins of the L9963T and the transceiver |
+| Safe power | The VCM | Contactor coils only |
+| Isolated supplies | Inside each amplifier | The high-voltage side of that amplifier |
+
+Every logic signal on the board has 3.3 V levels. The 5 V parts take them: the
+L9963T and the transceiver have a pin for the logic supply, and the switches turn on
+at 3.3 V.
 
 # Current and voltage measurement {#measurement}
 
@@ -154,7 +239,8 @@ the high-side ground, which is STACK- or OUT-. All are 0.1 % and 25 ppm/°C. A
 
 - The ratio is 251. The amplifier is linear to ±251 V and clips at about
   ±314 V. A pack is at most 204 V, with 48 cells at 4.25 V.
-- Each 1 MΩ resistor has at most 41 V across it. A 1206 part is rated 200 V.
+- Each 1 MΩ resistor has at most 41 V across it. The 1206 part in the list is
+  rated 150 V.
 - A reversed `V_out` of -200 V puts -0.8 V on the amplifier, inside its linear
   range. It reads as negative, and the BMS reports it as 0 V.
 - The divider draws 41 µA. On `V_stack` this never stops, and takes 0.36 Ah a
@@ -175,11 +261,17 @@ drift that is left is about 1.5 V for a channel and 3 V between two. The 10 V
 limit of the precharge holds without calibration. The error of the ADC reference
 is the same in both channels and cancels in the comparison.
 
+The high-voltage side of each amplifier has 1 µF and 1 nF on DCDC_OUT, 100 nF on
+HLDO_IN, and 100 nF and 1 nF on HLDO_OUT. On the 12 V side LDO_OUT connects to
+DCDC_IN with 100 nF, and VDD has 1 µF and 1 nF. The current amplifier has the same capacitors.
+They are from the application figures in the two datasheets.
+
 ## Current channel
 
 The shunt gives 35 mV at the 350 A trip limit. The amplifier is linear to
 ±500 A and clips at about ±640 A. Its two inputs have 10 Ω each and 10 nF
-between them, as in the TI datasheet. The delay is far below the 100 ms of the
+between them, as in the TI datasheet. A ferrite bead in each input and in the ground
+lead reduces the emissions of the amplifier's own converter (figure 9-1). The delay is far below the 100 ms of the
 trip.
 
 - The offset is up to 50 µV, or 0.5 A. That would be 12 Ah in a day, 9 % of the
@@ -350,8 +442,8 @@ at which the switch clamps.
   pulse of 10 ms at 25 °C, and for half of that at 85 °C (figures 1 and 2). The
   current of the coil has to fall to half within 10 ms.
 
-The diode takes about 0.6 V from the coil. The DCNHE250 needs up to 9 V to pick
-up, so safe power has to be at least 9.6 V.
+The diode takes at most 0.79 V from the coil at 3 A (the B3100 under [[#parts]]). The
+DCNHE250 needs up to 9 V to pick up, so safe power has to be at least 9.8 V.
 
 | What opens the coil | Decay of the current in a plain coil |
 | --- | --- |
@@ -391,8 +483,17 @@ DS13636 Rev 12 (L9963E).
 | SPI, BNE, TXEN, DIS | MCU |
 
 BNE tells the MCU that an answer has arrived. TXEN is low while the MCU reads
-the answers to a burst command, so that nothing is sent on the chain. The line has
-the termination, filter and ESD parts of ST's table 27.
+the answers to a burst command, so that nothing is sent on the chain.
+
+The line has the parts of ST's figure 16 and table 27, between the L9963T and the
+transformer:
+
+- Two 60 Ω resistors in series from ISOP to ISOM, with 6.8 nF from their midpoint to
+  ground.
+- 22 pF from ISOP and from ISOM to ground.
+- A USBLC6-2SC6Y across the pair, with its supply pin on VCOM and 1 µF from there to
+  ground. Another 1 µF and 200 nF go on the VCOM pin, because ST asks for 2.2 µF in
+  total.
 
 ## Transformer
 
@@ -460,13 +561,24 @@ From the B+ pins inwards, the supply has these parts:
 The converter and the 3.3 V regulator are those of the VCM. The coil current does
 not pass through this supply.
 
+| Part of the circuit | Values |
+| --- | --- |
+| Converter input | 2.2 µF and 100 nF, 100 V |
+| Converter output | 33 µH and 22 µF, 25 V |
+| Feedback | 118 kΩ over 22.1 kΩ |
+| Bootstrap | 100 nF, 16 V |
+| Regulator | 1 µF at the input and at the output |
+
+The values are from TI SLUSEY1B, table 8-1 and section 8.2.2, and from the TLV755P
+datasheet.
+
 | Load | 3.3 V | 5 V |
 | --- | --- | --- |
 | Isolated amplifiers | 122 mA | |
 | MCU, with an allowance for its peripherals | 60 mA | |
 | L9963T | 12 mA | 14 mA |
 | CAN transceiver, while it sends | | 70 mA |
-| Pull-ups and the switches | 5 mA | 1 mA |
+| FRAM, pull-ups and the switches | 5 mA | 1 mA |
 | 3.3 V regulator | | 199 mA |
 | **Sum** | **199 mA** | **284 mA** |
 
@@ -492,8 +604,11 @@ Sources: TI SLLSFD1F and NXP TJA1043 revision 7.0.
 One bit at 500 kbit/s is 2 µs. Any frame wakes the TCAN1043A-Q1. The TJA1043 may
 need two equal bits in a row, three times, so it depends on the content of the
 frame. The two parts have the same pinout in the 14-pin package, so the board can
-take a TJA1043 if the TI part cannot be bought. The stock could not be confirmed
-on 2026-12-23.
+take a TJA1043 if the TI part cannot be bought.
+
+The transceiver has 100 nF on each of its three supply pins and another 15 µF on
+VSUP. WAKE is not used and goes to ground. The bus has the protection and the choke of
+the [[vcm-electrical#can|VCM]], but no termination.
 
 INH drives the enable pin of the converter, with 100 kΩ to ground. Two MCU pins
 drive EN and nSTB:
@@ -600,8 +715,10 @@ The pins and their functions are from ST DS13122 Rev 4, table 12.
 The remaining pins are spare: PA3, PA9 to PA12, PA15, PB4, PB6, PB11, PC14 and
 PC15. PA3, PA11, PA12 and PB11 go to test points.
 
-- The FRAM is not chosen, see [[parameters#storage]]. A part with I2C fits on PA8
-  and PA9 only if the auxiliary contact moves from PA8.
+- The FRAM is an Infineon FM25V02A on SPI2, the part for every ECU under
+  [[parameters#storage]]. It has 100 nF on its supply, a 10 kΩ pull-up on NCS, and WP
+  and HOLD on 3.3 V.
+- The crystal and the debug connector have the circuit of the [[vcm]].
 - PB8 is also the BOOT0 pin. The option bytes have to take the boot selection off
   it when the board is first programmed, as on the VCM.
 
@@ -628,15 +745,19 @@ The auxiliary contact of the DCNHE250 needs at least 100 mA at 8 V, and carries 
 most 2 A (Littelfuse datasheet, Rev 052226). The BMS sends that current only for
 the moment it reads the contacts, during the weld check.
 
-- One P-channel FET, rated for 60 V, switches the protected 12 V to both contacts.
+- One P-channel FET, a 60 V Si2309CDS, switches the protected 12 V to both contacts.
   Each contact has its own 75 Ω resistor in series, and its return pin is ground.
+- The FET has 47 kΩ from gate to source and 47 kΩ from gate to the 2N7002. The gate
+  then gets half the supply. That is 4.5 V at 9 V, where the FET is specified, and 16 V
+  at the 32.4 V of the clamp. The limit is 20 V (Vishay Si2309CDS datasheet).
 - A closed contact carries 112 mA with 9 V at B+, 150 mA with 12 V and 205 mA with
   16 V.
 - PB2 drives the FET through a 470 nF capacitor and a 2N7002 with 100 kΩ from gate
   to ground. The capacitor ends the pulse after 13 to 56 ms, even if the pin stays
   high. The FET is off in reset and in the bootloader.
-- At 16 V a resistor takes 3.2 W, or 0.18 J in the longest pulse. It has to be a
-  part rated for that pulse.
+- At 16 V a resistor takes 3.2 W, or 0.18 J in the longest pulse. The CRCW2512-HP
+  takes about 10 W for 0.1 s in repeated pulses (Vishay document 20043, 2026-03-17,
+  page 5).
 - Each contact goes to its MCU pin through the divider, filter and clamp of the
   VCM's [[vcm-electrical#switch-inputs|switch inputs]].
 
@@ -664,6 +785,40 @@ wire that breaks while the car drives then changes nothing. If the wire is
 broken or shorted at the start, both boards take the same identity. One pack's
 status is then missing on CAN2, so the VCM does not start to close the contactors,
 see [[contactors#waking]].
+
+# Main components {#parts}
+
+The stock is from distributor pages in a search index on 2026-12-23. The pages have
+no date, and some of them disagree, so check it again before ordering.
+
+| Function | Part | Package | Count | Stock |
+| --- | --- | --- | --- | --- |
+| MCU | ST STM32G491RET6 | LQFP64 | 1 | DigiKey 1,462 |
+| Voltage amplifier | TI AMC3330QDWERQ1 | SOIC-16 wide | 2 | DigiKey 0, Mouser 0 to 31, more on order |
+| Current amplifier, front pack only | TI AMC3302QDWERQ1 | SOIC-16 wide | 1 | DigiKey 94 |
+| Divider, 1 MΩ, 0.1 %, 25 ppm/°C | Panasonic ERA-8AEB105V | 1206 | 10 | DigiKey 0. Any part with the same values fits. |
+| Fuse | Eaton 3250HVA800-R | 33 mm by 5.3 mm | 4 | DigiKey 1,966 |
+| isoSPI transceiver | ST L9963T-TR | SO-16 | 1 | DigiKey 1,041, Mouser 3,365 |
+| isoSPI transformer | Bourns SM91501AL-E | SMD | 1 | DigiKey 2,954 |
+| isoSPI ESD protection | ST USBLC6-2SC6Y | SOT-23-6 | 1 | Not checked |
+| Low-side switch | ST VNL5090S5TR-E | SO-8 | 3 | DigiKey 4,485 |
+| Diode to each coil | Diodes Inc. B3100-13-F | SMC | 3 | DigiKey 7,556 |
+| Coil clamp | SMBJ30CA | SMB | 6 | Not checked |
+| Supply clamp | SMBJ20CA | SMB | 1 | Not checked |
+| Supply diode | Diodes Inc. B1100-13-F | SMA | 1 | Not checked |
+| CAN transceiver | TI TCAN1043ATDRQ1 | SOIC-14 | 1 | DigiKey 788 |
+| CAN protection and choke | NUP2105L, TDK ACT1210D-101-2P-TL00 | SOT-23, 1210 | 1 each | Not checked |
+| 5 V converter | TI LMR51610XDBVR | SOT-23-6 | 1 | Not checked |
+| 3.3 V regulator | TI TLV75533PDBVR | SOT-23-5 | 1 | Not checked |
+| FRAM | Infineon FM25V02A-GTR | SOIC-8 | 1 | Mouser 17,694 |
+| Switch for the auxiliary pulse | Vishay SI2309CDS-T1-GE3 | SOT-23 | 1 | DigiKey 111,748 |
+| Resistor for the auxiliary pulse | Vishay CRCW2512-HP, 75 Ω | 2512 | 2 | Not checked |
+| Debug connector | Tag-Connect TC2030, footprint only | | 1 | |
+
+- The voltage amplifier is the part with the least stock. Order it first.
+- The VCM has the same low-side switch, CAN protection, choke, converter, regulator
+  and debug connector.
+- The connectors are under [[#connectors]].
 
 # Current shunt
 

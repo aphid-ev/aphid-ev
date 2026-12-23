@@ -16,7 +16,7 @@ depends_on:
 ---
 
 ## Goal
-BMS master boards for the front and rear packs, drawn, built and brought up.
+BMS master boards for the front and rear packs, drawn from a blank sheet to the design on the `bms` wiki page, built and brought up.
 
 ## Scope
 - The master in `ecus/bms/hardware/master`: clean ERC and DRC, isolated current and voltage measurement, isoSPI, contactor coil drivers, CAN2.

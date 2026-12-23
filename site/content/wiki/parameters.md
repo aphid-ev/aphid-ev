@@ -148,7 +148,10 @@ Each ECU has an FRAM for its parameters. The flash of the MCU was rejected:
 - An FRAM has no practical limit on the number of writes. It can also hold
   values that change all the time, such as the state of charge.
 
-The VCM, the BMS and the display use the same part. It is not chosen.
+The VCM, the BMS and the display use the same part, an Infineon FM25V02A. It has
+32 KB on SPI and runs from 2.0 to 3.6 V. Its ID, `7F7F7F7F7F7FC22208`, tells the ECU
+that the chip is connected (Infineon 001-90865 Rev. G, table 6). The smaller FM25CL64B
+was not checked for an ID.
 
 The FRAM holds two copies of the parameters. A copy is, with numbers
 big-endian:

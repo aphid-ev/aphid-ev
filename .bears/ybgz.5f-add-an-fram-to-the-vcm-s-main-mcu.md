@@ -15,7 +15,7 @@ tags:
 The main application keeps its parameters in an FRAM, as on the `parameters` wiki page. The monitor has no parameters and no FRAM.
 
 ## Steps
-- Choose the part, and use the same one on the VCM, the BMS master and the display. On SPI, choose a part with a device ID that the driver can read: a disconnected SPI chip otherwise reads like a blank one.
+- Use the FM25V02A-GTR, as on the BMS master and the display. It is on the `parameters` wiki page. The driver reads its device ID, because a disconnected SPI chip otherwise reads like a blank one.
 - Connect it to the main MCU, which has about 25 free pins. Leave room in the memory for a fault log and the operating hours.
 - Update the `vcm-electrical` wiki page with the circuit and the pin count.
 
