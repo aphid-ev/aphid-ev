@@ -122,7 +122,7 @@ fn monitor() -> impl Strategy<Value = MonitorToMain> {
 fn bms_message() -> impl Strategy<Value = Message> {
     let bms = prop_oneof![Just(Bms::Front), Just(Bms::Rear)];
     let status = (
-        any::<[bool; 5]>(),
+        any::<[bool; 6]>(),
         prop_oneof![
             Just(BmsState::Following),
             Just(BmsState::Blocked(BlockReason::CommandLost)),
@@ -140,6 +140,7 @@ fn bms_message() -> impl Strategy<Value = Message> {
                     precharge,
                     safe_power,
                     stack_voltage_fault,
+                    contact_mismatch,
                 ],
                 state,
                 open_request,
@@ -154,6 +155,7 @@ fn bms_message() -> impl Strategy<Value = Message> {
                 },
                 safe_power,
                 stack_voltage_fault,
+                contact_mismatch,
                 open_request,
                 discharge_limit: Milliamperes::new(discharge).into(),
                 charge_limit: Milliamperes::new(charge).into(),

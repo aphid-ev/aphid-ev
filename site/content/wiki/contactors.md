@@ -22,18 +22,29 @@ negative contactor, the front cell stack, the front positive contactor, the
 series link, the rear negative contactor, the rear cell stack and the rear
 positive contactor to the pack positive.
 
-The main contactors have mechanically linked auxiliary contacts. The
-[[bms#connectors|BMS board]] has a pair of pins for each contactor's auxiliary
-contact, but they are not wired. Welded contactors are found from the BMS
-voltage measurements instead, so any contactor can be used, with or without
-auxiliary contacts. The precharge contactor has none.
+Each main contactor has a mechanically linked auxiliary contact, which is closed
+while the main contacts are. The BMS reads it, see [[bms#aux-contacts]]. A welded
+contactor is found in two ways, from the pack voltages and from the auxiliary
+contacts, and either is enough to stop a close. The precharge contactor has no
+auxiliary contact.
+
+A main contactor without an auxiliary contact can be used. A BMS parameter then
+turns the check of the contacts off for that pack, and only the voltages find a
+weld. The coil may have an economiser or be a plain coil, within the limits under
+[[bms#coil-energy]].
 
 # Precharge
 
-Precharge is a Littelfuse `DCNSEV30-B` in series with a `10 Ω 100 W` power
+Precharge is a Littelfuse `DCNHE30PF12-F` in series with a `10 Ω 100 W` power
 resistor, connected in parallel with the positive main contactor in the
-[[batteries#front-battery|front battery]]. It will be replaced by a contactor from
-the newer DCNHE series. The part is not chosen.
+[[batteries#front-battery|front battery]].
+
+The contactor is rated 30 A and 1000 V and has a 12 V coil (Littelfuse DCNHE30
+datasheet, Rev 121125). Its contacts are polarised. The precharge current runs
+through it towards the pack's positive terminal, so its positive contact is on the
+side of the resistor. The current starts at about 40 A and falls within the
+precharge time. The datasheet has to confirm that the contacts can make and break
+that current.
 
 The DC-link capacitance of the inverter and the OBC/DC-DC is not known yet.
 It will be measured. The precharge timeouts below are provisional until
@@ -108,9 +119,28 @@ and is stored too.
 
 A lead that breaks while the pack is open passes the weld checks at the next
 close. The close then fails, in step 4 for the rear pack and in the precharge
-for the front pack. One case is not covered. If the front positive contactor
-has also welded since the last check, step 4 connects the packs to the
-DC link without precharge.
+for the front pack. If the front positive contactor has also welded, step 4 would
+connect the packs to the DC link without precharge. Its auxiliary contact stops
+the close before that. Only a weld with both the `V_out` lead and the auxiliary
+lead broken is not found.
+
+# Auxiliary contacts {#aux-contacts}
+
+The BMS reads the contacts of both main contactors when it starts and 40 ms after
+each change of a main output. A contactor needs at most 25 ms to close and 10 ms
+to open. The BMS compares each contact with its own output and reports one bit, a
+mismatch:
+
+| Outputs of the pack | Mismatch means | The VCM |
+| --- | --- | --- |
+| Main output open, contact closed | The contactor has welded, or the BMS cannot read the contacts | Does not close, or stops the close. The fault is a welded contactor. |
+| Main output closed, contact open | The auxiliary lead is broken. The voltage checks find a contactor that did not close. | Records the fault and keeps the contactors closed. The next close is refused until the fault is cleared on a key cycle. |
+
+- The BMS reports a mismatch until it has read the contacts for the first time.
+- After a change of an output the bit keeps its value until the next reading. The
+  VCM checks it at the end of the 100 ms waits, when the reading is done.
+- A broken lead reads as an open contact. It hides a weld, which the voltages then
+  still find.
 
 # CAN2 traffic {#can2}
 
@@ -120,7 +150,7 @@ page sets what they carry and how often.
 | Message | From | Period | Content |
 | --- | --- | --- | --- |
 | Contactor command | VCM, one frame for both BMS | 10 ms | One bit per contactor: negative and positive of each pack, and precharge of the front pack. A fault clear bit. |
-| Status | Each BMS | 10 ms | State with the reason for a block or a trip, output states, safe power seen, stack voltage fault, open request with its reason, allowed charge and discharge current, state of charge. |
+| Status | Each BMS | 10 ms | State with the reason for a block or a trip, output states, safe power seen, stack voltage fault, auxiliary contact mismatch, open request with its reason, allowed charge and discharge current, state of charge. |
 | Measurements | Each BMS | 10 ms | `V_stack`, `V_out`, and the string current from the front BMS. |
 | Cell extremes | Each BMS | 100 ms | Lowest and highest cell voltage and temperature. |
 | Cell values | Each BMS | 20 ms | Two cell voltages or four temperatures. All 48 cells and 12 sensors take 540 ms. |
@@ -225,6 +255,9 @@ starts the application at once, which is
 - `V_out` is below **20 V** on both packs. A higher voltage with every
   contactor open means both contactors of that pack have welded.
 - Neither BMS reports a stack voltage fault.
+- Neither BMS reports a mismatch of the [[#aux-contacts|auxiliary contacts]]. With
+  every output open, a mismatch means that one main contactor has welded. This
+  check finds a single weld before any contactor closes.
 
 ## Closing
 
@@ -249,7 +282,8 @@ Each step waits for the measurements to settle before it checks them.
    means the negative contactor has welded. The VCM then opens both.
    Both packs are checked at the same time. With one contactor of each pack
    closed there is still no closed circuit, so the sense dividers hold
-   `V_out` near 0 V unless a contactor has welded.
+   `V_out` near 0 V unless a contactor has welded. In steps 2 and 3 the VCM
+   also opens both when a BMS reports a mismatch of its auxiliary contacts.
 4. **Close everything but the front positive.** The VCM closes the rear
    negative, the rear positive and the front negative. After **50 ms**,
    `V_out` of the rear pack has to be within **5 V** of its `V_stack`.
@@ -260,6 +294,9 @@ Each step waits for the measurements to settle before it checks them.
 6. **Close the front positive.** The VCM closes it, waits **50 ms**, opens
    the precharge contactor and waits another 50 ms. `V_out` of the front
    pack then has to be within 5 V of its `V_stack`.
+
+A mismatch of the auxiliary contacts 100 ms after the last step means a broken
+auxiliary lead. The car can still drive.
 
 Precharge is complete when both hold:
 

@@ -245,7 +245,7 @@ impl BmsState {
 ///
 /// | Byte | Content |
 /// | --- | --- |
-/// | 0 | [`BmsState`] in bits 7 to 6, bit 5 negative, 4 positive, 3 precharge, 2 safe power, 1 stack voltage fault, 0 reserved |
+/// | 0 | [`BmsState`] in bits 7 to 6, bit 5 negative, 4 positive, 3 precharge, 2 safe power, 1 stack voltage fault, 0 contact mismatch |
 /// | 1 | [`OpenReason`] in bits 7 to 4, [`BlockReason`] or [`TripReason`] in bits 3 to 0, 0 for none |
 /// | 2 to 4 | Discharge limit in the high 12 bits, charge limit in the low 12, 0.1 A per bit |
 /// | 5 | State of charge, 0.5 % per bit, `0xff` while it is not known |
@@ -259,6 +259,10 @@ pub struct BmsStatus {
     pub safe_power: bool,
     /// The stack voltage does not agree with the sum of the cells.
     pub stack_voltage_fault: bool,
+    /// The auxiliary contact of a main contactor does not agree with its
+    /// output, or has not been read yet. With every output open, a main
+    /// contactor has welded.
+    pub contact_mismatch: bool,
     pub open_request: Option<OpenReason>,
     pub discharge_limit: CurrentLimit,
     pub charge_limit: CurrentLimit,
@@ -276,7 +280,8 @@ impl BmsStatus {
                 | u8::from(self.contactors.positive) << 4
                 | u8::from(self.contactors.precharge) << 3
                 | u8::from(self.safe_power) << 2
-                | u8::from(self.stack_voltage_fault) << 1,
+                | u8::from(self.stack_voltage_fault) << 1
+                | u8::from(self.contact_mismatch),
             self.open_request.map_or(0, |reason| reason as u8) << 4 | reason,
             a,
             b,
@@ -299,6 +304,7 @@ impl BmsStatus {
             },
             safe_power: bit(2),
             stack_voltage_fault: bit(1),
+            contact_mismatch: bit(0),
             open_request: OpenReason::from_code(reasons >> 4),
             discharge_limit,
             charge_limit,

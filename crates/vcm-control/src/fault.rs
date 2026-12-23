@@ -27,7 +27,8 @@ pub enum Fault {
     /// Safe power is present before the monitor enabled it, or still
     /// present 100 ms after release.
     SafePowerStuck,
-    /// A contactor has welded.
+    /// A contactor has welded, by the pack voltages or its auxiliary
+    /// contact.
     WeldedContactor,
     /// Precharge failed three times.
     PrechargeFailed,
@@ -35,6 +36,8 @@ pub enum Fault {
     OutputBelowStack,
     /// `V_link` and the BMS voltages have been more than 20 V apart for 1 s.
     MeasurementDisagreement,
+    /// An auxiliary contact reads open while its contactor is closed.
+    AuxiliaryContactOpen,
     /// A BMS asks for the contactors to open.
     BmsOpenRequest,
     /// A BMS has tripped and opened its own outputs.
@@ -74,6 +77,7 @@ impl ecu_core::Fault for Fault {
         Self::PrechargeFailed,
         Self::OutputBelowStack,
         Self::MeasurementDisagreement,
+        Self::AuxiliaryContactOpen,
         Self::BmsOpenRequest,
         Self::BmsTrip,
     ];
@@ -95,7 +99,7 @@ impl ecu_core::Fault for Fault {
             | Self::RearBmsMissing
             | Self::SafePowerStuck
             | Self::WeldedContactor => Reaction::NoClose,
-            Self::MeasurementDisagreement => Reaction::Recorded,
+            Self::MeasurementDisagreement | Self::AuxiliaryContactOpen => Reaction::Recorded,
         }
     }
 }
@@ -126,6 +130,7 @@ mod tests {
             (Fault::PrechargeFailed, Reaction::ImmediateOpen),
             (Fault::OutputBelowStack, Reaction::ControlledOpen),
             (Fault::MeasurementDisagreement, Reaction::Recorded),
+            (Fault::AuxiliaryContactOpen, Reaction::Recorded),
             (Fault::BmsOpenRequest, Reaction::ControlledOpen),
             (Fault::BmsTrip, Reaction::ImmediateOpen),
         ];

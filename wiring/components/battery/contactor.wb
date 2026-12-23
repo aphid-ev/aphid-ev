@@ -1,9 +1,13 @@
 // High-voltage contactor
-// Normally-open relay with power terminals and coil drive
+// Normally-open relay with power terminals and coil drive. A main contactor
+// also has an auxiliary contact that is linked to the main contact. The
+// precharge contactor has none and leaves the AUX ports open.
 
 component Contactor {
     pub port in     "IN";
     pub port out    "OUT";
     pub port coil_p "COIL+";
     pub port coil_n "COIL-";
+    pub port aux_a  "AUX";
+    pub port aux_b  "AUX RTN";
 }

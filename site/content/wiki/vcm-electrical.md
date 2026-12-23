@@ -410,19 +410,19 @@ When SAFE PWR switches off, a plain coil on it would drive the pin negative.
 The chip clamps the pin at about 46 V below the supply and absorbs the
 energy that reaches it. It is rated for 30 mJ in a single pulse.
 
-A main contactor does not drive the pin negative. Its coil economiser
-switches at 20 kHz. On the bench, with one main contactor held closed from
+A main contactor with a coil economiser does not drive the pin negative. The
+economiser switches at 20 kHz. On the bench, with one DCNEV250-M held closed from
 13 V, the supply lead was pulled off. The voltage across the coil terminals
 fell to 0 V in about 250 µs and went no lower than about -0.2 V. The
-precharge contactor was not measured and may have a plain coil.
+DCNHE250 that replaces it is expected to do the same. A contactor may also have a
+plain coil, as the precharge contactor probably does.
 
 The VCM has no clamp of its own on SAFE PWR. SAFE PWR passes through the
 [[bms|BMS controller]] of each pack on its way to the coils. On that board a
-diode separates the precharge coil from SAFE PWR, and a clamp takes the energy
-of the coil, see [[bms#coil-energy]]. The coil can then not drive the pin
-negative.
+diode separates each coil from SAFE PWR, and a clamp takes the energy of the
+coil, see [[bms#coil-energy]]. No coil can then drive the pin negative.
 
-If the diode on the BMS fails short, the dividers still keep the current out of
+If a diode on the BMS fails short, the dividers still keep the current out of
 each ADC pin below 0.5 mA during the pulse. A pin allows 5 mA.
 
 ### Lamps and heat
