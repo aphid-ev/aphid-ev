@@ -59,40 +59,45 @@ what it connects to inside its pack, or where it leaves the pack.
 
 ![Schematic of the rear BMS controller with every port and a label naming what it connects to](/static/generated/wiring/rear_bms_i_o.svg#inline "Rear BMS I/O")
 
-The board has the same 40-position ModICE ME-MX header as the [[vcm#io|VCM]],
-with two 20-way Molex MX-150 plugs. The front and the rear pack have the
-same board and the same pinout. The [[pinouts#bms|connector pinouts]] page
-has the drawing of both plugs.
+The front and the rear pack have the same board and the same connectors.
 
-## Low-voltage plug {#plug-a}
+## Connectors {#connectors}
 
-Plug A, black, has everything at 12 V: the supply, CAN2, safe power, the
-contactor coils, the auxiliary contacts and one spare I/O.
+| Connector | Signals | Part |
+| --- | --- | --- |
+| Pack voltage | OUT+, OUT-, STACK+, STACK- | Phoenix Contact GMSTB, 4-way, 7.62 mm pitch, screw flanges |
+| Shunt | SHUNT+, SHUNT- | Phoenix Contact GMSTB, 2-way, the same series |
+| isoSPI | The pair to the first cell module | Molex Micro-Fit 3.0, 2-way |
+| Positive contactor | COIL+, COIL-, auxiliary contact pair | Molex Micro-Fit 3.0, 4-way |
+| Negative contactor | COIL+, COIL-, auxiliary contact pair | Molex Micro-Fit 3.0, 4-way |
+| Precharge contactor | COIL+, COIL- | Molex Micro-Fit 3.0, 2-way |
+| Main | B+, ground, safe power, CAN2, PACK ID, one spare I/O | Molex Micro-Fit 3.0, 10-way |
 
-- No COIL- pin is beside or facing ground or another COIL- pin. A short
-  between two such pins closes no contactor.
-- B+ is away from SAFE PWR and the COIL+ pins. A short there would feed the
-  coils past the VCM monitor.
-- PACK ID tells the board which pack it is in. The wiring in the front pack
-  ties it to ground, and the rear pack leaves it open. SAFE PWR is beside
-  it, so the input has to withstand 12 V.
-- Each contactor has a pair of pins for an auxiliary contact. Nothing is
-  wired to them, see [[contactors#main-contactors]].
+GMSTB is rated 630 V (III/2). The drawings above show the pins. The order
+numbers are not chosen. The main connector has a short stub to the pack's MX-150 signal connector on the battery case.
 
-## Measurement plug {#plug-b}
-
-Plug B, light grey, has the isoSPI pair to the cell modules and the cable to
-the [[bms#measurement-board|measurement board]]. No pin is wired to pack
-voltage.
-
+- A Micro-Fit 3.0 terminal takes wire up to 18 AWG, 0.75 mm² (Molex catalogue,
+  43030 series), so the stub and the coil leads are 0.75 mm².
+- Ground and safe power have two pins each on the main connector. The rear pack
+  [[contactors#closing|closes both contactors at once]], and each coil starts
+  at 2.4 A. Distributors list 8.5 A for the terminal and 5 A for a header. The
+  Molex product specification has not been checked.
+- B+ is not beside or facing safe power. A short there would feed the coils
+  past the VCM monitor.
+- COIL- is not beside or facing the return pin of the auxiliary contact. If that
+  pin is ground, a short there closes the contactor as soon as safe power is on.
+- The two 4-way plugs fit in each other's headers, so they need labels. If they
+  are swapped in the front pack, the negative contactor stays open during
+  precharge. `V_out` then stays at 0 V and the precharge fails.
+- The isoSPI and precharge plugs must not fit in each other's headers.
 - The isoSPI pair is isolated, but it runs between the modules, so damaged
-  insulation there can put it at pack voltage. Pins 2 to 4 and 12 to 14 stay
-  empty. This puts the pair 14 mm from the other pins, centre to centre. The
-  pins of the header are 3.5 mm apart in a row (Cinch drawing 581 01 40 011).
-- The string current and the two voltages arrive as analog pairs. The two
-  leads of a pair are on facing pins.
-- MEAS DIAG tells the BMS that an isolated supply on the measurement board
-  has failed.
+  insulation there can put it at pack voltage. Its connector is on the
+  high-voltage side of the board.
+- PACK ID tells the board which pack it is in. The wiring in the front pack
+  ties it to ground, and the rear pack leaves it open. The input has to
+  withstand 12 V.
+- Nothing is wired to the auxiliary contact pins yet, see
+  [[contactors#main-contactors]].
 
 ## Measurements
 
@@ -110,16 +115,12 @@ The precharge contactor is in the front pack, on the front BMS's third
 output. Every board has the third output, and the rear BMS leaves it
 unused.
 
-# Measurement board {#measurement-board}
+# Current and voltage measurement {#measurement}
 
-Each pack has a small board that measures at pack voltage and sends isolated
-low-voltage signals to the BMS controller. The Cinch header has no published
-voltage rating, and Molex describes the MX-150 for use up to 60 V only
-(PS-33472-000, revision F16). With this board, no lead at pack voltage goes to
-those connectors.
-
-The front and the rear pack have the same board. The rear one is built
-without the current channel. The board is not designed in detail yet.
+The BMS controller measures the current and both voltages itself, on the
+high-voltage side of its board. Isolated amplifiers send the signals to the
+ADC of the microcontroller on the 12 V side. The rear board is built without
+the current channel. The circuits are not designed in detail yet.
 
 | Channel | Part | Input |
 | --- | --- | --- |
@@ -140,21 +141,15 @@ voltage across it:
 - On `V_out`, the BMS can find it only while the pack is closed. It then
   stores the fault, see [[contactors#broken-v-out-lead]].
 
-A dead isolated supply on the board and a broken cable to the BMS controller
-must read as unknown, never as 0 V. The input circuit for that is not designed
-yet.
+A dead isolated supply must read as unknown, never as 0 V. The input circuit
+for that is not designed yet.
 
-## Connectors and fuses
+## Fuses
 
-- STACK+, STACK-, OUT+ and OUT- are on a 4-way Phoenix Contact GMSTB plug
-  with 7.62 mm pitch and screw flanges, rated 630 V (III/2). The shunt pair
-  is on the 2-way plug of the same series.
-- The cable to the BMS controller is on a 10-way Molex Micro-Fit 3.0 with
-  gold contacts.
-- STACK+, STACK-, OUT+ and OUT- each have a surface-mount fuse on the board.
-  The first choice is the Eaton 3250HVA, 1000 V DC with 10 kA breaking
-  capacity. A blown fuse means a new board. The fault current of the pack has
-  to be checked against the 10 kA.
+STACK+, STACK-, OUT+ and OUT- each have a surface-mount fuse on the board. The
+first choice is the Eaton 3250HVA, 1000 V DC with 10 kA breaking capacity. A
+blown fuse means a new BMS board. The fault current of the pack has to be
+checked against the 10 kA.
 
 The main fuse does not protect against a short from STACK+ to STACK-, because
 it is on the other side of the negative contactor. The leads between the
@@ -178,42 +173,40 @@ The distances follow from the extract of the standard's table in TI SLUP419,
 table 3. They have to be checked against the standard itself. The conformal
 coating does not reduce them.
 
-The same distances apply on the BMS controller, where only the isoSPI pair can
-reach pack voltage. The amplifiers have at least 8 mm creepage across the
-package, so the board has a slot under each of them.
+The same distances apply to the isoSPI pair and its connector. The amplifiers
+have at least 8 mm creepage across the package, so the board has a slot under
+each of them.
 
 ## Placement
 
-![Placement sketch of the BMS controller and the measurement board with the high-voltage areas and the isolation barriers](/static/images/bms_placement.png "Placement of both boards, top side")
+![Placement sketch of the BMS board with the high-voltage side, the isolation barrier and the 12 V side](/static/images/bms_placement.png "Placement of the BMS board, top side")
 
-The outline and the pins of the BMS controller are from Cinch drawing
-581 01 40 011. The sizes of the parts and the measurement board's outline of
-about 78 mm by 112 mm are estimates.
+The outline of about 110 mm by 150 mm and the sizes of the parts are
+estimates. The batteries are not designed yet, so they can be made to fit the
+board.
 
-- On the BMS controller, the barrier runs through the empty pins of plug B and
-  under the isoSPI transformer.
-- On the measurement board, each voltage circuit runs in one direction from
-  the connector through the fuses and the divider to the amplifier. The shunt
-  circuit has a filter and no fuse. The barrier is a straight line, and only
-  the amplifiers cross it.
-
-## Enclosure
-
-The battery case is aluminium with a gasket. The measurement board is
-conformal coated and sits in a covered box inside the case. It is not potted,
-so it can be measured and repaired.
+- The barrier is a straight line across the board. Only the amplifiers and the
+  isoSPI transformer cross it.
+- Each voltage circuit runs in one direction from the connector through the
+  fuses and the divider to the amplifier. The shunt circuit has a filter and
+  no fuse.
+- The programming header and the test points are at the edge farthest from the
+  pack voltage. Firmware work on the bench is done with the pack voltage and
+  shunt plugs out.
 
 # Packaging
 
-The pack-level BMS controllers are enclosed ECUs. The measurement board has
-its own box in the pack. The cell-monitoring front
-ends are an exception: each is a bare PCB mounted directly on its Renault
-Zoe cell module rather than housed in a separate ECU enclosure.
+The BMS controller is a bare PCB inside the battery case, which is aluminium
+with a gasket. The board is conformal coated and has a cover that keeps tools
+and loose leads off it. It is not potted, so it can be measured and repaired.
 
-The VCM, front BMS controller, and rear BMS controller use Cinch ModICE
-enclosures with Molex MX-150 connectors. This packaging convention applies
-to the enclosed DIY ECUs; it does not apply to the bare cell-monitoring
-PCBs mounted on the battery modules.
+It does not use the Cinch ModICE enclosure of the [[vcm]]. Cinch publishes no
+voltage rating for the header, and Molex describes the MX-150 plug for use up
+to 60 V only (PS-33472-000, revision F16). The pack voltage would then need a
+second board and a cable between the two.
+
+The cell-monitoring front ends are also bare PCBs, each mounted directly on
+its Renault Zoe cell module.
 
 # Microcontroller
 
@@ -224,5 +217,4 @@ the 256 KB version in the same package.
 # Current shunt
 
 - Shunt resistor: **BAS-M-R0001-R-5.0**, 100 µΩ
-- Isolated amplifier: **AMC3302-Q1**, on the
-  [[bms#measurement-board|measurement board]]
+- Isolated amplifier: **AMC3302-Q1**, see [[bms#measurement]]

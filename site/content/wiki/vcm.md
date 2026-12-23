@@ -129,9 +129,9 @@ software.
 ## Enclosure
 
 The enclosure is the pretty robust Cinch ModICE ME-MX 24. See
-[[VCM requirements#enclosure]] for part numbers. The front and rear
-[[bms#packaging|BMS controllers]] use the same ModICE enclosures with
-Molex MX-150 connectors.
+[[VCM requirements#enclosure]] for part numbers. The
+[[bms#packaging|BMS controllers]] are bare boards inside the batteries and do
+not use it.
 
 ## Microcontrollers
 

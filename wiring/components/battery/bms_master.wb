@@ -1,100 +1,94 @@
-// Battery Management System — master board
-// Communicates with slaves via daisy-chained ISO-SPI, drives up to 3
-// contactors and reports on the CAN bus. The front and the rear pack have
-// the same board.
+// Battery Management System, one bare board per pack
+// Reads the cell modules over daisy-chained ISO-SPI, measures the string
+// current and two voltages at pack voltage, drives up to 3 contactors and
+// reports on the CAN bus. The front and the rear pack have the same board.
 //
-// The board carries the 40-position Cinch ModICE ME-MX header of the VCM,
-// which takes two 20-way Molex MX150 plugs. Plug A has everything at 12 V,
-// plug B the cell modules' ISO-SPI pair and the measurement board. The
-// measurement board has the isolation between the pack and this board.
-
-use Mx150_20A from "../connectors.wb";
-use Mx150_20B from "../connectors.wb";
+// The board sits beside the shunt and the contactors, so the leads at pack
+// voltage are short. The isolation between the pack and the 12 V side is on
+// the board. A Micro-Fit terminal takes at most 0.75 mm². Pin n of the 10-way
+// connector faces pin n + 5, and pin n of a 4-way faces pin n + 2.
 
 component BmsMaster {
-    part:         "581-01-40-011";
-    manufacturer: "Cinch";
-    description:  "DIY BMS master on a ModICE ME-MX 40-position header";
+    description: "DIY BMS board with isolated current and voltage measurement";
 
-    // Plug A, black: low voltage. No COIL- pin is beside or facing ground
-    // or another COIL- pin, so a short between two such pins closes no
-    // contactor. B+ is away from safe power and the coils, because a short
-    // there would feed the coils past the VCM's monitor.
-    connector a: Mx150_20A {
+    // Pack voltage. Each lead has a fuse on the board, right behind the
+    // connector. The leads of a pair are side by side, so each of the two
+    // circuits has its own part of the board. The circuits are at different
+    // potentials: up to about 400 V is between OUT+ and STACK+ in the front
+    // pack before precharge.
+    //
+    // The stack pair is on the cell stack and the output pair on the pack's
+    // terminals, past the contactors. The BMS reports both voltages on CAN2.
+    // They agree once precharge is complete, and the VCM takes that decision
+    // from them. They also show a welded contactor. The output voltage can be
+    // negative, which the BMS reports as 0 V.
+    connector hv "Phoenix GMSTB 7.62 4p" {
+        pub port out_p   "OUT+"   pin 1;
+        pub port out_n   "OUT-"   pin 2;
+        pub port stack_p "STACK+" pin 3;
+        pub port stack_n "STACK-" pin 4;
+    }
+
+    // Sense pair of the shunt, also at pack voltage. The shunt is in the
+    // front pack, so the rear board has no current channel fitted.
+    connector shunt "Phoenix GMSTB 7.62 2p" {
+        pub port shunt_p "SHUNT+" pin 1;
+        pub port shunt_n "SHUNT-" pin 2;
+    }
+
+    // ISO-SPI to the first cell module. The pair is isolated, but it runs
+    // between the modules, so damaged insulation there can put it at pack
+    // voltage. It has its own connector on the high-voltage side.
+    connector iso_spi "Molex Micro-Fit 3.0 2p" {
+        pub port iso_spi_h "ISO SPI+" pin 1;
+        pub port iso_spi_l "ISO SPI-" pin 2;
+    }
+
+    // One connector per contactor. COIL+ is safe power, COIL- a low-side
+    // switch. The main contactors have an auxiliary contact on the same
+    // connector. Nothing is wired to it yet. COIL- is not beside or facing
+    // AUX RTN, because a short to ground there would close the contactor.
+    connector pos "Molex Micro-Fit 3.0 4p" {
+        pub port pos_coil_p "POS COIL+"   pin 1;
+        pub port pos_coil_n "POS COIL-"   pin 2;
+        pub port aux_pos_p  "AUX POS"     pin 4;
+        pub port aux_pos_n  "AUX POS RTN" pin 3;
+    }
+
+    connector neg "Molex Micro-Fit 3.0 4p" {
+        pub port neg_coil_p "NEG COIL+"   pin 1;
+        pub port neg_coil_n "NEG COIL-"   pin 2;
+        pub port aux_neg_p  "AUX NEG"     pin 4;
+        pub port aux_neg_n  "AUX NEG RTN" pin 3;
+    }
+
+    connector pre "Molex Micro-Fit 3.0 2p" {
+        pub port pre_coil_p "PRE COIL+" pin 1;
+        pub port pre_coil_n "PRE COIL-" pin 2;
+    }
+
+    // Short stub to the pack's signal connector on the battery case.
+    connector main "Molex Micro-Fit 3.0 10p" {
         // B+ is always live. The board sleeps until traffic on CAN2 wakes
         // it through its transceiver, then holds itself on from B+.
         pub port b_pos "B+"  pin 1;
-        pub port gnd   "GND" pins [7, 11];
-
-        // CAN2. Bus traffic also wakes the board from sleep.
-        pub port can_h "CAN2 H" pin 2;
-        pub port can_l "CAN2 L" pin 12;
-
-        // Auxiliary contacts of the contactors, each on its own pair. The
-        // pins are allocated and nothing is wired to them yet.
-        pub port aux_pos_p "AUX POS"     pin 3;
-        pub port aux_pos_n "AUX POS RTN" pin 13;
-        pub port aux_neg_p "AUX NEG"     pin 4;
-        pub port aux_neg_n "AUX NEG RTN" pin 14;
-        pub port aux_pre_p "AUX PRE"     pin 5;
-        pub port aux_pre_n "AUX PRE RTN" pin 15;
-
-        // Spare 12 V I/O.
-        pub port io_1 "IO 1" pin 6;
-
-        // Tells the board which pack it is in: tied to ground in the front
-        // pack, open in the rear pack. It faces no supply but sits beside
-        // SAFE PWR, so the input has to stand 12 V.
-        pub port pack_id "PACK ID" pin 16;
+        pub port gnd   "GND" pins [2, 6];
 
         // Contactor coil supply from the VCM. The board passes it on to
-        // every COIL+ pin, monitors it and clamps the coils' energy.
-        pub port safe_pwr "SAFE PWR" pin 17;
+        // every COIL+ port, monitors it and clamps the coils' energy. Its
+        // pins are away from B+, because a short there would feed the coils
+        // past the VCM's monitor. Two pins carry the inrush of two coils.
+        pub port safe_pwr "SAFE PWR" pins [5, 10];
 
-        // Contactor coils. COIL+ is safe power, COIL- a low-side switch.
-        pub port pos_coil_p "POS COIL+" pin 8;
-        pub port pos_coil_n "POS COIL-" pin 18;
-        pub port neg_coil_p "NEG COIL+" pin 19;
-        pub port neg_coil_n "NEG COIL-" pin 9;
-        pub port pre_coil_p "PRE COIL+" pin 10;
-        pub port pre_coil_n "PRE COIL-" pin 20;
+        // CAN2. Bus traffic also wakes the board from sleep.
+        pub port can_h "CAN2 H" pin 4;
+        pub port can_l "CAN2 L" pin 9;
+
+        // Tells the board which pack it is in: tied to ground in the front
+        // pack, open in the rear pack. The input has to stand 12 V.
+        pub port pack_id "PACK ID" pin 8;
+
+        // Spare 12 V I/O.
+        pub port io_1 "IO 1" pin 7;
     }
-
-    // Plug B, light grey: the ISO-SPI pair to the cell modules and the
-    // measurement board. No pin is wired to pack voltage. The ISO-SPI pair is
-    // isolated, but it runs between the modules, so damaged insulation there
-    // can put it at pack voltage. Pins 2 to 4 and 12 to 14 stay empty to keep
-    // the pair 14 mm from the other pins, centre to centre.
-    //
-    // The measurement board sends the string current and two voltages as
-    // analog pairs, each on facing pins. The stack pair is on the cell stack
-    // and the output pair on the pack's terminals, past the contactors. The
-    // BMS reports both voltages on CAN2. They agree once precharge is
-    // complete, and the VCM takes that decision from them. They also show a
-    // welded contactor. The output voltage can be negative, which the BMS
-    // reports as 0 V. The current shunt is in the front pack, so only the
-    // front BMS uses the current pair.
-    connector b: Mx150_20B {
-        pub port iso_spi_h    "ISO SPI+"    pin 1;
-        pub port iso_spi_l    "ISO SPI-"    pin 11;
-        pub port meas_vdd     "MEAS VDD"    pin 5;
-        pub port meas_gnd     "MEAS GND"    pins [15, 16];
-        pub port meas_diag    "MEAS DIAG"   pin 6;
-        pub port meas_i_p     "MEAS I+"     pin 7;
-        pub port meas_i_n     "MEAS I-"     pin 17;
-        pub port meas_stack_p "MEAS STACK+" pin 8;
-        pub port meas_stack_n "MEAS STACK-" pin 18;
-        pub port meas_out_p   "MEAS OUT+"   pin 9;
-        pub port meas_out_n   "MEAS OUT-"   pin 19;
-    }
-}
-
-// --- View: BMS pinouts ---
-// Both plugs seen from the wire side, with the conductor on each pin.
-
-view pinout "BMS pinouts" {
-    grid: 20;
-
-    include a at (0, 0);
-    include b at (0, 34);
 }
