@@ -27,8 +27,10 @@ such that **a single error will never cause a dangerous situation** and
 
 The traction HV system is isolated from the vehicle chassis and operates as
 a floating system. No active on-board isolation monitor is currently
-planned. Insulation resistance will be checked with a suitable insulation
-tester during construction, commissioning, and service.
+planned. A monitor measures through a resistance to the chassis, which adds
+leakage of its own. Insulation resistance is instead measured with an insulation
+tester (megger) after the HV parts are assembled and after every service of them.
+A fault that appears between two services is not found until the next one.
 
 ## HV interlock loop {#interlock}
 

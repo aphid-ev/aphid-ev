@@ -11,8 +11,8 @@
 component BmsMaster {
     description: "DIY BMS board with isolated current and voltage measurement";
 
-    // Pack voltage. Each lead has a fuse on the board, right behind the
-    // connector. The leads of a pair are side by side, so each of the two
+    // Pack voltage. Resistors right behind the connector limit the current
+    // of each lead. The leads of a pair are side by side, so each of the two
     // circuits has its own part of the board. The circuits are at different
     // potentials: up to about 400 V is between OUT+ and STACK+ in the front
     // pack before precharge.
