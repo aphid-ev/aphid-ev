@@ -53,3 +53,6 @@ From ST's datasheets (L9963E DS13636 Rev 12, AEK-POW-BMSCC DB5513 Rev 2):
 
 ## Verified on hardware
 - One board on one Zoe module, compared with a meter, and a chain of two or three boards read by the BMS master.
+
+## Requirement from the BMS master
+Each isoSPI port needs a transformer on the cell module board. The one on the master has functional insulation only, see "Transformer" on the `bms` wiki page. ST's AEK-POW-BMSCC has a transformer on both ports.

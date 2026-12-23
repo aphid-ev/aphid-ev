@@ -29,3 +29,6 @@ Show that the L9963 measures a real 8s2p module, and that a chain of boards work
 - Every board in the chain answers, and the broken pair is detected.
 - The current from the module in sleep and while it converts.
 - Whether the module's own cell-tap connector can be used, with its type and pinout. No source for it was found on 2026-12-22.
+
+## Check for the BMS master
+Use a Bourns SM91501AL between the L9963T and the chain, and look at the signal with six boards. ST does not list this transformer for the L9963T.

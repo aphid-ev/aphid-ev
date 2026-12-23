@@ -371,6 +371,76 @@ VCM. 12 V reads as 1.09 V. The delay is 0.9 ms, against the 100 ms that the
 [[contactors]] page allows. The main contactors get safe power straight from the
 connector, so the input shows their supply. The threshold is set in the firmware.
 
+# isoSPI {#isospi}
+
+One ST L9963T connects the MCU to a single chain of six cell boards. The cell
+boards have the ST L9963E. The figures are from ST DS13590 Rev 4 (L9963T) and
+DS13636 Rev 12 (L9963E).
+
+| L9963T pin | Connection |
+| --- | --- |
+| VDD | 5 V, at most 14 mA while it communicates |
+| VIO | 3.3 V |
+| NSLAVE | Ground, so the MCU is the SPI master |
+| ISOFREQ | Ground, for 333 kbit/s. A resistor place allows 2.66 Mbit/s. |
+| TXAMP | Ground, for the low amplitude that the L9963E starts with. A resistor place allows the high one. |
+| SPI, BNE, TXEN, DIS | MCU |
+
+BNE tells the MCU that an answer has arrived. TXEN is low while the MCU reads
+the answers to a burst command, so that nothing is sent on the chain. The line has
+the termination, filter and ESD parts of ST's table 27.
+
+## Transformer
+
+The transformer is a Bourns SM91501AL. It is made for 1600 V DC working voltage,
+is tested at 4300 V DC, and has two channels with common-mode chokes. One channel
+is unused. Bourns gives at least 10 mm of creepage in its application note on BMS
+transformers, which is the distance under [[#insulation]].
+
+ST names the Sumida ESMIT-4180/A. It is tested at 3.75 kV but is only 7.1 mm by
+5.2 mm, so it cannot have 10 mm of creepage.
+
+Bourns calls the insulation of the SM91501AL functional, not reinforced. The cell
+board at the other end of the pair therefore needs a transformer of its own. ST's
+AEK-POW-BMSCC board has one on each port. The
+pack voltage then reaches the 12 V side only when both have failed.
+
+ST does not list the SM91501AL for the L9963T. The signal has to be checked on the
+bench with six boards on the chain.
+
+## Reading the cells
+
+A frame of 40 bits takes 120 µs at 333 kbit/s. ST gives 3 ms for the answer to a
+burst command. The L9963T stores 20 frames, and the longest burst is 18.
+
+| Step | Time |
+| --- | --- |
+| Conversion of all cells with the 9.28 ms filter | up to 21 ms |
+| Three bursts from one board: cells, diagnostics, NTCs | 9.3 ms |
+| Three bursts from all six boards | 56 ms |
+| **Whole cycle** | **77 ms** |
+
+The BMS reads the pack every 100 ms. The status every 10 ms carries the latest
+values. The trip on the string current does not depend on the chain. The fast rate
+would be about seven times faster on the bus, but nothing needs it, and the slow
+pulses tolerate more noise.
+
+Every frame has a CRC and the address of the board. A broken wire silences every
+board behind the break, and a dead board stops answering. The BMS counts the time
+since the last valid values of each board. At 500 ms, five missed cycles, it sets
+the open request under [[safety#cell-protection]].
+
+## Wake and sleep
+
+- The MCU pulls DIS low, and the L9963T is ready after 1.06 ms.
+- A frame on the line wakes the first cell board. Each board needs up to 2 ms and
+  then wakes the next, so six boards take about 12 ms. One frame has 40 pulses,
+  and 37 always wake a board. The MCU then gives the boards their addresses.
+- To sleep, the MCU sends the sleep command to all boards before it switches its
+  own supply off.
+- If the BMS stops without sending it, the boards go to sleep by themselves when
+  they have had no command for 2 s. This is their longest communication timeout.
+
 # Packaging
 
 The BMS controller is a bare PCB inside the battery case, which is aluminium
