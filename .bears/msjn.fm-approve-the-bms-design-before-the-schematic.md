@@ -4,7 +4,7 @@ title: Approve the BMS design before the schematic
 status: open
 priority: P1
 created: "2026-12-22T17:51:42.446275208Z"
-updated: "2026-12-22T21:00:25.805320065Z"
+updated: "2026-12-23T12:31:48.822685144Z"
 tags:
   - manual
   - bms
@@ -18,7 +18,7 @@ depends_on:
 The user reads the design on the `bms` page and approves it. After this the schematic starts from a blank sheet.
 
 ## Steps
-- Check the isolation, the measurement board's fuses and open-input detection, the contactor outputs and the coil clamp first.
+- Check the isolation, the fuses and the open-input detection of the voltage measurement, the contactor outputs and the coil clamp first.
 
 ## Expected result
 No open question is left in the epic, and the KiCad tasks in `n7j9` are ready to start.

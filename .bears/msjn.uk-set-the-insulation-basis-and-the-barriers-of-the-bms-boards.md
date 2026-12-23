@@ -4,7 +4,7 @@ title: Set the insulation basis and the barriers of the BMS boards
 status: done
 priority: P1
 created: "2026-12-22T17:51:42.397146035Z"
-updated: "2026-12-22T22:13:40.308433016Z"
+updated: "2026-12-23T12:31:48.810621750Z"
 tags:
   - bms
   - site
@@ -32,6 +32,9 @@ Set the insulation basis for the BMS boards: working voltage, creepage and clear
 - Basic applies between circuits at different pack potentials. Reinforced applies from pack voltage to the 12 V side and to the aluminium case.
 - The AMC3302-Q1 and AMC3330-Q1 have at least 8 mm creepage across the package. The board under them may need a slot.
 - With pins 2 to 4 and 12 to 14 of plug B empty, the isoSPI pads are 11.8 mm from the next pads, with 2.2 mm pads.
+
+## Changed on 2026-12-23
+The measurement board and the ModICE header are gone: the BMS is one bare board (`msjn`). The basis and the distances above still hold. The placement on the `bms` page is new, and the findings about the plugs explain why the ModICE is not used.
 
 ## Verification
 - `just site build`. Use the `unslop` skill on the prose.

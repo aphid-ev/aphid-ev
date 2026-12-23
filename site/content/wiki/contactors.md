@@ -23,7 +23,7 @@ series link, the rear negative contactor, the rear cell stack and the rear
 positive contactor to the pack positive.
 
 The main contactors have mechanically linked auxiliary contacts. The
-[[bms#plug-a|BMS plug]] has a pair of pins for each contactor's auxiliary
+[[bms#connectors|BMS board]] has a pair of pins for each contactor's auxiliary
 contact, but they are not wired. Welded contactors are found from the BMS
 voltage measurements instead, so any contactor can be used, with or without
 auxiliary contacts. The precharge contactor has none.

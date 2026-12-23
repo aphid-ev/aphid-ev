@@ -43,16 +43,16 @@ connections.
 # Wiring
 
 Each battery has two drawings. The first shows the high-voltage path and the
-sense leads to the [[bms#measurement-board|measurement board]]. The second
-shows the signals of the BMS controller.
+sense leads to the [[bms#measurement|BMS controller]]. The second shows the
+signals of the BMS controller.
 
-![High-voltage schematic of the front battery: six cell modules, the main and precharge contactors, the current shunt, the MSD and the measurement board](/static/generated/wiring/front_battery.svg#inline "Front battery, high voltage")
+![High-voltage schematic of the front battery: six cell modules, the main and precharge contactors, the current shunt, the MSD and the BMS controller](/static/generated/wiring/front_battery.svg#inline "Front battery, high voltage")
 
-![Signal schematic of the front battery: the BMS controller with the measurement board, the contactor coils, the isoSPI chain and the interlock through the MSD](/static/generated/wiring/front_battery_signals.svg#inline "Front battery, signals")
+![Signal schematic of the front battery: the BMS controller with the contactor coils, the isoSPI chain and the interlock through the MSD](/static/generated/wiring/front_battery_signals.svg#inline "Front battery, signals")
 
-![High-voltage schematic of the rear battery: six cell modules, the main contactors and the measurement board](/static/generated/wiring/rear_battery.svg#inline "Rear battery, high voltage")
+![High-voltage schematic of the rear battery: six cell modules, the main contactors and the BMS controller](/static/generated/wiring/rear_battery.svg#inline "Rear battery, high voltage")
 
-![Signal schematic of the rear battery: the BMS controller with the measurement board, the contactor coils and the isoSPI chain](/static/generated/wiring/rear_battery_signals.svg#inline "Rear battery, signals")
+![Signal schematic of the rear battery: the BMS controller with the contactor coils and the isoSPI chain](/static/generated/wiring/rear_battery_signals.svg#inline "Rear battery, signals")
 
 ![Schematic of one 8s2p cell module and its monitoring connections](/static/generated/wiring/cell_module.svg#inline "Cell module")
 
@@ -61,7 +61,7 @@ shows the signals of the BMS controller.
 One shunt measures the current of the whole string. It sits in the front
 battery on the negative leg, between the last cell module and the negative
 contactor, with its sense pair on the front pack's
-[[bms#measurement-board|measurement board]].
+[[bms#measurement|BMS controller]].
 
 - Shunt resistor: **BAS-M-R0001-R-5.0**
 - Isolated amplifier: **AMC3302-Q1**
