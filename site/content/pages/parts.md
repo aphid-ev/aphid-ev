@@ -14,8 +14,8 @@ on acquiring each.
 | Battery modules | *TBD* | ❌ No |
 | VCM | [[VCM requirements]] | ✅ Yes |
 | BMS | *TBD* | ❌ No |
-| Main contactors | Littelfuse DCNEV250-M | ✅ Yes |
-| Precharge contactors | Littelfuse DCNSEV30-B | ✅ Yes |
+| Main contactors | Littelfuse DCNHE250MFA-B. The older DCNEV250-M are bought and will be replaced. | ❌ No |
+| Precharge contactor | Littelfuse DCNHE30PF12-F. The older DCNSEV30-B is bought and will be replaced. | ❌ No |
 | Service disconnect | *TBD* | ❌ No |
 | Charger and DC/DC | [[obc]] | ✅ Yes |
 | Charge inlet | BESEN BS-EVSC004, see [[obc#inlet]] | ❌ No |

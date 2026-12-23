@@ -46,8 +46,9 @@ component BmsMaster {
 
     // One connector per contactor. COIL+ is safe power, COIL- a low-side
     // switch. The main contactors have an auxiliary contact on the same
-    // connector. Nothing is wired to it yet. COIL- is not beside or facing
-    // AUX RTN, because a short to ground there would close the contactor.
+    // connector, which the BMS reads with a short pulse of 12 V on AUX. AUX
+    // RTN is ground. COIL- is not beside or facing it, because a short
+    // there would close the contactor.
     connector pos "Molex Micro-Fit 3.0 4p" {
         pub port pos_coil_p "POS COIL+"   pin 1;
         pub port pos_coil_n "POS COIL-"   pin 2;

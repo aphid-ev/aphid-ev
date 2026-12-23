@@ -114,6 +114,14 @@ component FrontBattery {
     wire red   0.75 [bms.pre_coil_p, precharge.coil_p];
     wire black 0.75 [bms.pre_coil_n, precharge.coil_n];
 
+    // The auxiliary contacts are closed while the main contacts are. The BMS
+    // finds a welded contactor with them, besides the voltages below.
+
+    wire yellow 0.5 [bms.aux_pos_p, c_pos.aux_a];
+    wire black  0.5 [bms.aux_pos_n, c_pos.aux_b];
+    wire yellow 0.5 [bms.aux_neg_p, c_neg.aux_a];
+    wire black  0.5 [bms.aux_neg_n, c_neg.aux_b];
+
     // --- HV voltage sense ---
     // The BMS measures the cell stack between the contactors and the pack's
     // output behind them, and reports both on CAN2. The two agree once the
@@ -240,14 +248,14 @@ view schematic "Front Battery Signals" {
 
     include bms at (22, 10) ports {
         west:  safe_pwr, b_pos, pack_id, gnd, can_h, can_l;
-        south: iso_spi_l, iso_spi_h, pos_coil_n, pos_coil_p, neg_coil_n, neg_coil_p, pre_coil_n, pre_coil_p;
+        south: iso_spi_l, iso_spi_h, aux_pos_n, aux_pos_p, pos_coil_n, pos_coil_p, aux_neg_n, aux_neg_p, neg_coil_n, neg_coil_p, pre_coil_n, pre_coil_p;
     }
 
     include c_pos at (34, 32) ports {
-        west: coil_p, coil_n;
+        west: coil_p, coil_n, aux_a, aux_b;
     }
     include c_neg at (48, 32) ports {
-        west: coil_p, coil_n;
+        west: coil_p, coil_n, aux_a, aux_b;
     }
     include precharge at (62, 32) ports {
         west: coil_p, coil_n;

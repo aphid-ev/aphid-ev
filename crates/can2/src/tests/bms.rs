@@ -125,6 +125,7 @@ fn bms_status_has_these_bytes() {
                 },
                 safe_power: true,
                 stack_voltage_fault: true,
+                contact_mismatch: false,
                 open_request: Some(OpenReason::CurrentHigh),
                 discharge_limit: CurrentLimit::from_deciamperes(3000).unwrap(),
                 charge_limit: CurrentLimit::from_deciamperes(105).unwrap(),
@@ -139,14 +140,15 @@ fn bms_status_has_these_bytes() {
 
 #[test]
 fn every_flag_of_the_status_has_its_own_bit() {
-    let mut flags = [BmsStatus::default(); 5];
+    let mut flags = [BmsStatus::default(); 6];
     flags[0].contactors.negative = true;
     flags[1].contactors.positive = true;
     flags[2].contactors.precharge = true;
     flags[3].safe_power = true;
     flags[4].stack_voltage_fault = true;
+    flags[5].contact_mismatch = true;
 
-    for (flag, bit) in flags.into_iter().zip([5, 4, 3, 2, 1]) {
+    for (flag, bit) in flags.into_iter().zip([5, 4, 3, 2, 1, 0]) {
         assert_eq!(flag.to_bytes(), [1 << bit, 0, 0, 0, 0, 0xff]);
         assert_eq!(BmsStatus::from_bytes(flag.to_bytes()), Ok(flag));
     }

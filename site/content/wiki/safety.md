@@ -100,11 +100,12 @@ service tool clears it.
 | A BMS not reporting 500 ms after wake | VCM main | No close. |
 | Safe power lost while closed | BMS | Each BMS switches its outputs off and blocks. The VCM main commands every output open. |
 | Safe power present before the monitor enabled it, or still present 100 ms after release | VCM main | No close. |
-| Welded contactor | VCM main | No close. The driver is warned. |
+| Welded contactor, by the voltages or by an auxiliary contact, see [[contactors#aux-contacts]] | VCM main | No close. The driver is warned. |
 | Precharge failed | VCM main | Every output open. Two retries 30 s apart, then latched. |
 | `V_out` unknown, or more than 5 V below `V_stack`, for 100 ms while closed | VCM main | Controlled open. A contactor or a connection has a high resistance, or `V_out` is not measured. |
 | `V_out` lead broken, see [[contactors#broken-v-out-lead]] | BMS | The BMS reports `V_out` as unknown until the service tool clears the fault. The VCM main makes a controlled open and refuses every close. |
 | `V_link` and the BMS voltages more than 20 V apart for 1 s | VCM main | Recorded. The contactors stay closed, and the next close is refused. |
+| Auxiliary contact open while its contactor is closed | VCM main | Recorded. The contactors stay closed, and the next close is refused. |
 | BMS open request, see [[#cell-protection]] | BMS | Controlled open. |
 | BMS trip, see [[#cell-protection]] | BMS | The BMS has opened its own outputs. The VCM main commands every output open on both packs. |
 
