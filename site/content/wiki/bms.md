@@ -504,9 +504,12 @@ transformer:
 - Two 60 Ω resistors in series from ISOP to ISOM, with 6.8 nF from their midpoint to
   ground.
 - 22 pF from ISOP and from ISOM to ground.
-- A USBLC6-2SC6Y across the pair, with its supply pin on VCOM and 1 µF from there to
-  ground. Another 1 µF and 200 nF go on the VCOM pin, because ST asks for 2.2 µF in
-  total.
+- A USBLC6-2SC6Y across the pair, with its supply pin on the 5 V of the L9963T and 1 µF
+  from there to ground. ST's figure has VCOM there. That is the 5 V output of the
+  L9963E, and the L9963T has no such pin. Its line driver is supplied from VDD.
+
+VDD has another 1 µF and 100 nF at the pin, and VIO has 100 nF. ST gives no values for
+these.
 
 ## Transformer
 
