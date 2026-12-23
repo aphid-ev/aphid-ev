@@ -366,7 +366,7 @@ The board under it is group III and needs the 10 mm, so it has a slot there.
 
 ## Placement
 
-![Placement sketch of the BMS board with the high-voltage side, the isolation barrier and the 12 V side](/static/images/bms_placement.png "Placement of the BMS board, top side")
+![Placement sketch of the BMS board with the high-voltage side, the isolation barrier and the 12 V side](/static/images/bms_placement.svg#inline "Placement of the BMS board, top side")
 
 The outline of about 110 mm by 125 mm and the sizes of the parts are
 estimates. The batteries are not designed yet, so they can be made to fit the

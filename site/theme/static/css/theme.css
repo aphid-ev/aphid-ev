@@ -1972,7 +1972,8 @@ pre.mermaid svg {
 
 /* On a phone, scroll a drawing sideways rather than shrink its text away */
 @media (max-width: 700px) {
-  .inline-svg svg.wirebug {
+  .inline-svg svg.wirebug,
+  .inline-svg svg.placement {
     min-width: 640px;
   }
 }
@@ -1984,6 +1985,61 @@ pre.mermaid svg {
 
 .wirebug .title {
   display: none; /* the figure caption and the page heading name the view */
+}
+
+/* Board placement drawing, drawn by hand in static/images/ */
+.inline-svg svg.placement {
+  display: block;
+  width: 100%;
+  max-width: 664px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.placement text {
+  font-family: var(--font-body);
+  font-size: 15px;
+  fill: var(--fg-1);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.placement .net {
+  font-size: 13px;
+  fill: var(--fg-2);
+}
+
+.placement .legend {
+  fill: var(--fg-2);
+  text-anchor: start;
+}
+
+.placement rect {
+  stroke: var(--border-strong);
+}
+
+.placement .part {
+  fill: var(--bg-raised);
+}
+
+.placement .hv {
+  fill: color-mix(in srgb, var(--accent-amber) 22%, var(--bg-sunken));
+}
+
+.placement .lv {
+  fill: color-mix(in srgb, var(--accent-green) 16%, var(--bg-sunken));
+}
+
+.placement .hatch {
+  stroke: var(--accent-rust);
+  stroke-width: 2.5;
+}
+
+.placement .split {
+  fill: none;
+  stroke: var(--accent-rust);
+  stroke-width: 2;
+  stroke-dasharray: 7 5;
 }
 
 /* Click a drawing to open it full size (script in base.html) */
