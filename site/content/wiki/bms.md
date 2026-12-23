@@ -84,8 +84,8 @@ has a short stub to the pack's MX-150 signal connector on the battery case.
 | Terminal, 18 AWG, gold | 43030-0039 | |
 
 The headers and the terminals have 0.38 µm of gold. The numbers are from Molex's
-series lists and distributor pages. The stock is known for two of them: DigiKey had
-14,177 of the 43045-0201 and none of the tin version of the 10-way header.
+series lists and distributor pages. JLCPCB had more than 500 of each header on
+2026-12-23.
 
 - A Micro-Fit 3.0 terminal takes wire up to 18 AWG with an insulation of at most
   1.85 mm (the same section), so the stub and the coil leads are 0.75 mm².
@@ -151,9 +151,9 @@ flowchart TB
         SHC --> FILT
     end
     subgraph BAR["Isolation barrier, 10 mm"]
-        AMPO["AMC3330-Q1"]
-        AMPS["AMC3330-Q1"]
-        AMPI["AMC3302-Q1"]
+        AMPO["AMC3330"]
+        AMPS["AMC3330"]
+        AMPI["AMC3302"]
         TRAFO["SM91501AL"]
     end
     subgraph LV["12 V side"]
@@ -379,7 +379,7 @@ another source is named.
 | Coil | Current | Source |
 | --- | --- | --- |
 | DCNHE250MFA-B, main | 2.4 A at the start from 12 V, then about 2.5 W, or 0.2 A | Littelfuse datasheet, Rev 052226 |
-| DCNHE30PF12-F, precharge | At most 0.5 A while closed, to be checked in the datasheet | Search excerpt of the Littelfuse DCNHE30 datasheet |
+| DCNHE30PF12-F, precharge | At most 0.5 A at 12 V, or 0.67 A at 16 V. The coil takes 5 to 6 W. | Littelfuse datasheet, Rev 121125 |
 | Any contactor with a plain coil | At most 1.3 A | The limit under coil energy below |
 
 - The switch limits at 13 A or more. At 2.4 A and 180 mΩ, its resistance at
@@ -454,7 +454,8 @@ DCNHE250 needs up to 9 V to pick up, so safe power has to be at least 9.8 V.
 These are calculated for 16 V. The DCNHE250 releases in at most 10 ms and picks up
 in at most 25 ms (Littelfuse datasheet, Rev 052226). The
 [[contactors#closing|closing sequence]] waits 50 ms after it opens the precharge
-contactor. The release times have to be measured on this circuit.
+contactor. The DCNHE30 has the same times, but may release
+only at 0.6 V, or 25 mA. The release times have to be measured on this circuit.
 
 If the clamp at COIL- fails short, that contactor closes with safe power. The weld
 checks find that. If the clamp at COIL+ fails short, the VCM's switch limits the
@@ -788,34 +789,42 @@ see [[contactors#waking]].
 
 # Main components {#parts}
 
-The stock is from distributor pages in a search index on 2026-12-23. The pages have
-no date, and some of them disagree, so check it again before ordering.
+The stock is that of JLCPCB on 2026-12-23, from the jlcsearch database, unless another
+distributor is named. The figures of the others are from undated pages in a search
+index. Check all of it again before ordering.
 
-| Function | Part | Package | Count | Stock |
+| Function | Part | Package | Count | JLCPCB stock |
 | --- | --- | --- | --- | --- |
-| MCU | ST STM32G491RET6 | LQFP64 | 1 | DigiKey 1,462 |
-| Voltage amplifier | TI AMC3330QDWERQ1 | SOIC-16 wide | 2 | DigiKey 0, Mouser 0 to 31, more on order |
-| Current amplifier, front pack only | TI AMC3302QDWERQ1 | SOIC-16 wide | 1 | DigiKey 94 |
-| Divider, 1 MΩ, 0.1 %, 25 ppm/°C | Panasonic ERA-8AEB105V | 1206 | 10 | DigiKey 0. Any part with the same values fits. |
-| Fuse | Eaton 3250HVA800-R | 33 mm by 5.3 mm | 4 | DigiKey 1,966 |
-| isoSPI transceiver | ST L9963T-TR | SO-16 | 1 | DigiKey 1,041, Mouser 3,365 |
-| isoSPI transformer | Bourns SM91501AL-E | SMD | 1 | DigiKey 2,954 |
-| isoSPI ESD protection | ST USBLC6-2SC6Y | SOT-23-6 | 1 | Not checked |
-| Low-side switch | ST VNL5090S5TR-E | SO-8 | 3 | DigiKey 4,485 |
-| Diode to each coil | Diodes Inc. B3100-13-F | SMC | 3 | DigiKey 7,556 |
-| Coil clamp | SMBJ30CA | SMB | 6 | Not checked |
-| Supply clamp | SMBJ20CA | SMB | 1 | Not checked |
-| Supply diode | Diodes Inc. B1100-13-F | SMA | 1 | Not checked |
-| CAN transceiver | TI TCAN1043ATDRQ1 | SOIC-14 | 1 | DigiKey 788 |
-| CAN protection and choke | NUP2105L, TDK ACT1210D-101-2P-TL00 | SOT-23, 1210 | 1 each | Not checked |
-| 5 V converter | TI LMR51610XDBVR | SOT-23-6 | 1 | Not checked |
-| 3.3 V regulator | TI TLV75533PDBVR | SOT-23-5 | 1 | Not checked |
-| FRAM | Infineon FM25V02A-GTR | SOIC-8 | 1 | Mouser 17,694 |
-| Switch for the auxiliary pulse | Vishay SI2309CDS-T1-GE3 | SOT-23 | 1 | DigiKey 111,748 |
-| Resistor for the auxiliary pulse | Vishay CRCW2512-HP, 75 Ω | 2512 | 2 | Not checked |
+| MCU | ST STM32G491RET6 | LQFP64 | 1 | 278 |
+| Voltage amplifier | TI AMC3330DWER | SOIC-16 wide | 2 | 4,092 |
+| Current amplifier, front pack only | TI AMC3302QDWERQ1, or AMC3302DWER | SOIC-16 wide | 1 | 116, and none |
+| Divider, 1 MΩ, 0.1 %, 25 ppm/°C | Viking AR06BTC1004A | 1206 | 10 | 4,126 |
+| Fuse | Eaton 3250HVA800-R | 33 mm by 5.3 mm | 4 | Not listed. DigiKey 1,966 |
+| isoSPI transceiver | ST L9963T-TR | SO-16 | 1 | 12. Mouser 3,365 |
+| isoSPI transformer | Bourns SM91501AL-E | SMD | 1 | 7. DigiKey 2,954 |
+| isoSPI ESD protection | ST USBLC6-2SC6Y | SOT-23-6 | 1 | 20,890 |
+| Low-side switch | ST VNL5090S5TR-E | SO-8 | 3 | 113. DigiKey 4,485 |
+| Diode to each coil | Diodes Inc. B3100-13-F | SMC | 3 | 25,801 |
+| Coil clamp | SMBJ30CA | SMB | 6 | over 100,000 |
+| Supply clamp | SMBJ20CA | SMB | 1 | 23,821 |
+| Supply diode | Diodes Inc. B1100-13-F | SMA | 1 | 33,719 |
+| CAN transceiver | TI TCAN1043ATDRQ1, or NXP TJA1043T | SOIC-14 | 1 | TJA1043T 106,627. TCAN1043A in DigiKey 788 |
+| CAN protection and choke | NUP2105L, TDK ACT1210D-101-2P-TL00 | SOT-23, 1210 | 1 each | 194,337 and 10,120 |
+| 5 V converter | TI LMR51610XDBVR | SOT-23-6 | 1 | 5,259 |
+| 3.3 V regulator | TI TLV75533PDBVR | SOT-23-5 | 1 | 12,361 |
+| FRAM | Infineon FM25V02A-GTR | SOIC-8 | 1 | 2,010 |
+| Switch for the auxiliary pulse | Vishay SI2309CDS-T1-GE3 | SOT-23 | 1 | 49,823 |
+| Resistor for the auxiliary pulse | Vishay CRCW2512-HP, 75 Ω | 2512 | 2 | Not listed |
 | Debug connector | Tag-Connect TC2030, footprint only | | 1 | |
 
-- The voltage amplifier is the part with the least stock. Order it first.
+- AMC3330DWER and AMC3302DWER are the versions without the automotive qualification.
+  Their gain, offset, drift, supply current and isolation in the tables of SBASA34B and
+  SBASA11B are the same as for the Q1 versions. The footprint is the same too, so
+  either version fits.
+- The AMC3302DWER had a lead time of three weeks at JLCPCB. The Q1 version was in
+  stock.
+- JLCPCB does not list the fuse or the pulse resistor. They have to come from another
+  distributor.
 - The VCM has the same low-side switch, CAN protection, choke, converter, regulator
   and debug connector.
 - The connectors are under [[#connectors]].

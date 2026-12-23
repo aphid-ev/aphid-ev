@@ -39,12 +39,18 @@ Precharge is a Littelfuse `DCNHE30PF12-F` in series with a `10 Ω 100 W` power
 resistor, connected in parallel with the positive main contactor in the
 [[batteries#front-battery|front battery]].
 
-The contactor is rated 30 A and 1000 V and has a 12 V coil (Littelfuse DCNHE30
-datasheet, Rev 121125). Its contacts are polarised. The precharge current runs
-through it towards the pack's positive terminal, so its positive contact is on the
-side of the resistor. The current starts at about 40 A and falls within the
-precharge time. The datasheet has to confirm that the contacts can make and break
-that current.
+The contactor is rated 30 A and 1000 V and has a 12 V coil. The figures are from
+the Littelfuse DCNHE30 datasheet, Rev 121125.
+
+- The current starts at about 40 A, with 408 V across 10 Ω. The contacts carry 75 A
+  for an hour.
+- The contacts make and break 40 A at 450 V about 12,000 times, read from the
+  datasheet's chart for a resistive load. Only a failed precharge breaks that
+  current. A normal one ends below 1 A.
+- The contacts are polarised. The precharge current runs through them towards the
+  pack's positive terminal, so the positive contact is on the side of the resistor.
+  The datasheet's drawing shows which terminal that is.
+- The coil also has a marked polarity. COIL+ goes to A1 and COIL- to A2.
 
 The DC-link capacitance of the inverter and the OBC/DC-DC is not known yet.
 It will be measured. The precharge timeouts below are provisional until
