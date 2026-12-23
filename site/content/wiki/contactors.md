@@ -103,7 +103,7 @@ of the rear pack.
 
 ## Broken `V_out` lead {#broken-v-out-lead}
 
-With the contactors open, a broken lead or a blown fuse on `V_out` reads
+With the contactors open, a broken lead on `V_out` reads
 0 V, the same as an intact lead. The BMS can tell them apart only while the
 pack is closed, so it checks then and remembers the result:
 

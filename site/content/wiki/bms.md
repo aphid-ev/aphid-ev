@@ -141,13 +141,11 @@ flowchart TB
         HVC["Pack voltage plug<br/>OUT+, OUT-, STACK+, STACK-"]
         SHC["Shunt plug<br/>front pack only"]
         ISC["isoSPI plug<br/>to cell module 1"]
-        FUSE["4 fuses"]
         DIVO["V_out divider"]
         DIVS["V_stack divider"]
         FILT["Shunt filter"]
-        HVC --> FUSE
-        FUSE --> DIVO
-        FUSE --> DIVS
+        HVC --> DIVO
+        HVC --> DIVS
         SHC --> FILT
     end
     subgraph BAR["Isolation barrier, 10 mm"]
@@ -220,7 +218,7 @@ Each amplifier has reinforced isolation and makes its own isolated supply.
 different potentials while the negative contactor is open. `V_out` can be
 about -200 V, and the amplifier measures negative voltages too.
 
-A blown fuse or a broken lead reads 0 V, because the divider then has no
+A broken lead reads 0 V, because the divider then has no
 voltage across it:
 
 - On `V_stack`, the BMS finds it by comparing with the sum of the cell
@@ -233,29 +231,35 @@ and SBASA84A (AMC3302-Q1), and those for the ADC from ST DS13122 Rev 4.
 
 ## Voltage channels
 
-Each voltage goes through five 1 MΩ resistors in series and a 20 kΩ resistor to
-the high-side ground, which is STACK- or OUT-. All are 0.1 % and 25 ppm/°C. A
-10 nF capacitor across the 20 kΩ filters the input.
+Each voltage goes through five 1 MΩ resistors in series and a 20 kΩ resistor to the
+high-side ground of the amplifier. All are 0.1 % and 25 ppm/°C. Two 100 kΩ resistors
+of 1 % connect that ground to STACK- or OUT-, see [[#lead-protection]]. A 10 nF
+capacitor across the 20 kΩ filters the input.
 
-- The ratio is 251. The amplifier is linear to ±251 V and clips at about
-  ±314 V. A pack is at most 204 V, with 48 cells at 4.25 V.
-- Each 1 MΩ resistor has at most 41 V across it. The 1206 part in the list is
+- The ratio is 261. The amplifier is linear to ±261 V and clips at about
+  ±326 V. A pack is at most 204 V, with 48 cells at 4.25 V.
+- Each 1 MΩ resistor has at most 39 V across it. The 1206 part in the list is
   rated 150 V.
 - A reversed `V_out` of -200 V puts -0.8 V on the amplifier, inside its linear
   range. It reads as negative, and the BMS reports it as 0 V.
-- The divider draws 41 µA. On `V_stack` this never stops, and takes 0.36 Ah a
+- The divider draws 39 µA. On `V_stack` this never stops, and takes 0.34 Ah a
   year from the cells.
+- The high-side ground floats behind 200 kΩ. Its supply is isolated, so only the
+  current of the divider flows there. When the pack moves against the chassis, the
+  4.5 pF across the amplifier also drives a current through the 200 kΩ. For 50 V at
+  10 kHz this is about 0.2 V after the filter, by calculation. It has to be checked
+  with the inverter running.
 
 | Error of one channel at 204 V | Worst case |
 | --- | --- |
 | Amplifier gain, 0.2 % and 45 ppm/°C over 60 °C | 1.0 V |
-| Divider, 0.1 % and 25 ppm/°C in each part | 1.0 V |
+| Divider, with 0.1 V from the 100 kΩ resistors | 1.1 V |
 | Amplifier offset, bias current and linearity | 0.2 V |
 | ADC, 5.6 LSB of 12 bits | 1.0 V |
-| **Sum** | **3.2 V** |
+| **Sum** | **3.3 V** |
 
 The [[contactors#closing|closing sequence]] needs `V_out` within 5 V of
-`V_stack`. Two channels at opposite limits differ by 6.4 V, so each channel is
+`V_stack`. Two channels at opposite limits differ by 6.6 V, so each channel is
 calibrated at 0 V and at one known voltage when the board is brought up. The
 drift that is left is about 1.5 V for a channel and 3 V between two. The 10 V
 limit of the precharge holds without calibration. The error of the ADC reference
@@ -286,7 +290,8 @@ trip.
   broken lead from a short circuit, so both trip after 100 ms, see
   [[safety#cell-protection]].
 - The shunt pair has no fuses. Its two leads are at the same potential within
-  millivolts, and every other pack potential on the board is behind a fuse.
+  millivolts, and every other pack potential on the board is behind resistors, apart
+  from the pins of the connector.
 
 ## From the amplifiers to the ADC
 
@@ -306,30 +311,37 @@ A channel is unknown when one of these holds:
 | --- | --- |
 | The common DIAG line is low | The isolated supply of an amplifier is dead. The three open-drain outputs share one MCU input with a 47 kΩ pull-up. |
 | The mean of the two outputs is outside 1.3 to 1.6 V | The amplifier has no 3.3 V supply, or a connection to the ADC is broken. DIAG cannot show a lost 3.3 V supply. |
-| A voltage reads more than ±270 V | The input is open at the 20 kΩ resistor. |
+| A voltage reads more than ±280 V | The input is open at the 20 kΩ resistor. |
 
 For the mean, the ADC also measures each of the two pins against ground.
 
 An intact `V_out` with nothing connected passes these checks and reads 0 V. A
-blown fuse passes them too, and is found as described above.
+broken lead passes them too, and is found as described above.
 
-## Fuses
+## Protection of the voltage leads {#lead-protection}
 
-STACK+, STACK-, OUT+ and OUT- each have an Eaton 3250HVA800-R on the board. It is
-0.8 A, 1000 V DC, with 10 kA breaking capacity and 0.56 Ω (Eaton ELX1440). It
-measures 33 mm by 5.3 mm. A blown fuse means a new BMS board.
+STACK+, STACK-, OUT+ and OUT- have no fuses. The resistors of the divider limit the
+current instead. The first one sits right at each pin of the connector:
 
-The current in a short between STACK+ and STACK- is not known well enough. No
-source gives the resistance of the Zoe cells. For 0.5 to 1 mΩ per cell, a pack at
-204 V gives 17 to 8.5 kA. A total of 0.3 m of 0.5 mm² sense lead brings this
-down to 9 to 6 kA. The resistance of a module has to be measured before the
-fuse is approved.
+- **Positive leads.** The five 1 MΩ resistors of the divider.
+- **Negative leads.** Two 100 kΩ resistors in series, 2512, rated 1 W and 500 V each.
+  With 408 V across the pair, 2 mA flows and each takes 0.4 W, so they survive a
+  lasting short.
 
-The main fuse does not protect against a short from STACK+ to STACK-, because
-it is on the other side of the negative contactor. The leads between the
-busbars and the board's fuses have no protection. The board therefore sits
-beside the shunt and both contactors, and each lead is too short to reach
-another potential or the case if it comes loose.
+Only the pins and the first pad after each of them can carry a large current. They
+keep the distances under [[#insulation]] to each other and to everything else.
+
+A fuse on the board would not protect the leads in front of it. The main fuse does not
+protect them either, because it is on the other side of the negative contactor. A thin
+lead melts in a short, but the arc can continue at 200 V DC. The leads are therefore
+made so that a short needs two faults:
+
+- The board sits beside the shunt and both contactors, and the leads are short.
+- Each lead has a sleeve over its own insulation, and the positive and negative leads
+  are routed apart.
+- Each lead is too short to reach another potential or the case if it comes loose.
+- A lead that cannot be made this way gets a fuse for the pack's DC voltage at its
+  busbar end.
 
 ## Insulation {#insulation}
 
@@ -344,7 +356,7 @@ are for 500 V.
 | Pack voltage and the aluminium case | Reinforced | at least 10 mm |
 
 The distances follow from the extract of the standard's table in TI SLUP419,
-table 3. They have to be checked against the standard itself. The conformal
+table 3. The conformal
 coating does not reduce them.
 
 The same distances apply to the isoSPI pair and its connector. The amplifiers
@@ -356,15 +368,15 @@ The board under it is group III and needs the 10 mm, so it has a slot there.
 
 ![Placement sketch of the BMS board with the high-voltage side, the isolation barrier and the 12 V side](/static/images/bms_placement.png "Placement of the BMS board, top side")
 
-The outline of about 110 mm by 150 mm and the sizes of the parts are
+The outline of about 110 mm by 125 mm and the sizes of the parts are
 estimates. The batteries are not designed yet, so they can be made to fit the
 board.
 
 - The barrier is a straight line across the board. Only the amplifiers and the
   isoSPI transformer cross it.
 - Each voltage circuit runs in one direction from the connector through the
-  fuses and the divider to the amplifier. The shunt circuit has a filter and
-  no fuse.
+  divider to the amplifier. The resistors of a divider are in a line, so that parts
+  beside each other are close in voltage.
 - The programming header and the test points are at the edge farthest from the
   pack voltage. Firmware work on the bench is done with the pack voltage and
   shunt plugs out.
@@ -801,7 +813,7 @@ index. Check all of it again before ordering.
 | Current amplifier, front pack only | TI AMC3302QDWERQ1, or AMC3302DWER | SOIC-16 wide | 1 | 116, and none |
 | Divider, 1 MΩ, 0.1 %, 25 ppm/°C | Viking AR06BTC1004A | 1206 | 10 | 4,126 |
 | Divider, 20 kΩ, 0.1 %, 25 ppm/°C | Yageo RT0805BRD0720KL | 0805 | 2 | 89,066 |
-| Fuse | Eaton 3250HVA800-R | 33 mm by 5.3 mm | 4 | Not listed. DigiKey 1,966 |
+| Resistor in the negative leads, 100 kΩ | Vishay CRCW2512100KFKEG | 2512 | 4 | 41 |
 | isoSPI transceiver | ST L9963T-TR | SO-16 | 1 | 12. Mouser 3,365 |
 | isoSPI transformer | Bourns SM91501AL-E | SMD | 1 | 7. DigiKey 2,954 |
 | isoSPI ESD protection | ST USBLC6-2SC6Y | SOT-23-6 | 1 | 20,890 |
@@ -827,9 +839,6 @@ index. Check all of it again before ordering.
   stock.
 - JLCPCB assembles the surface-mount parts. The connectors are through-hole. They are
   ordered separately and soldered by hand.
-- The fuse is the only surface-mount part that JLCPCB does not list. It can be bought
-  through their global sourcing, sent to them as a consigned part, or soldered by hand
-  with the connectors.
 - The isoSPI transceiver and its transformer have the least stock. Reserve them at
   JLCPCB before the layout is finished, or have them sourced.
 - The VCM has the same low-side switch, CAN protection, choke, converter, regulator

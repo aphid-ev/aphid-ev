@@ -18,7 +18,7 @@ The user can open KiCad with a blank sheet and draw the BMS master without looki
 
 ## Scope
 - The master, one bare board in each pack beside the shunt and the contactors: every circuit, its main components, the connectors, the MCU pin allocation and a rough placement.
-- The current and voltage measurement on the same board: its circuits, fuses and the isolation barrier.
+- The current and voltage measurement on the same board: its circuits and the isolation barrier.
 - The result goes on the `bms` wiki page, with a block diagram and a list of the main components.
 
 Out of scope: the cell module board (`u7ek`), drawing the schematic and the layout (`n7j9`), firmware (`2h7v`), and any further change to `wiring/` beyond the connectors and pins that `msjn.tp` chooses.
@@ -27,7 +27,7 @@ Out of scope: the cell module board (`u7ek`), drawing the schematic and the layo
 Made by the user on 2026-12-23, replacing the separate measurement board and the ModICE enclosure:
 - The BMS is one bare board per pack, with the pack voltage measurement on it. It does not use the ModICE enclosure or header.
 - Phoenix GMSTB for the pack voltage and the shunt, Molex Micro-Fit 3.0 for the rest: a 4-way for each main contactor with its auxiliary contact, a 2-way for the precharge contactor and one main connector with a short stub to an MX-150 on the battery case.
-- The board sits beside the shunt and the contactors. The batteries are not designed yet and are made to fit it, at about 110 x 150 mm.
+- The board sits beside the shunt and the contactors. The batteries are not designed yet and are made to fit it, at about 110 x 125 mm.
 
 Made by the user on 2026-12-22:
 - The master schematic starts from a blank sheet. Nothing in `ecus/bms/hardware/master` has to be kept.
@@ -35,12 +35,14 @@ Made by the user on 2026-12-22:
 - The master has the L9963T, which is also the interface for the bench test of the cell module board in `u7ek`.
 - The design and its approval do not wait for the cell module board or its bench test.
 - The current and the two voltages are measured with an AMC3302-Q1 and two AMC3330-Q1. One PCB for both packs, and the rear one has no current channel.
-- SMD fuses on STACK+, STACK-, OUT+ and OUT-. A blown fuse means a new board. The leads are short.
+- No fuses on STACK+, STACK-, OUT+ and OUT-. Resistors at the connector limit the current, and the leads are short and double-insulated. This replaced the SMD fuses on 2026-12-23, because a fuse on the board does not protect the leads.
 - The board is conformal coated under a cover, not potted. The battery case is aluminium with a gasket.
 - One isoSPI chain, not a ring. A broken wire makes the BMS request a controlled open after 500 ms.
 
 Already settled in `6duk`:
 - The signals in `wiring/components/battery/bms_master.wb`, one board for both packs, STM32G491 with 512 KB, an FRAM for the parameters, sleep with wake on CAN2.
+
+Made by the user on 2026-12-23 about the scope: the car is a one-off for leisure driving with an SFRO inspection. Parts do not need an automotive grade, and the creepage distances are not checked against the text of IEC 60664-1.
 
 ## Facts found on 2026-12-22
 From ST's datasheets (L9963E DS13636 Rev 12, L9963T DS13590 Rev 4) and TI's:
