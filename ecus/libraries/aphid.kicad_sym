@@ -3860,7 +3860,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "aphid:Transformer_Bourns_SM91501AL"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
