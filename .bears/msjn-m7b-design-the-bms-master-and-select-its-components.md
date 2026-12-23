@@ -42,6 +42,8 @@ Made by the user on 2026-12-22:
 Already settled in `6duk`:
 - The signals in `wiring/components/battery/bms_master.wb`, one board for both packs, STM32G491 with 512 KB, an FRAM for the parameters, sleep with wake on CAN2.
 
+Made by the user on 2026-12-23: the CAN transceiver is the TJA1043T and not the TCAN1043A-Q1 of `msjn.74`. The other boards have the TJA1042, and JLCPCB has a large stock of it.
+
 Made by the user on 2026-12-23 about the scope: the car is a one-off for leisure driving with an SFRO inspection. Parts do not need an automotive grade, and the creepage distances are not checked against the text of IEC 60664-1.
 
 ## Facts found on 2026-12-22

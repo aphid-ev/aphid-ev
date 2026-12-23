@@ -23,5 +23,5 @@ The BMS masters and the display switch their own supply on through the CAN trans
 
 ## Verification
 `just bootloader ci`.
-- The transceiver is a TCAN1043A-Q1, see "CAN transceiver" on the `bms` wiki page. The bootloader sets nSTB high and then EN high to use the bus. To sleep, it sets nSTB low with EN high for more than 50 us.
-- Pull-ups cannot replace the pins: when the supply falls, a pull-up lifts nSTB and wakes the transceiver again. In normal mode the transceiver's own time-out to sleep is off.
+- The transceiver is a TJA1043, see "CAN transceiver" on the `bms` wiki page. The bootloader sets STB_N and EN high to use the bus. To sleep, it sets STB_N low with EN high for more than 50 us.
+- Pull-ups cannot replace the pins: when the supply falls, a pull-up lifts STB_N and wakes the transceiver again. The TJA1043 has no time-out of its own for an MCU that does not put it to sleep.

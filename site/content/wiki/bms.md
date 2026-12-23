@@ -158,7 +158,7 @@ flowchart TB
         MCU["STM32G491RE"]
         ISO["L9963T"]
         FRAM["FRAM"]
-        CAN["TCAN1043A-Q1"]
+        CAN["TJA1043"]
         PSU["5 V converter<br/>3.3 V regulator"]
         SW["3 low-side switches"]
         COIL["3 diodes and 6 clamps"]
@@ -590,10 +590,10 @@ datasheet.
 | Isolated amplifiers | 122 mA | |
 | MCU, with an allowance for its peripherals | 60 mA | |
 | L9963T | 12 mA | 14 mA |
-| CAN transceiver, while it sends | | 70 mA |
+| CAN transceiver, while it sends | | 65 mA |
 | FRAM, pull-ups and the switches | 5 mA | 1 mA |
 | 3.3 V regulator | | 199 mA |
-| **Sum** | **199 mA** | **284 mA** |
+| **Sum** | **199 mA** | **279 mA** |
 
 The converter is rated for 1 A and the regulator for 500 mA. The regulator
 dissipates 0.34 W. It holds 1 % up to 85 °C, which is 3.27 V. The ADC reference
@@ -601,33 +601,37 @@ needs 3.135 V, see [[#measurement]].
 
 ## CAN transceiver {#transceiver}
 
-The transceiver is a TI TCAN1043A-Q1.
+The transceiver is an NXP TJA1043T in SO-14. It is the TJA1042 of the other boards
+with a sleep mode and an output that switches the supply. The figures are from its
+datasheet, revision 7.0.
 
-| | TCAN1043A-Q1 | NXP TJA1043 |
-| --- | --- | --- |
-| Sleep current, typical and maximum | 18 and 30 µA | 18 and 30 µA |
-| Longest level needed to wake it | 1.8 µs | 3 µs |
-| TXD dominant time-out | 1.2 to 3.8 ms | 0.4 to 1.5 ms |
-| Goes back to sleep if the MCU does not start | after 3 to 5 minutes | no |
-| Battery voltage, absolute maximum | 45 V | 58 V |
-| Output that switches the converter | INH | INH |
+| Property | Value |
+| --- | --- |
+| Sleep current, typical and maximum | 18 and 30 µA |
+| Pattern that wakes it | Dominant, recessive, dominant, each at least 3 µs, within 0.5 ms |
+| TXD dominant time-out | 0.4 to 1.5 ms |
+| Goes to sleep by itself when its 5 V or 3.3 V is missing | after 100 to 350 ms |
+| Battery voltage, absolute maximum | 58 V |
 
-Sources: TI SLLSFD1F and NXP TJA1043 revision 7.0.
+One bit at 500 kbit/s is 2 µs, so each part of the pattern needs two equal bits in a
+row. Whether a frame has the pattern depends on its content. This was calculated for
+the frames on CAN2 with their stuff bits:
 
-One bit at 500 kbit/s is 2 µs. Any frame wakes the TCAN1043A-Q1. The TJA1043 may
-need two equal bits in a row, three times, so it depends on the content of the
-frame. The board has the leadless 14-pin package of 3 mm by 4.5 mm, because JLCPCB
-stocks both parts in it. They have the same pinout, so the board can take a TJA1043TK
-if the TI part cannot be bought. The pad under the package goes to ground.
+- The contactor command with every contactor open always has it, for all 16 values of
+  the alive counter. The VCM sends this command first.
+- Of all 4,096 combinations of the first byte and the counter, 10 do not have it. The
+  next command, 10 ms later, then has it.
+- The wakeup frame of the bootloader has it. About 0.4 % of the parameter requests do
+  not, so the service tool has to repeat a request that gets no answer.
 
-The transceiver has 100 nF on each of its three supply pins and another 15 µF on
-VSUP. WAKE is not used and goes to ground. The bus has the protection and the choke of
-the [[vcm-electrical#can|VCM]], but no termination.
+Each of the three supply pins has 100 nF. WAKE is not used and goes to ground, and
+SPLIT stays open. The bus has the protection and the choke of the
+[[vcm-electrical#can|VCM]], but no termination.
 
 INH drives the enable pin of the converter, with 100 kΩ to ground. Two MCU pins
-drive EN and nSTB:
+drive EN and STB_N:
 
-| State | nSTB | EN | INH |
+| State | STB_N | EN | INH |
 | --- | --- | --- | --- |
 | Normal | High | High | On |
 | Standby, after a wake or while the MCU is in reset | Low | Low | On |
@@ -635,20 +639,20 @@ drive EN and nSTB:
 
 - The transceiver pulls both pins low, so a reset of the MCU does not switch the
   supply off.
-- The MCU sets nSTB high before it sets EN high. After the 3 to 5 minute time-out
-  the transceiver needs this order.
 - **Bootloader.** It has to set both pins high to use the bus. Pull-up resistors
   cannot do this job. When the board goes to sleep and the MCU loses its supply,
-  a pull-up would lift nSTB, and that edge wakes the transceiver again. The
+  a pull-up would lift STB_N, and that edge wakes the transceiver again. The
   bootloader does not drive the pins yet.
-- In normal mode the 3 to 5 minute time-out is off, so a board that stays in the
-  bootloader does not sleep by itself.
+- The transceiver has no time-out for an MCU that does not put it to sleep. A board
+  that stays in the bootloader, or whose MCU does not start, stays on.
+- A bus frame just before the go-to-sleep command keeps the transceiver awake. The
+  MCU then still runs, and has to handle the wake or try again.
 
 ## Sleep current
 
 | Part | Typical | Maximum |
 | --- | --- | --- |
-| TCAN1043A-Q1 | 18 µA | 30 µA |
+| TJA1043 | 18 µA | 30 µA |
 | LMR51610, off | 0.8 µA | 3 µA |
 | SMBJ20CA | | 1 µA |
 | **Sum** | **19 µA** | **34 µA** |
@@ -676,6 +680,10 @@ resets at 2.76 to 2.86 V on the 3.3 V rail. The pins then go high-impedance, the
 pull-downs switch every contactor output off, and the transceiver keeps the
 converter on. After the reset the BMS follows [[contactors#bms-rules]] and closes
 nothing without a command.
+
+If the 5 V stays below 3 to 4.3 V for 100 to 350 ms, the transceiver goes to sleep and
+switches the converter off. The contactors are then open. The next traffic on CAN2
+starts the board again.
 
 Between the reset level and 3.135 V the MCU runs, but its ADC reference is not
 valid. The firmware measures its own supply and reports the voltages and the
@@ -717,7 +725,7 @@ The pins and their functions are from ST DS13122 Rev 4, table 12.
 | L9963T: NCS, SCK, MISO, MOSI | PA4, PA5, PA6, PA7 | SPI1 |
 | L9963T: BNE, TXEN, DIS | PC4, PC5, PB0 | Input, output, open-drain output |
 | CAN2: RXD, TXD | PB8, PB9 | FDCAN1, the pins of the [[bootloader]] |
-| CAN transceiver: EN, nSTB, nFAULT | PB5, PB7, PD2 | Output, output, input |
+| CAN transceiver: EN, STB_N, ERR_N | PB5, PB7, PD2 | Output, output, input |
 | FRAM: NCS, SCK, MISO, MOSI | PB12, PB13, PB14, PB15 | SPI2 |
 | Auxiliary contacts: positive, negative | PC9, PA8 | Input |
 | Pulse for the auxiliary contacts | PB2 | Output |
@@ -745,12 +753,12 @@ of a contactor switch. No output of the board is on PA15 or PB4.
 | Output | Without firmware | Result |
 | --- | --- | --- |
 | Contactor switches | Pulled low on the board | Contactors open |
-| EN and nSTB | Pulled low in the transceiver | Standby, and the supply stays on |
+| EN and STB_N | Pulled low in the transceiver | Standby, and the supply stays on |
 | DIS | Pulled high in the L9963T | The L9963T sleeps, and the cell boards follow after 2 s |
 | Pulse for the auxiliary contacts | Pulled low on the board | Off |
 | Status LED | High-impedance | Off |
 
-The bootloader drives only the CAN pins today. It will also drive EN and nSTB, see
+The bootloader drives only the CAN pins today. It will also drive EN and STB_N, see
 [[#transceiver]].
 
 ## Auxiliary contacts {#aux-contacts}
@@ -822,7 +830,7 @@ index. Check all of it again before ordering.
 | Coil clamp | SMBJ30CA | SMB | 6 | over 100,000 |
 | Supply clamp | SMBJ20CA | SMB | 1 | 23,821 |
 | Supply diode | Diodes Inc. B1100-13-F | SMA | 1 | 33,719 |
-| CAN transceiver | TI TCAN1043ADMTRQ1, or NXP TJA1043TK | VSON-14, 3 mm by 4.5 mm | 1 | 1,044, and 3,348 |
+| CAN transceiver | NXP TJA1043T | SO-14 | 1 | 106,627 |
 | CAN protection and choke | NUP2105L, TDK ACT1210D-101-2P-TL00 | SOT-23, 1210 | 1 each | 194,337 and 10,120 |
 | 5 V converter | TI LMR51610XDBVR | SOT-23-6 | 1 | 5,259 |
 | 3.3 V regulator | TI TLV75533PDBVR | SOT-23-5 | 1 | 12,361 |
