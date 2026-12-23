@@ -20,6 +20,7 @@ From the manager, the user can see every cell voltage and temperature, state of 
 ## Scope
 - A BMS page in the manager: per-cell view for both packs, balancing state, history log.
 - BMS parameters through the protocol from M1.
+- Clearing a stored broken `V_out` lead after the repair, see the `contactors` wiki page. The message for it has to be defined in the shared crate, with the BMS firmware in the same change.
 
 ## Decisions
 None yet.

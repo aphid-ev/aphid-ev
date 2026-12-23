@@ -83,6 +83,34 @@ The [[inverter]] reports the DC-link voltage `V_link` on CAN1. Once the
 contactors are closed, `V_link` equals `V_out` of the front pack plus `V_out`
 of the rear pack.
 
+## Broken `V_out` lead {#broken-v-out-lead}
+
+With the contactors open, a broken lead or a blown fuse on `V_out` reads
+0 V, the same as an intact lead. The BMS can tell them apart only while the
+pack is closed, so it checks then and remembers the result:
+
+- The check starts when both main contactors of the pack have been commanded on
+  for **100 ms**, and runs while they are and safe power is present. The lead
+  counts as broken when `V_out` is below **50 %** of `V_stack` for **50 ms**. A
+  lead that reads more than half still shows a weld, because the weld limit is
+  20 V.
+- The BMS then reports `V_out` as unknown and stores the fault in its
+  [[parameters#storage|FRAM]]. An unknown `V_out` fails every check that
+  needs it, so the VCM opens the contactors and does not close them again.
+- A key cycle and the fault clear bit do not clear the stored fault. Only the
+  service tool does, after the repair. The message for it is not defined yet.
+- When the FRAM does not answer or holds only damaged copies, the BMS reports
+  `V_out` as unknown.
+
+A contactor that drops out while the pack is closed looks the same to the BMS
+and is stored too.
+
+A lead that breaks while the pack is open passes the weld checks at the next
+close. The close then fails, in step 4 for the rear pack and in the precharge
+for the front pack. One case is not covered. If the front positive contactor
+has also welded since the last check, step 4 connects the packs to the
+DC link without precharge.
+
 # CAN2 traffic {#can2}
 
 The [[EV-CAN#vehicle-buses|CAN2]] message crate defines the frames. This

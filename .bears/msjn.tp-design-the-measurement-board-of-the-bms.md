@@ -4,13 +4,14 @@ title: Design the measurement board of the BMS
 status: open
 priority: P1
 created: "2026-12-22T17:51:42.359661074Z"
-updated: "2026-12-22T21:35:53.990416515Z"
+updated: "2026-12-23T00:25:36.224160930Z"
 tags:
   - bms
   - site
   - safety
 depends_on:
   - msjn.uk
+attempts: 1
 ---
 
 ## Summary
@@ -24,7 +25,8 @@ Design the board that measures the string current, `V_stack` and `V_out` at pack
 - [ ] The current circuit covers the 350 A trip within its 100 ms with margin on the BAS-M-R0001-R-5.0 (100 micro-ohm, 35 mV at 350 A), with the AMC3302-Q1. The offset error in ampere and what it does to the state of charge over a day.
 - [ ] `V_stack` and `V_out` each have their own AMC3330-Q1. `V_out` withstands -200 V and never reads as positive then.
 - [ ] Divider values, their voltage rating per resistor, and the total error against the 5 V and 10 V comparisons on the `contactors` page. The starting point is five 1 Mohm resistors over 20 kohm.
-- [ ] A blown fuse, a broken lead on either side, a lost sensor and a dead isolated supply are all seen as unknown, never as 0 V. A floating but intact `V_out` still reads about 0 V, as the `contactors` page expects.
+- [ ] A broken cable to the master, a lost sensor and a dead isolated supply are all seen as unknown, never as 0 V. A floating but intact `V_out` still reads about 0 V, as the `contactors` page expects.
+- [ ] A blown fuse or a broken lead on `V_stack` is found against the sum of the cells. On `V_out` it is found while the pack is closed and stored in the FRAM, as under "Broken `V_out` lead" on the `contactors` page. The user chose this on 2026-12-23 over a second `V_out` channel.
 - [ ] The fuses break the pack's fault current. Estimate it from Zoe cell data and compare with the 10 kA of the Eaton 3250HVA. Whether the shunt pair needs fuses, and what they do to the reading.
 - [ ] The divider's drain on a parked pack.
 - [ ] Creepage and clearance on the board, from the Insulation section of the `bms` page and checked against IEC 60664-1, also to the aluminium case and across a blown fuse.
