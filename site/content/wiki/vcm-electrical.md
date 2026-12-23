@@ -406,7 +406,7 @@ Both MCUs measure the voltage on the SAFE PWR pin. Each has its own divider
 of 100 kΩ over 10 kΩ with a 100 nF capacitor. 12 V reads as 1.09 V, and the
 32.4 V of the TVS diode reads as 2.95 V, so the ADC pins have no clamps.
 
-When SAFE PWR switches off, a contactor coil can drive the pin negative.
+When SAFE PWR switches off, a plain coil on it would drive the pin negative.
 The chip clamps the pin at about 46 V below the supply and absorbs the
 energy that reaches it. It is rated for 30 mJ in a single pulse.
 
@@ -417,11 +417,13 @@ fell to 0 V in about 250 µs and went no lower than about -0.2 V. The
 precharge contactor was not measured and may have a plain coil.
 
 The VCM has no clamp of its own on SAFE PWR. SAFE PWR passes through the
-[[bms|BMS controller]] of each pack on its way to the coils, and the clamp
-for the coil energy is on that board, next to the coils.
+[[bms|BMS controller]] of each pack on its way to the coils. On that board a
+diode separates the precharge coil from SAFE PWR, and a clamp takes the energy
+of the coil, see [[bms#coil-energy]]. The coil can then not drive the pin
+negative.
 
-The dividers keep the current out of each ADC pin below 0.5 mA during the
-pulse, and a pin allows 5 mA.
+If the diode on the BMS fails short, the dividers still keep the current out of
+each ADC pin below 0.5 mA during the pulse. A pin allows 5 mA.
 
 ### Lamps and heat
 
