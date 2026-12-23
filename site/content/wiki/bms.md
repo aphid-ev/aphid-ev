@@ -604,8 +604,9 @@ Sources: TI SLLSFD1F and NXP TJA1043 revision 7.0.
 
 One bit at 500 kbit/s is 2 µs. Any frame wakes the TCAN1043A-Q1. The TJA1043 may
 need two equal bits in a row, three times, so it depends on the content of the
-frame. The two parts have the same pinout in the 14-pin package, so the board can
-take a TJA1043 if the TI part cannot be bought.
+frame. The board has the leadless 14-pin package of 3 mm by 4.5 mm, because JLCPCB
+stocks both parts in it. They have the same pinout, so the board can take a TJA1043TK
+if the TI part cannot be bought. The pad under the package goes to ground.
 
 The transceiver has 100 nF on each of its three supply pins and another 15 µF on
 VSUP. WAKE is not used and goes to ground. The bus has the protection and the choke of
@@ -747,7 +748,8 @@ most 2 A (Littelfuse datasheet, Rev 052226). The BMS sends that current only for
 the moment it reads the contacts, during the weld check.
 
 - One P-channel FET, a 60 V Si2309CDS, switches the protected 12 V to both contacts.
-  Each contact has its own 75 Ω resistor in series, and its return pin is ground.
+  Each contact has its own 75 Ω in series, made of two 150 Ω resistors in parallel. Its
+  return pin is ground.
 - The FET has 47 kΩ from gate to source and 47 kΩ from gate to the 2N7002. The gate
   then gets half the supply. That is 4.5 V at 9 V, where the FET is specified, and 16 V
   at the 32.4 V of the clamp. The limit is 20 V (Vishay Si2309CDS datasheet).
@@ -756,9 +758,8 @@ the moment it reads the contacts, during the weld check.
 - PB2 drives the FET through a 470 nF capacitor and a 2N7002 with 100 kΩ from gate
   to ground. The capacitor ends the pulse after 13 to 56 ms, even if the pin stays
   high. The FET is off in reset and in the bootloader.
-- At 16 V a resistor takes 3.2 W, or 0.18 J in the longest pulse. The CRCW2512-HP
-  takes about 10 W for 0.1 s in repeated pulses (Vishay document 20043, 2026-03-17,
-  page 5).
+- At 16 V each resistor takes 1.6 W, or 0.09 J in the longest pulse. A CRCW2512 takes
+  about 2.3 W for 56 ms in repeated pulses (Vishay document 20035, 2026-04-14, page 5).
 - Each contact goes to its MCU pin through the divider, filter and clamp of the
   VCM's [[vcm-electrical#switch-inputs|switch inputs]].
 
@@ -799,6 +800,7 @@ index. Check all of it again before ordering.
 | Voltage amplifier | TI AMC3330DWER | SOIC-16 wide | 2 | 4,092 |
 | Current amplifier, front pack only | TI AMC3302QDWERQ1, or AMC3302DWER | SOIC-16 wide | 1 | 116, and none |
 | Divider, 1 MΩ, 0.1 %, 25 ppm/°C | Viking AR06BTC1004A | 1206 | 10 | 4,126 |
+| Divider, 20 kΩ, 0.1 %, 25 ppm/°C | Yageo RT0805BRD0720KL | 0805 | 2 | 89,066 |
 | Fuse | Eaton 3250HVA800-R | 33 mm by 5.3 mm | 4 | Not listed. DigiKey 1,966 |
 | isoSPI transceiver | ST L9963T-TR | SO-16 | 1 | 12. Mouser 3,365 |
 | isoSPI transformer | Bourns SM91501AL-E | SMD | 1 | 7. DigiKey 2,954 |
@@ -808,13 +810,13 @@ index. Check all of it again before ordering.
 | Coil clamp | SMBJ30CA | SMB | 6 | over 100,000 |
 | Supply clamp | SMBJ20CA | SMB | 1 | 23,821 |
 | Supply diode | Diodes Inc. B1100-13-F | SMA | 1 | 33,719 |
-| CAN transceiver | TI TCAN1043ATDRQ1, or NXP TJA1043T | SOIC-14 | 1 | TJA1043T 106,627. TCAN1043A in DigiKey 788 |
+| CAN transceiver | TI TCAN1043ADMTRQ1, or NXP TJA1043TK | VSON-14, 3 mm by 4.5 mm | 1 | 1,044, and 3,348 |
 | CAN protection and choke | NUP2105L, TDK ACT1210D-101-2P-TL00 | SOT-23, 1210 | 1 each | 194,337 and 10,120 |
 | 5 V converter | TI LMR51610XDBVR | SOT-23-6 | 1 | 5,259 |
 | 3.3 V regulator | TI TLV75533PDBVR | SOT-23-5 | 1 | 12,361 |
 | FRAM | Infineon FM25V02A-GTR | SOIC-8 | 1 | 2,010 |
 | Switch for the auxiliary pulse | Vishay SI2309CDS-T1-GE3 | SOT-23 | 1 | 49,823 |
-| Resistor for the auxiliary pulse | Vishay CRCW2512-HP, 75 Ω | 2512 | 2 | Not listed |
+| Resistor for the auxiliary pulse, 150 Ω | Vishay CRCW2512150RFKEG | 2512 | 4 | 2,270 |
 | Debug connector | Tag-Connect TC2030, footprint only | | 1 | |
 
 - AMC3330DWER and AMC3302DWER are the versions without the automotive qualification.
@@ -823,8 +825,13 @@ index. Check all of it again before ordering.
   either version fits.
 - The AMC3302DWER had a lead time of three weeks at JLCPCB. The Q1 version was in
   stock.
-- JLCPCB does not list the fuse or the pulse resistor. They have to come from another
-  distributor.
+- JLCPCB assembles the surface-mount parts. The connectors are through-hole. They are
+  ordered separately and soldered by hand.
+- The fuse is the only surface-mount part that JLCPCB does not list. It can be bought
+  through their global sourcing, sent to them as a consigned part, or soldered by hand
+  with the connectors.
+- The isoSPI transceiver and its transformer have the least stock. Reserve them at
+  JLCPCB before the layout is finished, or have them sourced.
 - The VCM has the same low-side switch, CAN protection, choke, converter, regulator
   and debug connector.
 - The connectors are under [[#connectors]].
