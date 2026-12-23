@@ -225,7 +225,7 @@ view schematic "Rear BMS I/O" {
     grid: 20;
 
     include bms at (20, 10) ports {
-        west: b_pos, gnd, safe_pwr, can_h, can_l, pack_id, io_1, aux_pos_p, aux_pos_n, aux_neg_p, aux_neg_n;
+        west: b_pos, gnd, safe_pwr, can_h, can_l, pack_id, aux_pos_p, aux_pos_n, aux_neg_p, aux_neg_n;
         east: iso_spi_h, iso_spi_l, out_p, out_n, stack_p, stack_n, shunt_p, shunt_n, pos_coil_p, pos_coil_n, neg_coil_p, neg_coil_n, pre_coil_p, pre_coil_n;
     }
 }

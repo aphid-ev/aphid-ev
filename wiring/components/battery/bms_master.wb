@@ -87,8 +87,5 @@ component BmsMaster {
         // Tells the board which pack it is in: tied to ground in the front
         // pack, open in the rear pack. The input has to stand 12 V.
         pub port pack_id "PACK ID" pin 8;
-
-        // Spare 12 V I/O.
-        pub port io_1 "IO 1" pin 7;
     }
 }

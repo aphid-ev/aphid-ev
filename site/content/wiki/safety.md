@@ -136,6 +136,10 @@ datasheet.
   and trips.
 - **Trip.** The BMS opens its outputs at once and reports the reason. It
   stays tripped until the VCM sends a fault clear with every output open.
+- **Broken shunt lead.** It drives the current reading to its limit, the same as
+  a short circuit. The front BMS therefore trips after 100 ms, as for a current
+  above 350 A. The 500 ms for a lost shunt measurement apply when the BMS can
+  tell that the reading is not valid, see [[bms#measurement]].
 
 The trip limits are wide enough that they only act when the VCM has failed
 to react. They are the second channel for the cells, since the monitor
