@@ -4,7 +4,7 @@ title: Approve the BMS design before the schematic
 status: open
 priority: P1
 created: "2026-12-22T17:51:42.446275208Z"
-updated: "2026-12-23T12:58:12.122814215Z"
+updated: "2026-12-23T13:05:55.428476645Z"
 tags:
   - manual
   - bms
@@ -12,7 +12,6 @@ tags:
   - safety
 depends_on:
   - msjn.fr
-  - msjn.kf
 ---
 
 ## Summary

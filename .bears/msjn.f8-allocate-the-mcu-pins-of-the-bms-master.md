@@ -1,18 +1,18 @@
 ---
 id: msjn.f8
 title: Allocate the MCU pins of the BMS master
-status: open
+status: in_progress
 priority: P1
 created: "2026-12-22T17:51:42.409668695Z"
-updated: "2026-12-23T13:03:05.389866485Z"
+updated: "2026-12-23T13:13:34.793431227Z"
 tags:
   - bms
   - site
 depends_on:
   - msjn.9q
-  - msjn.tp
   - msjn.74
   - msjn.4w
+attempts: 1
 ---
 
 ## Summary

@@ -45,7 +45,7 @@ Design the circuits on the BMS master that measure the string current, `V_stack`
 - Every value has its source: document, revision and page or table.
 
 ## Left to do on 2026-12-23
-- The fuse is chosen, but the fault current needs the module resistance from `msjn.kf`.
+- The fuse is chosen, but the fault current needs the module resistance from `n7j9.dp`.
 - Check the creepage against the text of IEC 60664-1. Only the extract in TI SLUP419 has been read.
 - Order numbers for the Micro-Fit parts, and stock for all connectors, the amplifiers and the fuse. Molex's and Eaton's sites refuse automated downloads. The fuse values come from a search excerpt of ELX1440 and need a look in the PDF.
 - The size, mounting and cover of the board, and the length of the leads.
