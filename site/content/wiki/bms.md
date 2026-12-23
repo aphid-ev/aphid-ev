@@ -71,7 +71,7 @@ The front and the rear pack have the same board and the same connectors.
 | Positive contactor | COIL+, COIL-, auxiliary contact pair | Molex Micro-Fit 3.0, 4-way |
 | Negative contactor | COIL+, COIL-, auxiliary contact pair | Molex Micro-Fit 3.0, 4-way |
 | Precharge contactor | COIL+, COIL- | Molex Micro-Fit 3.0, 2-way |
-| Main | B+, ground, safe power, CAN2, PACK ID, one spare I/O | Molex Micro-Fit 3.0, 10-way |
+| Main | B+, ground, safe power, CAN2, PACK ID | Molex Micro-Fit 3.0, 10-way |
 
 GMSTB is rated 630 V (III/2). The drawings above show the pins. The order
 numbers of the Micro-Fit parts are not chosen. The main connector has a short
@@ -196,7 +196,8 @@ trip.
   amplifier, 28 to 49 µA, lifts an open input past 64 mV. This is calculated
   from the input resistance and has to be checked on the bench.
 - The BMS treats a current reading at the limit as above 350 A. It cannot tell a
-  broken lead from a short circuit, so both trip after 100 ms.
+  broken lead from a short circuit, so both trip after 100 ms, see
+  [[safety#cell-protection]].
 - The shunt pair has no fuses. Its two leads are at the same potential within
   millivolts, and every other pack potential on the board is behind a fuse.
 
