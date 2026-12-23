@@ -558,11 +558,73 @@ second board and a cable between the two.
 The cell-monitoring front ends are also bare PCBs, each mounted directly on
 its Renault Zoe cell module.
 
-# Microcontroller
+# Microcontroller {#mcu}
 
-Each BMS controller runs on an STM32G491CE with 512 KB of flash, the same
-part as the [[vcm]] main MCU. The current schematic has the STM32G491CC,
-the 256 KB version in the same package.
+Each BMS controller runs on an STM32G491RE, with 512 KB of flash in a 64-pin
+package. It is the main MCU of the [[vcm]] in a smaller package. The board uses 40
+of its 52 I/O pins, counting reset, the crystal and the debug port. The 48-pin
+version has 38. The current schematic has the STM32G491CC, with 48 pins and
+256 KB.
+
+The pins and their functions are from ST DS13122 Rev 4, table 12.
+
+| Signal | Pins | Function |
+| --- | --- | --- |
+| String current, two outputs | PA0, PA1 | ADC1 or ADC2, channels 1 and 2, differential |
+| `V_stack`, two outputs | PC0, PC1 | ADC1 or ADC2, channels 6 and 7, differential |
+| `V_out`, two outputs | PC2, PC3 | ADC1 or ADC2, channels 8 and 9, differential |
+| Safe power | PA2 | ADC1 channel 3 |
+| DIAG of the amplifiers | PB1 | Input |
+| Contactor switches: positive, negative, precharge | PC6, PC7, PC8 | Output |
+| Status of the switches, in the same order | PC10, PC11, PC12 | Input |
+| L9963T: NCS, SCK, MISO, MOSI | PA4, PA5, PA6, PA7 | SPI1 |
+| L9963T: BNE, TXEN, DIS | PC4, PC5, PB0 | Input, output, open-drain output |
+| CAN2: RXD, TXD | PB8, PB9 | FDCAN1, the pins of the [[bootloader]] |
+| CAN transceiver: EN, nSTB, nFAULT | PB5, PB7, PD2 | Output, output, input |
+| FRAM: NCS, SCK, MISO, MOSI | PB12, PB13, PB14, PB15 | SPI2 |
+| Auxiliary contacts: positive, negative | PC9, PA8 | Input |
+| PACK ID | PC13 | Input |
+| Crystal, 16 MHz | PF0, PF1 | The frequency that the bootloader expects |
+| Debug: SWDIO, SWCLK, SWO, NRST | PA13, PA14, PB3, PG10 | Debug connector |
+| Status LED | PB10 | Output |
+
+The remaining pins are spare: PA3, PA9 to PA12, PA15, PB2, PB4, PB6, PB11, PC14 and
+PC15. PA3, PA11, PA12 and PB11 go to test points.
+
+- The FRAM is not chosen, see [[parameters#storage]]. A part with I2C fits on PA8
+  and PA9 only if the auxiliary contact moves from PA8.
+- PB8 is also the BOOT0 pin. The option bytes have to take the boot selection off
+  it when the board is first programmed, as on the VCM.
+
+## Outputs in reset and in the bootloader
+
+A pin of the MCU is high-impedance in reset, apart from the debug pins. PA13, PA15
+and PB4 have pull-ups then, and one of those could win over the 100 kΩ pull-down
+of a contactor switch. No output of the board is on PA15 or PB4.
+
+| Output | Without firmware | Result |
+| --- | --- | --- |
+| Contactor switches | Pulled low on the board | Contactors open |
+| EN and nSTB | Pulled low in the transceiver | Standby, and the supply stays on |
+| DIS | Pulled high in the L9963T | The L9963T sleeps, and the cell boards follow after 2 s |
+| Status LED | High-impedance | Off |
+
+The bootloader drives only the CAN pins today. It will also drive EN and nSTB, see
+[[#transceiver]].
+
+## Auxiliary contacts and PACK ID
+
+These three inputs are switches to ground. They have the circuit of the VCM's
+[[vcm-electrical#inlet-switches|inlet switches]]: 10 nF at the connector, 1 kΩ to
+3.3 V through a 1N4148W, then 10 kΩ, 100 nF and a BAV99 at the MCU pin. The return
+pin of each auxiliary contact is ground. The input withstands a short to 12 V, and
+the pins are 5 V tolerant.
+
+The BMS reads PACK ID once, when it starts, and keeps the value until it sleeps. A
+wire that breaks while the car drives then changes nothing. If the wire is
+broken or shorted at the start, both boards take the same identity. One pack's
+status is then missing on CAN2, so the VCM does not start to close the contactors,
+see [[contactors#waking]].
 
 # Current shunt
 

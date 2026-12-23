@@ -30,7 +30,7 @@ Mostly manual.
 - Shunt BAS-M-R0001-R-5.0 with an AMC3302-Q1, as on the `bms` page.
 - Neither BMS is an end of CAN2: the VCM and the driver display have the terminations (`c89b`). Leave the 120 ohm resistor on the CAN sheet of the master unfitted.
 - The CAN transceiver has a sleep mode and switches the board's supply, with the same part as the driver display (`n7j9.yb`).
-- The master moves from the STM32G491CC to the STM32G491CE, the 512 KB part the VCM main MCU also uses.
+- The master moves from the STM32G491CC to the 64-pin STM32G491RE (`msjn.f8`), with the 512 KB of the VCM main MCU.
 
 ## Safety
 Isolation between the pack and the LV side holds on the board. The master can open its contactor whatever CAN2 says.
