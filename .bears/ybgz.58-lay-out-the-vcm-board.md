@@ -16,10 +16,12 @@ depends_on:
 ---
 
 ## Summary
-`ecus/vcm/hardware` has no `.kicad_pcb`: the old layout was dropped when the project was converted to KiCad 10. Lay out the board from the redesigned schematic.
+The layout was started in commit 9deae55 on 2026-12-21. The header, both MCUs, the high-side switches, the lock bridge and most of the power parts have a place. The other parts are parked outside the outline.
+
+"Placement" on the `vcm-electrical` wiki page has a suggestion for the rest. The drawing is `site/static/images/vcm_placement.svg` and stays on the page, so update it if the layout ends up different.
 
 ## Steps
-- Create `aphid-vehicle-controller.kicad_pcb` for the Cinch ModICE ME-MX enclosure, 581-01-30-075, and the 40-position header, 581-01-40-011.
+- `aphid-vehicle-controller.kicad_pcb` is for the Cinch ModICE ME-MX enclosure, 581-01-30-075, and the 40-position header, 581-01-40-011.
 - Take the outline, the header footprint and the keep-out areas from sheet 2 of Cinch drawing 581 01 40 011: a board of 85.1 mm by 107.75 mm, 1.57 mm thick, with 40 holes of 1.27 mm on a 3.5 mm pitch in two rows 4.0 mm apart.
 - Mount components on the top side only. A trial import on 2026-12-20 showed that everything fits the outline, but tightly, so the board is planned as 6 layers. See the layer plan below.
 - Route to the shared rules in `aphid-vehicle-controller.kicad_dru`, a symlink to `ecus/jlcpcb-6layer.kicad_dru`. Change the shared file, not Board Setup.

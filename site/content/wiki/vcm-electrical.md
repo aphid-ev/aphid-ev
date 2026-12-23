@@ -613,6 +613,32 @@ The main MCU uses about 60 of the 86 I/O pins of the 100-pin package. The
 64-pin package has 52, which is why the VCM uses the larger one. The
 monitor MCU uses about 25 pins and fits the 48-pin package.
 
+# Placement {#placement}
+
+The drawing is a suggestion for the layout, seen from the top. Solid boxes are parts
+that already have a place in `ecus/vcm/hardware`, drawn at that place. Dashed boxes
+are areas for the parts that do not. Each area is large enough for its parts. The
+parts fill at most about three quarters of an area, counted by their courtyards.
+
+![Placement of the VCM board with the header at the top, the load circuits under plug B, the inputs under plug A and the two MCUs at the bottom](/static/images/vcm_placement.svg#inline "Placement of the VCM board, top side")
+
+- **Load current.** It stays in the upper part of the board, between plug B and the
+  low-side switches. The ground current of the four low-side switches and the lock
+  bridge goes to the two ground pins of plug B without passing under an MCU or the
+  accelerator dividers.
+- **Turned MCUs.** Both MCUs are turned 180° from their place in KiCad. The switch
+  inputs of the main MCU and the high-side control pins of the monitor MCU then face
+  the header. The debug pins of both face their connectors.
+- **Accelerator.** The accelerator pins of the two MCUs then face each other. The
+  dividers, filters and clamps go between them, at the ADC pins. Each half stays on
+  the side of its own MCU.
+- **Monitor supply.** The clamps of BRAKE 1, BRAKE 2 and INTLK for the monitor MCU are
+  in the same area. The 3.3 V rail of the monitor is then one island in the power
+  layer. Its CAN1 transceiver is outside the island and gets the rail through a track.
+- **CAN.** The CAN pins of both MCUs face away from the transceivers. The signals go
+  around the MCUs on an inner layer, next to a ground plane. At 500 kbit/s the extra
+  length does not matter.
+
 # References
 
 - ST, VNQ7050AJ datasheet, DocID027405
