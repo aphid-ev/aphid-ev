@@ -36,4 +36,4 @@ Choose the three low-side switches and the clamp for the energy of the coils on 
 - Every value has its source: document, revision and page or table.
 
 ## Not found
-The holding current of the DCNHE250MFA-B and the inductance of the DCNSEV30-B are in no source that could be opened. The switch is chosen for the start current and the clamps for up to 1 H, so neither value is needed for the design. The bench task is "Measure the contactor coils and their release time" under `n7j9`.
+The inductance of the DCNSEV30-B is in no source that could be opened. The clamps are designed for up to 1 H. The user plans to replace it with a contactor from the DCNHE series, and the new coil has to be checked against the design. The bench task is "Measure the contactor coils and their release time" under `n7j9`.
