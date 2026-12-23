@@ -564,7 +564,7 @@ its Renault Zoe cell module.
 # Microcontroller {#mcu}
 
 Each BMS controller runs on an STM32G491RE, with 512 KB of flash in a 64-pin
-package. It is the main MCU of the [[vcm]] in a smaller package. The board uses 40
+package. It is the main MCU of the [[vcm]] in a smaller package. The board uses 41
 of its 52 I/O pins, counting reset, the crystal and the debug port. The 48-pin
 version has 38. The current schematic has the STM32G491CC, with 48 pins and
 256 KB.
@@ -586,12 +586,13 @@ The pins and their functions are from ST DS13122 Rev 4, table 12.
 | CAN transceiver: EN, nSTB, nFAULT | PB5, PB7, PD2 | Output, output, input |
 | FRAM: NCS, SCK, MISO, MOSI | PB12, PB13, PB14, PB15 | SPI2 |
 | Auxiliary contacts: positive, negative | PC9, PA8 | Input |
+| Pulse for the auxiliary contacts | PB2 | Output |
 | PACK ID | PC13 | Input |
 | Crystal, 16 MHz | PF0, PF1 | The frequency that the bootloader expects |
 | Debug: SWDIO, SWCLK, SWO, NRST | PA13, PA14, PB3, PG10 | Debug connector |
 | Status LED | PB10 | Output |
 
-The remaining pins are spare: PA3, PA9 to PA12, PA15, PB2, PB4, PB6, PB11, PC14 and
+The remaining pins are spare: PA3, PA9 to PA12, PA15, PB4, PB6, PB11, PC14 and
 PC15. PA3, PA11, PA12 and PB11 go to test points.
 
 - The FRAM is not chosen, see [[parameters#storage]]. A part with I2C fits on PA8
@@ -610,23 +611,50 @@ of a contactor switch. No output of the board is on PA15 or PB4.
 | Contactor switches | Pulled low on the board | Contactors open |
 | EN and nSTB | Pulled low in the transceiver | Standby, and the supply stays on |
 | DIS | Pulled high in the L9963T | The L9963T sleeps, and the cell boards follow after 2 s |
+| Pulse for the auxiliary contacts | Pulled low on the board | Off |
 | Status LED | High-impedance | Off |
 
 The bootloader drives only the CAN pins today. It will also drive EN and nSTB, see
 [[#transceiver]].
 
-## Auxiliary contacts and PACK ID
+## Auxiliary contacts {#aux-contacts}
 
-These three inputs are switches to ground. They have the circuit of the VCM's
+The auxiliary contact of the DCNHE250 needs at least 100 mA at 8 V, and carries at
+most 2 A (Littelfuse datasheet, Rev 052226). The BMS sends that current only for
+the moment it reads the contacts, during the weld check.
+
+- One P-channel FET, rated for 60 V, switches the protected 12 V to both contacts.
+  Each contact has its own 75 Ω resistor in series, and its return pin is ground.
+- A closed contact carries 112 mA with 9 V at B+, 150 mA with 12 V and 205 mA with
+  16 V.
+- PB2 drives the FET through a 470 nF capacitor and a 2N7002 with 100 kΩ from gate
+  to ground. The capacitor ends the pulse after 13 to 56 ms, even if the pin stays
+  high. The FET is off in reset and in the bootloader.
+- At 16 V a resistor takes 3.2 W, or 0.18 J in the longest pulse. It has to be a
+  part rated for that pulse.
+- Each contact goes to its MCU pin through the divider, filter and clamp of the
+  VCM's [[vcm-electrical#switch-inputs|switch inputs]].
+
+The firmware sets PB2 high, waits 5 ms, reads both pins and sets PB2 low. The pulse
+is valid only when the reading is taken within 10 ms.
+
+| Reading during the pulse | Contactor commanded open | Contactor commanded closed |
+| --- | --- | --- |
+| Low, the contact is closed | Welded, or the pulse circuit is dead | Normal |
+| High, the contact is open | Normal | The contactor did not close, or the lead is broken |
+
+A broken lead looks like an open contactor. The contacts therefore also have to be
+read once while the contactors are closed.
+
+The contacts are not wired yet. The voltage checks under [[contactors#closing]]
+decide whether a contactor has welded.
+
+## PACK ID
+
+This input is a wire to ground. It has the circuit of the VCM's
 [[vcm-electrical#inlet-switches|inlet switches]]: 10 nF at the connector, 1 kΩ to
-3.3 V through a 1N4148W, then 10 kΩ, 100 nF and a BAV99 at the MCU pin. The return
-pin of each auxiliary contact is ground. The input withstands a short to 12 V, and
-the pins are 5 V tolerant.
-
-The auxiliary contact of the DCNHE250 is rated for at least 100 mA at 8 V, and
-this circuit puts 2.7 mA through it. The contact may then read open when it is
-closed. The contacts are not wired, and no function may depend on them with this
-circuit.
+3.3 V through a 1N4148W, then 10 kΩ, 100 nF and a BAV99 at the MCU pin. It
+withstands a short to 12 V, and the pin is 5 V tolerant.
 
 The BMS reads PACK ID once, when it starts, and keeps the value until it sleeps. A
 wire that breaks while the car drives then changes nothing. If the wire is
