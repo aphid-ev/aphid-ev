@@ -1,10 +1,10 @@
 ---
 id: msjn.tp
 title: Design the pack voltage measurement and choose the connectors of the BMS master
-status: in_progress
+status: open
 priority: P1
 created: "2026-12-22T17:51:42.359661074Z"
-updated: "2026-12-23T12:58:12.110308216Z"
+updated: "2026-12-23T15:18:29.195722821Z"
 tags:
   - bms
   - site
