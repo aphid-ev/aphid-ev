@@ -31,3 +31,11 @@ Give every signal of the master an MCU pin, and choose between the 48-pin STM32G
 ## Verification
 - `just site build`. Use the `unslop` skill on the prose.
 - Every value has its source: document, revision and page or table.
+
+## Signals from the design tasks
+See the `bms` page for each circuit.
+- Contactors: three switch inputs, three status outputs, safe power on an ADC input.
+- L9963T: SCK, MISO, MOSI, NCS, BNE, TXEN, DIS.
+- CAN transceiver: TXD, RXD, EN, nSTB, nFAULT. The bootloader has to drive EN and nSTB, so use the same pins as the display if possible.
+- Amplifiers: two ADC pins for each of the three channels, and the shared DIAG line.
+- The brown-out level is set to 4 in the option bytes.
