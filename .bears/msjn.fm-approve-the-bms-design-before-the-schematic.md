@@ -1,10 +1,10 @@
 ---
 id: msjn.fm
 title: Approve the BMS design before the schematic
-status: open
+status: done
 priority: P1
 created: "2026-12-22T17:51:42.446275208Z"
-updated: "2026-12-23T13:05:55.428476645Z"
+updated: "2026-12-23T15:11:11.445393095Z"
 tags:
   - manual
   - bms
