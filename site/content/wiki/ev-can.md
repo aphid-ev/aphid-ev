@@ -97,8 +97,8 @@ it. All the messages together take about 17 % of the bus.
 The [[bms|BMS]] controllers and the [[display]] have an always-on 12 V
 supply. They sleep while the car is off, and traffic on CAN2 wakes them.
 They use the same circuit: a CAN transceiver that stays on the 12 V feed,
-listens for traffic and switches on the board's regulator, such as the NXP
-TJA1043 or the TI TCAN1043. The board stays on until its MCU puts the
+listens for traffic and switches on the board's regulator. The part is the TI
+TCAN1043A-Q1, see [[bms#power]]. The board stays on until its MCU puts the
 transceiver to sleep.
 
 Any traffic wakes a node, but only valid messages from the VCM or requests

@@ -29,12 +29,8 @@ feed and decides when to sleep again, by the rule under
 BMS without the contactor coil supply being on, and so can the
 [[can-usb|CAN/USB interface]] during service.
 
-The transceiver needs a sleep mode with a wake receiver on the bus and an
-output that switches the board's regulator, such as the NXP TJA1043 or the
-TI TCAN1043. The part is not chosen, and the
-schematic still has a TJA1042, which cannot do this. The [[display]] board
-uses the same part. Its sleep current, tens of microamps
-for these parts, is the drain on the 12 V battery while the car is off.
+The [[display]] board uses the same transceiver and the same circuit. Both are
+under [[#power]].
 
 Safe power from the VCM is the supply of the contactor coils. It passes
 through the board to the high side of every coil in the pack, and the board
@@ -440,6 +436,113 @@ the open request under [[safety#cell-protection]].
   own supply off.
 - If the BMS stops without sending it, the boards go to sleep by themselves when
   they have had no command for 2 s. This is their longest communication timeout.
+
+# Power supply and sleep {#power}
+
+From the B+ pins inwards, the supply has these parts:
+
+1. An SMBJ20CA from B+ to ground. It clamps transients of both polarities at
+   32.4 V and stands off a reversed battery. It conducts from 22 V, so the BMS
+   does not tolerate a 24 V jump start. The VCM has the same limit.
+2. A 100 V, 1 A Schottky diode in series, against a reversed battery.
+3. The CAN transceiver, which is always supplied.
+4. A TI LMR51610 that makes 5 V, 400 kHz PFM version. The transceiver switches it.
+5. A TI TLV75533 that makes 3.3 V from the 5 V.
+
+The converter and the 3.3 V regulator are those of the VCM. The coil current does
+not pass through this supply.
+
+| Load | 3.3 V | 5 V |
+| --- | --- | --- |
+| Isolated amplifiers | 122 mA | |
+| MCU, with an allowance for its peripherals | 60 mA | |
+| L9963T | 12 mA | 14 mA |
+| CAN transceiver, while it sends | | 70 mA |
+| Pull-ups and the switches | 5 mA | 1 mA |
+| 3.3 V regulator | | 199 mA |
+| **Sum** | **199 mA** | **284 mA** |
+
+The converter is rated for 1 A and the regulator for 500 mA. The regulator
+dissipates 0.34 W. It holds 1 % up to 85 °C, which is 3.27 V. The ADC reference
+needs 3.135 V, see [[#measurement]].
+
+## CAN transceiver {#transceiver}
+
+The transceiver is a TI TCAN1043A-Q1.
+
+| | TCAN1043A-Q1 | NXP TJA1043 |
+| --- | --- | --- |
+| Sleep current, typical and maximum | 18 and 30 µA | 18 and 30 µA |
+| Longest level needed to wake it | 1.8 µs | 3 µs |
+| TXD dominant time-out | 1.2 to 3.8 ms | 0.4 to 1.5 ms |
+| Goes back to sleep if the MCU does not start | after 3 to 5 minutes | no |
+| Battery voltage, absolute maximum | 45 V | 58 V |
+| Output that switches the converter | INH | INH |
+
+Sources: TI SLLSFD1F and NXP TJA1043 revision 7.0.
+
+One bit at 500 kbit/s is 2 µs. Any frame wakes the TCAN1043A-Q1. The TJA1043 may
+need two equal bits in a row, three times, so it depends on the content of the
+frame. The two parts have the same pinout in the 14-pin package, so the board can
+take a TJA1043 if the TI part cannot be bought. The stock could not be confirmed
+on 2026-12-23.
+
+INH drives the enable pin of the converter, with 100 kΩ to ground. Two MCU pins
+drive EN and nSTB:
+
+| State | nSTB | EN | INH |
+| --- | --- | --- | --- |
+| Normal | High | High | On |
+| Standby, after a wake or while the MCU is in reset | Low | Low | On |
+| Go to sleep, held for more than 50 µs | Low | High | Turns off |
+
+- The transceiver pulls both pins low, so a reset of the MCU does not switch the
+  supply off.
+- The MCU sets nSTB high before it sets EN high. After the 3 to 5 minute time-out
+  the transceiver needs this order.
+- **Bootloader.** It has to set both pins high to use the bus. Pull-up resistors
+  cannot do this job. When the board goes to sleep and the MCU loses its supply,
+  a pull-up would lift nSTB, and that edge wakes the transceiver again. The
+  bootloader does not drive the pins yet.
+- In normal mode the 3 to 5 minute time-out is off, so a board that stays in the
+  bootloader does not sleep by itself.
+
+## Sleep current
+
+| Part | Typical | Maximum |
+| --- | --- | --- |
+| TCAN1043A-Q1 | 18 µA | 30 µA |
+| LMR51610, off | 0.8 µA | 3 µA |
+| SMBJ20CA | | 1 µA |
+| **Sum** | **19 µA** | **34 µA** |
+
+That is at most 0.3 Ah a year for each BMS from the 12 V battery. Everything else
+on the board has no supply while it sleeps.
+
+## Start
+
+| Step | Time |
+| --- | --- |
+| Wake frame to INH | 0.1 ms |
+| 5 V soft start | 2.3 ms typical |
+| MCU out of reset | 0.4 ms |
+
+The MCU runs about 3 ms after the first frame, plus the start of the 3.3 V
+regulator. The VCM needs a valid status within 500 ms. The bootloader waits 500 ms
+today, so the limit is only met when it
+[[bootloader#power-on|starts the application at once]].
+
+## Low supply voltage
+
+The brown-out reset of the MCU is set to its highest level in the option bytes. It
+resets at 2.76 to 2.86 V on the 3.3 V rail. The pins then go high-impedance, the
+pull-downs switch every contactor output off, and the transceiver keeps the
+converter on. After the reset the BMS follows [[contactors#bms-rules]] and closes
+nothing without a command.
+
+Between the reset level and 3.135 V the MCU runs, but its ADC reference is not
+valid. The firmware measures its own supply and reports the voltages and the
+current as unknown in that range.
 
 # Packaging
 
