@@ -1,10 +1,10 @@
 ---
 id: msjn.f8
 title: Allocate the MCU pins of the BMS master
-status: in_progress
+status: done
 priority: P1
 created: "2026-12-22T17:51:42.409668695Z"
-updated: "2026-12-23T13:13:34.793431227Z"
+updated: "2026-12-23T13:14:42.514031546Z"
 tags:
   - bms
   - site
@@ -22,11 +22,11 @@ Give every signal of the master an MCU pin, and choose between the 48-pin STM32G
 `site/content/wiki/bms.md`. Other wiki pages only where this makes them untrue.
 
 ## Acceptance criteria
-- [ ] A pin table with every signal from the other tasks, the two auxiliary contact inputs, PACK ID, the FRAM, SWD, a status LED and test points. Alternate functions and ADC channels are checked against the datasheet.
-- [ ] The input circuits for the auxiliary contacts and PACK ID (withstands 12 V).
-- [ ] A 16 MHz crystal, which the shared bootloader expects. The old schematic has 8 MHz.
-- [ ] The state of every output pin in reset and in the bootloader is safe.
-- [ ] The package, with the number of spare pins.
+- [x] A pin table with every signal from the other tasks, the two auxiliary contact inputs, PACK ID, the FRAM, SWD, a status LED and test points. Alternate functions and ADC channels are checked against the datasheet.
+- [x] The input circuits for the auxiliary contacts and PACK ID (withstands 12 V).
+- [x] A 16 MHz crystal, which the shared bootloader expects. The old schematic has 8 MHz.
+- [x] The state of every output pin in reset and in the bootloader is safe.
+- [x] The package, with the number of spare pins.
 
 ## Verification
 - `just site build`. Use the `unslop` skill on the prose.
