@@ -621,8 +621,9 @@ the frames on CAN2 with their stuff bits:
   the alive counter. The VCM sends this command first.
 - Of all 4,096 combinations of the first byte and the counter, 10 do not have it. The
   next command, 10 ms later, then has it.
-- The wakeup frame of the bootloader has it. About 0.4 % of the parameter requests do
-  not, so the service tool has to repeat a request that gets no answer.
+- About 0.4 % of the parameter requests do not have it, and a repeated request has the
+  same bits. The request for the firmware version has it for every node. The service
+  tool therefore sends that request first, and repeats it until the node answers.
 
 Each of the three supply pins has 100 nF. WAKE is not used and goes to ground, and
 SPLIT stays open. The bus has the protection and the choke of the
