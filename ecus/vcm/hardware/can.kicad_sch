@@ -1719,34 +1719,16 @@
 		)
 	)
 	(junction
-		(at 240.03 125.73)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "00098fa9-eead-433b-8d0b-18940e45c490")
-	)
-	(junction
 		(at 161.29 77.47)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "05551d48-709d-498b-b7bf-2991dc600d22")
 	)
 	(junction
-		(at 208.28 125.73)
+		(at 210.82 77.47)
 		(diameter 0)
 		(color 0 0 0 0)
-		(uuid "12461657-9c0a-4aab-9a56-d6eff4b8d077")
-	)
-	(junction
-		(at 198.12 130.81)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "23521db5-91ab-4b7d-9400-ea8f6918293f")
-	)
-	(junction
-		(at 208.28 77.47)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "27e60f74-7b30-4f50-ac97-695262214d8a")
+		(uuid "2a93224a-df2f-492c-a974-68efb91c41bc")
 	)
 	(junction
 		(at 187.96 91.44)
@@ -1755,34 +1737,34 @@
 		(uuid "2f7af68d-e638-4bfe-9980-e607486ad8f5")
 	)
 	(junction
+		(at 177.8 77.47)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "30385a2c-30c4-4769-8ecb-9c278d17f62d")
+	)
+	(junction
+		(at 215.9 82.55)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "3a832696-ceab-4610-92ef-7d5d70dcf104")
+	)
+	(junction
 		(at 156.21 82.55)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "4c51bbd6-82fc-4fba-80a7-21e7ea2c8805")
 	)
 	(junction
-		(at 245.11 82.55)
+		(at 198.12 82.55)
 		(diameter 0)
 		(color 0 0 0 0)
-		(uuid "52eacdc0-7baf-4c68-bebf-9e8e7edfcf06")
+		(uuid "824cf6fd-21d6-41e8-a7b2-804fc000ffc7")
 	)
 	(junction
-		(at 177.8 125.73)
+		(at 198.12 130.81)
 		(diameter 0)
 		(color 0 0 0 0)
-		(uuid "54afbd09-4e89-4eb1-bbbd-efd8ec03f2af")
-	)
-	(junction
-		(at 177.8 77.47)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "5929a116-78ef-48f4-8528-18090ab15383")
-	)
-	(junction
-		(at 245.11 130.81)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "8d8be41e-7711-4f26-9dbd-e549f487d647")
+		(uuid "8ef1f720-2045-44d6-91b9-d9a91f1bbe9c")
 	)
 	(junction
 		(at 187.96 139.7)
@@ -1791,22 +1773,16 @@
 		(uuid "925049d4-fa91-49b9-96b4-edcedc7bd5f7")
 	)
 	(junction
-		(at 198.12 82.55)
+		(at 210.82 125.73)
 		(diameter 0)
 		(color 0 0 0 0)
-		(uuid "9d809382-a4a9-4e42-b62e-5823b1d30b56")
+		(uuid "c7f902f7-7747-4a1c-bd97-f0acd3e81982")
 	)
 	(junction
-		(at 220.98 130.81)
+		(at 177.8 125.73)
 		(diameter 0)
 		(color 0 0 0 0)
-		(uuid "a55f4c4e-7e05-4832-a42f-bc1cc049a892")
-	)
-	(junction
-		(at 220.98 82.55)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "aafc766d-ad30-480d-893c-a4c07abe7739")
+		(uuid "c87d10d9-c89e-4b30-9f10-bdb9b748d5fc")
 	)
 	(junction
 		(at 102.87 85.09)
@@ -1815,10 +1791,10 @@
 		(uuid "ca7462c2-7210-40c9-8401-38842005b756")
 	)
 	(junction
-		(at 240.03 77.47)
+		(at 215.9 130.81)
 		(diameter 0)
 		(color 0 0 0 0)
-		(uuid "f7b258fd-00bb-49b0-bad5-36a7dc4bac5d")
+		(uuid "e739e681-4be5-4fc7-b0ed-155e14da56c4")
 	)
 	(wire
 		(pts
@@ -1872,23 +1848,13 @@
 	)
 	(wire
 		(pts
-			(xy 245.11 130.81) (xy 245.11 133.35)
+			(xy 215.9 130.81) (xy 215.9 133.35)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "18ab6bd6-e6c3-4c35-a451-55c39f99200e")
-	)
-	(wire
-		(pts
-			(xy 208.28 125.73) (xy 208.28 133.35)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "1aa26883-9ff0-45e1-ad09-4994338050d8")
 	)
 	(wire
 		(pts
@@ -1909,16 +1875,6 @@
 			(type default)
 		)
 		(uuid "2065cf28-f11f-43a3-9eab-6bb6bea58f9a")
-	)
-	(wire
-		(pts
-			(xy 198.12 82.55) (xy 220.98 82.55)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "2262216a-331b-4a89-a2f7-f636090a7eb6")
 	)
 	(wire
 		(pts
@@ -1962,16 +1918,6 @@
 	)
 	(wire
 		(pts
-			(xy 208.28 77.47) (xy 208.28 86.36)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "3032b060-b18b-44e4-9a34-302c3e368bf8")
-	)
-	(wire
-		(pts
 			(xy 25.4 90.17) (xy 25.4 92.71)
 		)
 		(stroke
@@ -1999,16 +1945,6 @@
 			(type default)
 		)
 		(uuid "35f4934a-6e35-4fdf-8c04-79f3da4694a1")
-	)
-	(wire
-		(pts
-			(xy 220.98 93.98) (xy 220.98 97.79)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "3783599e-0e36-4d1b-a1b0-624cae4b5967")
 	)
 	(wire
 		(pts
@@ -2112,6 +2048,16 @@
 	)
 	(wire
 		(pts
+			(xy 198.12 82.55) (xy 215.9 82.55)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "4f5df565-18cf-4a5a-8c08-b64c059ebc82")
+	)
+	(wire
+		(pts
 			(xy 40.64 35.56) (xy 40.64 38.1)
 		)
 		(stroke
@@ -2142,16 +2088,6 @@
 	)
 	(wire
 		(pts
-			(xy 220.98 130.81) (xy 220.98 133.35)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "5da82a2e-9ff5-4583-8d07-df3b7e7a3bdd")
-	)
-	(wire
-		(pts
 			(xy 151.13 38.1) (xy 156.21 38.1)
 		)
 		(stroke
@@ -2169,6 +2105,16 @@
 			(type default)
 		)
 		(uuid "5de91a85-705f-42e4-a1e0-e6df034fa475")
+	)
+	(wire
+		(pts
+			(xy 177.8 77.47) (xy 210.82 77.47)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6013f58a-b6c8-4a76-98aa-bee76fb90a90")
 	)
 	(wire
 		(pts
@@ -2252,7 +2198,7 @@
 	)
 	(wire
 		(pts
-			(xy 240.03 77.47) (xy 240.03 85.09)
+			(xy 210.82 77.47) (xy 210.82 85.09)
 		)
 		(stroke
 			(width 0)
@@ -2272,6 +2218,16 @@
 	)
 	(wire
 		(pts
+			(xy 177.8 125.73) (xy 210.82 125.73)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7acd3d47-4d8d-46cc-95c2-e754e70d6204")
+	)
+	(wire
+		(pts
 			(xy 123.19 82.55) (xy 125.73 82.55)
 		)
 		(stroke
@@ -2282,7 +2238,7 @@
 	)
 	(wire
 		(pts
-			(xy 240.03 125.73) (xy 252.73 125.73)
+			(xy 210.82 125.73) (xy 223.52 125.73)
 		)
 		(stroke
 			(width 0)
@@ -2302,33 +2258,13 @@
 	)
 	(wire
 		(pts
-			(xy 220.98 82.55) (xy 245.11 82.55)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "83e414d7-9d8f-4a82-89dc-8cd2b2d2ec57")
-	)
-	(wire
-		(pts
-			(xy 245.11 130.81) (xy 252.73 130.81)
+			(xy 215.9 130.81) (xy 223.52 130.81)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "859425c0-1c40-49ae-9039-84409edc697a")
-	)
-	(wire
-		(pts
-			(xy 208.28 125.73) (xy 240.03 125.73)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "8c0bdfd2-7de0-403d-8dcd-5669699170f9")
 	)
 	(wire
 		(pts
@@ -2342,17 +2278,7 @@
 	)
 	(wire
 		(pts
-			(xy 208.28 140.97) (xy 208.28 146.05)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "8d034edf-cdab-462c-af7b-cc557d85dbd5")
-	)
-	(wire
-		(pts
-			(xy 240.03 77.47) (xy 252.73 77.47)
+			(xy 210.82 77.47) (xy 223.52 77.47)
 		)
 		(stroke
 			(width 0)
@@ -2362,27 +2288,7 @@
 	)
 	(wire
 		(pts
-			(xy 177.8 125.73) (xy 208.28 125.73)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "93b4e9a6-a132-45a8-811f-62314be7a1b8")
-	)
-	(wire
-		(pts
-			(xy 208.28 93.98) (xy 208.28 97.79)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "9f3c07fd-d660-4cc7-b32d-675f803310c3")
-	)
-	(wire
-		(pts
-			(xy 240.03 125.73) (xy 240.03 133.35)
+			(xy 210.82 125.73) (xy 210.82 133.35)
 		)
 		(stroke
 			(width 0)
@@ -2402,16 +2308,6 @@
 	)
 	(wire
 		(pts
-			(xy 198.12 130.81) (xy 220.98 130.81)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "a8e30340-292a-4037-92ec-9fa8037a285c")
-	)
-	(wire
-		(pts
 			(xy 187.96 91.44) (xy 190.5 91.44)
 		)
 		(stroke
@@ -2422,7 +2318,7 @@
 	)
 	(wire
 		(pts
-			(xy 245.11 82.55) (xy 252.73 82.55)
+			(xy 215.9 82.55) (xy 223.52 82.55)
 		)
 		(stroke
 			(width 0)
@@ -2502,16 +2398,6 @@
 	)
 	(wire
 		(pts
-			(xy 220.98 82.55) (xy 220.98 86.36)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "d2da1d40-c9c2-4282-87c5-fab19042d7ce")
-	)
-	(wire
-		(pts
 			(xy 177.8 77.47) (xy 177.8 91.44)
 		)
 		(stroke
@@ -2519,16 +2405,6 @@
 			(type default)
 		)
 		(uuid "d2e8386d-a8e8-4dd6-bc35-ffb703b87571")
-	)
-	(wire
-		(pts
-			(xy 220.98 130.81) (xy 245.11 130.81)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "d78b7b2a-1ccb-42f8-84bc-53f70bd033a6")
 	)
 	(wire
 		(pts
@@ -2582,7 +2458,7 @@
 	)
 	(wire
 		(pts
-			(xy 242.57 95.25) (xy 242.57 97.79)
+			(xy 213.36 95.25) (xy 213.36 97.79)
 		)
 		(stroke
 			(width 0)
@@ -2592,7 +2468,7 @@
 	)
 	(wire
 		(pts
-			(xy 245.11 82.55) (xy 245.11 85.09)
+			(xy 215.9 82.55) (xy 215.9 85.09)
 		)
 		(stroke
 			(width 0)
@@ -2642,6 +2518,16 @@
 	)
 	(wire
 		(pts
+			(xy 198.12 130.81) (xy 215.9 130.81)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ee5d9b07-bc94-46f6-8992-7c1ef19033dc")
+	)
+	(wire
+		(pts
 			(xy 156.21 82.55) (xy 165.1 82.55)
 		)
 		(stroke
@@ -2662,43 +2548,13 @@
 	)
 	(wire
 		(pts
-			(xy 208.28 77.47) (xy 240.03 77.47)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "f5da07c0-5b77-4055-b95d-f9bfa05857bb")
-	)
-	(wire
-		(pts
-			(xy 242.57 143.51) (xy 242.57 146.05)
+			(xy 213.36 143.51) (xy 213.36 146.05)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "f94646fd-78e2-4986-8150-76b23b6b0f40")
-	)
-	(wire
-		(pts
-			(xy 220.98 140.97) (xy 220.98 146.05)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "fdfc8e60-9f85-4668-8f30-cc79c66b30c9")
-	)
-	(wire
-		(pts
-			(xy 177.8 77.47) (xy 208.28 77.47)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "ffc44101-a2e5-4225-943c-3b7e022375cd")
 	)
 	(hierarchical_label "CAN1_MON_TX"
 		(shape input)
@@ -2724,7 +2580,7 @@
 	)
 	(hierarchical_label "CAN2_LOW"
 		(shape bidirectional)
-		(at 252.73 130.81 0)
+		(at 223.52 130.81 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -2735,7 +2591,7 @@
 	)
 	(hierarchical_label "CAN1_HIGH"
 		(shape bidirectional)
-		(at 252.73 77.47 0)
+		(at 223.52 77.47 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -2746,7 +2602,7 @@
 	)
 	(hierarchical_label "CAN2_HIGH"
 		(shape bidirectional)
-		(at 252.73 125.73 0)
+		(at 223.52 125.73 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -2790,7 +2646,7 @@
 	)
 	(hierarchical_label "CAN1_LOW"
 		(shape bidirectional)
-		(at 252.73 82.55 0)
+		(at 223.52 82.55 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -2894,88 +2750,6 @@
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/0e4d64b0-bbfe-4bfe-a5a9-80bf6f07c4ac"
 					(reference "#PWR0515")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:C")
-		(at 208.28 137.16 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp yes)
-		(fields_autoplaced yes)
-		(uuid "15a56ec4-686a-4451-9554-a44792369338")
-		(property "Reference" "C510"
-			(at 212.09 135.8899 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "33pF"
-			(at 212.09 138.4299 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
-			(at 209.2452 140.97 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 208.28 137.16 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Unpolarized capacitor"
-			(at 208.28 137.16 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "db38e6ee-2c93-4db9-8608-285bac38009f")
-		)
-		(pin "2"
-			(uuid "1a5118d4-f593-4bb3-837c-2252987ab76f")
-		)
-		(instances
-			(project "aphid-vehicle-controller"
-				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/0e4d64b0-bbfe-4bfe-a5a9-80bf6f07c4ac"
-					(reference "C510")
 					(unit 1)
 				)
 			)
@@ -3139,7 +2913,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 242.57 97.79 0)
+		(at 213.36 97.79 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -3150,7 +2924,7 @@
 		(fields_autoplaced yes)
 		(uuid "22b1f414-7ccd-4a6e-bc08-6a342ad69289")
 		(property "Reference" "#PWR0531"
-			(at 242.57 104.14 0)
+			(at 213.36 104.14 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3161,7 +2935,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 242.57 102.87 0)
+			(at 213.36 102.87 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -3171,7 +2945,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 242.57 97.79 0)
+			(at 213.36 97.79 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3182,7 +2956,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 242.57 97.79 0)
+			(at 213.36 97.79 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3193,7 +2967,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 242.57 97.79 0)
+			(at 213.36 97.79 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3459,88 +3233,6 @@
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/0e4d64b0-bbfe-4bfe-a5a9-80bf6f07c4ac"
 					(reference "C508")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:C")
-		(at 220.98 137.16 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp yes)
-		(fields_autoplaced yes)
-		(uuid "25bfb4af-d244-4dce-88e5-b3414d42c218")
-		(property "Reference" "C512"
-			(at 224.79 135.8899 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "33pF"
-			(at 224.79 138.4299 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
-			(at 221.9452 140.97 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 220.98 137.16 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Unpolarized capacitor"
-			(at 220.98 137.16 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "30103c23-69e4-478f-8428-35ad4103f7a5")
-		)
-		(pin "2"
-			(uuid "d223206b-069b-4008-b04e-dd4b7e933b97")
-		)
-		(instances
-			(project "aphid-vehicle-controller"
-				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/0e4d64b0-bbfe-4bfe-a5a9-80bf6f07c4ac"
-					(reference "C512")
 					(unit 1)
 				)
 			)
@@ -4326,85 +4018,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 220.98 146.05 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "51caf175-4833-4e39-8e10-f1c2fae3f4cf")
-		(property "Reference" "#PWR0530"
-			(at 220.98 152.4 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 220.98 151.13 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 220.98 146.05 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 220.98 146.05 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 220.98 146.05 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "6b3347ff-eef8-414d-87bd-9048ca40f78a")
-		)
-		(instances
-			(project "aphid-vehicle-controller"
-				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/0e4d64b0-bbfe-4bfe-a5a9-80bf6f07c4ac"
-					(reference "#PWR0530")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 242.57 146.05 0)
+		(at 213.36 146.05 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -4415,7 +4029,7 @@
 		(fields_autoplaced yes)
 		(uuid "56403daa-aee3-4a62-b386-229afbba4539")
 		(property "Reference" "#PWR0532"
-			(at 242.57 152.4 0)
+			(at 213.36 152.4 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4426,7 +4040,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 242.57 151.13 0)
+			(at 213.36 151.13 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -4436,7 +4050,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 242.57 146.05 0)
+			(at 213.36 146.05 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4447,7 +4061,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 242.57 146.05 0)
+			(at 213.36 146.05 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4458,7 +4072,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 242.57 146.05 0)
+			(at 213.36 146.05 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4758,244 +4372,6 @@
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/0e4d64b0-bbfe-4bfe-a5a9-80bf6f07c4ac"
 					(reference "C504")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:C")
-		(at 220.98 90.17 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp yes)
-		(fields_autoplaced yes)
-		(uuid "66834bdb-8fa3-4d80-806e-5a34ce345bfe")
-		(property "Reference" "C511"
-			(at 224.79 88.8999 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "33pF"
-			(at 224.79 91.4399 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
-			(at 221.9452 93.98 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 220.98 90.17 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Unpolarized capacitor"
-			(at 220.98 90.17 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "601a54f5-4369-4797-8d67-6ba4ef1e52de")
-		)
-		(pin "2"
-			(uuid "87a89da9-9848-437b-9605-67068d9e3983")
-		)
-		(instances
-			(project "aphid-vehicle-controller"
-				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/0e4d64b0-bbfe-4bfe-a5a9-80bf6f07c4ac"
-					(reference "C511")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 208.28 146.05 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "73add399-d611-4695-aace-623f3cf79d3e")
-		(property "Reference" "#PWR0528"
-			(at 208.28 152.4 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 208.28 151.13 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 208.28 146.05 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 208.28 146.05 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 208.28 146.05 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "221aaed6-6935-48ef-bdd9-72e5d17b2fd8")
-		)
-		(instances
-			(project "aphid-vehicle-controller"
-				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/0e4d64b0-bbfe-4bfe-a5a9-80bf6f07c4ac"
-					(reference "#PWR0528")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 208.28 97.79 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "7467adaa-92f0-4aae-9ce8-f7f64c0d3b26")
-		(property "Reference" "#PWR0527"
-			(at 208.28 104.14 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 208.28 102.87 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 208.28 97.79 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 208.28 97.79 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 208.28 97.79 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "e03999a5-7273-4867-b482-7e330bfa1d05")
-		)
-		(instances
-			(project "aphid-vehicle-controller"
-				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/0e4d64b0-bbfe-4bfe-a5a9-80bf6f07c4ac"
-					(reference "#PWR0527")
 					(unit 1)
 				)
 			)
@@ -6124,84 +5500,6 @@
 		)
 	)
 	(symbol
-		(lib_id "power:GND")
-		(at 220.98 97.79 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "b42dc850-b224-430b-95eb-ddf2d298909f")
-		(property "Reference" "#PWR0529"
-			(at 220.98 104.14 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 220.98 102.87 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 220.98 97.79 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 220.98 97.79 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 220.98 97.79 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "29815fb5-5a0a-4962-8912-2000902bedeb")
-		)
-		(instances
-			(project "aphid-vehicle-controller"
-				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/0e4d64b0-bbfe-4bfe-a5a9-80bf6f07c4ac"
-					(reference "#PWR0529")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "Device:L_Coupled_1423")
 		(at 170.18 80.01 0)
 		(unit 1)
@@ -6985,88 +6283,6 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:C")
-		(at 208.28 90.17 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp yes)
-		(fields_autoplaced yes)
-		(uuid "ded1a624-83e6-40fd-b52e-788868bd3219")
-		(property "Reference" "C509"
-			(at 212.09 88.8999 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "33pF"
-			(at 212.09 91.4399 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
-			(at 209.2452 93.98 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 208.28 90.17 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Unpolarized capacitor"
-			(at 208.28 90.17 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "668d3871-5552-4aaf-9a1f-e1fc9d198e63")
-		)
-		(pin "2"
-			(uuid "d1dbbeb9-cea7-47c7-8273-47f442ab64ad")
-		)
-		(instances
-			(project "aphid-vehicle-controller"
-				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/0e4d64b0-bbfe-4bfe-a5a9-80bf6f07c4ac"
-					(reference "C509")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "power:+5V")
 		(at 138.43 22.86 0)
 		(unit 1)
@@ -7381,7 +6597,7 @@
 	)
 	(symbol
 		(lib_id "Power_Protection:NUP2105L")
-		(at 242.57 138.43 0)
+		(at 213.36 138.43 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -7391,7 +6607,7 @@
 		(dnp no)
 		(uuid "f5776cd9-c78f-42d3-a6bf-d9a30c2cdc80")
 		(property "Reference" "D502"
-			(at 236.982 142.494 0)
+			(at 207.772 142.494 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7402,7 +6618,7 @@
 			)
 		)
 		(property "Value" "NUP2105L"
-			(at 244.348 142.494 0)
+			(at 215.138 142.494 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7413,7 +6629,7 @@
 			)
 		)
 		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
-			(at 248.285 139.7 0)
+			(at 219.075 139.7 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7425,7 +6641,7 @@
 			)
 		)
 		(property "Datasheet" "https://www.onsemi.com/pub_link/Collateral/NUP2105L-D.PDF"
-			(at 245.745 135.255 0)
+			(at 216.535 135.255 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7436,7 +6652,7 @@
 			)
 		)
 		(property "Description" "Dual Line CAN Bus Protector, 24Vrwm"
-			(at 242.57 138.43 0)
+			(at 213.36 138.43 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7447,7 +6663,7 @@
 			)
 		)
 		(property "JLCPCB" "C14486"
-			(at 242.57 138.43 0)
+			(at 213.36 138.43 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7568,7 +6784,7 @@
 	)
 	(symbol
 		(lib_id "Power_Protection:NUP2105L")
-		(at 242.57 90.17 0)
+		(at 213.36 90.17 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -7578,7 +6794,7 @@
 		(dnp no)
 		(uuid "ffcbf987-a770-4e3c-81ac-e15640b49a2a")
 		(property "Reference" "D501"
-			(at 236.982 94.234 0)
+			(at 207.772 94.234 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7589,7 +6805,7 @@
 			)
 		)
 		(property "Value" "NUP2105L"
-			(at 244.348 94.234 0)
+			(at 215.138 94.234 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7600,7 +6816,7 @@
 			)
 		)
 		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
-			(at 248.285 91.44 0)
+			(at 219.075 91.44 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7612,7 +6828,7 @@
 			)
 		)
 		(property "Datasheet" "https://www.onsemi.com/pub_link/Collateral/NUP2105L-D.PDF"
-			(at 245.745 86.995 0)
+			(at 216.535 86.995 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7623,7 +6839,7 @@
 			)
 		)
 		(property "Description" "Dual Line CAN Bus Protector, 24Vrwm"
-			(at 242.57 90.17 0)
+			(at 213.36 90.17 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7634,7 +6850,7 @@
 			)
 		)
 		(property "JLCPCB" "C14486"
-			(at 242.57 90.17 0)
+			(at 213.36 90.17 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)

@@ -547,9 +547,6 @@ and the charger, and the choke attenuates their common-mode noise before it
 reaches the transceiver. A fitted choke can be bridged with two wires, and
 a missing one needs a new board.
 
-Each line also has a place for a 33 pF capacitor to ground at the header.
-The places are empty, and are there in case a bus needs more filtering.
-
 | Transceiver | Bus | MCU | Standby pin |
 | --- | --- | --- | --- |
 | 1 | CAN1 | Main | Monitor MCU |
