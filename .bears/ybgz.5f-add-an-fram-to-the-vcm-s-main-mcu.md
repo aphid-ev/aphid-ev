@@ -1,10 +1,10 @@
 ---
 id: ybgz.5f
 title: Add an FRAM to the VCM's main MCU
-status: open
+status: done
 priority: P1
 created: "2026-12-22T13:42:46.918038Z"
-updated: "2026-12-22T13:42:46.918038Z"
+updated: "2026-12-24T00:08:08.106342140Z"
 tags:
   - manual
   - vcm
