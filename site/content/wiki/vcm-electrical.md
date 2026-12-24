@@ -28,6 +28,7 @@ The schematic in `ecus/vcm/hardware` follows this page.
 | High-side switch | ST VNQ7050AJ, four channels of 50 mΩ | 2 |
 | Low-side switch | ST VNL5090S5-E, one channel of 90 mΩ | 4 |
 | Inlet lock H-bridge | TI DRV8876 | 1 |
+| FRAM | Infineon FM25V02A-GTR | 1 |
 
 The monitor MCU, the CAN transceiver, the bus protection and the 3.3 V
 regulator are the parts of the [[can-usb]]. The main MCU is the
@@ -590,6 +591,22 @@ is also the BOOT0 pin, and the receive line of an idle bus is high. The
 option bytes of each MCU have to take the boot selection off the pin when
 a board is first programmed, or the MCU starts in ST's bootloader.
 
+# FRAM {#fram}
+
+The main MCU stores its [[parameters#storage|parameters]] in an FM25V02A. The
+monitor MCU has no parameters and no FRAM.
+
+| FRAM pin | Main MCU, SPI3 |
+| --- | --- |
+| CS | PD0 |
+| SCK | PC10 |
+| SO | PC11 |
+| SI | PC12 |
+
+The FRAM runs on the 3.3 V rail of the main MCU, with 100 nF at its supply pin.
+A 10 kΩ pull-up on CS keeps it deselected while the MCU is in reset. WP and HOLD
+are tied to 3.3 V.
+
 # Timers and pin count {#timers}
 
 | Timer use | Pins |
@@ -606,7 +623,7 @@ TIM2 counts 32 bits. LED GRN is on TIM4 channel 4.
 No other output needs PWM. The switches turn on and off in tens of
 microseconds, so PWM stays at a few hundred hertz.
 
-The main MCU uses about 60 of the 86 I/O pins of the 100-pin package. The
+The main MCU uses about 65 of the 86 I/O pins of the 100-pin package. The
 64-pin package has 52, which is why the VCM uses the larger one. The
 monitor MCU uses about 25 pins and fits the 48-pin package.
 
