@@ -5,7 +5,7 @@ type: epic
 status: open
 priority: P2
 created: "2026-12-21T22:42:36.362573518Z"
-updated: "2026-12-21T22:42:36.362573518Z"
+updated: "2026-12-25T23:46:17.076650895Z"
 tags:
   - crates
   - vcm
@@ -28,7 +28,7 @@ Out of scope for now: warning lamps, turn signal and high beam indicators, touch
 ## Decisions
 Agreed with the user on 2026-12-21:
 - Display: Waveshare 4-DSI-TOUCH-C. Round, 720x720, 2-lane DSI, JD9365 controller, 5 V.
-- MCU: STM32U5G9 in LQFP. Its 3 MB of internal RAM holds two RGB565 frames, so the board needs no SDRAM and no QSPI flash. It is the one DIY ECU that is not an STM32G4, because no G4 has a DSI host.
+- MCU: STM32U5G9 in LQFP. Its 3 MB of internal RAM holds two RGB565 frames, so the plan is a board without external memory. It is the one DIY ECU that is not an STM32G4, because no G4 has a DSI host.
 - Since 2026-12-22: the display has an always-on 12 V supply and wakes on CAN2 traffic, with the same circuit and the same sleep rule as the BMS controllers. The supply comes from an always-live circuit of the Beetle's own fuse box, through a separate fuse in the dash. This replaces IO 3 of the VCM, which is spare again.
 - Only the VCM and the service tool keep a node awake. A node stops sending 1 s after their last message and sleeps after 5 s, as on the `ev-can` wiki page.
 - The odometer is kept in the display unit, in FRAM.
@@ -39,7 +39,14 @@ Agreed with the user on 2026-12-21:
 - CAN2 runs VCM, rear BMS, front BMS, display. The VCM and the display have the terminations. Only the CAN pair runs from the front pack to the display, and the display adds no wires to the tunnel.
 - The odometer reading can be written as a calibration parameter of the display.
 
+Agreed with the user on 2026-12-26:
+- The firmware comes first, on an STM32U5G9J-DK1, and the schematic waits. The order is: a test pattern on the kit's own 480x480 screen, the Waveshare panel through an adapter, the dial, CAN2, the decision on external memory (`c89b.sf`), and then the board.
+- The kit's own screen is only for the test pattern. The dial is made at 720x720 and previewed on the PC.
+- The firmware supports one board at a time: the kit first, then it is moved to the real board. No build works for both.
+- The board stays as close to the kit as possible.
+
 Chosen by Claude, for the user to correct:
+- External RAM, if it is needed, is PSRAM on the HSPI or OCTOSPI, because the U5 has no controller for parallel SDRAM.
 - The display grounds to the body at the dash, so it needs no ground lead through the tunnel.
 - READY stays lit while driving.
 - The message layouts in `crates/can2`: `VehicleStatus` on 0x600 every 50 ms and `EnergyStatus` on 0x610 every 200 ms.
@@ -47,7 +54,7 @@ Chosen by Claude, for the user to correct:
 - An odometer write is refused while the car moves.
 
 ## Open questions
-None.
+- Whether the board needs external flash or RAM. `c89b.sf` decides it.
 
 ## Safety
 - CAN2 carries the contactor commands, and a BMS opens its contactors after 100 ms without them. The display uses the lowest priorities on the bus, and a fault in it must not block the bus. Its CAN transceiver needs a dominant time-out.
