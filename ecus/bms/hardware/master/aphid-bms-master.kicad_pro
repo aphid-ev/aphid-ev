@@ -643,6 +643,30 @@
           "label": "Description",
           "name": "Description",
           "show": false
+        },
+        {
+          "group_by": false,
+          "label": "KLC_S4.1",
+          "name": "KLC_S4.1",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Sim.Pins",
+          "name": "Sim.Pins",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "KLC_S3.3",
+          "name": "KLC_S3.3",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "JLCPCB",
+          "name": "JLCPCB",
+          "show": true
         }
       ],
       "filter_string": "",
@@ -700,7 +724,7 @@
         "uuid": "3fe4475e-7771-42d3-a39b-bb1b5919e27e"
       }
     ],
-    "used_designators": "U1",
+    "used_designators": "#FLG1-4,#FLG301,#PWR1-177,#PWR301-308,#PWR311-335,#PWR1113-1142,C1-73,C301-315,C1105-1118,D1-23,D301,FB1-6,FB301,H1-4,J1-9,J301,L1-2,L501,Q1-2,R1-81,R301-304,R307,R1111-1144,T1,U1-16,U302,U1103-1108,Y1,Y301",
     "variants": []
   },
   "sheets": [
@@ -709,24 +733,40 @@
       "aphid-bms-master"
     ],
     [
-      "6719b6af-810b-4107-ae0b-4278e1b33ee4",
-      "MCU"
+      "dd81989c-a36d-4743-8138-a066220da15a",
+      "Connectors"
     ],
     [
-      "78f9c8b5-fcde-4a2a-85bc-c1ce42b84c26",
+      "70c56a33-eb6f-4ae8-8246-c20fc9ea2fd9",
+      "Power"
+    ],
+    [
+      "5f01802e-fc9b-4b6e-bae5-cea3f227f89d",
       "CAN"
     ],
     [
-      "d4efc436-fbd4-4b7f-83cb-a124aea1dc9d",
+      "fc4fac11-070f-44a3-bb38-b26f1f89bfb1",
+      "MCU"
+    ],
+    [
+      "27e0873b-93bd-4b14-b5be-2b6a7424a239",
       "Contactors"
     ],
     [
-      "727ec286-ed11-433c-9e19-812589aa3395",
-      "Slave Power"
+      "d225d9d2-3c52-4381-9fe2-199ab0a33dfb",
+      "Aux contacts"
     ],
     [
-      "1fe6ef78-e9a3-4355-a101-197515ec24d6",
-      "Power"
+      "fa2931fb-773b-4d78-b1bb-bb462aa6d9ce",
+      "isoSPI"
+    ],
+    [
+      "0f9cd6e1-e8b0-4955-9d0d-1724d0e6088d",
+      "HV Measure"
+    ],
+    [
+      "22ec78f0-3663-4987-8cb5-8cd0a33d503d",
+      "Pack Id"
     ]
   ],
   "text_variables": {},

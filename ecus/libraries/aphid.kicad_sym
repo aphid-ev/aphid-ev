@@ -287,25 +287,23 @@
 		(in_pos_files yes)
 		(duplicate_pin_numbers_are_jumpers no)
 		(property "Reference" "U"
-			(at -15.24 16.51 0)
+			(at -1.27 22.86 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify left)
 			)
 		)
 		(property "Value" "AMC3302"
-			(at 2.54 16.51 0)
+			(at 0 20.32 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify left)
 			)
 		)
 		(property "Footprint" "Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm"
@@ -366,7 +364,7 @@
 		(symbol "AMC3302_0_1"
 			(rectangle
 				(start -15.24 15.24)
-				(end 15.24 -17.78)
+				(end 15.24 -15.24)
 				(stroke
 					(width 0.254)
 					(type default)
@@ -389,7 +387,7 @@
 			)
 			(polyline
 				(pts
-					(xy 0 12.7) (xy 0 11.43)
+					(xy 0 13.462) (xy 0 12.192)
 				)
 				(stroke
 					(width 0)
@@ -401,7 +399,7 @@
 			)
 			(polyline
 				(pts
-					(xy 0 10.16) (xy 0 8.89)
+					(xy 0 11.684) (xy 0 10.414)
 				)
 				(stroke
 					(width 0)
@@ -413,7 +411,7 @@
 			)
 			(polyline
 				(pts
-					(xy 0 7.62) (xy 0 6.35)
+					(xy 0 9.906) (xy 0 8.636)
 				)
 				(stroke
 					(width 0)
@@ -425,7 +423,7 @@
 			)
 			(polyline
 				(pts
-					(xy 0 5.08) (xy 0 3.81)
+					(xy 0 8.128) (xy 0 6.858)
 				)
 				(stroke
 					(width 0)
@@ -437,7 +435,7 @@
 			)
 			(polyline
 				(pts
-					(xy 0 2.54) (xy 0 1.27)
+					(xy 0 6.35) (xy 0 5.08)
 				)
 				(stroke
 					(width 0)
@@ -449,7 +447,43 @@
 			)
 			(polyline
 				(pts
-					(xy 0 0) (xy 0 -1.27)
+					(xy 0 4.572) (xy 0 3.302)
+				)
+				(stroke
+					(width 0)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(polyline
+				(pts
+					(xy 0 2.794) (xy 0 1.524)
+				)
+				(stroke
+					(width 0)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(polyline
+				(pts
+					(xy 0 1.016) (xy 0 -0.254)
+				)
+				(stroke
+					(width 0)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(polyline
+				(pts
+					(xy 0 -0.762) (xy 0 -2.032)
 				)
 				(stroke
 					(width 0)
@@ -473,7 +507,7 @@
 			)
 			(polyline
 				(pts
-					(xy 0 -5.08) (xy 0 -6.35)
+					(xy 0 -4.318) (xy 0 -5.588)
 				)
 				(stroke
 					(width 0)
@@ -485,7 +519,7 @@
 			)
 			(polyline
 				(pts
-					(xy 0 -7.62) (xy 0 -8.89)
+					(xy 0 -6.096) (xy 0 -7.366)
 				)
 				(stroke
 					(width 0)
@@ -497,7 +531,7 @@
 			)
 			(polyline
 				(pts
-					(xy 0 -10.16) (xy 0 -11.43)
+					(xy 0 -7.874) (xy 0 -9.144)
 				)
 				(stroke
 					(width 0)
@@ -509,7 +543,7 @@
 			)
 			(polyline
 				(pts
-					(xy 0 -12.7) (xy 0 -13.97)
+					(xy 0 -9.652) (xy 0 -10.922)
 				)
 				(stroke
 					(width 0)
@@ -521,7 +555,19 @@
 			)
 			(polyline
 				(pts
-					(xy 0 -15.24) (xy 0 -16.51)
+					(xy 0 -11.43) (xy 0 -12.7)
+				)
+				(stroke
+					(width 0)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(polyline
+				(pts
+					(xy 0 -13.208) (xy 0 -14.478)
 				)
 				(stroke
 					(width 0)
@@ -552,7 +598,7 @@
 				)
 			)
 			(pin power_out line
-				(at -17.78 -12.7 0)
+				(at -17.78 7.62 0)
 				(length 2.54)
 				(name "DCDC_HGND"
 					(effects
@@ -570,7 +616,7 @@
 				)
 			)
 			(pin power_in line
-				(at -17.78 10.16 0)
+				(at -17.78 2.54 0)
 				(length 2.54)
 				(name "HLDO_IN"
 					(effects
@@ -588,8 +634,9 @@
 				)
 			)
 			(pin no_connect line
-				(at -17.78 -10.16 0)
+				(at -7.62 -15.24 90)
 				(length 2.54)
+				(hide yes)
 				(name "NC"
 					(effects
 						(font
@@ -606,7 +653,7 @@
 				)
 			)
 			(pin power_out line
-				(at -17.78 5.08 0)
+				(at -17.78 0 0)
 				(length 2.54)
 				(name "HLDO_OUT"
 					(effects
@@ -624,7 +671,7 @@
 				)
 			)
 			(pin input line
-				(at -17.78 0 0)
+				(at -17.78 -5.08 0)
 				(length 2.54)
 				(name "INP"
 					(effects
@@ -642,7 +689,7 @@
 				)
 			)
 			(pin input line
-				(at -17.78 -5.08 0)
+				(at -17.78 -12.7 0)
 				(length 2.54)
 				(name "INN"
 					(effects
@@ -660,7 +707,7 @@
 				)
 			)
 			(pin power_in line
-				(at -17.78 -15.24 0)
+				(at -5.08 -17.78 90)
 				(length 2.54)
 				(name "HGND"
 					(effects
@@ -678,7 +725,7 @@
 				)
 			)
 			(pin power_in line
-				(at 17.78 -15.24 180)
+				(at 5.08 -17.78 90)
 				(length 2.54)
 				(name "GND"
 					(effects
@@ -696,7 +743,7 @@
 				)
 			)
 			(pin output line
-				(at 17.78 -5.08 180)
+				(at 17.78 -12.7 180)
 				(length 2.54)
 				(name "OUTN"
 					(effects
@@ -714,7 +761,7 @@
 				)
 			)
 			(pin output line
-				(at 17.78 0 180)
+				(at 17.78 -5.08 180)
 				(length 2.54)
 				(name "OUTP"
 					(effects
@@ -732,7 +779,7 @@
 				)
 			)
 			(pin power_in line
-				(at 17.78 12.7 180)
+				(at 5.08 17.78 270)
 				(length 2.54)
 				(name "VDD"
 					(effects
@@ -750,7 +797,7 @@
 				)
 			)
 			(pin power_out line
-				(at 17.78 10.16 180)
+				(at 17.78 12.7 180)
 				(length 2.54)
 				(name "LDO_OUT"
 					(effects
@@ -768,7 +815,7 @@
 				)
 			)
 			(pin open_collector line
-				(at 17.78 -10.16 180)
+				(at 17.78 0 180)
 				(length 2.54)
 				(name "DIAG"
 					(effects
@@ -786,7 +833,7 @@
 				)
 			)
 			(pin power_in line
-				(at 17.78 -12.7 180)
+				(at 17.78 5.08 180)
 				(length 2.54)
 				(name "DCDC_GND"
 					(effects
@@ -804,7 +851,7 @@
 				)
 			)
 			(pin power_in line
-				(at 17.78 7.62 180)
+				(at 17.78 10.16 180)
 				(length 2.54)
 				(name "DCDC_IN"
 					(effects
@@ -823,6 +870,84 @@
 			)
 		)
 		(embedded_fonts no)
+	)
+	(symbol "AMC3330"
+		(extends "AMC3302")
+		(property "Reference" "U"
+			(at -1.27 22.86 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "AMC3330"
+			(at 0 20.32 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/amc3330.pdf"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Reinforced isolated amplifier with ±1 V high-impedance input for voltage sensing and an integrated DC/DC converter, SOIC-16W"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_keywords" "isolated amplifier voltage sense"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_fp_filters" "SOIC*7.5x10.3mm*P1.27mm*"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 	)
 	(symbol "DRV8803"
 		(exclude_from_sim no)

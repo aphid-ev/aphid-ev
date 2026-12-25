@@ -6,7 +6,7 @@
 // The board sits beside the shunt and the contactors, so the leads at pack
 // voltage are short. The isolation between the pack and the 12 V side is on
 // the board. A Micro-Fit terminal takes at most 0.75 mm². Pin n of the 10-way
-// connector faces pin n + 5, and pin n of a 4-way faces pin n + 2.
+// connector faces pin n + 5. The 4-way connectors have a single row.
 
 component BmsMaster {
     description: "DIY BMS board with isolated current and voltage measurement";
@@ -23,17 +23,17 @@ component BmsMaster {
     // from them. They also show a welded contactor. The output voltage can be
     // negative, which the BMS reports as 0 V.
     connector hv "Phoenix GMSTB 7.62 4p" {
-        pub port out_p   "OUT+"   pin 1;
-        pub port out_n   "OUT-"   pin 2;
-        pub port stack_p "STACK+" pin 3;
-        pub port stack_n "STACK-" pin 4;
+        pub port out_n   "OUT-"   pin 1;
+        pub port out_p   "OUT+"   pin 2;
+        pub port stack_n "STACK-" pin 3;
+        pub port stack_p "STACK+" pin 4;
     }
 
     // Sense pair of the shunt, also at pack voltage. The shunt is in the
     // front pack, so the rear board has no current channel fitted.
     connector shunt "Phoenix GMSTB 7.62 2p" {
-        pub port shunt_p "SHUNT+" pin 1;
-        pub port shunt_n "SHUNT-" pin 2;
+        pub port shunt_n "SHUNT-" pin 1;
+        pub port shunt_p "SHUNT+" pin 2;
     }
 
     // ISO-SPI to the first cell module. The pair is isolated, but it runs
@@ -47,25 +47,25 @@ component BmsMaster {
     // One connector per contactor. COIL+ is safe power, COIL- a low-side
     // switch. The main contactors have an auxiliary contact on the same
     // connector, which the BMS reads with a short pulse of 12 V on AUX. AUX
-    // RTN is ground. COIL- is not beside or facing it, because a short
+    // RTN is ground. COIL- is not beside it, because a short
     // there would close the contactor.
     connector pos "Molex Micro-Fit 3.0 4p" {
-        pub port pos_coil_p "POS COIL+"   pin 1;
-        pub port pos_coil_n "POS COIL-"   pin 2;
-        pub port aux_pos_p  "AUX POS"     pin 4;
-        pub port aux_pos_n  "AUX POS RTN" pin 3;
+        pub port aux_pos_n  "AUX POS RTN" pin 1;
+        pub port aux_pos_p  "AUX POS"     pin 2;
+        pub port pos_coil_n "POS COIL-"   pin 3;
+        pub port pos_coil_p "POS COIL+"   pin 4;
     }
 
     connector neg "Molex Micro-Fit 3.0 4p" {
-        pub port neg_coil_p "NEG COIL+"   pin 1;
-        pub port neg_coil_n "NEG COIL-"   pin 2;
-        pub port aux_neg_p  "AUX NEG"     pin 4;
-        pub port aux_neg_n  "AUX NEG RTN" pin 3;
+        pub port aux_neg_n  "AUX NEG RTN" pin 1;
+        pub port aux_neg_p  "AUX NEG"     pin 2;
+        pub port neg_coil_n "NEG COIL-"   pin 3;
+        pub port neg_coil_p "NEG COIL+"   pin 4;
     }
 
     connector pre "Molex Micro-Fit 3.0 2p" {
-        pub port pre_coil_p "PRE COIL+" pin 1;
-        pub port pre_coil_n "PRE COIL-" pin 2;
+        pub port pre_coil_n "PRE COIL-" pin 1;
+        pub port pre_coil_p "PRE COIL+" pin 2;
     }
 
     // Short stub to the pack's signal connector on the battery case.

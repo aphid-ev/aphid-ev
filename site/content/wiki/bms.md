@@ -566,13 +566,17 @@ the open request under [[safety#cell-protection]].
 
 From the B+ pins inwards, the supply has these parts:
 
-1. An SMBJ20CA from B+ to ground. It clamps transients of both polarities at
-   32.4 V and stands off a reversed battery. It conducts from 22 V, so the BMS
-   does not tolerate a 24 V jump start. The VCM has the same limit.
-2. A 100 V, 1 A Schottky diode in series, against a reversed battery.
+1. An SMBJ30CA from B+ to ground. It clamps transients of both polarities at
+   48.4 V or less and stands off a reversed battery. The lowest limit behind it is
+   the 58 V of the CAN transceiver.
+2. A B3100 Schottky diode in series, against a reversed battery.
 3. The CAN transceiver, which is always supplied.
 4. A TI LMR51610 that makes 5 V, 400 kHz PFM version. The transceiver switches it.
 5. A TI TLV75533 that makes 3.3 V from the 5 V.
+
+The clamp and the diode are the same parts as at the coils, so that JLCPCB loads
+fewer different parts. The supply alone would need only 1 A in the diode. The coils
+cannot use a clamp for 20 V, see [[#coil-energy]].
 
 The converter and the 3.3 V regulator are those of the VCM. The coil current does
 not pass through this supply.
@@ -581,12 +585,12 @@ not pass through this supply.
 | --- | --- |
 | Converter input | 2.2 µF and 100 nF, 100 V |
 | Converter output | 33 µH and 22 µF, 25 V |
-| Feedback | 118 kΩ over 22.1 kΩ |
+| Feedback | 120 kΩ over 22 kΩ, 1 %, for 5.16 V |
 | Bootstrap | 100 nF, 16 V |
 | Regulator | 1 µF at the input and at the output |
 
-The values are from TI SLUSEY1B, table 8-1 and section 8.2.2, and from the TLV755P
-datasheet.
+The feedback resistors are those of the VCM. The other values are from TI SLUSEY1B,
+table 8-1 and section 8.2.2, and from the TLV755P datasheet.
 
 | Load | 3.3 V | 5 V |
 | --- | --- | --- |
@@ -599,7 +603,7 @@ datasheet.
 | **Sum** | **199 mA** | **279 mA** |
 
 The converter is rated for 1 A and the regulator for 500 mA. The regulator
-dissipates 0.34 W. It holds 1 % up to 85 °C, which is 3.27 V. The ADC reference
+dissipates 0.37 W. It holds 1 % up to 85 °C, which is 3.27 V. The ADC reference
 needs 3.135 V, see [[#measurement]].
 
 ## CAN transceiver {#transceiver}
@@ -658,7 +662,7 @@ drive EN and STB_N:
 | --- | --- | --- |
 | TJA1043 | 18 µA | 30 µA |
 | LMR51610, off | 0.8 µA | 3 µA |
-| SMBJ20CA | | 1 µA |
+| SMBJ30CA | | 1 µA |
 | **Sum** | **19 µA** | **34 µA** |
 
 That is at most 0.3 Ah a year for each BMS from the 12 V battery. Everything else
@@ -729,7 +733,7 @@ The pins and their functions are from ST DS13122 Rev 4, table 12.
 | L9963T: NCS, SCK, MISO, MOSI | PA4, PA5, PA6, PA7 | SPI1 |
 | L9963T: BNE, TXEN, DIS | PC4, PC5, PB0 | Input, output, open-drain output |
 | CAN2: RXD, TXD | PB8, PB9 | FDCAN1, the pins of the [[bootloader]] |
-| CAN transceiver: EN, STB_N, ERR_N | PB5, PB7, PD2 | Output, output, input |
+| CAN transceiver: EN, STB_N, ERR_N | PB6, PB7, PD2 | Output, output, input |
 | FRAM: NCS, SCK, MISO, MOSI | PB12, PB13, PB14, PB15 | SPI2 |
 | Auxiliary contacts: positive, negative | PC9, PA8 | Input |
 | Pulse for the auxiliary contacts | PB2 | Output |
@@ -738,7 +742,7 @@ The pins and their functions are from ST DS13122 Rev 4, table 12.
 | Debug: SWDIO, SWCLK, SWO, NRST | PA13, PA14, PB3, PG10 | Debug connector |
 | Status LED | PB10 | Output |
 
-The remaining pins are spare: PA3, PA9 to PA12, PA15, PB4, PB6, PB11, PC14 and
+The remaining pins are spare: PA3, PA9 to PA12, PA15, PB4, PB5, PB11, PC14 and
 PC15. PA3, PA11, PA12 and PB11 go to test points.
 
 - The FRAM is an Infineon FM25V02A on SPI2, the part for every ECU under
@@ -775,8 +779,10 @@ the moment it reads the contacts, during the weld check.
   Each contact has its own 75 Ω in series, made of two 150 Ω resistors in parallel. Its
   return pin is ground.
 - The FET has 47 kΩ from gate to source and 47 kΩ from gate to the 2N7002. The gate
-  then gets half the supply. That is 4.5 V at 9 V, where the FET is specified, and 16 V
-  at the 32.4 V of the clamp. The limit is 20 V (Vishay Si2309CDS datasheet).
+  then gets half the supply. That is 4.5 V at 9 V, where the FET is specified. The
+  limit is 20 V (Vishay Si2309CDS datasheet), which is reached at 40 V. The supply
+  clamp allows up to 48.4 V, but the gate has this voltage only during the pulse. If
+  the FET fails shorted, the 75 Ω still limits the current.
 - A closed contact carries 112 mA with 9 V at B+, 150 mA with 12 V and 205 mA with
   16 V.
 - PB2 drives the FET through a 470 nF capacitor and a 2N7002 with 100 kΩ from gate
@@ -801,10 +807,17 @@ reads them and what the VCM does with the result.
 
 ## PACK ID
 
-This input is a wire to ground. It has the circuit of the VCM's
-[[vcm-electrical#inlet-switches|inlet switches]]: 10 nF at the connector, 1 kΩ to
-3.3 V through a 1N4148W, then 10 kΩ, 100 nF and a BAV99 at the MCU pin. It
-withstands a short to 12 V, and the pin is 5 V tolerant.
+This input is a wire to ground in the front pack and open in the rear pack.
+
+- 100 kΩ pulls the MCU pin up to 3.3 V, and 100 nF filters it.
+- A 1N4148W and 1 kΩ connect the pin to the connector. The cathode of the diode
+  faces the connector, which has 10 nF to ground.
+- A grounded wire pulls the pin down to about 0.6 V. The pin reads low below 0.99 V.
+- The diode blocks 12 V. A short to B+ then does not damage the pin or drain the
+  battery while the board sleeps, and the pin reads high.
+
+The firmware waits 50 ms after the start before it reads the pin, because the 100 nF
+charges through 100 kΩ. It leaves the internal pull-up and pull-down off.
 
 The BMS reads PACK ID once, when it starts, and keeps the value until it sleeps. A
 wire that breaks while the car drives then changes nothing. If the wire is
@@ -830,10 +843,8 @@ index. Check all of it again before ordering.
 | isoSPI transformer | Bourns SM91501AL-E | SMD | 1 | 7. DigiKey 2,954 |
 | isoSPI ESD protection | ST USBLC6-2SC6Y | SOT-23-6 | 1 | 20,890 |
 | Low-side switch | ST VNL5090S5TR-E | SO-8 | 3 | 113. DigiKey 4,485 |
-| Diode to each coil | Diodes Inc. B3100-13-F | SMC | 3 | 25,801 |
-| Coil clamp | SMBJ30CA | SMB | 6 | over 100,000 |
-| Supply clamp | SMBJ20CA | SMB | 1 | 23,821 |
-| Supply diode | Diodes Inc. B1100-13-F | SMA | 1 | 33,719 |
+| Diode to each coil and in the supply | Diodes Inc. B3100-13-F | SMC | 4 | 25,801 |
+| Coil clamp and supply clamp | SMBJ30CA | SMB | 7 | over 100,000 |
 | CAN transceiver | NXP TJA1043T | SO-14 | 1 | 106,627 |
 | CAN protection and choke | NUP2105L, TDK ACT1210D-101-2P-TL00 | SOT-23, 1210 | 1 each | 194,337 and 10,120 |
 | 5 V converter | TI LMR51610XDBVR | SOT-23-6 | 1 | 5,259 |
