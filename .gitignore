@@ -19,3 +19,6 @@ fp-info-cache
 
 # Editors and OS
 .DS_Store
+
+# Temporary files
+/datasheets
