@@ -78,14 +78,14 @@ has a short stub to the pack's MX-150 signal connector on the battery case.
 | Molex Micro-Fit 3.0 part | Plug | Angled header |
 | --- | --- | --- |
 | Main, 10-way, dual row | 43025-1000 | 43045-1001 |
-| Positive and negative contactor, 4-way, dual row | 43025-0400 | 43045-0401 |
-| Precharge contactor, 2-way, dual row | 43025-0200 | 43045-0201 |
-| isoSPI, 2-way, single row | 43645-0200 | 43650-0201 |
+| Positive and negative contactor, 4-way, single row | 43645-0400 | 43650-0401 |
+| Precharge contactor and isoSPI, 2-way, single row | 43645-0200 | 43650-0201 |
 | Terminal, 18 AWG, gold | 43030-0039 | |
 
 The headers and the terminals have 0.38 µm of gold. The numbers are from Molex's
-series lists and distributor pages. JLCPCB had more than 500 of each header on
-2026-12-23.
+series lists and distributor pages. JLCPCB had more than 500 of each 10-way and 2-way
+header on 2026-12-23. The 4-way numbers follow the numbering of the 2-way parts. Check
+them with Molex before ordering.
 
 - A Micro-Fit 3.0 terminal takes wire up to 18 AWG with an insulation of at most
   1.85 mm (the same section), so the stub and the coil leads are 0.75 mm².
@@ -96,21 +96,24 @@ series lists and distributor pages. JLCPCB had more than 500 of each header on
   peak is 4.8 A.
 - B+ is not beside or facing safe power. A short there would feed the coils
   past the VCM monitor.
-- COIL- is not beside or facing the return pin of the auxiliary contact. If that
-  pin is ground, a short there closes the contactor as soon as safe power is on.
+- COIL- is not beside the return pin of the auxiliary contact. That pin is ground, so
+  a short between them closes the contactor as soon as safe power is on.
 - The two 4-way plugs fit in each other's headers, so they need labels. If they
   are swapped in the front pack, the negative contactor stays open during
   precharge. `V_out` then stays at 0 V and the precharge fails.
-- The isoSPI and precharge plugs must not fit in each other's headers. The isoSPI
-  connector is therefore from the single-row family and the precharge connector from
-  the dual-row family. Molex lists no mating between the two. Try it with samples.
+- The isoSPI and precharge connectors are the same part, to have one part fewer to
+  buy. Their plugs fit in each other's headers, so they need labels. If they are
+  swapped, the cell boards do not answer. The firmware must not turn on the precharge
+  switch before they have answered, because that would put safe power across the
+  transformer of the first cell board.
 - The isoSPI pair is isolated, but it runs between the modules, so damaged
   insulation there can put it at pack voltage. Its connector is on the
-  high-voltage side of the board.
+  high-voltage side of the board. Damaged insulation and swapped plugs together put
+  pack voltage on the 12 V side.
 - PACK ID tells the board which pack it is in. The wiring in the front pack
   ties it to ground, and the rear pack leaves it open. The input has to
   withstand 12 V.
-- COIL- faces the AUX pin. A short there holds a closed contactor closed after the
+- COIL- is beside the AUX pin. A short there holds a closed contactor closed after the
   BMS has opened its switch. Safe power still opens it, and the BMS sees the
   auxiliary contact and the switch status disagree with its output.
 
@@ -265,10 +268,11 @@ drift that is left is about 1.5 V for a channel and 3 V between two. The 10 V
 limit of the precharge holds without calibration. The error of the ADC reference
 is the same in both channels and cancels in the comparison.
 
-The high-voltage side of each amplifier has 1 µF and 1 nF on DCDC_OUT, 100 nF on
-HLDO_IN, and 100 nF and 1 nF on HLDO_OUT. On the 12 V side LDO_OUT connects to
-DCDC_IN with 100 nF, and VDD has 1 µF and 1 nF. The current amplifier has the same capacitors.
-They are from the application figures in the two datasheets.
+The high-voltage side of each amplifier has 1 µF on DCDC_OUT, 100 nF on HLDO_IN and
+100 nF on HLDO_OUT. On the 12 V side LDO_OUT connects to DCDC_IN with 100 nF, and VDD
+has 1 µF. The current amplifier has the same capacitors. The application figures in the
+two datasheets also have 1 nF on DCDC_OUT, HLDO_OUT and VDD. The board leaves them out,
+because 100 nF in a small package has about the same inductance.
 
 ## Current channel
 
@@ -377,9 +381,8 @@ board.
 - Each voltage circuit runs in one direction from the connector through the
   divider to the amplifier. The resistors of a divider are in a line, so that parts
   beside each other are close in voltage.
-- The programming header and the test points are at the edge farthest from the
-  pack voltage. Firmware work on the bench is done with the pack voltage and
-  shunt plugs out.
+- The programming header is at the edge farthest from the pack voltage. Firmware work
+  on the bench is done with the pack voltage and shunt plugs out.
 
 # Contactor outputs {#outputs}
 
@@ -491,9 +494,10 @@ DS13636 Rev 12 (L9963E).
 | VDD | 5 V, at most 14 mA while it communicates |
 | VIO | 3.3 V |
 | NSLAVE | Ground, so the MCU is the SPI master |
-| ISOFREQ | Ground, for 333 kbit/s. A resistor place allows 2.66 Mbit/s. |
-| TXAMP | Ground, for the low amplitude that the L9963E starts with. A resistor place allows the high one. |
-| SPI, BNE, TXEN, DIS | MCU |
+| ISOFREQ | 10 kΩ to ground, for 333 kbit/s. An unpopulated 0 Ω resistor to 3.3 V allows 2.66 Mbit/s. |
+| TXAMP | 10 kΩ to ground, for the low amplitude that the L9963E starts with |
+| SPI, BNE, TXEN | MCU |
+| DIS | MCU, with 10 kΩ to 3.3 V |
 
 BNE tells the MCU that an answer has arrived. TXEN is low while the MCU reads
 the answers to a burst command, so that nothing is sent on the chain.
@@ -504,19 +508,29 @@ transformer:
 - Two 60 Ω resistors in series from ISOP to ISOM, with 6.8 nF from their midpoint to
   ground.
 - 22 pF from ISOP and from ISOM to ground.
-- A USBLC6-2SC6Y across the pair, with its supply pin on the 5 V of the L9963T and 1 µF
+- A USBLC6-2SC6 across the pair, with its supply pin on the 5 V of the L9963T and 1 µF
   from there to ground. ST's figure has VCOM there. That is the 5 V output of the
   L9963E, and the L9963T has no such pin. Its line driver is supplied from VDD.
 
 VDD has another 1 µF and 100 nF at the pin, and VIO has 100 nF. ST gives no values for
 these.
 
+## Second channel {#second-channel}
+
+The board has footprints for a second L9963T, its line parts and a second isoSPI
+connector. They are not populated. With them the chain can later become a ring, which
+reaches every cell board after a single wire has broken. The populated board uses one
+chain.
+
+The second channel uses the other half of the transformer. It shares SCK, MISO and
+MOSI on SPI1 with the first and has its own NCS, BNE, TXEN and DIS.
+
 ## Transformer
 
 The transformer is a Bourns SM91501AL. It is made for 1600 V DC working voltage,
-is tested at 4300 V DC, and has two channels with common-mode chokes. One channel
-is unused. Bourns gives at least 10 mm of creepage in its application note on BMS
-transformers, which is the distance under [[#insulation]].
+is tested at 4300 V DC, and has two channels with common-mode chokes. The other
+channel is for the [[#second-channel|second channel]]. Bourns gives at least 10 mm of creepage in its
+application note on BMS transformers, which is the distance under [[#insulation]].
 
 ST names the Sumida ESMIT-4180/A. It is tested at 3.75 kV but is only 7.1 mm by
 5.2 mm, so it cannot have 10 mm of creepage.
@@ -732,6 +746,7 @@ The pins and their functions are from ST DS13122 Rev 4, table 12.
 | Status of the switches, in the same order | PC10, PC11, PC12 | Input |
 | L9963T: NCS, SCK, MISO, MOSI | PA4, PA5, PA6, PA7 | SPI1 |
 | L9963T: BNE, TXEN, DIS | PC4, PC5, PB0 | Input, output, open-drain output |
+| Second L9963T, not populated: NCS, BNE, TXEN, DIS | PA3, PB11, PA11, PA12 | Output, input, output, open-drain output |
 | CAN2: RXD, TXD | PB8, PB9 | FDCAN1, the pins of the [[bootloader]] |
 | CAN transceiver: EN, STB_N, ERR_N | PB6, PB7, PD2 | Output, output, input |
 | FRAM: NCS, SCK, MISO, MOSI | PB12, PB13, PB14, PB15 | SPI2 |
@@ -742,8 +757,7 @@ The pins and their functions are from ST DS13122 Rev 4, table 12.
 | Debug: SWDIO, SWCLK, SWO, NRST | PA13, PA14, PB3, PG10 | Debug connector |
 | Status LED | PB10 | Output |
 
-The remaining pins are spare: PA3, PA9 to PA12, PA15, PB4, PB5, PB11, PC14 and
-PC15. PA3, PA11, PA12 and PB11 go to test points.
+The remaining pins are spare: PA9, PA10, PA15, PB4, PB5, PC14 and PC15.
 
 - The FRAM is an Infineon FM25V02A on SPI2, the part for every ECU under
   [[parameters#storage]]. It has 100 nF on its supply, a 10 kΩ pull-up on NCS, and WP
@@ -762,7 +776,7 @@ of a contactor switch. No output of the board is on PA15 or PB4.
 | --- | --- | --- |
 | Contactor switches | Pulled low on the board | Contactors open |
 | EN and STB_N | Pulled low in the transceiver | Standby, and the supply stays on |
-| DIS | Pulled high in the L9963T | The L9963T sleeps, and the cell boards follow after 2 s |
+| DIS | Pulled high on the board | The L9963T sleeps, and the cell boards follow after 2 s |
 | Pulse for the auxiliary contacts | Pulled low on the board | Off |
 | Status LED | High-impedance | Off |
 
@@ -810,8 +824,8 @@ reads them and what the VCM does with the result.
 This input is a wire to ground in the front pack and open in the rear pack.
 
 - 100 kΩ pulls the MCU pin up to 3.3 V, and 100 nF filters it.
-- A 1N4148W and 1 kΩ connect the pin to the connector. The cathode of the diode
-  faces the connector, which has 10 nF to ground.
+- A 1N4148W connects the pin to the connector. The cathode of the diode faces the
+  connector, which has 10 nF to ground.
 - A grounded wire pulls the pin down to about 0.6 V. The pin reads low below 0.99 V.
 - The diode blocks 12 V. A short to B+ then does not damage the pin or drain the
   battery while the board sleeps, and the pin reads high.
@@ -841,7 +855,7 @@ index. Check all of it again before ordering.
 | Resistor in the negative leads, 100 kΩ | Vishay CRCW2512100KFKEG | 2512 | 4 | 41 |
 | isoSPI transceiver | ST L9963T-TR | SO-16 | 1 | 12. Mouser 3,365 |
 | isoSPI transformer | Bourns SM91501AL-E | SMD | 1 | 7. DigiKey 2,954 |
-| isoSPI ESD protection | ST USBLC6-2SC6Y | SOT-23-6 | 1 | 20,890 |
+| isoSPI ESD protection | ST USBLC6-2SC6 | SOT-23-6 | 1 | 40,338 on 2026-12-26 |
 | Low-side switch | ST VNL5090S5TR-E | SO-8 | 3 | 113. DigiKey 4,485 |
 | Diode to each coil and in the supply | Diodes Inc. B3100-13-F | SMC | 4 | 25,801 |
 | Coil clamp and supply clamp | SMBJ30CA | SMB | 7 | over 100,000 |
@@ -859,7 +873,7 @@ index. Check all of it again before ordering.
   SBASA11B are the same as for the Q1 versions. The footprint is the same too, so
   either version fits.
 - The AMC3302DWER had a lead time of three weeks at JLCPCB. The Q1 version was in
-  stock.
+  stock. The schematic has the number of the AMC3302DWER, C4990160.
 - JLCPCB assembles the surface-mount parts. The connectors are through-hole. They are
   ordered separately and soldered by hand.
 - The isoSPI transceiver and its transformer have the least stock. Reserve them at
