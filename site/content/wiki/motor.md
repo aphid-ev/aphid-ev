@@ -15,13 +15,35 @@ motor-temperature feedback.
 
 # Mechanical interface
 
+The motor bolts to the Beetle's original gearbox with the
+[Nissan Leaf motor to VW adapter kit](https://bratindustries.net/product/nissan-leaf-motor-to-vw-adapter-kit/)
+from Brat Industries. The motor and the inverter were test mounted in the car
+with it on 20 September 2026, and both fit in the engine compartment.
+
 ## Mounting flange
 
-Coming soon...
+The kit has three parts between the motor and the gearbox:
+
+- a plate that bolts to the gearbox
+- a spacer
+- a plate that bolts to the flange of the EM57
+
+![The adapter kit bolted to the gearbox in the engine compartment, with the coupler in the centre](/static/blog/adapter.webp)
+
+![The motor bolted to the adapter kit, seen from the side](/static/blog/motor_fit.webp)
 
 ## Output axle
 
-Coming soon... There are some interesting coupler alternatives available:
+A splined coupler from the kit connects the motor shaft directly to the input
+shaft of the gearbox. There is no clutch. The plan is to lock the gearbox in
+second gear, with a target top speed of 80 to 90 km/h.
+
+The input shaft of the gearbox ends in a thin pin that sits in the pilot
+bearing of the original engine. With the motor there is no pilot bearing, and
+the pin is in the way of the motor shaft. It was cut off with an angle
+grinder. The kit's page says that 5 to 10 mm may have to be cut.
+
+Couplers are also sold separately:
 
 - [EVcreate flanged coupler](https://www.evcreate.com/shop/drivetrain/flanged-nissan-leaf-motor-coupler/)
 - [Brat Industries coupler](https://bratindustries.net/product/nissan-leaf-motor-coupler-2/)
