@@ -66,7 +66,7 @@ made for the Raspberry Pi. None of these figures has been measured yet.
 | Visible diameter | 102 mm | Waveshare drawing |
 | Outer diameter | 126 mm | Waveshare drawing |
 | Depth | 8.5 mm, and studs of up to 4.8 mm | Waveshare drawing |
-| Board mounting | Four M2.5 studs, 58 mm by 49 mm | Waveshare drawing |
+| Board mounting | Four M2.5 studs, see [below](#mounting) | Waveshare drawing |
 | Brightness | 550 cd/m² | Waveshare |
 | Supply | 5 V, 0.3 A, on its own connector | Waveshare |
 | Operating temperature | 0 °C to 60 °C | Waveshare |
@@ -85,6 +85,38 @@ controller is on the same I2C bus and is not used.
 
 The temperature range is narrow for a car. The Beetle is only driven in
 summer.
+
+# Mounting {#mounting}
+
+The display board will be mounted on the back of the panel, on its four M2.5
+studs. The adapter that connects the panel to the development kit is mounted
+in the same way.
+
+The positions are in millimetres from the centre of the panel, seen from
+behind, with x to the right and y up. They come from Waveshare's
+[drawing](https://files.waveshare.com/wiki/4-DSI-TOUCH-C/4-dsi-touch-c-20250726.pdf)
+and [3D model](https://files.waveshare.com/wiki/4-DSI-TOUCH-C/4-DSI-TOUCH-C_3d.zip),
+which agree. They have not been measured on a panel.
+
+| Feature | Position | Size |
+| --- | --- | --- |
+| M2.5 studs | (-23, 21.5), (35, 21.5), (-23, -27.5), (35, -27.5) | 5 mm across, 2.9 mm high |
+| M4 studs | (±37.5, ±37.5) | 7.1 mm across, 4.8 mm high |
+| Recess with the connectors | x from 22 to 44, y from -23.5 to 12.5 | 22 mm by 36 mm |
+| DSI connector, in the recess | About (25, -2) | |
+| 5 V connector, in the recess | About (25, -18) | |
+
+The M2.5 pattern is 58 mm by 49 mm and is not centred on the panel. Seen from
+the front, the x values change sign.
+
+The M4 studs are 1.9 mm higher than the M2.5 studs, so a board that reaches
+them needs spacers. The adapter is planned with about 10 mm, which also leaves
+space for the folded DSI cable. That height is an estimate, and the adapter
+will show whether it is right.
+
+The panel is 126 mm across for the first 6.5 mm behind the front, and 120 mm
+for the last 2 mm. The drawing gives neither the depth of the threads nor
+which edge is the top of the picture. Both have to be checked on the panel.
 
 # MCU {#mcu}
 
