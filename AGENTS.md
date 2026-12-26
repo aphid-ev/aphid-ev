@@ -149,6 +149,9 @@ CLI when the server is not connected. The CLI's commands are listed in
 - Tag a task `manual` when only the user can do it: KiCad schematic or layout
   work, flashing, anything measured on a bench or in the car, ordering parts,
   releases. Agents never start a `manual` task.
+- When a finished task or epic is worth a status update on the blog, such as a
+  board that is ordered or works, a part mounted in the car or a finished
+  milestone, remind the user to write a post and suggest what it could cover.
 - Plan with the `bears-planning` skill. `/implement-epic <id>` runs a planned
   epic to a pull request with one `task-implementer` and one `task-reviewer`
   subagent per task.
