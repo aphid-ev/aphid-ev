@@ -71,8 +71,7 @@ connector_type InverterControl "Inverter control 47+13p" {
     }
 }
 // Deutsch DT 4-way mated pair — the inline connector splitting the cab
-// loom's pedal and brake branches (looms/pedal_branch.wb,
-// looms/brake_branch.wb). One type per housing;
+// loom's brake branch (looms/brake_branch.wb). One type per housing;
 // an `inline` references both halves.
 
 connector_type Dt04_4p "Deutsch DT04-4P" {
@@ -95,8 +94,9 @@ connector_type Dt06_4s "Deutsch DT06-4S" {
     }
 }
 
-// Deutsch DT 6-way mated pair — the inline connector splitting the gear
-// loom off the cab harness (looms/gear_branch.wb). Cavities 1 to 3 are on
+// Deutsch DT 6-way mated pair — the inline connectors splitting the gear
+// loom and the pedal stub off the cab harness (looms/gear_branch.wb,
+// looms/pedal_branch.wb). Cavities 1 to 3 are on
 // one row and 6 to 4 face them on the other.
 
 connector_type Dt04_6p "Deutsch DT04-6P" {

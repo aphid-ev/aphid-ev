@@ -43,10 +43,10 @@ view schematic "Driver inputs" {
     }
 
     include pedal at (22, 30) ports {
-        east: sens_5v, apps1, apps2, gnd;
+        east: sens_5v, apps1, apps2, home, gnd;
     }
 
     include vcm at (44, 16) ports {
-        west: ign, crank, brake_1, brake_2, accel_5v, accel_1, accel_2, accel_gnd;
+        west: ign, crank, brake_1, brake_2, accel_5v, accel_1, accel_2, accel_home, accel_gnd;
     }
 }

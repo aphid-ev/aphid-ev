@@ -28,12 +28,13 @@ component Vcm {
         pub port can2_h "CAN2 H" pin 2;
         pub port can2_l "CAN2 L" pin 12;
 
-        // Accelerator pedal: the 5 V sensor supply, its ground and the two
-        // position signals.
-        pub port accel_5v  "ACCEL 5V"  pin 3;
-        pub port accel_gnd "ACCEL GND" pin 13;
-        pub port accel_1   "ACCEL 1"   pin 4;
-        pub port accel_2   "ACCEL 2"   pin 14;
+        // Accelerator pedal: the 5 V sensor supply, its ground, the two
+        // position signals and the switch that is closed to ground at rest.
+        pub port accel_5v   "ACCEL 5V"   pin 3;
+        pub port accel_gnd  "ACCEL GND"  pin 13;
+        pub port accel_1    "ACCEL 1"    pin 4;
+        pub port accel_2    "ACCEL 2"    pin 14;
+        pub port accel_home "ACCEL HOME" pin 15;
 
         // The two brake switches. They take their feeds from different
         // fuses, so their pins are neither side by side nor facing.
@@ -44,7 +45,7 @@ component Vcm {
         // IGN also wakes the VCM's power circuitry; once awake the VCM holds
         // itself on from B+.
         pub port ign   "IGN"   pin 6;
-        pub port crank "CRANK" pin 15;
+        pub port crank "CRANK" pin 20;
 
         // Gear selector — two complementary switch lines per direction from
         // the sprung lever (1 normally open, 2 normally closed). Each pull
@@ -63,7 +64,6 @@ component Vcm {
         // Spare 12 V I/O: a low-side switch with a read-back, so firmware
         // uses the pin as an output or as an input. 1 A continuous.
         pub port io_1 "IO 1" pin 10;
-        pub port io_2 "IO 2" pin 20;
     }
 
     // Plug B, light grey: the supply and the outputs.

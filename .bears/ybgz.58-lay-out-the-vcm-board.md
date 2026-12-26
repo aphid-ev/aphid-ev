@@ -4,7 +4,7 @@ title: Lay out the VCM board
 status: open
 priority: P1
 created: "2026-12-11T18:08:00.435955991Z"
-updated: "2026-12-22T13:43:17.757629Z"
+updated: "2026-12-26T14:04:52.741275843Z"
 tags:
   - manual
   - vcm
@@ -13,6 +13,7 @@ tags:
 depends_on:
   - ybgz.9k
   - ybgz.5f
+  - ybgz.ch
 ---
 
 ## Summary

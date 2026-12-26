@@ -26,7 +26,7 @@ The schematic in `ecus/vcm/hardware` follows this page.
 | 3.3 V regulator | TI TLV75533 | 2 |
 | Accelerator 5 V supply | TI TPS7B4255-Q1 | 1 |
 | High-side switch | ST VNQ7050AJ, four channels of 50 mΩ | 2 |
-| Low-side switch | ST VNL5090S5-E, one channel of 90 mΩ | 4 |
+| Low-side switch | ST VNL5090S5-E, one channel of 90 mΩ | 3 |
 | Inlet lock H-bridge | TI DRV8876 | 1 |
 | FRAM | Infineon FM25V02A-GTR | 1 |
 
@@ -124,13 +124,15 @@ unpowered or failed MCU cannot pull the signal away from the other.
 | IGN, CRANK, D1, D2, R1, R2, PARK BRK | Pull-down, divider, clamp, filter | Digital input | |
 | BRAKE 1, BRAKE 2, INTLK | Pull-down, divider, clamp, filter | Digital input | Digital input |
 | LOCK FB, CHG STOP | Pull-up, series resistor, filter, clamp | Digital input | |
+| ACCEL HOME | Pull-up, series resistor, filter, clamp | Digital input | Digital input |
 | ACCEL 1, ACCEL 2 | Divider with pull-down, filter, clamp | Two ADC inputs | Two ADC inputs |
 | ACCEL 5V | Divider, filter, clamp | ADC input | ADC input |
 | PP | Pull-up for measuring, wake circuit | ADC input | |
 | B+ | Divider | ADC input | |
 
-LOCK FB and CHG STOP are switches to INLET GND, so they have pull-ups
-instead of pull-downs; see [[#inlet-switches]].
+LOCK FB and CHG STOP are switches to INLET GND and ACCEL HOME is a switch
+to ACCEL GND, so they have pull-ups instead of pull-downs; see
+[[#inlet-switches]] and [[#accel-home]].
 
 ## 12 V switch inputs {#switch-inputs}
 
@@ -259,6 +261,22 @@ and clamp of an accelerator signal. 5 V reads as 3.0 V. The pin has no
 The ADCs of both MCUs use VADC, 3.3 V, as their reference, so this input
 reads full scale at 5.5 V, the upper limit of the monitor's supply check.
 A short of the pin to the battery reads as 5.5 V and is not found.
+
+## Accelerator home switch (ACCEL HOME) {#accel-home}
+
+This input is planned and not in the schematic yet. The switch closes to
+ACCEL GND while the pedal is released; see [[accelerator#home-switch]].
+
+The pin has the circuit of the [[#inlet-switches|inlet switches]]: 10 nF at
+the header and a pull-up of 1 kΩ from the main MCU's 3.3 V rail through a
+1N4148W. Each MCU reads the pin through its own 10 kΩ, with 100 nF and a BAV99
+to its own 3.3 V rail at the MCU pin.
+
+The pedal is released while the car sleeps, so the switch is closed then. The
+3.3 V rail is off, and the pull-up draws nothing.
+
+If the main MCU's rail fails, the pin reads low, as with a released pedal.
+Accelerating torque is then a fault in the monitor.
 
 ## Inlet switches (LOCK FB and CHG STOP) {#inlet-switches}
 
@@ -439,12 +457,11 @@ together at most, and 3 A on one of them.
 
 ## Low-side outputs
 
-Four VNL5090S5-E switch a load to ground: EV CTRL, FAN CTRL, IO 1 and
-IO 2. Each limits its current to at least 13 A, shuts down when it
-overheats and clamps its drain at about 46 V, so a relay coil needs no
-flyback diode. The clamp starts above 36 V, which is above the 32.4 V of
-the TVS diode on the supply. Each has an open-drain status output to the
-main MCU.
+Three VNL5090S5-E switch a load to ground: EV CTRL, FAN CTRL and IO 1. Each
+limits its current to at least 13 A, shuts down when it overheats and
+clamps its drain at about 46 V, so a relay coil needs no flyback diode. The
+clamp starts above 36 V, which is above the 32.4 V of the TVS diode on the
+supply. Each has an open-drain status output to the main MCU.
 
 The dual version of the switch, the VNLD5090-E, takes its supply from its
 input pin and needs 4.5 V there. The VNL5090S5-E has a supply pin on the
@@ -466,15 +483,16 @@ that the switch has overheated. While the switch is off, low means that the
 drain is below about 1.2 V, so no load is connected or the pin is shorted
 to ground. A spare pin with nothing on it reads low while it is off.
 
-## Spare I/O (IO 1 to IO 4) {#spare-io}
+## Spare I/O (IO 1, IO 3 and IO 4) {#spare-io}
 
-IO 1 and IO 2 are low-side switches. IO 3 and IO 4 are high-side channels
-of chip 1. A low-side pin switches a load that is fed from 12 V, such as a
-relay coil or a buzzer. A high-side pin feeds a load that is grounded to
-the chassis, or gives another unit a 12 V enable signal that is off while
-the VCM has no power.
+IO 1 is a low-side switch. IO 3 and IO 4 are high-side channels of chip 1.
+IO 2 gave its place to ACCEL HOME, and the others keep their names. A
+low-side pin switches a load that is fed from 12 V, such as a relay coil or
+a buzzer. A high-side pin feeds a load that is grounded to the chassis, or
+gives another unit a 12 V enable signal that is off while the VCM has no
+power.
 
-Each of the four pins has a read-back to the main MCU:
+Each of the three pins has a read-back to the main MCU:
 
 - A divider of 27 kΩ over 10 kΩ with a 100 nF capacitor and a BAT54S to the
   main MCU's 3.3 V rail.
@@ -611,13 +629,14 @@ are tied to 3.3 V.
 
 | Timer use | Pins |
 | --- | --- |
-| PWM for the four spare I/O | Four channels of one timer, on the inputs of the two low-side switches and the two high-side channels |
-| Frequency and pulse measurement on the four spare I/O | Four capture channels of a second timer, on the read-backs |
+| PWM for the three spare I/O | Three channels of one timer, on the inputs of the low-side switch and the two high-side channels |
+| Frequency and pulse measurement on the three spare I/O | Three capture channels of a second timer, on the read-backs |
 | PWM for LED GRN | One timer channel, so the LED fades while charging |
 | ADC trigger | One timer without pins, for the accelerator samples |
 
-On the main MCU, TIM3 has the four PWM channels on PC6 to PC9 and TIM2
-has the four capture channels on PA0 to PA3, which are also ADC inputs.
+On the main MCU, TIM3 has the three PWM channels on PC6, PC8 and PC9, and
+TIM2 has the three capture channels on PA0, PA2 and PA3, which are also ADC
+inputs.
 TIM2 counts 32 bits. LED GRN is on TIM4 channel 4.
 
 No other output needs PWM. The switches turn on and off in tens of
@@ -637,7 +656,7 @@ parts fill at most about three quarters of an area, counted by their courtyards.
 ![Placement of the VCM board with the header at the top, the load circuits under plug B, the inputs under plug A and the two MCUs at the bottom](/static/images/vcm_placement.svg#inline "Placement of the VCM board, top side")
 
 - **Load current.** It stays in the upper part of the board, between plug B and the
-  low-side switches. The ground current of the four low-side switches and the lock
+  low-side switches. The ground current of the low-side switches and the lock
   bridge goes to the two ground pins of plug B without passing under an MCU or the
   accelerator dividers.
 - **Turned MCUs.** Both MCUs are turned 180° from their place in KiCad. The switch

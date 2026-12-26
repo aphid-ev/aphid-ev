@@ -171,12 +171,12 @@ them on the other row, so position n faces position n + 10.
 | 2 | CAN2 H | 12 | CAN2 L |
 | 3 | ACCEL 5V | 13 | ACCEL GND |
 | 4 | ACCEL 1 | 14 | ACCEL 2 |
-| 5 | BRAKE 1 | 15 | CRANK |
+| 5 | BRAKE 1 | 15 | ACCEL HOME |
 | 6 | IGN | 16 | BRAKE 2 |
 | 7 | D1 | 17 | D2 |
 | 8 | R1 | 18 | R2 |
 | 9 | PARK BRK | 19 | INTLK |
-| 10 | IO 1 | 20 | IO 2 |
+| 10 | IO 1 | 20 | CRANK |
 
 | Pin | Plug B, light grey | Pin | Plug B, light grey |
 | --- | --- | --- | --- |
@@ -250,13 +250,13 @@ FAN CTRL the radiator fan relay. STOP and REVERSE are high-side outputs
 that feed the stop lamps and the reverse light directly. They are designed
 for LED lamps; see [[VCM electrical#outputs]].
 
-### Spare I/O (IO 1 to IO 4)
+### Spare I/O (IO 1, IO 3 and IO 4)
 
-Four pins have no assigned signal. IO 1 and IO 2 are low-side switches for
-a load that is fed from 12 V, such as a relay or a buzzer. IO 3 and IO 4
-are high-side switches for a load that is grounded to the chassis, such as
-a lamp. Each pin has a read-back of its voltage, so the firmware also uses
-it as an input for a switch or a sensor of up to 12 V. See
+Three pins have no assigned signal. IO 1 is a low-side switch for a load
+that is fed from 12 V, such as a relay or a buzzer. IO 3 and IO 4 are
+high-side switches for a load that is grounded to the chassis, such as a
+lamp. Each pin has a read-back of its voltage, so the firmware also uses it
+as an input for a switch or a sensor of up to 12 V. See
 [[VCM electrical#spare-io]].
 
 ### Ignition
@@ -281,6 +281,10 @@ The key hangs off the cab loom on its own branch, so the key loom unplugs as one
 The accelerator pedal uses a dual-channel analog position sensor so the
 VCM can cross-check the two signals. See [[accelerator]] for the signal
 levels and the sensor.
+
+ACCEL HOME is a switch at the rest stop of the lever, closed to ACCEL GND
+while the pedal is released. Both microcontrollers read it. See
+[[accelerator#home-switch]].
 
 ### Brake input (BRAKE1/BRAKE2)
 

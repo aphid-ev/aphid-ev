@@ -103,7 +103,7 @@ distance between the mounting holes is **101.6 mm** (4″).
 # I/O
 
 The VCM shall have the signals of the pinout under [[vcm#io]], which is
-generated from the wiring model. Four of the 40 positions are spare I/O.
+generated from the wiring model. Three of the 40 positions are spare I/O.
 
 # Functional states
 
