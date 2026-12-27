@@ -55,6 +55,17 @@ the real dial is drawn.
 The smaller size is for the development kit's own screen. A firmware contains
 only the size it uses. The README beside the files says how to draw them.
 
+The characters are bitmaps too, made from the font Barlow Condensed in the same
+step. There are three fonts, each with only the characters it needs:
+
+| Font | Characters | Size at 720 × 720 |
+| --- | --- | --- |
+| Odometer | 0–9 | 54 pixels |
+| Gear, bold | R, N and D | 80 pixels |
+| Text for short messages | A–Z, a–z, 0–9 and space | 40 pixels |
+
+The firmware does not draw any of them yet.
+
 The needle is one bitmap that the MCU rotates to the speed for every frame.
 Two frames take turns, one shown while the other is drawn. Each remembers
 where its needle is, so only the pixels under the old and the new needle are

@@ -1,4 +1,4 @@
-//! The bitmaps that `build.rs` makes from the SVG files.
+//! The bitmaps that `build.rs` makes from the SVG files and the fonts.
 
 use crate::Rgb565;
 
@@ -8,6 +8,18 @@ pub struct Assets {
     /// The background, which covers the whole screen.
     pub dial: Image,
     pub needle: Needle,
+    pub fonts: Fonts,
+}
+
+/// The fonts for one screen size, each with only the characters it is for.
+#[derive(Debug)]
+pub struct Fonts {
+    /// The digits of the odometer.
+    pub odometer: Font,
+    /// A large and bold R, N and D.
+    pub gear: Font,
+    /// Letters, digits and space, for short messages.
+    pub text: Font,
 }
 
 /// A rectangle of pixels, row by row from the top left corner.
@@ -56,6 +68,55 @@ impl Needle {
     /// the centre of one, because the screen has an even number of pixels.
     pub const fn pivot(&self) -> (i32, i32) {
         self.pivot
+    }
+}
+
+/// Characters of one font in one size.
+#[derive(Debug)]
+pub struct Font {
+    glyphs: &'static [Glyph],
+}
+
+impl Font {
+    /// `None` for a character that the font was built without.
+    pub fn glyph(&self, character: char) -> Option<&'static Glyph> {
+        self.glyphs
+            .iter()
+            .find(|glyph| glyph.character == character)
+    }
+}
+
+/// The bitmap of a character, which is drawn in any colour.
+#[derive(Debug)]
+pub struct Glyph {
+    character: char,
+    advance: i32,
+    offset: (i32, i32),
+    width: usize,
+    alpha: &'static [u8],
+}
+
+impl Glyph {
+    /// How far to the right the next character starts, in pixels.
+    pub const fn advance(&self) -> i32 {
+        self.advance
+    }
+
+    /// The top left pixel, as x and y down from where the character starts
+    /// on the baseline.
+    pub const fn offset(&self) -> (i32, i32) {
+        self.offset
+    }
+
+    /// The pixels in each row. Zero for a space.
+    pub const fn width(&self) -> usize {
+        self.width
+    }
+
+    /// How opaque each pixel is, from 0 to 255, row by row from the top left
+    /// corner.
+    pub const fn alpha(&self) -> &'static [u8] {
+        self.alpha
     }
 }
 
@@ -115,6 +176,69 @@ mod tests {
                 let limit = (u16::from(alpha) * 63 + 127) / 255;
                 assert!(pixel.to_bits() >> 5 & 0x3f <= limit);
             }
+        }
+    }
+
+    #[test]
+    fn each_font_has_its_characters() {
+        for (Assets { fonts, .. }, _) in SCREENS {
+            let mut text = ('a'..='z').chain('A'..='Z').chain('0'..='9');
+
+            assert!(('0'..='9').all(|c| fonts.odometer.glyph(c).is_some()));
+            assert!(
+                ['R', 'N', 'D']
+                    .iter()
+                    .all(|&c| fonts.gear.glyph(c).is_some())
+            );
+            assert!(text.all(|c| fonts.text.glyph(c).is_some()));
+            assert!(fonts.text.glyph('%').is_none());
+        }
+    }
+
+    #[test]
+    fn a_space_is_only_an_advance() {
+        for (assets, _) in SCREENS {
+            let space = assets.fonts.text.glyph(' ').unwrap();
+
+            assert!(space.advance() > 0);
+            assert!(space.alpha().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_glyph_is_upright_and_filled() {
+        for (assets, _) in SCREENS {
+            let glyph = assets.fonts.text.glyph('L').unwrap();
+            let rows: Vec<_> = glyph.alpha().chunks_exact(glyph.width()).collect();
+            let (middle, right) = (rows.len() / 2, glyph.width() - 2);
+
+            assert!(rows[middle].contains(&255));
+            assert_eq!(rows[middle][right], 0);
+            assert!(rows[rows.len() - 2][right] > 0);
+        }
+    }
+
+    #[test]
+    fn letters_stand_on_the_baseline() {
+        let bottom = |glyph: &Glyph| {
+            let rows = glyph.alpha().len() / glyph.width();
+            glyph.offset().1 + i32::try_from(rows).unwrap()
+        };
+        for (Assets { fonts, .. }, _) in SCREENS {
+            for character in ['R', 'N', 'D'] {
+                assert_eq!(bottom(fonts.gear.glyph(character).unwrap()), 0);
+            }
+            assert_eq!(bottom(fonts.text.glyph('x').unwrap()), 0);
+            assert!(bottom(fonts.text.glyph('p').unwrap()) > 0);
+        }
+    }
+
+    #[test]
+    fn the_gear_is_the_largest_and_the_text_the_smallest() {
+        let height = |font: &Font, character| -font.glyph(character).unwrap().offset().1;
+        for (Assets { fonts, .. }, _) in SCREENS {
+            assert!(height(&fonts.gear, 'D') > height(&fonts.odometer, '1'));
+            assert!(height(&fonts.odometer, '1') > height(&fonts.text, '1'));
         }
     }
 }

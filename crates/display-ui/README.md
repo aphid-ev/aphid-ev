@@ -1,7 +1,9 @@
 # display-ui
 
 Draws the driver display. The graphics are the SVG files in `assets/`, which
-`build.rs` rasterizes to RGB565 bitmaps for each screen size.
+`build.rs` rasterizes to RGB565 bitmaps for each screen size. It also makes
+bitmaps of the characters that the display writes, from the font files in
+`assets/fonts/`.
 
 ## Drawing the assets
 
@@ -14,3 +16,15 @@ Draws the driver display. The graphics are the SVG files in `assets/`, which
   Its background is transparent.
 - Convert text to paths before saving, in Inkscape with Path > Object to Path.
   The build stops at a file with text or an embedded image in it.
+
+## Changing the fonts
+
+`FONTS` in `build.rs` lists the font file, the size and the characters of each
+font. The size is in pixels on the 720 by 720 screen and is scaled for the
+smaller one. A character that is not in the list cannot be written on the
+display.
+
+The files are Barlow Condensed from
+[Google Fonts](https://github.com/google/fonts/tree/main/ofl/barlowcondensed),
+under the SIL Open Font License in `assets/fonts/OFL.txt`. Put the license of
+a new font beside it.

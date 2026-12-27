@@ -1,14 +1,42 @@
-//! Rasterizes the SVG files in `assets/` to RGB565 bitmaps, one set for each
-//! screen size, and writes the Rust source that includes them.
+//! Rasterizes the SVG files in `assets/` to RGB565 bitmaps and the characters
+//! of the fonts to alpha bitmaps, one set for each screen size, and writes the
+//! Rust source that includes them.
 
-use resvg::tiny_skia::{Color, Pixmap, PremultipliedColorU8, Transform};
+use resvg::tiny_skia::{
+    Color, FillRule, Paint, PathBuilder, Pixmap, PremultipliedColorU8, Transform,
+};
 use resvg::usvg::{self, roxmltree};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
+use ttf_parser::{Face, OutlineBuilder};
 
 /// The screens, by the name of their asset set and their side in pixels.
 const SCREENS: [(&str, u32); 2] = [("ROUND_480", 480), ("ROUND_720", 720)];
+
+/// The fonts, by their names in `Fonts`.
+const FONTS: [FontSpec; 3] = [
+    FontSpec {
+        name: "odometer",
+        path: "assets/fonts/BarlowCondensed-Medium.ttf",
+        size: 54,
+        characters: "0123456789",
+    },
+    FontSpec {
+        name: "gear",
+        path: "assets/fonts/BarlowCondensed-Bold.ttf",
+        size: 80,
+        characters: "RND",
+    },
+    FontSpec {
+        name: "text",
+        path: "assets/fonts/BarlowCondensed-Medium.ttf",
+        size: 40,
+        characters: " 0123456789\
+                     ABCDEFGHIJKLMNOPQRSTUVWXYZ\
+                     abcdefghijklmnopqrstuvwxyz",
+    },
+];
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
@@ -27,12 +55,18 @@ fn main() {
         let alpha = out.alpha(&format!("needle-{side}"), &needle);
         let needle = out.image(&format!("needle-{side}"), &needle);
 
+        let fonts: String = FONTS
+            .iter()
+            .map(|font| format!("{}: {},\n", font.name, font.rasterize(side, &out)))
+            .collect();
+
         writeln!(
             source,
             "/// The assets of a round screen of {side} by {side} pixels.\n\
              pub static {name}: Assets = Assets {{\n\
              dial: {dial},\n\
              needle: Needle {{ image: {needle}, alpha: {alpha}, pivot: ({pivot_x}, {pivot_y}) }},\n\
+             fonts: Fonts {{ {fonts} }},\n\
              }};"
         )
         .unwrap();
@@ -86,6 +120,114 @@ impl Drawing {
             &mut pixmap.as_mut(),
         );
         pixmap
+    }
+}
+
+/// Some characters of a font file, in one size.
+struct FontSpec {
+    name: &'static str,
+    path: &'static str,
+    /// The size of the font in pixels on a screen of [`Self::CANVAS`].
+    size: u32,
+    characters: &'static str,
+}
+
+impl FontSpec {
+    /// The side of the screen that the sizes are given for.
+    const CANVAS: u32 = 720;
+
+    /// Writes the bitmap of each character for a screen of `side` pixels, and
+    /// returns the Rust expression for the font.
+    fn rasterize(&self, side: u32, out: &Output) -> String {
+        let Self { name, path, .. } = self;
+        println!("cargo:rerun-if-changed={path}");
+        let file = fs::read(path).unwrap_or_else(|error| panic!("{path}: {error}"));
+        let face = Face::parse(&file, 0).unwrap_or_else(|error| panic!("{path}: {error}"));
+        let pixels = (self.size * side) as f32 / Self::CANVAS as f32;
+        let scale = pixels / f32::from(face.units_per_em());
+
+        let glyphs: String = self
+            .characters
+            .chars()
+            .map(|character| {
+                let id = face
+                    .glyph_index(character)
+                    .unwrap_or_else(|| panic!("{path}: has no {character:?}"));
+                let advance = f32::from(face.glyph_hor_advance(id).unwrap_or(0)) * scale;
+                let mut outline = Outline {
+                    path: PathBuilder::new(),
+                    scale,
+                };
+                face.outline_glyph(id, &mut outline);
+                let (offset, width, alpha) = match outline.rasterize() {
+                    Some((offset, pixmap)) => {
+                        let file = format!("{name}-{side}-{:02x}", u32::from(character));
+                        (offset, pixmap.width(), out.alpha(&file, &pixmap))
+                    }
+                    // A space.
+                    None => ((0, 0), 0, "&[]".to_owned()),
+                };
+                format!(
+                    "Glyph {{ character: {character:?}, advance: {}, offset: {offset:?}, \
+                     width: {width}, alpha: {alpha} }},\n",
+                    advance.round()
+                )
+            })
+            .collect();
+        format!("Font {{ glyphs: &[{glyphs}] }}")
+    }
+}
+
+/// The outline of a character in pixels, with y down from the baseline.
+struct Outline {
+    path: PathBuilder,
+    scale: f32,
+}
+
+impl Outline {
+    /// The filled outline, and where its top left pixel is from the start of
+    /// the baseline. `None` for a character without an outline.
+    fn rasterize(self) -> Option<((i32, i32), Pixmap)> {
+        let path = self.path.finish()?;
+        let bounds = path.bounds();
+        let (left, top) = (bounds.left().floor(), bounds.top().floor());
+        let width = bounds.right().ceil() - left;
+        let height = bounds.bottom().ceil() - top;
+        let mut pixmap = Pixmap::new(width as u32, height as u32)?;
+        pixmap.fill_path(
+            &path,
+            &Paint::default(),
+            FillRule::Winding,
+            Transform::from_translate(-left, -top),
+            None,
+        );
+        Some(((left as i32, top as i32), pixmap))
+    }
+}
+
+/// A font has y up.
+impl OutlineBuilder for Outline {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.path.move_to(x * self.scale, -y * self.scale);
+    }
+
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.path.line_to(x * self.scale, -y * self.scale);
+    }
+
+    fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
+        let s = self.scale;
+        self.path.quad_to(x1 * s, -y1 * s, x * s, -y * s);
+    }
+
+    fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
+        let s = self.scale;
+        self.path
+            .cubic_to(x1 * s, -y1 * s, x2 * s, -y2 * s, x * s, -y * s);
+    }
+
+    fn close(&mut self) {
+        self.path.close();
     }
 }
 
