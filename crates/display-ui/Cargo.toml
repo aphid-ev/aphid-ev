@@ -1,0 +1,15 @@
+[package]
+name = "display-ui"
+version = "0.1.0"
+description = "Draws the driver display into an RGB565 frame"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+bytemuck = { version = "1.25.0", features = ["derive", "min_const_generics", "must_cast"] }
+
+[build-dependencies]
+# Without its default features resvg ignores text and embedded images.
+# build.rs refuses a file that has any.
+resvg = { version = "0.51.0", default-features = false }
