@@ -50,7 +50,7 @@ Agreed with the user on 2026-12-27:
 - The graphics are SVG files in the repository, rasterized to RGB565 when the crate is built. Claude makes a placeholder dial and needle, and the user draws the real ones in Inkscape.
 - Text in an SVG is converted to paths before it is committed. The build refuses a file that still has text.
 - The needle is one bitmap that is rotated when it is drawn, not one bitmap per angle.
-- The firmware uses embassy from a local path until the DSI driver works, so CI cannot build it. `c89b.e6` pins a revision before the branch is merged.
+- The firmware uses embassy from the branch `stm32u5-gfxmmu` of the user's fork, with the commit pinned in `Cargo.lock` (`c89b.e6`).
 - CAN, FRAM and sleep are left out at first, but the firmware is built on the shared crates from the start.
 
 Chosen by Claude, for the user to correct:

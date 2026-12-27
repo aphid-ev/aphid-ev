@@ -14,22 +14,22 @@ can2 = { path = "../../../crates/can2" }
 display-control = { path = "../../../crates/display-control" }
 display-ui = { path = "../../../crates/display-ui" }
 ecu-core = { path = "../../../crates/ecu-core" }
-# From a checkout of github.com/LHelge/embassy beside this repository, with DSI
-# support for the STM32U5 that is not in a release or pushed yet. CI cannot
-# build this firmware until these are a git revision. Task: c89b.e6
-embassy-executor = { path = "../../../../embassy/embassy-executor", features = [
+# From a fork of embassy, for DSI support on the STM32U5 that is not in a
+# release yet. Cargo.lock pins the commit; `cargo update embassy-stm32` moves
+# all of them to the newest one on the branch. Task: 8m4q
+embassy-executor = { git = "https://github.com/LHelge/embassy", branch = "stm32u5-gfxmmu", features = [
     "platform-cortex-m",
     "executor-thread",
     "defmt",
 ] }
-embassy-stm32 = { path = "../../../../embassy/embassy-stm32", features = [
+embassy-stm32 = { git = "https://github.com/LHelge/embassy", branch = "stm32u5-gfxmmu", features = [
     "defmt",
     "time-driver-any",
     "stm32u5g9nj",
     "memory-x",
 ] }
-embassy-sync = { path = "../../../../embassy/embassy-sync" }
-embassy-time = { path = "../../../../embassy/embassy-time", features = ["defmt", "defmt-timestamp-uptime"] }
+embassy-sync = { git = "https://github.com/LHelge/embassy", branch = "stm32u5-gfxmmu" }
+embassy-time = { git = "https://github.com/LHelge/embassy", branch = "stm32u5-gfxmmu", features = ["defmt", "defmt-timestamp-uptime"] }
 panic-probe = { version = "1.0.0", features = ["print-defmt"] }
 static_cell = "2.1.1"
 
