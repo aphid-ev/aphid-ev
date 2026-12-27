@@ -33,6 +33,7 @@
 #![no_std]
 
 mod bms;
+mod feed;
 mod quantity;
 
 pub use bms::{
@@ -41,6 +42,7 @@ pub use bms::{
     VoltageGroup,
 };
 pub use boot_protocol::NodeId;
+pub use feed::{Feed, Numbered};
 pub use quantity::{
     CellVoltage, Celsius, CurrentLimit, PackVoltage, Power, Speed, StateOfCharge, StringCurrent,
 };
@@ -362,7 +364,7 @@ impl Message {
     }
 
     /// The message and its alive counter. The caller compares the counter
-    /// with that of the message before it.
+    /// with that of the message before it, which [`Feed`] does.
     pub fn decode(id: u16, data: &[u8]) -> Result<(Self, AliveCounter), Error> {
         let kind = Kind::try_from(id)?;
         let data: &[u8; 8] = data.try_into().map_err(|_| Error::BadDlc)?;
