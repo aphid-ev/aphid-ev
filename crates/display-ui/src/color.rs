@@ -11,6 +11,7 @@ pub struct Rgb565(u16);
 
 impl Rgb565 {
     pub const BLACK: Self = Self(0);
+    pub const WHITE: Self = Self(0xffff);
 
     pub const fn from_bits(bits: u16) -> Self {
         Self(bits)
@@ -36,6 +37,10 @@ impl Channels {
         green: 63,
         blue: 31,
     };
+
+    pub(crate) const fn rgb(red: u32, green: u32, blue: u32) -> Self {
+        Self { red, green, blue }
+    }
 }
 
 impl From<Rgb565> for Channels {
@@ -117,11 +122,9 @@ mod tests {
 
     #[test]
     fn each_channel_has_its_own_bits() {
-        let channels = |red, green, blue| Channels { red, green, blue };
-
-        assert_eq!(Channels::from(Rgb565(0xf800)), channels(31, 0, 0));
-        assert_eq!(Channels::from(Rgb565(0x07e0)), channels(0, 63, 0));
-        assert_eq!(Channels::from(Rgb565(0x001f)), channels(0, 0, 31));
+        assert_eq!(Channels::from(Rgb565(0xf800)), Channels::rgb(31, 0, 0));
+        assert_eq!(Channels::from(Rgb565(0x07e0)), Channels::rgb(0, 63, 0));
+        assert_eq!(Channels::from(Rgb565(0x001f)), Channels::rgb(0, 0, 31));
     }
 
     #[test]
