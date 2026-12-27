@@ -7,7 +7,10 @@ use crate::Rgb565;
 pub struct Assets {
     /// The background, which covers the whole screen.
     pub dial: Image,
-    pub needle: Needle,
+    /// The needle of the speedometer.
+    pub speed: Needle,
+    /// The needle of the battery gauge.
+    pub battery: Needle,
     pub fonts: Fonts,
     /// The window of the odometer, for all its digits together.
     pub odometer: Field,
@@ -82,12 +85,13 @@ impl Image {
     }
 }
 
-/// The needle, pointing straight up and cropped to its visible pixels.
+/// A needle, pointing straight up and cropped to its visible pixels.
 #[derive(Debug, Clone, Copy)]
 pub struct Needle {
     image: Image,
     alpha: &'static [u8],
     pivot: (i32, i32),
+    centre: (i32, i32),
 }
 
 impl Needle {
@@ -107,6 +111,12 @@ impl Needle {
     /// the centre of one, because the screen has an even number of pixels.
     pub const fn pivot(&self) -> (i32, i32) {
         self.pivot
+    }
+
+    /// Where the pivot is on the screen. It is the corner between four
+    /// pixels too.
+    pub const fn centre(&self) -> (i32, i32) {
+        self.centre
     }
 }
 
@@ -173,6 +183,12 @@ mod tests {
 
     const SCREENS: [(&Assets, usize); 2] = [(&ROUND_480, 480), (&ROUND_720, 720)];
 
+    fn needles() -> impl Iterator<Item = (&'static Needle, usize)> {
+        let each =
+            |(assets, side): (&'static Assets, _)| [(&assets.speed, side), (&assets.battery, side)];
+        SCREENS.into_iter().flat_map(each)
+    }
+
     #[test]
     fn the_dial_covers_the_screen() {
         for (assets, side) in SCREENS {
@@ -184,15 +200,12 @@ mod tests {
 
     #[test]
     fn the_needle_is_cropped_to_its_visible_pixels() {
-        for (assets, side) in SCREENS {
-            let (width, height) = (
-                assets.needle.image().width(),
-                assets.needle.image().height(),
-            );
-            let rows = || assets.needle.alpha().chunks_exact(width);
+        for (needle, side) in needles() {
+            let (width, height) = (needle.image().width(), needle.image().height());
+            let rows = || needle.alpha().chunks_exact(width);
             let column = |x: usize| rows().map(move |row| row[x]);
 
-            assert_eq!(assets.needle.alpha().len(), width * height);
+            assert_eq!(needle.alpha().len(), width * height);
             assert!(width < side / 2 && height < side);
             assert!(rows().next().unwrap().iter().any(|&a| a > 0));
             assert!(rows().next_back().unwrap().iter().any(|&a| a > 0));
@@ -203,21 +216,21 @@ mod tests {
 
     #[test]
     fn the_needle_covers_its_pivot_and_points_up() {
-        for (assets, _) in SCREENS {
-            let width = assets.needle.image().width();
-            let (x, y) = assets.needle.pivot();
+        for (needle, _) in needles() {
+            let width = needle.image().width();
+            let (x, y) = needle.pivot();
             let (x, y) = (usize::try_from(x).unwrap(), usize::try_from(y).unwrap());
 
-            assert_eq!(assets.needle.alpha()[y * width + x], 255);
-            assert!(y > assets.needle.image().height() / 2);
+            assert_eq!(needle.alpha()[y * width + x], 255);
+            assert!(y > needle.image().height() / 2);
         }
     }
 
     #[test]
     fn the_needle_is_multiplied_by_alpha() {
-        for (assets, _) in SCREENS {
-            let pixels = assets.needle.image().pixels().iter();
-            for (pixel, &alpha) in pixels.zip(assets.needle.alpha()) {
+        for (needle, _) in needles() {
+            let pixels = needle.image().pixels().iter();
+            for (pixel, &alpha) in pixels.zip(needle.alpha()) {
                 let limit = (u16::from(alpha) * 63 + 127) / 255;
                 assert!(pixel.to_bits() >> 5 & 0x3f <= limit);
             }

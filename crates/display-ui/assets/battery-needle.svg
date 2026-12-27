@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Placeholder needle of the battery gauge, pointing straight up. It turns
+     around the centre of the canvas, which is put where layout.svg says. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="0 0 720 720">
+  <defs>
+    <radialGradient id="hub" cx="360" cy="360" r="14" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.6" stop-color="#b8bcc0"/>
+      <stop offset="1" stop-color="#6d7278"/>
+    </radialGradient>
+  </defs>
+  <path d="M355.5,360 L358.5,230 h3 L364.5,360 z" fill="#ffffff" stroke="#3a3936" stroke-width="1"/>
+  <circle cx="360" cy="360" r="14" fill="url(#hub)"/>
+</svg>
