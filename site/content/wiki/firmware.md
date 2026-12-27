@@ -30,7 +30,7 @@ start up.
 | `crates/vcm-control` | VCM main | The main application |
 | `crates/vcm-supervisor` | VCM monitor | The monitor application |
 | `crates/bms-control` | BMS | The BMS application |
-| `crates/display-control` | Display | The display application: what to show from the [[EV-CAN#can2-messages|CAN2 messages]] |
+| `crates/display-control` | Display | The display application: what to show from the [[EV-CAN#can2-messages|CAN2 messages]], and a demo that makes such messages without a bus |
 | `crates/display-ui` | Display | The graphics of the [[display#graphics|display]] and the code that draws them |
 | `ecus/common` | Every firmware binary | Clock setup, CAN controller setup, the FRAM that stores the [[Parameters]], the step loop and its watchdog |
 

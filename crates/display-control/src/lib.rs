@@ -4,6 +4,8 @@
 //! [`ecu_core::Application`]. Each step takes the CAN2 messages received
 //! since the last one and returns what to show. It draws nothing: that is
 //! the `display-ui` crate. The `display` wiki page says what is shown when.
+//!
+//! [`demo`] makes messages for a display without a CAN bus.
 
 // Tests link the standard test harness, so std is only excluded otherwise.
 #![cfg_attr(not(test), no_std)]
@@ -18,6 +20,7 @@
     )
 )]
 
+pub mod demo;
 mod display;
 mod inputs;
 mod needle;
