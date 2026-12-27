@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Placeholder dial, 0 to 140 km/h from -120 to 120 degrees. Text has to be
+<!-- Placeholder dial, 0 to 140 km/h from -120 to 120 degrees, and the battery
+     from 0 at 230 degrees to full at 130, clockwise from straight up. Text has to be
      converted to paths, see ../README.md. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="0 0 720 720">
   <defs>
@@ -65,5 +66,22 @@
     <g transform="translate(530.84,183.05) scale(1.7)"><use href="#digit-1" x="0"/><use href="#digit-0" x="15"/><use href="#digit-0" x="30"/></g>
     <g transform="translate(587.27,326.82) scale(1.7)"><use href="#digit-1" x="0"/><use href="#digit-2" x="15"/><use href="#digit-0" x="30"/></g>
     <g transform="translate(552.90,477.40) scale(1.7)"><use href="#digit-1" x="0"/><use href="#digit-4" x="15"/><use href="#digit-0" x="30"/></g>
+  </g>
+  <g id="battery-scale" stroke="#f4f1e6">
+    <path d="M254.29,607.70 L240.50,619.27" stroke-width="5"/>
+    <path d="M301.68,644.07 L296.61,654.95" stroke-width="2.5"/>
+    <path d="M360.00,657.00 L360.00,675.00" stroke-width="5"/>
+    <path d="M418.32,644.07 L423.39,654.95" stroke-width="2.5"/>
+    <path d="M465.71,607.70 L479.50,619.27" stroke-width="5"/>
+  </g>
+  <g id="battery-numbers" fill="none" stroke="#f4f1e6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(220.19,622.29) scale(1.15)"><use href="#digit-0" x="0"/></g>
+    <g transform="translate(337.00,685.80) scale(1.15)"><use href="#digit-1" x="0"/><path d="M16,17 L24,-1"/><use href="#digit-2" x="30"/></g>
+    <g transform="translate(477.95,628.07) scale(1.15)"><use href="#digit-1" x="0"/><path d="M16,17 L24,-1"/><use href="#digit-1" x="30"/></g>
+  </g>
+  <g id="battery-symbol" fill="none" stroke="#f4f1e6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="336" y="612" width="48" height="30" rx="2.5"/>
+    <path d="M342,612 v-6 h9 v6 M369,612 v-6 h9 v6"/>
+    <path d="M342.5,627 h8 M369.5,627 h8 M373.5,623 v8"/>
   </g>
 </svg>

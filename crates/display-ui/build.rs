@@ -43,18 +43,14 @@ fn main() {
     let out = Output(PathBuf::from(env::var_os("OUT_DIR").unwrap()));
     let dial = Drawing::load("assets/dial.svg");
     let needle = Drawing::load("assets/needle.svg");
+    let battery = Drawing::load("assets/battery-needle.svg");
     let layout = Drawing::load("assets/layout.svg");
 
     let mut source = String::new();
     for (name, side) in SCREENS {
         let dial = out.image(&format!("dial-{side}"), &dial.rasterize(side, Color::BLACK));
-        let needle = needle.rasterize(side, Color::TRANSPARENT);
-        let bounds = Bounds::of_visible(&needle)
-            .unwrap_or_else(|| panic!("assets/needle.svg: nothing is visible"));
-        let (pivot_x, pivot_y) = bounds.relative_to_corner(side / 2, side / 2);
-        let needle = bounds.crop(&needle);
-        let alpha = out.alpha(&format!("needle-{side}"), &needle);
-        let needle = out.image(&format!("needle-{side}"), &needle);
+        let speed = out.needle("needle", &needle, side, (side / 2, side / 2));
+        let battery = out.needle("battery", &battery, side, layout.centre("battery", side));
 
         let fonts: String = FONTS
             .iter()
@@ -66,7 +62,8 @@ fn main() {
             "/// The assets of a round screen of {side} by {side} pixels.\n\
              pub static {name}: Assets = Assets {{\n\
              dial: {dial},\n\
-             needle: Needle {{ image: {needle}, alpha: {alpha}, pivot: ({pivot_x}, {pivot_y}) }},\n\
+             speed: {speed},\n\
+             battery: {battery},\n\
              fonts: Fonts {{ {fonts} }},\n\
              odometer: {},\n\
              gear: {},\n\
@@ -121,31 +118,59 @@ impl Drawing {
     /// this ID, on a screen of `side` pixels.
     fn field(&self, id: &str, side: u32) -> String {
         let path = self.path;
-        let Some(usvg::Node::Path(rectangle)) = self.tree.node_by_id(id) else {
-            panic!("{path}: has no visible rectangle with the ID {id}");
-        };
+        let rectangle = self.shape(id);
         let Some(usvg::Paint::Color(color)) = rectangle.fill().map(|fill| fill.paint()) else {
             panic!("{path}: {id} has to be filled with one colour");
         };
         let color = PremultipliedColorU8::from_rgba(color.red, color.green, color.blue, 255);
         let color = u16::from_le_bytes(Output::rgb565(&color.unwrap()));
 
-        let bounds = rectangle
+        let area = self.bounds(id, side);
+        format!(
+            "Field {{ area: Area {{ left: {}, top: {}, width: {}, height: {} }}, \
+             color: Rgb565::from_bits({color}) }}",
+            area.left,
+            area.top,
+            area.right - area.left,
+            area.bottom - area.top
+        )
+    }
+
+    /// The pixel corner nearest to the centre of the shape with this ID.
+    fn centre(&self, id: &str, side: u32) -> (u32, u32) {
+        let area = self.bounds(id, side);
+        ((area.left + area.right) / 2, (area.top + area.bottom) / 2)
+    }
+
+    /// The pixels that the shape with this ID covers on a screen of `side`
+    /// pixels.
+    fn bounds(&self, id: &str, side: u32) -> Bounds {
+        let path = self.path;
+        let bounds = self
+            .shape(id)
             .abs_bounding_box()
             .unwrap_or_else(|| panic!("{path}: {id} has no size"));
-        let pixels = |length: f32| (length * self.scale(side)).round();
-        let (left, right) = (pixels(bounds.left()), pixels(bounds.right()));
-        let (top, bottom) = (pixels(bounds.top()), pixels(bounds.bottom()));
-        assert!(
-            left >= 0.0 && top >= 0.0 && right <= side as f32 && bottom <= side as f32,
-            "{path}: {id} is outside the canvas"
-        );
-        format!(
-            "Field {{ area: Area {{ left: {left}, top: {top}, width: {}, height: {} }}, \
-             color: Rgb565::from_bits({color}) }}",
-            right - left,
-            bottom - top
-        )
+        let pixels = |length: f32| {
+            let pixels = (length * self.scale(side)).round();
+            assert!(
+                (0.0..=side as f32).contains(&pixels),
+                "{path}: {id} is outside the canvas"
+            );
+            pixels as u32
+        };
+        Bounds {
+            left: pixels(bounds.left()),
+            top: pixels(bounds.top()),
+            right: pixels(bounds.right()),
+            bottom: pixels(bounds.bottom()),
+        }
+    }
+
+    fn shape(&self, id: &str) -> &usvg::Path {
+        match self.tree.node_by_id(id) {
+            Some(usvg::Node::Path(shape)) => shape,
+            _ => panic!("{}: has no visible shape with the ID {id}", self.path),
+        }
     }
 
     /// Pixels per unit of the canvas on a screen of `side` pixels.
@@ -361,6 +386,21 @@ impl Output {
              &PIXELS }} }}",
             pixmap.width(),
             pixmap.pixels().len()
+        )
+    }
+
+    /// A needle that is drawn pointing straight up from the centre of its
+    /// canvas, and turns around `centre` on a screen of `side` pixels.
+    fn needle(&self, name: &str, drawing: &Drawing, side: u32, centre: (u32, u32)) -> String {
+        let needle = drawing.rasterize(side, Color::TRANSPARENT);
+        let bounds = Bounds::of_visible(&needle)
+            .unwrap_or_else(|| panic!("{}: nothing is visible", drawing.path));
+        let needle = bounds.crop(&needle);
+        format!(
+            "Needle {{ image: {}, alpha: {}, pivot: {:?}, centre: {centre:?} }}",
+            self.image(&format!("{name}-{side}"), &needle),
+            self.alpha(&format!("{name}-{side}"), &needle),
+            bounds.relative_to_corner(side / 2, side / 2),
         )
     }
 

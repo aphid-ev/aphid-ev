@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Where the values are written on the dial, and in which colour. This file
-     is never shown, see ../README.md. -->
+<!-- Where the values are written on the dial, and in which colour. The needle
+     of the battery gauge turns around the centre of its circle. This file is
+     never shown, see ../README.md. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="0 0 720 720">
   <rect id="odometer" x="270" y="246" width="180" height="51" fill="#f4f1e6"/>
   <rect id="gear" x="294" y="415" width="132" height="66" fill="#1b1a18"/>
+  <circle id="battery" cx="360" cy="519" r="14"/>
 </svg>

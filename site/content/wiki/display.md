@@ -41,7 +41,7 @@ indicator. The layout of the dial is not decided.
 
 # Graphics {#graphics}
 
-The dial and the needle are SVG files in
+The dial and the two needles are SVG files in
 [`crates/display-ui/assets`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/display-ui/assets).
 They are rasterized to 16-bit bitmaps when the firmware is built, so the MCU
 does not need to know about SVG. The files there now are placeholders until
@@ -51,6 +51,8 @@ the real dial is drawn.
 | --- | --- | --- |
 | Dial | 461 KB | 1037 KB |
 | Placeholder needle, with transparency | 24 KB | 51 KB |
+| Placeholder battery needle, with transparency | 6 KB | 12 KB |
+| Characters, in three fonts | 18 KB | 38 KB |
 
 The smaller size is for the development kit's own screen. A firmware contains
 only the size it uses. The README beside the files says how to draw them.
@@ -66,15 +68,19 @@ step. There are three fonts, each with only the characters it needs:
 
 The odometer shows five digits and goes on from 0 after 99,999 km, like the
 original. The stored reading does not. The letters D, N and R are always there,
-and the selected gear is lit while the other two are muted. A third SVG file, which is never shown,
-says where the odometer and the gear are written and in which colour. The
-firmware does not show any messages yet.
+and the selected gear is lit while the other two are muted. Another SVG file,
+which is never shown, says where the odometer and the gear are written and in
+which colour. The firmware does not show any messages yet.
 
-The needle is one bitmap that the MCU rotates to the speed for every frame.
+The state of charge is shown like the fuel in an old car, by a small needle that
+points down at a scale from 0 to 1/1. The needle is removed while the state of
+charge is unknown, so that it cannot be taken for an empty battery.
+
+Each needle is one bitmap that the MCU rotates to its value for every frame.
 Two frames take turns, one shown while the other is drawn. Each remembers
-the values that it shows. When one of them changes, the old needle is removed,
-the odometer and the gear are written again, and the new needle is drawn over
-them. The rest of the dial is not touched.
+the values that it shows. When one of them changes, the old needles are
+removed, the odometer and the gear are written again, and the new needles are
+drawn over them. The rest of the dial is not touched.
 
 # Speed and distance {#speed}
 

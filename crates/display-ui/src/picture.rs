@@ -3,8 +3,7 @@
 use crate::assets::{Area, Assets, Font, Needle};
 use crate::color::{Channels, Rgb565};
 use crate::rotation::Rotation;
-use can2::Direction;
-use core::ops::Range;
+use can2::{Direction, StateOfCharge};
 use display_control::{Distance, NeedleSpeed, View};
 
 /// A frame buffer that holds a drawn view.
@@ -22,7 +21,8 @@ pub struct Picture<P> {
 /// What is drawn on the dial. A value that is not known is `None`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct Values {
-    needle: Option<NeedleSpeed>,
+    speed: Option<NeedleSpeed>,
+    battery: Option<StateOfCharge>,
     odometer: Option<[char; 5]>,
     /// `None` lights no letter.
     gear: Option<Direction>,
@@ -32,7 +32,8 @@ impl From<&View> for Values {
     fn from(view: &View) -> Self {
         match view {
             View::Driving(driving) => Self {
-                needle: Some(driving.speed),
+                speed: Some(driving.speed),
+                battery: driving.state_of_charge,
                 odometer: driving.odometer.map(Self::odometer),
                 gear: Some(driving.direction),
             },
@@ -40,7 +41,11 @@ impl From<&View> for Values {
                 odometer: odometer.map(Self::odometer),
                 ..Self::default()
             },
-            View::Off | View::Charging(_) => Self::default(),
+            View::Charging(charging) => Self {
+                battery: charging.state_of_charge,
+                ..Self::default()
+            },
+            View::Off => Self::default(),
         }
     }
 }
@@ -96,8 +101,8 @@ impl<P: AsRef<[Rgb565]> + AsMut<[Rgb565]>> Picture<P> {
         &self.pixels
     }
 
-    /// Changes the picture to `view`. A view without a speed has no needle,
-    /// so that it cannot be taken for a car that stands still. For
+    /// Changes the picture to `view`. A speed or a charge that is not known
+    /// has no needle, so that it cannot be taken for zero. For
     /// [`View::Off`] the backlight has to be turned off: the dial stays in
     /// the pixels.
     pub fn draw(&mut self, view: &View) {
@@ -105,15 +110,22 @@ impl<P: AsRef<[Rgb565]> + AsMut<[Rgb565]>> Picture<P> {
         if values == self.values {
             return;
         }
-        // The needle can cover the other values, so they are always drawn
-        // again between the old needle and the new one.
-        if let Some(old) = self.values.needle {
-            self.erase_needle(old.into());
+        let Assets { speed, battery, .. } = self.assets;
+        // The needles can cover the other values, so those are always drawn
+        // again between the old needles and the new ones.
+        if let Some(old) = self.values.speed {
+            self.erase_needle(speed, old.into());
+        }
+        if let Some(old) = self.values.battery {
+            self.erase_needle(battery, old.into());
         }
         self.draw_odometer(values.odometer);
         self.draw_gear(values.gear);
-        if let Some(new) = values.needle {
-            self.draw_needle(new.into());
+        if let Some(new) = values.battery {
+            self.draw_needle(battery, new.into());
+        }
+        if let Some(new) = values.speed {
+            self.draw_needle(speed, new.into());
         }
         self.values = values;
     }
@@ -187,26 +199,25 @@ impl<P: AsRef<[Rgb565]> + AsMut<[Rgb565]>> Picture<P> {
     }
 
     /// Puts the dial back where the needle was.
-    fn erase_needle(&mut self, rotation: Rotation) {
+    fn erase_needle(&mut self, needle: &Needle, rotation: Rotation) {
         let dial = &self.assets.dial;
         let rows = self.pixels.as_mut().chunks_exact_mut(dial.width());
         for (y, (row, dial_row)) in rows
             .zip(dial.pixels().chunks_exact(dial.width()))
             .enumerate()
         {
-            let columns = self.assets.needle.columns(rotation, y, dial.width());
+            let columns = rotation.columns(y, dial.width(), needle);
             if let (Some(to), Some(from)) = (row.get_mut(columns.clone()), dial_row.get(columns)) {
                 to.copy_from_slice(from);
             }
         }
     }
 
-    fn draw_needle(&mut self, rotation: Rotation) {
+    fn draw_needle(&mut self, needle: &Needle, rotation: Rotation) {
         let side = self.assets.dial.width();
-        let needle = &self.assets.needle;
         for (y, row) in self.pixels.as_mut().chunks_exact_mut(side).enumerate() {
-            let columns = needle.columns(rotation, y, side);
-            let mut position = Position::new(rotation, columns.start, y, side, needle.pivot());
+            let columns = rotation.columns(y, side, needle);
+            let mut position = Position::new(rotation, columns.start, y, needle);
             for pixel in row.get_mut(columns).into_iter().flatten() {
                 *pixel = needle.blend(position, *pixel);
                 position.advance();
@@ -216,11 +227,6 @@ impl<P: AsRef<[Rgb565]> + AsMut<[Rgb565]>> Picture<P> {
 }
 
 impl Needle {
-    fn columns(&self, rotation: Rotation, y: usize, side: usize) -> Range<usize> {
-        let size = (self.image().width(), self.image().height());
-        rotation.columns(y, side, size, self.pivot())
-    }
-
     /// `background` with the needle over it. The needle's pixel is weighed
     /// from the four around `position`, which gives smooth edges at every
     /// angle.
@@ -270,9 +276,9 @@ struct Position {
 impl Position {
     const ONE: u32 = 1 << 16;
 
-    fn new(rotation: Rotation, x: usize, y: usize, side: usize, pivot: (i32, i32)) -> Self {
+    fn new(rotation: Rotation, x: usize, y: usize, needle: &Needle) -> Self {
         let fixed = |value: f32| libm::roundf(value * Self::ONE as f32) as i32;
-        let (from_x, from_y) = rotation.source(x, y, side, pivot);
+        let (from_x, from_y) = rotation.source(x, y, needle);
         let step = rotation.step();
         Self {
             x: fixed(from_x - 0.5),
@@ -349,6 +355,16 @@ mod tests {
         })
     }
 
+    fn charged(metres_per_hour: u32, state_of_charge: Option<StateOfCharge>) -> View {
+        View::Driving(Driving {
+            speed: NeedleSpeed::from_metres_per_hour(metres_per_hour),
+            state_of_charge,
+            direction: Direction::Drive,
+            ready: true,
+            odometer: None,
+        })
+    }
+
     fn odometer(metres: u32) -> View {
         View::Blank {
             odometer: Some(Distance::from_metres(metres)),
@@ -390,10 +406,12 @@ mod tests {
             let up = (0..150_000).step_by(3_700);
             let views = up.clone().chain(up.rev()).enumerate();
             for (frame, speed) in views {
+                let charge = StateOfCharge::from_half_percent((frame * 7 % 201) as u8);
                 let view = match frame % 9 {
                     4 => BLANK,
                     5 => odometer(speed),
                     6 => with_values(speed, None, Direction::Neutral),
+                    7 | 8 => charged(speed, charge),
                     _ => with_values(speed, Some(speed), Direction::Drive),
                 };
                 let buffer = &mut buffers[frame % 2];
@@ -432,7 +450,7 @@ mod tests {
         for assets in SCREENS {
             let side = assets.dial.width();
             let picture = drawn(assets, &driving(70_000));
-            let needle = &assets.needle;
+            let needle = &assets.speed;
             let width = needle.image().width();
             let left = side / 2 - needle.pivot().0 as usize;
             let top = side / 2 - needle.pivot().1 as usize;
@@ -586,6 +604,53 @@ mod tests {
         }
     }
 
+    /// The battery needle covers the point at 80 % of its length at the
+    /// angle of the scale, and not the points 5 degrees to either side.
+    #[test]
+    fn the_battery_needle_points_at_the_charge() {
+        for assets in SCREENS {
+            let (side, needle) = (assets.dial.width(), &assets.battery);
+            for percent in (0..=100).step_by(5) {
+                let charge = StateOfCharge::from_half_percent(percent * 2);
+                assert!(charge.is_some());
+                let without = drawn(assets, &charged(0, None));
+                let picture = drawn(assets, &charged(0, charge));
+                let is_needle = |degrees: f32| {
+                    let (sin, cos) = degrees.to_radians().sin_cos();
+                    let radius = needle.pivot().1 as f32 * 0.8;
+                    let x = (needle.centre().0 as f32 + radius * sin) as usize;
+                    let y = (needle.centre().1 as f32 - radius * cos) as usize;
+                    picture.pixels()[y * side + x] != without.pixels()[y * side + x]
+                };
+                let degrees = 230.0 - f32::from(percent);
+
+                assert!(is_needle(degrees), "{percent} %");
+                assert!(!is_needle(degrees - 5.0), "{percent} %");
+                assert!(!is_needle(degrees + 5.0), "{percent} %");
+            }
+        }
+    }
+
+    #[test]
+    fn the_battery_is_shown_while_charging() {
+        for assets in SCREENS {
+            let charging = |state_of_charge| {
+                let power = None;
+                View::Charging(Charging {
+                    state_of_charge,
+                    power,
+                })
+            };
+            let empty = drawn(assets, &charging(Some(StateOfCharge::EMPTY)));
+            let full = drawn(assets, &charging(Some(StateOfCharge::FULL)));
+            let unknown = drawn(assets, &charging(None));
+
+            assert!(empty.pixels() != unknown.pixels());
+            assert!(empty.pixels() != full.pixels());
+            assert!(unknown.pixels() == picture(assets).pixels());
+        }
+    }
+
     #[test]
     fn the_needle_stops_at_the_end_of_the_scale() {
         for assets in SCREENS {
@@ -601,15 +666,21 @@ mod tests {
     #[test]
     fn the_columns_hold_every_visible_pixel() {
         for assets in SCREENS {
-            let (side, needle) = (assets.dial.width(), &assets.needle);
-            for speed in (0..=140_000).step_by(23_330) {
-                let rotation = Rotation::from(NeedleSpeed::from_metres_per_hour(speed));
+            let side = assets.dial.width();
+            let speeds = (0..=140_000).step_by(23_330);
+            let speeds = speeds.map(|speed| NeedleSpeed::from_metres_per_hour(speed).into());
+            let charges = (0..=200).step_by(40);
+            let charges = charges.filter_map(StateOfCharge::from_half_percent);
+            let needles = speeds
+                .map(|rotation: Rotation| (&assets.speed, rotation))
+                .chain(charges.map(|charge| (&assets.battery, charge.into())));
+            for (needle, rotation) in needles {
                 for y in 0..side {
-                    let columns = needle.columns(rotation, y, side);
+                    let columns = rotation.columns(y, side, needle);
                     for x in (0..side).filter(|x| !columns.contains(x)) {
-                        let position = Position::new(rotation, x, y, side, needle.pivot());
+                        let position = Position::new(rotation, x, y, needle);
                         let seen = needle.blend(position, Rgb565::BLACK) != Rgb565::BLACK;
-                        assert!(!seen, "{speed} m/h at {x}, {y}");
+                        assert!(!seen, "{rotation:?} at {x}, {y}");
                     }
                 }
             }
