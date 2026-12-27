@@ -72,7 +72,8 @@ These are not covered:
 - Files from others, which keep their own license: Mermaid in
   `site/theme/static/js/`, the icons in `site/static/socials/` from
   [Feather](https://github.com/feathericons/feather) (MIT, Copyright 2013-2023
-  Cole Bemis), and the agent skills in `.claude/skills/unslop/`,
+  Cole Bemis), the panel driver `ecus/display/firmware/src/kit_panel.rs` from
+  STMicroelectronics (BSD-3-Clause), and the agent skills in `.claude/skills/unslop/`,
   `site/.claude/` and `wiring/.claude/`.
 
 The design has a high-voltage battery and is not finished or tested. All
