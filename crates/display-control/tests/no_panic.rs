@@ -1,6 +1,7 @@
 //! The step function does not panic, whatever it is given.
 
 use can2::Message;
+use display_control::demo::Demo;
 use display_control::{Display, Inputs};
 use ecu_core::{Application, Instant};
 use proptest::prelude::*;
@@ -48,6 +49,20 @@ proptest! {
                 inputs.receive(message, counter);
             }
             display.step(Instant::from_millis(now), &inputs, &());
+        }
+    }
+
+    /// The demo runs in the firmware, so it must not panic either.
+    #[test]
+    fn the_demo_does_not_panic(
+        start: u32,
+        steps in proptest::collection::vec(any::<u32>(), 1..200),
+    ) {
+        let mut demo = Demo::new(Instant::from_millis(start));
+        for now in steps {
+            for frame in demo.frames(Instant::from_millis(now)) {
+                prop_assert!(Message::decode(frame.id, &frame.data).is_ok());
+            }
         }
     }
 }
