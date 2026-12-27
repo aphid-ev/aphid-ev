@@ -22,7 +22,7 @@ embassy-stm32 = { version = "0.6.0", features = [
     "memory-x",
 ] }
 embassy-time = { version = "0.5.1", features = ["defmt", "defmt-timestamp-uptime"] }
-can2 = { path = "../../../crates/can2" }
+display-control = { path = "../../../crates/display-control" }
 panic-probe = { version = "1.0.0", features = ["print-defmt"] }
 
 # A standalone workspace, not part of the host workspace at the root.

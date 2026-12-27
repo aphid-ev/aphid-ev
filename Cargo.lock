@@ -405,6 +405,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "display-control"
+version = "0.1.0"
+dependencies = [
+ "can2",
+ "ecu-core",
+ "proptest",
+]
+
+[[package]]
 name = "display-ui"
 version = "0.1.0"
 dependencies = [

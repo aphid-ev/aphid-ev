@@ -1,0 +1,53 @@
+//! The step function does not panic, whatever it is given.
+
+use can2::Message;
+use display_control::{Display, Inputs};
+use ecu_core::{Application, Instant};
+use proptest::prelude::*;
+
+/// A vehicle or energy status with any content that decodes.
+fn message() -> impl Strategy<Value = (Message, can2::AliveCounter)> {
+    let id = prop_oneof![Just(can2::VEHICLE_STATUS_ID), Just(can2::ENERGY_STATUS_ID)];
+    let state = (0u8..4, 0u8..3).prop_map(|(state, direction)| state << 4 | direction << 2);
+    let charge = prop_oneof![0u8..=200, Just(0xff)];
+    (id, any::<[u8; 4]>(), charge, state, 0u8..16).prop_map(
+        |(id, [a, b, c, d], charge, state, counter)| {
+            let counter = can2::AliveCounter::new(counter);
+            let message = if id == can2::VEHICLE_STATUS_ID {
+                Message::VehicleStatus(can2::VehicleStatus {
+                    speed: can2::Speed::from_deci_kmh(u16::from_be_bytes([a, b])),
+                    distance: u16::from_be_bytes([c, d]),
+                    state_of_charge: can2::StateOfCharge::from_half_percent(charge),
+                    state: can2::VehicleState::try_from(state >> 4).unwrap(),
+                    direction: can2::Direction::try_from(state >> 2 & 3).unwrap(),
+                })
+            } else {
+                Message::EnergyStatus(can2::EnergyStatus {
+                    power: can2::Power::from_decawatts(i16::from_be_bytes([a, b])),
+                })
+            };
+            (message, counter)
+        },
+    )
+}
+
+proptest! {
+    /// Arbitrary messages at arbitrary times, the clock's wrap included.
+    #[test]
+    fn step_does_not_panic(
+        wake: u32,
+        steps in proptest::collection::vec(
+            (any::<u32>(), proptest::collection::vec(message(), 0..3)),
+            1..200,
+        ),
+    ) {
+        let mut display = Display::new(Instant::from_millis(wake));
+        for (now, messages) in steps {
+            let mut inputs = Inputs::default();
+            for (message, counter) in messages {
+                inputs.receive(message, counter);
+            }
+            display.step(Instant::from_millis(now), &inputs, &());
+        }
+    }
+}

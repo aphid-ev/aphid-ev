@@ -272,15 +272,23 @@ dependencies = [
 name = "display"
 version = "0.1.0"
 dependencies = [
- "can2",
  "cortex-m",
  "cortex-m-rt",
  "defmt 1.2.0",
  "defmt-rtt",
+ "display-control",
  "embassy-executor",
  "embassy-stm32",
  "embassy-time",
  "panic-probe",
+]
+
+[[package]]
+name = "display-control"
+version = "0.1.0"
+dependencies = [
+ "can2",
+ "ecu-core",
 ]
 
 [[package]]
