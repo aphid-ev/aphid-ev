@@ -6,8 +6,8 @@ design is on the [display wiki page](../../site/content/wiki/display.md).
 
 - `hardware/` — KiCad project for the board. Empty so far.
 - `firmware/` — embassy firmware, a standalone cargo workspace. It runs only on
-  ST's development kit STM32U5G9J-DK1 and shows a test pattern on the kit's
-  own screen. It needs a checkout of
+  ST's development kit STM32U5G9J-DK1 and shows the dial on the kit's own
+  screen, with simulated messages in place of CAN2. It needs a checkout of
   [LHelge/embassy](https://github.com/LHelge/embassy) beside this repository,
   with DSI changes that are not pushed yet, so CI cannot build it.
 

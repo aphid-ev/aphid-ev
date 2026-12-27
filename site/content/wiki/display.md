@@ -11,8 +11,9 @@ everything it shows from the [[vcm|VCM]] over [[EV-CAN#vehicle-buses|CAN2]].
 
 The display and the MCU are chosen. The board is not designed. The firmware in
 [`ecus/display/firmware`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/display/firmware)
-is written for ST's development kit STM32U5G9J-DK1 and shows a test pattern on
-the kit's own screen. It has not run on the kit yet.
+is written for ST's development kit STM32U5G9J-DK1. It shows a test pattern on
+the kit's own screen for five seconds, and then the dial with simulated CAN2
+messages. It has not run on the kit yet.
 
 # What it shows {#views}
 
