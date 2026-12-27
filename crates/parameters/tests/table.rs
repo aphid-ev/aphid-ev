@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use parameters::{Access, Parameter, ParameterId, Persistence, Range, Table};
+use parameters::{Access, Parameter, ParameterId, Persistence, Range, Table, Value, Values};
 
 #[test]
 fn every_field_but_the_name_is_in_the_fingerprint() {
@@ -60,4 +60,19 @@ fn every_field_but_the_name_is_in_the_fingerprint() {
 #[should_panic(expected = "out of order")]
 fn the_ids_must_ascend() {
     Table::new([TEMPERATURE_ROW, PEDAL_ROW]);
+}
+
+#[test]
+fn a_value_is_set_only_within_its_bounds_and_type() {
+    let mut values = Values::defaults(&TABLE);
+
+    assert!(values.set_checked(PEDAL, Value::U32(5_000)));
+    for (id, value) in [
+        (PEDAL, Value::U32(5_001)),
+        (PEDAL, Value::I32(1)),
+        (ParameterId::new(77), Value::U32(1)),
+    ] {
+        assert!(!values.set_checked(id, value), "{id:?} {value:?}");
+    }
+    assert_eq!(values.get(PEDAL), Some(Value::U32(5_000)));
 }
