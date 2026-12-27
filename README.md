@@ -73,8 +73,10 @@ These are not covered:
   `site/theme/static/js/`, the icons in `site/static/socials/` from
   [Feather](https://github.com/feathericons/feather) (MIT, Copyright 2013-2023
   Cole Bemis), the panel driver `ecus/display/firmware/src/kit_panel.rs` from
-  STMicroelectronics (BSD-3-Clause), and the agent skills in `.claude/skills/unslop/`,
-  `site/.claude/` and `wiring/.claude/`.
+  STMicroelectronics (BSD-3-Clause), the font Barlow Condensed in
+  `crates/display-ui/assets/fonts/` ([OFL-1.1](crates/display-ui/assets/fonts/OFL.txt)),
+  and the agent skills in `.claude/skills/unslop/`, `site/.claude/` and
+  `wiring/.claude/`.
 
 The design has a high-voltage battery and is not finished or tested. All
 licenses here exclude warranty and liability.
