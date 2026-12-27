@@ -7,6 +7,7 @@
 //!
 //! A [`Picture`] is one frame buffer. It draws a view of `display-control`
 //! and touches only the pixels that the needle covered or will cover.
+//! A [`TestPattern`] checks a new panel instead.
 
 // Tests link the standard test harness, so std is only excluded otherwise.
 #![cfg_attr(not(test), no_std)]
@@ -23,9 +24,11 @@
 
 pub mod assets;
 mod color;
+mod pattern;
 mod picture;
 mod rotation;
 
 pub use assets::Assets;
 pub use color::Rgb565;
+pub use pattern::TestPattern;
 pub use picture::Picture;
