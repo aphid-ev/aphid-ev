@@ -9,9 +9,10 @@ The driver display is a round screen that will replace the speedometer of
 the 1961 Beetle. It keeps the look of the original VDO dial and gets
 everything it shows from the [[vcm|VCM]] over [[EV-CAN#vehicle-buses|CAN2]].
 
-The display and the MCU are chosen. The board is not designed, and the
-firmware in
-[`ecus/display/firmware`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/display/firmware) only starts up.
+The display and the MCU are chosen. The board is not designed. The firmware in
+[`ecus/display/firmware`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/display/firmware)
+is written for ST's development kit STM32U5G9J-DK1 and shows a test pattern on
+the kit's own screen. It has not run on the kit yet.
 
 # What it shows {#views}
 
