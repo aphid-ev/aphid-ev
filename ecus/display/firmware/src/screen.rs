@@ -171,6 +171,11 @@ impl<'d> Screen<'d> {
         Ok(screen)
     }
 
+    /// Turns the backlight on or off. The screen goes on refreshing.
+    pub fn set_backlight(&mut self, on: bool) {
+        self.backlight.set_level(on.into());
+    }
+
     /// The time between two refreshes.
     pub fn refresh_period(&self) -> core::time::Duration {
         const LINES: u16 =
