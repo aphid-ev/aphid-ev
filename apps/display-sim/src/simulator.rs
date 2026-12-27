@@ -203,15 +203,16 @@ mod tests {
     #[test]
     fn a_cut_bus_removes_the_needle_from_both_buffers() {
         let mut simulator = manual(driving(500));
-        let dial = Panel::Kit.assets().dial.pixels();
-        assert!(simulator.pixels() != dial);
 
         simulator.manual.connected = false;
         run(&mut simulator, 0.6);
-        assert!(matches!(simulator.view(), View::Blank { .. }));
+        let view = simulator.view();
+        assert!(matches!(view, View::Blank { .. }));
+        let [mut blank, _] = Simulator::pictures(Panel::Kit);
+        blank.draw(&view);
         for _ in 0..2 {
             simulator.advance(REFRESH);
-            assert!(simulator.pixels() == dial);
+            assert!(simulator.pixels() == blank.pixels());
         }
         run(&mut simulator, 0.5);
         assert_eq!(simulator.view(), View::Off);

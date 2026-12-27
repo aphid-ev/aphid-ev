@@ -6,7 +6,7 @@
 //! does not carry the others.
 //!
 //! A [`Picture`] is one frame buffer. It draws a view of `display-control`
-//! and touches only the pixels that the needle covered or will cover.
+//! and touches only the pixels of the needle and of the values.
 //! [`Refreshes`] counts whether the drawing keeps up with the screen. A
 //! [`TestPattern`] checks a new panel instead.
 

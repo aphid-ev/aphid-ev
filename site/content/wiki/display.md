@@ -22,7 +22,7 @@ messages. It has not run on the kit yet.
 | Awake, not ready | Speed, state of charge, direction, odometer |
 | Ready or driving | The same, and a green READY |
 | Charging | State of charge and charging power |
-| No message from the VCM for 500 ms | The odometer only. Every other value is blank |
+| No message from the VCM for 500 ms | The odometer only. Every other value is blank and no gear is lit |
 | Not kept awake for 1 s | Nothing, the backlight is off |
 | Not kept awake for 5 s | Asleep |
 
@@ -64,12 +64,17 @@ step. There are three fonts, each with only the characters it needs:
 | Gear, bold | R, N and D | 80 pixels |
 | Text for short messages | A–Z, a–z, 0–9 and space | 40 pixels |
 
-The firmware does not draw any of them yet.
+The odometer shows five digits and goes on from 0 after 99,999 km, like the
+original. The stored reading does not. The letters D, N and R are always there,
+and the selected gear is lit while the other two are muted. A third SVG file, which is never shown,
+says where the odometer and the gear are written and in which colour. The
+firmware does not show any messages yet.
 
 The needle is one bitmap that the MCU rotates to the speed for every frame.
 Two frames take turns, one shown while the other is drawn. Each remembers
-where its needle is, so only the pixels under the old and the new needle are
-drawn again.
+the values that it shows. When one of them changes, the old needle is removed,
+the odometer and the gear are written again, and the new needle is drawn over
+them. The rest of the dial is not touched.
 
 # Speed and distance {#speed}
 

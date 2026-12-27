@@ -306,6 +306,7 @@ name = "display-ui"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "can2",
  "display-control",
  "libm",
  "resvg",

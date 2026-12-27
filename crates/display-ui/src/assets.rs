@@ -3,16 +3,55 @@
 use crate::Rgb565;
 
 /// The bitmaps for one screen size.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Assets {
     /// The background, which covers the whole screen.
     pub dial: Image,
     pub needle: Needle,
     pub fonts: Fonts,
+    /// The window of the odometer, for all its digits together.
+    pub odometer: Field,
+    /// The place of the three gear letters together.
+    pub gear: Field,
+}
+
+/// A place for a value on the dial.
+#[derive(Debug, Clone, Copy)]
+pub struct Field {
+    pub area: Area,
+    /// The colour of the characters.
+    pub color: Rgb565,
+}
+
+/// A rectangle on the screen, in pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Area {
+    pub left: usize,
+    pub top: usize,
+    pub width: usize,
+    pub height: usize,
+}
+
+impl Area {
+    /// The columns of `N` parts beside each other, from the left.
+    pub fn split<const N: usize>(self) -> [Self; N] {
+        core::array::from_fn(|index| {
+            let edge = |index: usize| index * self.width / N;
+            Self {
+                left: self.left + edge(index),
+                width: edge(index + 1) - edge(index),
+                ..self
+            }
+        })
+    }
+
+    pub const fn contains(self, x: usize, y: usize) -> bool {
+        x >= self.left && y >= self.top && x < self.left + self.width && y < self.top + self.height
+    }
 }
 
 /// The fonts for one screen size, each with only the characters it is for.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Fonts {
     /// The digits of the odometer.
     pub odometer: Font,
@@ -23,7 +62,7 @@ pub struct Fonts {
 }
 
 /// A rectangle of pixels, row by row from the top left corner.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Image {
     width: usize,
     pixels: &'static [Rgb565],
@@ -44,7 +83,7 @@ impl Image {
 }
 
 /// The needle, pointing straight up and cropped to its visible pixels.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Needle {
     image: Image,
     alpha: &'static [u8],
@@ -72,8 +111,9 @@ impl Needle {
 }
 
 /// Characters of one font in one size.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Font {
+    cap_height: i32,
     glyphs: &'static [Glyph],
 }
 
@@ -84,10 +124,15 @@ impl Font {
             .iter()
             .find(|glyph| glyph.character == character)
     }
+
+    /// The height of the capitals and the digits, in pixels.
+    pub const fn cap_height(&self) -> i32 {
+        self.cap_height
+    }
 }
 
 /// The bitmap of a character, which is drawn in any colour.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Glyph {
     character: char,
     advance: i32,
@@ -240,5 +285,24 @@ mod tests {
             assert!(height(&fonts.gear, 'D') > height(&fonts.odometer, '1'));
             assert!(height(&fonts.odometer, '1') > height(&fonts.text, '1'));
         }
+    }
+
+    #[test]
+    fn an_area_is_split_without_gaps() {
+        let area = Area {
+            left: 3,
+            top: 5,
+            width: 122,
+            height: 7,
+        };
+        let parts = area.split::<5>();
+
+        let mut left = area.left;
+        for part in parts {
+            assert_eq!((part.left, part.top, part.height), (left, 5, 7));
+            assert!(part.width == 24 || part.width == 25);
+            left += part.width;
+        }
+        assert_eq!(left, area.left + area.width);
     }
 }

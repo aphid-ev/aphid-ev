@@ -1,25 +1,74 @@
 //! A frame buffer and the drawing into it.
 
-use crate::assets::{Assets, Needle};
+use crate::assets::{Area, Assets, Font, Needle};
 use crate::color::{Channels, Rgb565};
 use crate::rotation::Rotation;
+use can2::Direction;
 use core::ops::Range;
-use display_control::{NeedleSpeed, View};
+use display_control::{Distance, NeedleSpeed, View};
 
 /// A frame buffer that holds a drawn view.
 ///
 /// With two buffers in turn, the one to draw in is two frames old. Each
-/// `Picture` therefore remembers the needle that it holds, and replaces
-/// only that.
+/// `Picture` therefore remembers the values that it shows, and replaces only
+/// those.
 #[derive(Debug)]
 pub struct Picture<P> {
     pixels: P,
     assets: &'static Assets,
+    values: Values,
+}
+
+/// What is drawn on the dial. A value that is not known is `None`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Values {
     needle: Option<NeedleSpeed>,
+    odometer: Option<[char; 5]>,
+    /// `None` lights no letter.
+    gear: Option<Direction>,
+}
+
+impl From<&View> for Values {
+    fn from(view: &View) -> Self {
+        match view {
+            View::Driving(driving) => Self {
+                needle: Some(driving.speed),
+                odometer: driving.odometer.map(Self::odometer),
+                gear: Some(driving.direction),
+            },
+            View::Blank { odometer } => Self {
+                odometer: odometer.map(Self::odometer),
+                ..Self::default()
+            },
+            View::Off | View::Charging(_) => Self::default(),
+        }
+    }
+}
+
+impl Values {
+    /// The last five digits of the kilometres. Like the original odometer
+    /// it goes on from 0 after 99,999 km.
+    fn odometer(reading: Distance) -> [char; 5] {
+        [10_000, 1_000, 100, 10, 1].map(|place| {
+            let digit = reading.as_kilometres() / place % 10;
+            char::from_digit(digit, 10).unwrap_or(' ')
+        })
+    }
 }
 
 impl<P: AsRef<[Rgb565]> + AsMut<[Rgb565]>> Picture<P> {
-    /// Draws a dial without a needle into `pixels`. `None` if they are not
+    /// The letters of the gears, from the left.
+    const GEARS: [(char, Direction); 3] = [
+        ('D', Direction::Drive),
+        ('N', Direction::Neutral),
+        ('R', Direction::Reverse),
+    ];
+    /// How opaque the letter of the selected gear is.
+    const LIT: u8 = 255;
+    /// How opaque the letters of the other gears are.
+    const MUTED: u8 = 50;
+
+    /// Draws a dial without any values into `pixels`. `None` if they are not
     /// exactly one screen of `assets`.
     pub fn new(mut pixels: P, assets: &'static Assets) -> Option<Self> {
         let dial = assets.dial.pixels();
@@ -28,11 +77,13 @@ impl<P: AsRef<[Rgb565]> + AsMut<[Rgb565]>> Picture<P> {
         }
         pixels.as_mut().copy_from_slice(dial);
 
-        Some(Self {
+        let mut picture = Self {
             pixels,
             assets,
-            needle: None,
-        })
+            values: Values::default(),
+        };
+        picture.draw_gear(None);
+        Some(picture)
     }
 
     /// The pixels, row by row from the top left corner.
@@ -50,20 +101,89 @@ impl<P: AsRef<[Rgb565]> + AsMut<[Rgb565]>> Picture<P> {
     /// [`View::Off`] the backlight has to be turned off: the dial stays in
     /// the pixels.
     pub fn draw(&mut self, view: &View) {
-        let needle = match view {
-            View::Driving(driving) => Some(driving.speed),
-            View::Off | View::Blank { .. } | View::Charging(_) => None,
-        };
-        if needle == self.needle {
+        let values = Values::from(view);
+        if values == self.values {
             return;
         }
-        if let Some(old) = self.needle {
+        // The needle can cover the other values, so they are always drawn
+        // again between the old needle and the new one.
+        if let Some(old) = self.values.needle {
             self.erase_needle(old.into());
         }
-        if let Some(new) = needle {
+        self.draw_odometer(values.odometer);
+        self.draw_gear(values.gear);
+        if let Some(new) = values.needle {
             self.draw_needle(new.into());
         }
-        self.needle = needle;
+        self.values = values;
+    }
+
+    fn draw_odometer(&mut self, digits: Option<[char; 5]>) {
+        let Assets {
+            fonts, odometer, ..
+        } = self.assets;
+        self.erase(odometer.area);
+        for (digit, area) in digits.into_iter().flatten().zip(odometer.area.split::<5>()) {
+            self.write(digit, &fonts.odometer, area, odometer.color, Self::LIT);
+        }
+    }
+
+    fn draw_gear(&mut self, selected: Option<Direction>) {
+        let Assets { fonts, gear, .. } = self.assets;
+        self.erase(gear.area);
+        for ((letter, direction), area) in Self::GEARS.into_iter().zip(gear.area.split::<3>()) {
+            let opacity = if selected == Some(direction) {
+                Self::LIT
+            } else {
+                Self::MUTED
+            };
+            self.write(letter, &fonts.gear, area, gear.color, opacity);
+        }
+    }
+
+    /// Puts the dial back in `area`.
+    fn erase(&mut self, area: Area) {
+        let dial = &self.assets.dial;
+        let rows = self.pixels.as_mut().chunks_exact_mut(dial.width());
+        let rows = rows.zip(dial.pixels().chunks_exact(dial.width()));
+        let columns = area.left..area.left + area.width;
+        for (row, dial_row) in rows.skip(area.top).take(area.height) {
+            if let (Some(to), Some(from)) =
+                (row.get_mut(columns.clone()), dial_row.get(columns.clone()))
+            {
+                to.copy_from_slice(from);
+            }
+        }
+    }
+
+    /// Draws a character in the middle of `area`. What does not fit is left
+    /// out, because [`Picture::erase`] would not remove it.
+    fn write(&mut self, character: char, font: &Font, area: Area, color: Rgb565, opacity: u8) {
+        let Some(glyph) = font.glyph(character) else {
+            return;
+        };
+        let side = self.assets.dial.width();
+        let (left, top) = glyph.offset();
+        let left = left + (area.width as i32 - glyph.advance()) / 2;
+        let top = top + (area.height as i32 + font.cap_height()) / 2;
+
+        for (y, row) in (top..).zip(glyph.alpha().chunks_exact(glyph.width().max(1))) {
+            for (x, &alpha) in (left..).zip(row) {
+                let (Some(x), Some(y)) = (
+                    area.left.checked_add_signed(x as isize),
+                    area.top.checked_add_signed(y as isize),
+                ) else {
+                    continue;
+                };
+                if !area.contains(x, y) {
+                    continue;
+                }
+                if let Some(pixel) = self.pixels.as_mut().get_mut(y * side + x) {
+                    let alpha = u16::from(alpha) * u16::from(opacity) / 255;
+                    *pixel = color.over(*pixel, alpha as u8);
+                }
+            }
+        }
     }
 
     /// Puts the dial back where the needle was.
@@ -186,21 +306,62 @@ impl Position {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::assets::{ROUND_480, ROUND_720};
-    use can2::Direction;
+    use crate::assets::{Field, ROUND_480, ROUND_720};
     use display_control::{Charging, Driving};
 
     const BLANK: View = View::Blank { odometer: None };
     const SCREENS: [&Assets; 2] = [&ROUND_480, &ROUND_720];
 
+    /// The values are where the needle passes, unlike in the drawings.
+    static UNDER_THE_NEEDLE: Assets = Assets {
+        odometer: Field {
+            area: Area {
+                left: 100,
+                top: 120,
+                width: 280,
+                height: 34,
+            },
+            ..ROUND_480.odometer
+        },
+        gear: Field {
+            area: Area {
+                left: 90,
+                top: 200,
+                width: 88,
+                height: 44,
+            },
+            ..ROUND_480.gear
+        },
+        ..ROUND_480
+    };
+
     fn driving(metres_per_hour: u32) -> View {
+        with_values(metres_per_hour, None, Direction::Drive)
+    }
+
+    fn with_values(metres_per_hour: u32, km: Option<u32>, direction: Direction) -> View {
         View::Driving(Driving {
             speed: NeedleSpeed::from_metres_per_hour(metres_per_hour),
             state_of_charge: None,
-            direction: Direction::Drive,
+            direction,
             ready: true,
-            odometer: None,
+            odometer: km.map(|km| Distance::from_metres(km * 1_000)),
         })
+    }
+
+    fn odometer(metres: u32) -> View {
+        View::Blank {
+            odometer: Some(Distance::from_metres(metres)),
+        }
+    }
+
+    /// The pixels in an area, row by row.
+    fn inside(picture: &Picture<Vec<Rgb565>>, area: Area) -> Vec<Rgb565> {
+        let side = picture.assets.dial.width();
+        (area.top..area.top + area.height)
+            .flat_map(|y| (area.left..area.left + area.width).map(move |x| y * side + x))
+            .map(|index| picture.pixels()[index])
+            .collect()
     }
 
     fn picture(assets: &'static Assets) -> Picture<Vec<Rgb565>> {
@@ -223,16 +384,17 @@ mod tests {
 
     #[test]
     fn two_buffers_in_turn_show_the_same_as_a_new_picture() {
-        for assets in SCREENS {
+        for assets in [&ROUND_480, &ROUND_720, &UNDER_THE_NEEDLE] {
             let mut buffers = [picture(assets), picture(assets)];
             // Up in uneven steps, with a blank view now and then, and down.
             let up = (0..150_000).step_by(3_700);
             let views = up.clone().chain(up.rev()).enumerate();
             for (frame, speed) in views {
-                let view = if frame % 9 == 4 {
-                    BLANK
-                } else {
-                    driving(speed)
+                let view = match frame % 9 {
+                    4 => BLANK,
+                    5 => odometer(speed),
+                    6 => with_values(speed, None, Direction::Neutral),
+                    _ => with_values(speed, Some(speed), Direction::Drive),
                 };
                 let buffer = &mut buffers[frame % 2];
                 buffer.draw(&view);
@@ -253,11 +415,12 @@ mod tests {
         });
         for assets in SCREENS {
             for view in [View::Off, BLANK, charging] {
+                let empty = self::picture(assets);
                 let mut picture = drawn(assets, &driving(0));
-                assert!(picture.pixels() != assets.dial.pixels());
+                assert!(picture.pixels() != empty.pixels());
 
                 picture.draw(&view);
-                assert!(picture.pixels() == assets.dial.pixels());
+                assert!(picture.pixels() == empty.pixels());
             }
         }
     }
@@ -284,6 +447,7 @@ mod tests {
                         assert_eq!(*pixel, needle.image().pixels()[source]);
                         opaque += 1;
                     }
+                    _ if assets.gear.area.contains(x, y) => {}
                     None | Some((0, _)) => assert_eq!(*pixel, assets.dial.pixels()[index]),
                     Some(_) => {}
                 }
@@ -313,6 +477,111 @@ mod tests {
                 assert!(is_needle(degrees), "{speed} km/h");
                 assert!(!is_needle(degrees - 4.0), "{speed} km/h");
                 assert!(!is_needle(degrees + 4.0), "{speed} km/h");
+            }
+        }
+    }
+
+    #[test]
+    fn the_odometer_shows_the_last_five_digits_of_the_kilometres() {
+        for assets in SCREENS {
+            let picture = drawn(assets, &odometer(12_345_999));
+
+            assert_eq!(picture.values.odometer, Some(['1', '2', '3', '4', '5']));
+            for same in [12_345_000, 912_345_000] {
+                assert!(drawn(assets, &odometer(same)).pixels() == picture.pixels());
+            }
+            let next = drawn(assets, &odometer(12_346_000));
+            let changed = assets
+                .odometer
+                .area
+                .split::<5>()
+                .map(|area| inside(&next, area) != inside(&picture, area));
+            assert_eq!(changed, [false, false, false, false, true]);
+        }
+    }
+
+    #[test]
+    fn a_zero_is_shown_and_an_unknown_reading_is_not() {
+        for assets in SCREENS {
+            let (zero, empty) = (drawn(assets, &odometer(0)), picture(assets));
+
+            for area in assets.odometer.area.split::<5>() {
+                assert!(inside(&zero, area) != inside(&empty, area));
+            }
+            assert!(drawn(assets, &BLANK).pixels() == empty.pixels());
+        }
+    }
+
+    #[test]
+    fn only_the_letter_of_the_selected_gear_is_lit() {
+        for assets in SCREENS {
+            let letters = assets.gear.area.split::<3>();
+            let darkest = |picture: &Picture<Vec<Rgb565>>| {
+                letters.map(|area| {
+                    let greens = inside(picture, area).into_iter();
+                    greens.map(|pixel| pixel.to_bits() >> 5 & 0x3f).min()
+                })
+            };
+            let muted = darkest(&picture(assets));
+            let lit = Some(assets.gear.color.to_bits() >> 5 & 0x3f);
+            assert!(muted.iter().all(|&letter| letter > lit));
+
+            let directions = [Direction::Drive, Direction::Neutral, Direction::Reverse];
+            for (selected, direction) in directions.into_iter().enumerate() {
+                let mut expected = muted;
+                expected[selected] = lit;
+
+                let picture = drawn(assets, &with_values(0, None, direction));
+                assert_eq!(darkest(&picture), expected, "{direction:?}");
+            }
+        }
+    }
+
+    /// All three can be seen on the dial also when no gear is known.
+    #[test]
+    fn the_muted_letters_are_always_there() {
+        for assets in SCREENS {
+            let (side, picture) = (assets.dial.width(), drawn(assets, &BLANK));
+            for area in assets.gear.area.split::<3>() {
+                let changed = picture.pixels().iter().zip(assets.dial.pixels());
+                let changed = changed
+                    .enumerate()
+                    .filter(|(index, (new, dial))| {
+                        area.contains(index % side, index / side) && new != dial
+                    })
+                    .count();
+                assert!(changed > area.width * area.height / 10);
+            }
+        }
+    }
+
+    /// The whole of each character, or it would be cut at the edge.
+    #[test]
+    fn the_characters_fit_in_their_fields() {
+        for assets in SCREENS {
+            let Assets {
+                fonts,
+                odometer,
+                gear,
+                ..
+            } = assets;
+            let digits = odometer.area.split::<5>();
+            let letters = ['D', 'N', 'R'].into_iter().zip(gear.area.split::<3>());
+            let fields = ('0'..='9')
+                .flat_map(|digit| digits.map(|area| (digit, &fonts.odometer, area)))
+                .chain(letters.map(|(letter, area)| (letter, &fonts.gear, area)));
+            for (character, font, area) in fields {
+                let mut picture = picture(assets);
+                picture.pixels.fill(Rgb565::BLACK);
+                picture.write(character, font, area, Rgb565::WHITE, 255);
+
+                let drawn = |pixel: &&Rgb565| **pixel != Rgb565::BLACK;
+                let glyph = font.glyph(character).unwrap().alpha();
+                let visible = glyph
+                    .iter()
+                    .filter(|&&alpha| Rgb565::WHITE.over(Rgb565::BLACK, alpha) != Rgb565::BLACK)
+                    .count();
+                assert_eq!(picture.pixels.iter().filter(drawn).count(), visible);
             }
         }
     }

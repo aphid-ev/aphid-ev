@@ -14,6 +14,11 @@ bitmaps of the characters that the display writes, from the font files in
   gets another one, change `Scale` in `src/rotation.rs` as well.
 - `needle.svg` points straight up and turns around the centre of the canvas.
   Its background is transparent.
+- `layout.svg` is never shown. Its rectangles say where the values are written:
+  `odometer` for the five digits together and `gear` for the three letters. The
+  characters get the fill colour, and the letters of the gears that are not
+  selected are almost transparent. Keep the IDs when
+  you move them. The windows behind the digits belong to `dial.svg`.
 - Convert text to paths before saving, in Inkscape with Path > Object to Path.
   The build stops at a file with text or an embedded image in it.
 
@@ -21,7 +26,8 @@ bitmaps of the characters that the display writes, from the font files in
 
 `FONTS` in `build.rs` lists the font file, the size and the characters of each
 font. The size is in pixels on the 720 by 720 screen and is scaled for the
-smaller one. A character that is not in the list cannot be written on the
+smaller one. The tests check that the odometer and the gear fit in their
+rectangles. A character that is not in the list cannot be written on the
 display.
 
 The files are Barlow Condensed from

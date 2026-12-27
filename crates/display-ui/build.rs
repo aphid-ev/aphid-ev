@@ -43,6 +43,7 @@ fn main() {
     let out = Output(PathBuf::from(env::var_os("OUT_DIR").unwrap()));
     let dial = Drawing::load("assets/dial.svg");
     let needle = Drawing::load("assets/needle.svg");
+    let layout = Drawing::load("assets/layout.svg");
 
     let mut source = String::new();
     for (name, side) in SCREENS {
@@ -67,7 +68,11 @@ fn main() {
              dial: {dial},\n\
              needle: Needle {{ image: {needle}, alpha: {alpha}, pivot: ({pivot_x}, {pivot_y}) }},\n\
              fonts: Fonts {{ {fonts} }},\n\
-             }};"
+             odometer: {},\n\
+             gear: {},\n\
+             }};",
+            layout.field("odometer", side),
+            layout.field("gear", side),
         )
         .unwrap();
     }
@@ -75,14 +80,17 @@ fn main() {
 }
 
 /// A parsed SVG file with a square canvas.
-struct Drawing(usvg::Tree);
+struct Drawing {
+    path: &'static str,
+    tree: usvg::Tree,
+}
 
 impl Drawing {
     /// Elements that resvg leaves out without an error, because the features
     /// for them are off. `flowRoot` is text from old versions of Inkscape.
     const UNSUPPORTED: [&str; 3] = ["text", "flowRoot", "image"];
 
-    fn load(path: &str) -> Self {
+    fn load(path: &'static str) -> Self {
         println!("cargo:rerun-if-changed={path}");
         let svg = fs::read_to_string(path).unwrap_or_else(|error| panic!("{path}: {error}"));
         let xml =
@@ -106,16 +114,52 @@ impl Drawing {
             size.width(),
             size.height()
         );
-        Self(tree)
+        Self { path, tree }
+    }
+
+    /// The Rust expression for the place and the colour of the rectangle with
+    /// this ID, on a screen of `side` pixels.
+    fn field(&self, id: &str, side: u32) -> String {
+        let path = self.path;
+        let Some(usvg::Node::Path(rectangle)) = self.tree.node_by_id(id) else {
+            panic!("{path}: has no visible rectangle with the ID {id}");
+        };
+        let Some(usvg::Paint::Color(color)) = rectangle.fill().map(|fill| fill.paint()) else {
+            panic!("{path}: {id} has to be filled with one colour");
+        };
+        let color = PremultipliedColorU8::from_rgba(color.red, color.green, color.blue, 255);
+        let color = u16::from_le_bytes(Output::rgb565(&color.unwrap()));
+
+        let bounds = rectangle
+            .abs_bounding_box()
+            .unwrap_or_else(|| panic!("{path}: {id} has no size"));
+        let pixels = |length: f32| (length * self.scale(side)).round();
+        let (left, right) = (pixels(bounds.left()), pixels(bounds.right()));
+        let (top, bottom) = (pixels(bounds.top()), pixels(bounds.bottom()));
+        assert!(
+            left >= 0.0 && top >= 0.0 && right <= side as f32 && bottom <= side as f32,
+            "{path}: {id} is outside the canvas"
+        );
+        format!(
+            "Field {{ area: Area {{ left: {left}, top: {top}, width: {}, height: {} }}, \
+             color: Rgb565::from_bits({color}) }}",
+            right - left,
+            bottom - top
+        )
+    }
+
+    /// Pixels per unit of the canvas on a screen of `side` pixels.
+    fn scale(&self, side: u32) -> f32 {
+        side as f32 / self.tree.size().width()
     }
 
     /// The drawing at `side` by `side` pixels, on top of `background`.
     fn rasterize(&self, side: u32, background: Color) -> Pixmap {
         let mut pixmap = Pixmap::new(side, side).unwrap();
         pixmap.fill(background);
-        let scale = side as f32 / self.0.size().width();
+        let scale = self.scale(side);
         resvg::render(
-            &self.0,
+            &self.tree,
             Transform::from_scale(scale, scale),
             &mut pixmap.as_mut(),
         );
@@ -174,7 +218,14 @@ impl FontSpec {
                 )
             })
             .collect();
-        format!("Font {{ glyphs: &[{glyphs}] }}")
+        let cap_height = f32::from(
+            face.capital_height()
+                .unwrap_or_else(|| panic!("{path}: has no height of the capitals")),
+        ) * scale;
+        format!(
+            "Font {{ cap_height: {}, glyphs: &[{glyphs}] }}",
+            cap_height.round()
+        )
     }
 }
 
