@@ -1,0 +1,63 @@
+//! A car whose state is set by hand.
+
+use can2::{
+    AliveCounter, Direction, ENERGY_STATUS_PERIOD_MS, EnergyStatus, Message, Power, Speed,
+    StateOfCharge, VEHICLE_STATUS_PERIOD_MS, VehicleState, VehicleStatus,
+};
+use display_control::demo::Frame;
+use ecu_core::Instant;
+
+/// What the simulated VCM sends.
+#[derive(Debug, Clone)]
+pub struct Manual {
+    pub status: VehicleStatus,
+    pub energy: EnergyStatus,
+    /// Whether the VCM's frames reach the display.
+    pub connected: bool,
+    counter: AliveCounter,
+}
+
+impl Default for Manual {
+    fn default() -> Self {
+        Self {
+            status: VehicleStatus {
+                speed: Speed::from_deci_kmh(500),
+                distance: 0,
+                state_of_charge: StateOfCharge::from_half_percent(160),
+                state: VehicleState::Ready,
+                direction: Direction::Drive,
+            },
+            energy: EnergyStatus {
+                power: Power::from_decawatts(1_000),
+            },
+            connected: true,
+            counter: AliveCounter::default(),
+        }
+    }
+}
+
+impl Manual {
+    /// The frames that are due at `now`, which has to be a multiple of the
+    /// 10 ms step.
+    pub fn frames(&mut self, now: Instant) -> Vec<Frame> {
+        let due = |period| self.connected && now.as_millis().is_multiple_of(period);
+        let mut messages = Vec::new();
+        if due(VEHICLE_STATUS_PERIOD_MS) {
+            // The slower message is due only together with this one, so one
+            // counter advances for both.
+            self.counter = self.counter.next();
+            messages.push(Message::VehicleStatus(self.status));
+        }
+        if due(ENERGY_STATUS_PERIOD_MS) {
+            messages.push(Message::EnergyStatus(self.energy));
+        }
+
+        messages
+            .into_iter()
+            .map(|message| Frame {
+                id: message.id(),
+                data: message.encode(self.counter),
+            })
+            .collect()
+    }
+}

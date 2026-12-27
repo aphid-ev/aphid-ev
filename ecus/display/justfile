@@ -6,5 +6,9 @@ ecu := 'display'
 import '../firmware.just'
 import '../hardware.just'
 
+# Show the display in a window on the PC, with simulated CAN2 messages
+simulate:
+    cargo run --release -p display-sim
+
 # Everything CI runs for this unit
 ci: ci-firmware ci-hardware
