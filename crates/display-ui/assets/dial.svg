@@ -18,6 +18,13 @@
   <rect width="720" height="720" fill="#000000"/>
   <circle cx="360" cy="360" r="356" fill="#1b1a18"/>
   <circle cx="360" cy="360" r="212" fill="url(#plate)" stroke="#0c0c0b" stroke-width="4"/>
+  <g id="odometer-windows" fill="#0c0c0b">
+    <rect x="272" y="423" width="32" height="51" rx="4"/>
+    <rect x="308" y="423" width="32" height="51" rx="4"/>
+    <rect x="344" y="423" width="32" height="51" rx="4"/>
+    <rect x="380" y="423" width="32" height="51" rx="4"/>
+    <rect x="416" y="423" width="32" height="51" rx="4"/>
+  </g>
   <g id="ticks" stroke="#f4f1e6">
     <path d="M95.00,513.00 L63.82,531.00" stroke-width="7"/>
     <path d="M56.54,479.10 L41.64,484.95" stroke-width="2.5"/>

@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+can2 = { path = "../can2" }
 bytemuck = { version = "1.25.0", features = ["derive", "min_const_generics", "must_cast"] }
 display-control = { path = "../display-control" }
 libm = "0.2.16"
@@ -16,6 +17,3 @@ libm = "0.2.16"
 # build.rs refuses a file that has any.
 resvg = { version = "0.51.0", default-features = false }
 ttf-parser = { version = "0.25.1", default-features = false, features = ["std"] }
-
-[dev-dependencies]
-can2 = { path = "../can2" }

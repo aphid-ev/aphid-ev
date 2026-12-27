@@ -20,6 +20,14 @@ impl Rgb565 {
     pub const fn to_bits(self) -> u16 {
         self.0
     }
+
+    /// This colour over `background`, from invisible at an `alpha` of 0 to
+    /// opaque at 255.
+    pub(crate) fn over(self, background: Self, alpha: u8) -> Self {
+        let alpha = u32::from(alpha);
+        let mixed = Channels::from(self) * alpha + Channels::from(background) * (255 - alpha);
+        Self::from(mixed / 255)
+    }
 }
 
 /// The channels of an [`Rgb565`] apart, with room for the sums and weights
@@ -136,6 +144,18 @@ mod tests {
         };
 
         assert_eq!(Rgb565::from(bright), Rgb565(0xffff));
+    }
+
+    #[test]
+    fn a_colour_covers_as_much_as_its_alpha() {
+        let (white, black) = (Rgb565::WHITE, Rgb565::BLACK);
+
+        assert_eq!(white.over(black, 0), black);
+        assert_eq!(white.over(black, 255), white);
+        assert_eq!(
+            Channels::from(white.over(black, 102)),
+            Channels::rgb(12, 25, 12)
+        );
     }
 
     #[test]
