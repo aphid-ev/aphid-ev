@@ -5,7 +5,7 @@ use crate::needle::Needle;
 use crate::odometer::{Distance, Odometer};
 use crate::outputs::{Charging, Driving, Outputs, View};
 use can2::{EnergyStatus, Feed, VehicleState, VehicleStatus};
-use ecu_core::{Application, Duration, Instant};
+use ecu_core::{Application, Duration, Instant, SleepRule, SleepStatus};
 
 /// How long the last [`VehicleStatus`] is shown.
 pub const VEHICLE_STATUS_TIMEOUT: Duration = Duration::from_millis(500);
@@ -21,6 +21,7 @@ pub struct Display {
     /// received speed and not at an old one.
     needle: Option<Needle>,
     odometer: Odometer,
+    sleep: SleepRule,
 }
 
 impl Display {
@@ -34,6 +35,7 @@ impl Display {
             energy: Feed::new(now, None, ENERGY_STATUS_TIMEOUT),
             needle: None,
             odometer: Odometer::new(odometer),
+            sleep: SleepRule::new(now),
         }
     }
 
@@ -84,12 +86,25 @@ impl Application for Display {
             self.energy.receive(now, status);
         }
 
+        if inputs.keep_awake {
+            self.sleep.keep_awake(now);
+        }
+
         let status = self.vehicle.latest(now).copied();
         let odometer = self.odometer.follow(status.map(|status| status.distance));
 
+        let view = self.view(now, status, odometer);
+        // The display is never busy: the binary finishes each write to the
+        // FRAM before it looks at `sleep`.
+        let sleep = self.sleep.status(now, false);
+
         Outputs {
-            view: self.view(now, status, odometer),
+            view: match sleep {
+                SleepStatus::Awake => view,
+                SleepStatus::Quiet | SleepStatus::MaySleep => View::Off,
+            },
             odometer,
+            sleep: sleep == SleepStatus::MaySleep,
         }
     }
 }
@@ -141,7 +156,11 @@ mod tests {
         }
 
         fn quiet(&mut self, millis: u32) -> View {
-            self.display.step(ms(millis), &Inputs::default(), &()).view
+            self.step(millis, &Inputs::default()).view
+        }
+
+        fn step(&mut self, millis: u32, inputs: &Inputs) -> Outputs {
+            self.display.step(ms(millis), inputs, &())
         }
 
         fn send(&mut self, millis: u32, message: Message) -> View {
@@ -153,7 +172,7 @@ mod tests {
         fn repeat(&mut self, millis: u32, message: Message) -> View {
             let mut inputs = Inputs::default();
             inputs.receive(message, self.counter);
-            self.display.step(ms(millis), &inputs, &()).view
+            self.step(millis, &inputs).view
         }
 
         fn status(&mut self, millis: u32, status: VehicleStatus) -> View {
@@ -252,7 +271,7 @@ mod tests {
             View::Driving(Driving { odometer, .. }) | View::Blank { odometer } => {
                 odometer.map(Distance::as_metres)
             }
-            View::Charging(_) => None,
+            View::Off | View::Charging(_) => None,
         };
         let mut bench = Bench::new();
 
@@ -263,6 +282,55 @@ mod tests {
         assert_eq!(reading(bench.quiet(990)), Some(5_012));
         assert_eq!(reading(bench.status(1_000, at(725))), Some(5_012));
         assert_eq!(reading(bench.status(1_050, at(726))), Some(5_013));
+    }
+
+    #[test]
+    fn it_goes_dark_after_1_s_and_sleeps_after_5_s() {
+        let quiet = Inputs::default();
+        let mut bench = Bench::new();
+        bench.status(1_000, driving(500));
+
+        assert_eq!(bench.quiet(1_999), BLANK);
+        let dark = |sleep| Outputs {
+            view: View::Off,
+            odometer: READING,
+            sleep,
+        };
+        assert_eq!(bench.step(2_000, &quiet), dark(false));
+        assert_eq!(bench.step(5_999, &quiet), dark(false));
+        assert_eq!(bench.step(6_000, &quiet), dark(true));
+
+        // A message before it is asleep brings everything back.
+        assert!(matches!(
+            bench.status(6_010, driving(500)),
+            View::Driving(_)
+        ));
+        assert!(!bench.step(6_020, &quiet).sleep);
+    }
+
+    #[test]
+    fn a_display_that_nothing_keeps_awake_sleeps_5_s_after_its_start() {
+        let mut bench = Bench::new();
+
+        assert_eq!(bench.quiet(999), BLANK);
+        assert_eq!(bench.quiet(1_000), View::Off);
+        assert!(!bench.step(4_999, &Inputs::default()).sleep);
+        assert!(bench.step(5_000, &Inputs::default()).sleep);
+    }
+
+    /// As with the service tool and the car off.
+    #[test]
+    fn it_shows_the_odometer_while_only_requests_keep_it_awake() {
+        let request = Inputs {
+            keep_awake: true,
+            ..Inputs::default()
+        };
+        let mut bench = Bench::new();
+
+        for millis in (0..20_000).step_by(900) {
+            let outputs = bench.step(millis, &request);
+            assert_eq!((outputs.view, outputs.sleep), (BLANK, false));
+        }
     }
 
     #[test]

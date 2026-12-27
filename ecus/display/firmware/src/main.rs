@@ -34,8 +34,7 @@ static FRAMES: ConstStaticCell<[Frame; 2]> =
     ConstStaticCell::new([[Rgb565::BLACK; SIDE * SIDE]; 2]);
 
 /// What the application last decided to show.
-static VIEW: Mutex<CriticalSectionRawMutex, Cell<View>> =
-    Mutex::new(Cell::new(View::Blank { odometer: None }));
+static VIEW: Mutex<CriticalSectionRawMutex, Cell<View>> = Mutex::new(Cell::new(View::Off));
 
 #[embassy_executor::main]
 async fn main(spawner: Spawner) {
@@ -79,6 +78,8 @@ async fn application() {
             }
         }
         let outputs = display.step(now, &inputs, &());
+        // The kit has no transceiver that could switch it off, so
+        // `outputs.sleep` is not used.
         VIEW.lock(|view| view.set(outputs.view));
         ticker.next().await;
     }
@@ -111,6 +112,7 @@ async fn show_dial(mut screen: Screen<'_>, frames: &mut Frames) -> Error {
             Ok(underruns) => underruns,
             Err(error) => return error,
         };
+        screen.set_backlight(view != View::Off);
         let now = Instant::now();
         let summary = refreshes.record((now - last).into(), drawing.into(), underruns);
         last = now;

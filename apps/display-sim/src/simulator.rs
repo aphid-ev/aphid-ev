@@ -99,7 +99,8 @@ impl Simulator {
         self.view
     }
 
-    /// The pixels on the screen.
+    /// The pixels on the screen. With [`View::Off`] the backlight is off, so
+    /// they cannot be seen.
     pub fn pixels(&self) -> &[Rgb565] {
         self.pictures[0].pixels()
     }
@@ -212,6 +213,8 @@ mod tests {
             simulator.advance(REFRESH);
             assert!(simulator.pixels() == dial);
         }
+        run(&mut simulator, 0.5);
+        assert_eq!(simulator.view(), View::Off);
 
         simulator.manual.connected = true;
         run(&mut simulator, 0.1);

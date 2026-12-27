@@ -46,11 +46,13 @@ impl<P: AsRef<[Rgb565]> + AsMut<[Rgb565]>> Picture<P> {
     }
 
     /// Changes the picture to `view`. A view without a speed has no needle,
-    /// so that it cannot be taken for a car that stands still.
+    /// so that it cannot be taken for a car that stands still. For
+    /// [`View::Off`] the backlight has to be turned off: the dial stays in
+    /// the pixels.
     pub fn draw(&mut self, view: &View) {
         let needle = match view {
             View::Driving(driving) => Some(driving.speed),
-            View::Blank { .. } | View::Charging(_) => None,
+            View::Off | View::Blank { .. } | View::Charging(_) => None,
         };
         if needle == self.needle {
             return;
@@ -250,7 +252,7 @@ mod tests {
             power: None,
         });
         for assets in SCREENS {
-            for view in [BLANK, charging] {
+            for view in [View::Off, BLANK, charging] {
                 let mut picture = drawn(assets, &driving(0));
                 assert!(picture.pixels() != assets.dial.pixels());
 

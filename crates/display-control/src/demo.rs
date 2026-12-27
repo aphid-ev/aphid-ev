@@ -270,19 +270,25 @@ mod tests {
     }
 
     #[test]
-    fn the_display_blanks_while_the_bus_is_silent() {
-        let blank: Vec<_> = run()
+    fn the_display_blanks_and_goes_dark_while_the_bus_is_silent() {
+        let silent: Vec<_> = run()
             .into_iter()
             .filter(|&(millis, view)| {
-                (1_000..40_000).contains(&millis) && matches!(view, View::Blank { .. })
+                (1_000..40_000).contains(&millis) && matches!(view, View::Blank { .. } | View::Off)
             })
-            .map(|(millis, _)| millis)
             .collect();
+        let times = |off| {
+            let views = silent
+                .iter()
+                .filter(move |(_, view)| (*view == View::Off) == off);
+            views.map(|(millis, _)| *millis)
+        };
 
-        // Silent from 16 to 18 s, and blank from 500 ms after the last
-        // message until the next one.
-        assert!((16_400..=16_500).contains(blank.first().unwrap()));
-        assert!((17_990..=18_050).contains(blank.last().unwrap()));
+        // Silent from 16 to 18 s. Blank from 500 ms after the last message,
+        // and dark from 1 s after it until the next one.
+        assert!((16_400..=16_500).contains(&times(false).next().unwrap()));
+        assert!((16_900..=17_000).contains(&times(true).next().unwrap()));
+        assert!((17_990..=18_050).contains(&times(true).next_back().unwrap()));
     }
 
     #[test]

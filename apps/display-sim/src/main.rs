@@ -44,9 +44,12 @@ impl Window {
     }
 
     /// The pixels on the screen, in the colours that the panel makes of
-    /// RGB565.
+    /// RGB565. Black while the backlight is off.
     fn image(simulator: &Simulator) -> ColorImage {
         let side = simulator.panel().side();
+        if simulator.view() == View::Off {
+            return ColorImage::filled([side, side], Color32::BLACK);
+        }
         let pixels = simulator.pixels().iter().map(|pixel| {
             let bits = u32::from(pixel.to_bits());
             let channel = |value: u32, max: u32| (value * 255 / max) as u8;
@@ -91,6 +94,7 @@ impl Window {
             None => "unknown".to_owned(),
         };
         let rows = match view {
+            View::Off => vec![("Off", String::new())],
             View::Blank { odometer: reading } => vec![("Odometer", odometer(reading))],
             View::Driving(view) => vec![
                 (

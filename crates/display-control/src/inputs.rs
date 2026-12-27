@@ -2,19 +2,23 @@
 
 use can2::{AliveCounter, EnergyStatus, Message, Numbered, VehicleStatus};
 
-/// The newest valid message of each kind received since the last step.
-/// `None` when none arrived.
+/// The newest valid message of each kind received since the last step, and
+/// whether anything keeps the display awake. `None` when none arrived.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Inputs {
     pub vehicle_status: Option<Numbered<VehicleStatus>>,
     pub energy_status: Option<Numbered<EnergyStatus>>,
+    /// A valid message arrived from the VCM, or a request from the service
+    /// tool.
+    pub keep_awake: bool,
 }
 
 impl Inputs {
     /// Sorts a decoded message into its slot. A newer message of the same
-    /// kind replaces the older one. Messages the display does not use are
-    /// dropped.
+    /// kind replaces the older one. Of the messages that the display does not
+    /// show, only those from the VCM count, and only to keep it awake.
     pub fn receive(&mut self, message: Message, counter: AliveCounter) {
+        self.keep_awake |= message.keeps_awake();
         match message {
             Message::VehicleStatus(message) => {
                 self.vehicle_status = Some(Numbered { message, counter });
@@ -30,7 +34,7 @@ impl Inputs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use can2::{ContactorCommand, Power, Speed};
+    use can2::{Bms, BmsStatus, ContactorCommand, Power, Speed};
 
     #[test]
     fn the_newest_message_of_each_kind_is_kept() {
@@ -57,15 +61,33 @@ mod tests {
                     message: energy,
                     counter: AliveCounter::new(7),
                 }),
+                keep_awake: true,
             }
         );
     }
 
     #[test]
-    fn other_messages_are_dropped() {
+    fn another_message_from_the_vcm_only_keeps_the_display_awake() {
         let mut inputs = Inputs::default();
         inputs.receive(
             Message::ContactorCommand(ContactorCommand::default()),
+            AliveCounter::new(0),
+        );
+
+        assert_eq!(
+            inputs,
+            Inputs {
+                keep_awake: true,
+                ..Inputs::default()
+            }
+        );
+    }
+
+    #[test]
+    fn a_message_from_a_bms_does_not_keep_the_display_awake() {
+        let mut inputs = Inputs::default();
+        inputs.receive(
+            Message::BmsStatus(Bms::Front, BmsStatus::default()),
             AliveCounter::new(0),
         );
 

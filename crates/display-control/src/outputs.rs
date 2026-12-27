@@ -10,12 +10,17 @@ pub struct Outputs {
     pub view: View,
     /// The reading to store. `None` while it is not known.
     pub odometer: Option<Distance>,
+    /// The display may go to sleep. The binary stores the odometer first.
+    pub sleep: bool,
 }
 
 /// The values on the screen. A value that is not known is not in the view,
 /// so an old one cannot be drawn by mistake.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum View {
+    /// Nothing keeps the display awake, so the backlight is off.
+    #[default]
+    Off,
     /// Nothing recent from the VCM, so only the odometer is shown.
     Blank {
         odometer: Option<Distance>,
@@ -23,13 +28,6 @@ pub enum View {
     /// The car is awake and not charging, also when it stands still.
     Driving(Driving),
     Charging(Charging),
-}
-
-/// Without messages and with an unknown odometer.
-impl Default for View {
-    fn default() -> Self {
-        Self::Blank { odometer: None }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
