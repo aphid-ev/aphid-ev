@@ -4,12 +4,28 @@
 //! built, so the MCU only copies and blends pixels. There is one set of
 //! [`Assets`] for each screen size. A binary that names only one of them
 //! does not carry the others.
+//!
+//! A [`Picture`] is one frame buffer. It draws a view of `display-control`
+//! and touches only the pixels that the needle covered or will cover.
 
 // Tests link the standard test harness, so std is only excluded otherwise.
 #![cfg_attr(not(test), no_std)]
+// Drawing must not panic.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing
+    )
+)]
 
 pub mod assets;
 mod color;
+mod picture;
+mod rotation;
 
 pub use assets::Assets;
 pub use color::Rgb565;
+pub use picture::Picture;

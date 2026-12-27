@@ -53,6 +53,11 @@ the real dial is drawn.
 The smaller size is for the development kit's own screen. A firmware contains
 only the size it uses. The README beside the files says how to draw them.
 
+The needle is one bitmap that the MCU rotates to the speed for every frame.
+Two frames take turns, one shown while the other is drawn. Each remembers
+where its needle is, so only the pixels under the old and the new needle are
+drawn again.
+
 # Speed and distance {#speed}
 
 The original speedometer is driven by a cable from the front wheel. The
