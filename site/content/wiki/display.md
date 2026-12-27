@@ -37,6 +37,22 @@ because an old speed or an old direction looks the same as a current one.
 The first version has no warning lamps and no turn signal or high beam
 indicator. The layout of the dial is not decided.
 
+# Graphics {#graphics}
+
+The dial and the needle are SVG files in
+[`crates/display-ui/assets`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/display-ui/assets).
+They are rasterized to 16-bit bitmaps when the firmware is built, so the MCU
+does not need to know about SVG. The files there now are placeholders until
+the real dial is drawn.
+
+| Bitmap | At 480 × 480 | At 720 × 720 |
+| --- | --- | --- |
+| Dial | 461 KB | 1037 KB |
+| Placeholder needle, with transparency | 24 KB | 51 KB |
+
+The smaller size is for the development kit's own screen. A firmware contains
+only the size it uses. The README beside the files says how to draw them.
+
 # Speed and distance {#speed}
 
 The original speedometer is driven by a cable from the front wheel. The

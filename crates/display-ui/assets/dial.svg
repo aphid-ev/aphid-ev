@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Placeholder dial, 0 to 140 km/h from -120 to 120 degrees. Text has to be
+     converted to paths, see ../README.md. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="0 0 720 720">
+  <defs>
+    <radialGradient id="plate" cx="360" cy="360" r="212" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d9d3c0"/>
+      <stop offset="1" stop-color="#b9b29c"/>
+    </radialGradient>
+    <!-- Digits in a box of 10 by 16, drawn as strokes. -->
+    <path id="digit-0" d="M0,5 a5,5 0 0 1 10,0 v6 a5,5 0 0 1 -10,0 z"/>
+    <path id="digit-1" d="M2,3.5 L6.5,0 V16"/>
+    <path id="digit-2" d="M0,5 a5,5 0 0 1 10,0 c0,4 -10,7 -10,11 h10"/>
+    <path id="digit-4" d="M7.5,16 V0 L0,11 H10"/>
+    <path id="digit-6" d="M8.5,0 C4,2 0,6 0,11 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0"/>
+    <path id="digit-8" d="M5,7.4 a3.7,3.7 0 1 1 0.01,0 a4.3,4.3 0 1 1 -0.01,0 z"/>
+  </defs>
+  <rect width="720" height="720" fill="#000000"/>
+  <circle cx="360" cy="360" r="356" fill="#1b1a18"/>
+  <circle cx="360" cy="360" r="212" fill="url(#plate)" stroke="#0c0c0b" stroke-width="4"/>
+  <g id="ticks" stroke="#f4f1e6">
+    <path d="M95.00,513.00 L63.82,531.00" stroke-width="7"/>
+    <path d="M56.54,479.10 L41.64,484.95" stroke-width="2.5"/>
+    <path d="M49.97,430.76 L26.57,436.10" stroke-width="4"/>
+    <path d="M34.91,384.36 L18.96,385.56" stroke-width="2.5"/>
+    <path d="M54.86,337.13 L18.96,334.44" stroke-width="7"/>
+    <path d="M42.17,287.46 L26.57,283.90" stroke-width="2.5"/>
+    <path d="M63.98,243.82 L41.64,235.05" stroke-width="4"/>
+    <path d="M77.68,197.00 L63.82,189.00" stroke-width="2.5"/>
+    <path d="M120.76,169.21 L92.61,146.77" stroke-width="7"/>
+    <path d="M138.26,121.03 L127.38,109.30" stroke-width="2.5"/>
+    <path d="M180.86,97.26 L167.34,77.43" stroke-width="4"/>
+    <path d="M218.55,66.28 L211.61,51.87" stroke-width="2.5"/>
+    <path d="M269.80,67.59 L259.19,33.19" stroke-width="7"/>
+    <path d="M311.41,37.64 L309.03,21.82" stroke-width="2.5"/>
+    <path d="M360.00,42.00 L360.00,18.00" stroke-width="4"/>
+    <path d="M408.59,37.64 L410.97,21.82" stroke-width="2.5"/>
+    <path d="M450.20,67.59 L460.81,33.19" stroke-width="7"/>
+    <path d="M501.45,66.28 L508.39,51.87" stroke-width="2.5"/>
+    <path d="M539.14,97.26 L552.66,77.43" stroke-width="4"/>
+    <path d="M581.74,121.03 L592.62,109.30" stroke-width="2.5"/>
+    <path d="M599.24,169.21 L627.39,146.77" stroke-width="7"/>
+    <path d="M642.32,197.00 L656.18,189.00" stroke-width="2.5"/>
+    <path d="M656.02,243.82 L678.36,235.05" stroke-width="4"/>
+    <path d="M677.83,287.46 L693.43,283.90" stroke-width="2.5"/>
+    <path d="M665.14,337.13 L701.04,334.44" stroke-width="7"/>
+    <path d="M685.09,384.36 L701.04,385.56" stroke-width="2.5"/>
+    <path d="M670.03,430.76 L693.43,436.10" stroke-width="4"/>
+    <path d="M663.46,479.10 L678.36,484.95" stroke-width="2.5"/>
+    <path d="M625.00,513.00 L656.18,531.00" stroke-width="7"/>
+  </g>
+  <g id="numbers" fill="none" stroke="#f4f1e6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(124.60,477.40) scale(1.7)"><use href="#digit-0" x="0"/></g>
+    <g transform="translate(77.48,326.82) scale(1.7)"><use href="#digit-2" x="0"/><use href="#digit-0" x="15"/></g>
+    <g transform="translate(133.91,183.05) scale(1.7)"><use href="#digit-4" x="0"/><use href="#digit-0" x="15"/></g>
+    <g transform="translate(261.52,96.04) scale(1.7)"><use href="#digit-6" x="0"/><use href="#digit-0" x="15"/></g>
+    <g transform="translate(415.98,96.04) scale(1.7)"><use href="#digit-8" x="0"/><use href="#digit-0" x="15"/></g>
+    <g transform="translate(530.84,183.05) scale(1.7)"><use href="#digit-1" x="0"/><use href="#digit-0" x="15"/><use href="#digit-0" x="30"/></g>
+    <g transform="translate(587.27,326.82) scale(1.7)"><use href="#digit-1" x="0"/><use href="#digit-2" x="15"/><use href="#digit-0" x="30"/></g>
+    <g transform="translate(552.90,477.40) scale(1.7)"><use href="#digit-1" x="0"/><use href="#digit-4" x="15"/><use href="#digit-0" x="30"/></g>
+  </g>
+</svg>
