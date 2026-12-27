@@ -334,6 +334,7 @@ version = "0.1.0"
 [[package]]
 name = "embassy-crypto"
 version = "0.1.0"
+source = "git+https://github.com/LHelge/embassy?branch=stm32u5-gfxmmu#06c32f83daf695366f0b8a365269e3dfa1b2f3d1"
 dependencies = [
  "defmt",
  "unitrait",
@@ -342,6 +343,7 @@ dependencies = [
 [[package]]
 name = "embassy-embedded-hal"
 version = "0.6.0"
+source = "git+https://github.com/LHelge/embassy?branch=stm32u5-gfxmmu#06c32f83daf695366f0b8a365269e3dfa1b2f3d1"
 dependencies = [
  "defmt",
  "embassy-futures",
@@ -357,6 +359,7 @@ dependencies = [
 [[package]]
 name = "embassy-executor"
 version = "0.10.0"
+source = "git+https://github.com/LHelge/embassy?branch=stm32u5-gfxmmu#06c32f83daf695366f0b8a365269e3dfa1b2f3d1"
 dependencies = [
  "cordyceps",
  "cortex-m",
@@ -371,6 +374,7 @@ dependencies = [
 [[package]]
 name = "embassy-executor-macros"
 version = "0.8.0"
+source = "git+https://github.com/LHelge/embassy?branch=stm32u5-gfxmmu#06c32f83daf695366f0b8a365269e3dfa1b2f3d1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -380,6 +384,7 @@ dependencies = [
 [[package]]
 name = "embassy-executor-timer-queue"
 version = "0.1.1"
+source = "git+https://github.com/LHelge/embassy?branch=stm32u5-gfxmmu#06c32f83daf695366f0b8a365269e3dfa1b2f3d1"
 dependencies = [
  "unitrait",
 ]
@@ -387,10 +392,12 @@ dependencies = [
 [[package]]
 name = "embassy-futures"
 version = "0.1.2"
+source = "git+https://github.com/LHelge/embassy?branch=stm32u5-gfxmmu#06c32f83daf695366f0b8a365269e3dfa1b2f3d1"
 
 [[package]]
 name = "embassy-hal-internal"
 version = "0.5.0"
+source = "git+https://github.com/LHelge/embassy?branch=stm32u5-gfxmmu#06c32f83daf695366f0b8a365269e3dfa1b2f3d1"
 dependencies = [
  "cortex-m",
  "critical-section",
@@ -400,6 +407,7 @@ dependencies = [
 [[package]]
 name = "embassy-ptp-driver"
 version = "0.1.0"
+source = "git+https://github.com/LHelge/embassy?branch=stm32u5-gfxmmu#06c32f83daf695366f0b8a365269e3dfa1b2f3d1"
 dependencies = [
  "defmt",
 ]
@@ -407,6 +415,7 @@ dependencies = [
 [[package]]
 name = "embassy-stm32"
 version = "0.6.0"
+source = "git+https://github.com/LHelge/embassy?branch=stm32u5-gfxmmu#06c32f83daf695366f0b8a365269e3dfa1b2f3d1"
 dependencies = [
  "aligned",
  "bitflags 2.13.2",
@@ -450,6 +459,7 @@ dependencies = [
 [[package]]
 name = "embassy-sync"
 version = "0.9.0"
+source = "git+https://github.com/LHelge/embassy?branch=stm32u5-gfxmmu#06c32f83daf695366f0b8a365269e3dfa1b2f3d1"
 dependencies = [
  "critical-section",
  "defmt",
@@ -463,6 +473,7 @@ dependencies = [
 [[package]]
 name = "embassy-time"
 version = "0.5.2"
+source = "git+https://github.com/LHelge/embassy?branch=stm32u5-gfxmmu#06c32f83daf695366f0b8a365269e3dfa1b2f3d1"
 dependencies = [
  "critical-section",
  "defmt",
@@ -477,6 +488,7 @@ dependencies = [
 [[package]]
 name = "embassy-time-driver"
 version = "0.2.3"
+source = "git+https://github.com/LHelge/embassy?branch=stm32u5-gfxmmu#06c32f83daf695366f0b8a365269e3dfa1b2f3d1"
 dependencies = [
  "document-features",
 ]
@@ -484,6 +496,7 @@ dependencies = [
 [[package]]
 name = "embassy-time-queue-utils"
 version = "0.3.2"
+source = "git+https://github.com/LHelge/embassy?branch=stm32u5-gfxmmu#06c32f83daf695366f0b8a365269e3dfa1b2f3d1"
 dependencies = [
  "embassy-executor-timer-queue",
  "heapless",
@@ -492,6 +505,7 @@ dependencies = [
 [[package]]
 name = "embassy-usb-driver"
 version = "0.3.0"
+source = "git+https://github.com/LHelge/embassy?branch=stm32u5-gfxmmu#06c32f83daf695366f0b8a365269e3dfa1b2f3d1"
 dependencies = [
  "defmt",
 ]
@@ -499,6 +513,7 @@ dependencies = [
 [[package]]
 name = "embassy-usb-synopsys-otg"
 version = "0.5.0"
+source = "git+https://github.com/LHelge/embassy?branch=stm32u5-gfxmmu#06c32f83daf695366f0b8a365269e3dfa1b2f3d1"
 dependencies = [
  "critical-section",
  "defmt",
