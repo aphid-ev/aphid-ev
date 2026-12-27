@@ -41,9 +41,17 @@ Agreed with the user on 2026-12-21:
 
 Agreed with the user on 2026-12-26:
 - The firmware comes first, on an STM32U5G9J-DK1, and the schematic waits. The order is: a test pattern on the kit's own 480x480 screen, the Waveshare panel through an adapter, the dial, CAN2, the decision on external memory (`c89b.sf`), and then the board.
-- The kit's own screen is only for the test pattern. The dial is made at 720x720 and previewed on the PC.
 - The firmware supports one board at a time: the kit first, then it is moved to the real board. No build works for both.
 - The board stays as close to the kit as possible.
+
+Agreed with the user on 2026-12-27:
+- The dial is shown on the kit's own 480x480 screen first, and moves to the Waveshare panel when that works and the adapter is built. This replaces the decision of 2026-12-26 to use the kit's screen only for a test pattern.
+- Two RGB565 frame buffers and 60 Hz. The GFXMMU is a possible later improvement (`c89b.3x`).
+- The graphics are SVG files in the repository, rasterized to RGB565 when the crate is built. Claude makes a placeholder dial and needle, and the user draws the real ones in Inkscape.
+- Text in an SVG is converted to paths before it is committed. The build refuses a file that still has text.
+- The needle is one bitmap that is rotated when it is drawn, not one bitmap per angle.
+- The firmware uses embassy from a local path until the DSI driver works, so CI cannot build it. `c89b.e6` pins a revision before the branch is merged.
+- CAN, FRAM and sleep are left out at first, but the firmware is built on the shared crates from the start.
 
 Chosen by Claude, for the user to correct:
 - External RAM, if it is needed, is PSRAM on the HSPI or OCTOSPI, because the U5 has no controller for parallel SDRAM.
