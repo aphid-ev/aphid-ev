@@ -40,6 +40,11 @@ impl<P: AsRef<[Rgb565]> + AsMut<[Rgb565]>> Picture<P> {
         self.pixels.as_ref()
     }
 
+    /// What the pixels are stored in.
+    pub const fn buffer(&self) -> &P {
+        &self.pixels
+    }
+
     /// Changes the picture to `view`. A view without a speed has no needle,
     /// so that it cannot be taken for a car that stands still.
     pub fn draw(&mut self, view: &View) {
