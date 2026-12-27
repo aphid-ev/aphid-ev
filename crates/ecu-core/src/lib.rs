@@ -1,8 +1,8 @@
 //! The pieces every ECU's logic needs: units over integers, time in
 //! milliseconds, debounce and timeout filters, received values that are
 //! used only while recent, a heartbeat that tracks another unit's messages,
-//! the latched fault set, and the [`Application`] trait every ECU's
-//! application implements.
+//! the sleep rule of the nodes on CAN2, the latched fault set, and the
+//! [`Application`] trait every ECU's application implements.
 //!
 //! The crate reads no clock. Everything that depends on time takes `now`
 //! as an argument, so a test sets the time.
@@ -28,6 +28,7 @@ pub mod fault;
 pub mod filter;
 pub mod fresh;
 pub mod heartbeat;
+pub mod sleep;
 pub mod time;
 pub mod units;
 
@@ -36,5 +37,6 @@ pub use fault::{Fault, FaultSet};
 pub use filter::{Debounce, Timeout};
 pub use fresh::Fresh;
 pub use heartbeat::{Heartbeat, HeartbeatStatus};
+pub use sleep::{SleepRule, SleepStatus};
 pub use time::{Duration, Instant};
 pub use units::{Fraction, Milliamperes, Millivolts};
