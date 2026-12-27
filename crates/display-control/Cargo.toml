@@ -1,0 +1,14 @@
+[package]
+name = "display-control"
+version = "0.1.0"
+description = "The application of the driver display"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+can2 = { path = "../can2" }
+ecu-core = { path = "../ecu-core" }
+
+[dev-dependencies]
+proptest = "1.12.0"

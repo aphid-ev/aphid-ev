@@ -1,0 +1,247 @@
+//! The application's state and its step function.
+
+use crate::inputs::Inputs;
+use crate::needle::Needle;
+use crate::outputs::{Charging, Driving, Outputs, View};
+use can2::{EnergyStatus, Feed, VehicleState, VehicleStatus};
+use ecu_core::{Application, Duration, Instant};
+
+/// How long the last [`VehicleStatus`] is shown.
+pub const VEHICLE_STATUS_TIMEOUT: Duration = Duration::from_millis(500);
+/// How long the last [`EnergyStatus`] is shown.
+pub const ENERGY_STATUS_TIMEOUT: Duration = Duration::from_millis(1_000);
+
+/// The driver display.
+#[derive(Debug, Clone)]
+pub struct Display {
+    vehicle: Feed<VehicleStatus>,
+    energy: Feed<EnergyStatus>,
+    /// `None` while no speed is shown, so the needle comes back at the
+    /// received speed and not at an old one.
+    needle: Option<Needle>,
+}
+
+impl Display {
+    /// A display that wakes at `now`.
+    pub const fn new(now: Instant) -> Self {
+        Self {
+            // Before the first message the display is blank, as after a
+            // loss, so the first message needs no deadline.
+            vehicle: Feed::new(now, None, VEHICLE_STATUS_TIMEOUT),
+            energy: Feed::new(now, None, ENERGY_STATUS_TIMEOUT),
+            needle: None,
+        }
+    }
+
+    fn view(&mut self, now: Instant) -> View {
+        let status = self.vehicle.latest(now).copied();
+        match status {
+            None => {
+                self.needle = None;
+                View::Blank
+            }
+            Some(status) if status.state == VehicleState::Charging => {
+                self.needle = None;
+                View::Charging(Charging {
+                    state_of_charge: status.state_of_charge,
+                    power: self.energy.latest(now).map(|energy| energy.power),
+                })
+            }
+            Some(status) => {
+                let speed = status.speed.into();
+                let needle = self.needle.get_or_insert(Needle::at(now, speed));
+                View::Driving(Driving {
+                    speed: needle.follow(now, speed),
+                    state_of_charge: status.state_of_charge,
+                    direction: status.direction,
+                    ready: status.state == VehicleState::Ready,
+                })
+            }
+        }
+    }
+}
+
+impl Application for Display {
+    type Inputs = Inputs;
+    type Outputs = Outputs;
+    type Config = ();
+
+    /// Runs one step at `now`, every 10 ms.
+    fn step(&mut self, now: Instant, inputs: &Inputs, _config: &()) -> Outputs {
+        if let Some(status) = inputs.vehicle_status {
+            self.vehicle.receive(now, status);
+        }
+        if let Some(status) = inputs.energy_status {
+            self.energy.receive(now, status);
+        }
+
+        Outputs {
+            view: self.view(now),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::needle::NeedleSpeed;
+    use can2::{AliveCounter, Direction, Message, Power, Speed, StateOfCharge};
+
+    const fn ms(millis: u32) -> Instant {
+        Instant::from_millis(millis)
+    }
+
+    fn driving(deci_kmh: u16) -> VehicleStatus {
+        VehicleStatus {
+            speed: Speed::from_deci_kmh(deci_kmh),
+            distance: 0,
+            state_of_charge: StateOfCharge::from_half_percent(150),
+            state: VehicleState::Ready,
+            direction: Direction::Drive,
+        }
+    }
+
+    const CHARGING: VehicleStatus = VehicleStatus {
+        speed: Speed::ZERO,
+        distance: 0,
+        state_of_charge: Some(StateOfCharge::FULL),
+        state: VehicleState::Charging,
+        direction: Direction::Neutral,
+    };
+
+    /// A display and the alive counter of the next message to it.
+    struct Bench {
+        display: Display,
+        counter: AliveCounter,
+    }
+
+    impl Bench {
+        fn new() -> Self {
+            Self {
+                display: Display::new(ms(0)),
+                counter: AliveCounter::default(),
+            }
+        }
+
+        fn quiet(&mut self, millis: u32) -> View {
+            self.display.step(ms(millis), &Inputs::default(), &()).view
+        }
+
+        fn send(&mut self, millis: u32, message: Message) -> View {
+            self.counter = self.counter.next();
+            self.repeat(millis, message)
+        }
+
+        /// Sends with the counter of the message before.
+        fn repeat(&mut self, millis: u32, message: Message) -> View {
+            let mut inputs = Inputs::default();
+            inputs.receive(message, self.counter);
+            self.display.step(ms(millis), &inputs, &()).view
+        }
+
+        fn status(&mut self, millis: u32, status: VehicleStatus) -> View {
+            self.send(millis, Message::VehicleStatus(status))
+        }
+    }
+
+    #[test]
+    fn it_is_blank_until_the_first_vehicle_status() {
+        let mut bench = Bench::new();
+        let energy = EnergyStatus {
+            power: Power::from_decawatts(100),
+        };
+
+        assert_eq!(bench.quiet(0), View::Blank);
+        assert_eq!(bench.send(10, Message::EnergyStatus(energy)), View::Blank);
+        assert!(matches!(bench.status(20, driving(0)), View::Driving(_)));
+    }
+
+    #[test]
+    fn it_shows_every_value_of_the_vehicle_status() {
+        assert_eq!(
+            Bench::new().status(0, driving(505)),
+            View::Driving(Driving {
+                speed: NeedleSpeed::from_metres_per_hour(50_500),
+                state_of_charge: StateOfCharge::from_half_percent(150),
+                direction: Direction::Drive,
+                ready: true,
+            })
+        );
+    }
+
+    #[test]
+    fn ready_is_lit_only_in_the_ready_state() {
+        for (state, expected) in [
+            (VehicleState::Standby, false),
+            (VehicleState::Ready, true),
+            (VehicleState::Fault, false),
+        ] {
+            let status = VehicleStatus {
+                state,
+                ..driving(0)
+            };
+            let View::Driving(view) = Bench::new().status(0, status) else {
+                panic!("{state:?} is not shown as driving");
+            };
+
+            assert_eq!(view.ready, expected, "{state:?}");
+        }
+    }
+
+    #[test]
+    fn it_blanks_500_ms_after_the_last_vehicle_status() {
+        let mut bench = Bench::new();
+        bench.status(1_000, driving(500));
+
+        assert!(matches!(bench.quiet(1_499), View::Driving(_)));
+        assert_eq!(bench.quiet(1_500), View::Blank);
+    }
+
+    #[test]
+    fn a_repeated_alive_counter_counts_as_missing() {
+        let mut bench = Bench::new();
+        bench.status(0, driving(500));
+        for millis in (50..500).step_by(50) {
+            bench.repeat(millis, Message::VehicleStatus(driving(500)));
+        }
+
+        assert_eq!(
+            bench.repeat(500, Message::VehicleStatus(driving(500))),
+            View::Blank
+        );
+        assert!(matches!(bench.status(550, driving(500)), View::Driving(_)));
+    }
+
+    #[test]
+    fn the_needle_comes_back_at_the_received_speed() {
+        let mut bench = Bench::new();
+        bench.status(0, driving(1_000));
+        assert_eq!(bench.quiet(600), View::Blank);
+
+        let View::Driving(view) = bench.status(700, driving(200)) else {
+            panic!("the speed is not shown");
+        };
+        assert_eq!(view.speed, NeedleSpeed::from_metres_per_hour(20_000));
+    }
+
+    #[test]
+    fn charging_power_blanks_1_s_after_the_last_energy_status() {
+        let power = Power::from_decawatts(-660);
+        let shown = |power| {
+            View::Charging(Charging {
+                state_of_charge: Some(StateOfCharge::FULL),
+                power,
+            })
+        };
+        let mut bench = Bench::new();
+
+        assert_eq!(bench.status(0, CHARGING), shown(None));
+        assert_eq!(
+            bench.send(100, Message::EnergyStatus(EnergyStatus { power })),
+            shown(Some(power))
+        );
+        bench.status(900, CHARGING);
+        assert_eq!(bench.quiet(1_099), shown(Some(power)));
+        assert_eq!(bench.quiet(1_100), shown(None));
+    }
+}
