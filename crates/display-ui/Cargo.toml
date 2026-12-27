@@ -8,8 +8,13 @@ repository.workspace = true
 
 [dependencies]
 bytemuck = { version = "1.25.0", features = ["derive", "min_const_generics", "must_cast"] }
+display-control = { path = "../display-control" }
+libm = "0.2.16"
 
 [build-dependencies]
 # Without its default features resvg ignores text and embedded images.
 # build.rs refuses a file that has any.
 resvg = { version = "0.51.0", default-features = false }
+
+[dev-dependencies]
+can2 = { path = "../can2" }
