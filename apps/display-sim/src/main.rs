@@ -8,7 +8,7 @@ mod manual;
 mod simulator;
 
 use can2::{Direction, EnergyStatus, Power, Speed, StateOfCharge, VehicleState};
-use display_control::View;
+use display_control::{Distance, View};
 use eframe::egui::{self, Color32, ColorImage, TextureHandle, TextureOptions, Ui};
 use manual::Manual;
 use simulator::{Panel, Simulator, Source};
@@ -86,8 +86,12 @@ impl Window {
             Some(charge) => format!("{:.1} %", f32::from(charge.as_half_percent()) / 2.0),
             None => "unknown".to_owned(),
         };
+        let odometer = |reading: Option<Distance>| match reading {
+            Some(reading) => format!("{} m", reading.as_metres()),
+            None => "unknown".to_owned(),
+        };
         let rows = match view {
-            View::Blank => vec![("Blank", String::new())],
+            View::Blank { odometer: reading } => vec![("Odometer", odometer(reading))],
             View::Driving(view) => vec![
                 (
                     "Speed",
@@ -99,6 +103,7 @@ impl Window {
                 ("State of charge", charge(view.state_of_charge)),
                 ("Direction", format!("{:?}", view.direction)),
                 ("READY", if view.ready { "lit" } else { "off" }.to_owned()),
+                ("Odometer", odometer(view.odometer)),
             ],
             View::Charging(view) => vec![
                 ("State of charge", charge(view.state_of_charge)),

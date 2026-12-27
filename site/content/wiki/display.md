@@ -68,11 +68,24 @@ and there is no clutch, so the motor speed and the car's speed have a
 constant ratio. The ratio is a calibration parameter of the VCM, which sends
 the speed ready to show.
 
-The VCM also sends a counter of the metres driven since it woke. The display
-adds the change of that counter to the odometer, so a lost message loses no
-distance. The odometer is stored in an FRAM on the display board. FRAM does
-not wear out from frequent writes the way flash does, so the reading can be
-saved while the car is driving.
+The VCM also adds up the distance, from the speed, and sends a counter of the
+metres driven since it woke. The display adds the change of that counter to
+the odometer, so a lost message loses no distance. Two cases add nothing:
+
+- The first message after the display wakes, or after 500 ms without one. It
+  only says where to count from.
+- A change of more than 20 m between two messages. The VCM has then started
+  again from zero.
+
+The odometer is stored in an FRAM on the display board. FRAM does not wear out
+from frequent writes the way flash does, so every change is saved while the car
+is driving. The FRAM holds two copies, in the format under
+[[Parameters#storage]], and a power loss during a write loses that change at
+most.
+
+If the FRAM does not answer when the display wakes, or neither copy is valid,
+the odometer is not shown and nothing is saved. Counting from zero would write
+over the real reading after one failed read. A new FRAM starts from zero.
 
 The odometer reading is also a calibration parameter of the display. It can
 be written over CAN2, for example to carry on from the reading of the old

@@ -224,14 +224,15 @@ impl Car {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Display, Inputs, NeedleSpeed, View};
+    use crate::{Display, Distance, Inputs, NeedleSpeed, Outputs, View};
     use ecu_core::Application;
 
-    /// The time and the view of every 10 ms step over two rounds.
-    fn run() -> Vec<(u32, View)> {
+    /// The time and what the display makes of every 10 ms step over two
+    /// rounds.
+    fn outputs() -> Vec<(u32, Outputs)> {
         let start = Instant::from_millis(u32::MAX - 5_000);
         let mut demo = Demo::new(start);
-        let mut display = Display::new(start);
+        let mut display = Display::new(start, Some(Distance::ZERO));
         (0..80_000)
             .step_by(10)
             .map(|millis| {
@@ -241,8 +242,15 @@ mod tests {
                     let (message, counter) = Message::decode(frame.id, &frame.data).unwrap();
                     inputs.receive(message, counter);
                 }
-                (millis, display.step(now, &inputs, &()).view)
+                (millis, display.step(now, &inputs, &()))
             })
+            .collect()
+    }
+
+    fn run() -> Vec<(u32, View)> {
+        let outputs = outputs().into_iter();
+        outputs
+            .map(|(millis, outputs)| (millis, outputs.view))
             .collect()
     }
 
@@ -265,7 +273,9 @@ mod tests {
     fn the_display_blanks_while_the_bus_is_silent() {
         let blank: Vec<_> = run()
             .into_iter()
-            .filter(|&(millis, view)| (1_000..40_000).contains(&millis) && view == View::Blank)
+            .filter(|&(millis, view)| {
+                (1_000..40_000).contains(&millis) && matches!(view, View::Blank { .. })
+            })
             .map(|(millis, _)| millis)
             .collect();
 
@@ -290,6 +300,18 @@ mod tests {
                 assert!(jump <= 150, "{jump} m/h in one step");
             }
         }
+    }
+
+    #[test]
+    fn the_odometer_misses_only_what_is_driven_in_silence() {
+        let (_, outputs) = outputs()
+            .into_iter()
+            .find(|(millis, _)| *millis == 34_000)
+            .unwrap();
+        let metres = outputs.odometer.unwrap().as_metres();
+
+        // The 449 m of the script, less the two seconds at 100 km/h.
+        assert!((389..=399).contains(&metres), "{metres} m");
     }
 
     #[test]

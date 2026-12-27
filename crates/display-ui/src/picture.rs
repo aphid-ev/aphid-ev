@@ -50,7 +50,7 @@ impl<P: AsRef<[Rgb565]> + AsMut<[Rgb565]>> Picture<P> {
     pub fn draw(&mut self, view: &View) {
         let needle = match view {
             View::Driving(driving) => Some(driving.speed),
-            View::Blank | View::Charging(_) => None,
+            View::Blank { .. } | View::Charging(_) => None,
         };
         if needle == self.needle {
             return;
@@ -188,6 +188,7 @@ mod tests {
     use can2::Direction;
     use display_control::{Charging, Driving};
 
+    const BLANK: View = View::Blank { odometer: None };
     const SCREENS: [&Assets; 2] = [&ROUND_480, &ROUND_720];
 
     fn driving(metres_per_hour: u32) -> View {
@@ -196,6 +197,7 @@ mod tests {
             state_of_charge: None,
             direction: Direction::Drive,
             ready: true,
+            odometer: None,
         })
     }
 
@@ -226,7 +228,7 @@ mod tests {
             let views = up.clone().chain(up.rev()).enumerate();
             for (frame, speed) in views {
                 let view = if frame % 9 == 4 {
-                    View::Blank
+                    BLANK
                 } else {
                     driving(speed)
                 };
@@ -248,7 +250,7 @@ mod tests {
             power: None,
         });
         for assets in SCREENS {
-            for view in [View::Blank, charging] {
+            for view in [BLANK, charging] {
                 let mut picture = drawn(assets, &driving(0));
                 assert!(picture.pixels() != assets.dial.pixels());
 

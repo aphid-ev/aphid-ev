@@ -2,6 +2,7 @@
 
 use crate::inputs::Inputs;
 use crate::needle::Needle;
+use crate::odometer::{Distance, Odometer};
 use crate::outputs::{Charging, Driving, Outputs, View};
 use can2::{EnergyStatus, Feed, VehicleState, VehicleStatus};
 use ecu_core::{Application, Duration, Instant};
@@ -19,26 +20,33 @@ pub struct Display {
     /// `None` while no speed is shown, so the needle comes back at the
     /// received speed and not at an old one.
     needle: Option<Needle>,
+    odometer: Odometer,
 }
 
 impl Display {
-    /// A display that wakes at `now`.
-    pub const fn new(now: Instant) -> Self {
+    /// A display that wakes at `now`. `odometer` is the stored reading, or
+    /// `None` when it could not be read.
+    pub const fn new(now: Instant, odometer: Option<Distance>) -> Self {
         Self {
             // Before the first message the display is blank, as after a
             // loss, so the first message needs no deadline.
             vehicle: Feed::new(now, None, VEHICLE_STATUS_TIMEOUT),
             energy: Feed::new(now, None, ENERGY_STATUS_TIMEOUT),
             needle: None,
+            odometer: Odometer::new(odometer),
         }
     }
 
-    fn view(&mut self, now: Instant) -> View {
-        let status = self.vehicle.latest(now).copied();
+    fn view(
+        &mut self,
+        now: Instant,
+        status: Option<VehicleStatus>,
+        odometer: Option<Distance>,
+    ) -> View {
         match status {
             None => {
                 self.needle = None;
-                View::Blank
+                View::Blank { odometer }
             }
             Some(status) if status.state == VehicleState::Charging => {
                 self.needle = None;
@@ -55,6 +63,7 @@ impl Display {
                     state_of_charge: status.state_of_charge,
                     direction: status.direction,
                     ready: status.state == VehicleState::Ready,
+                    odometer,
                 })
             }
         }
@@ -75,8 +84,12 @@ impl Application for Display {
             self.energy.receive(now, status);
         }
 
+        let status = self.vehicle.latest(now).copied();
+        let odometer = self.odometer.follow(status.map(|status| status.distance));
+
         Outputs {
-            view: self.view(now),
+            view: self.view(now, status, odometer),
+            odometer,
         }
     }
 }
@@ -109,6 +122,10 @@ mod tests {
         direction: Direction::Neutral,
     };
 
+    /// The stored reading that the tests start with.
+    const READING: Option<Distance> = Some(Distance::from_metres(5_000));
+    const BLANK: View = View::Blank { odometer: READING };
+
     /// A display and the alive counter of the next message to it.
     struct Bench {
         display: Display,
@@ -118,7 +135,7 @@ mod tests {
     impl Bench {
         fn new() -> Self {
             Self {
-                display: Display::new(ms(0)),
+                display: Display::new(ms(0), READING),
                 counter: AliveCounter::default(),
             }
         }
@@ -151,8 +168,8 @@ mod tests {
             power: Power::from_decawatts(100),
         };
 
-        assert_eq!(bench.quiet(0), View::Blank);
-        assert_eq!(bench.send(10, Message::EnergyStatus(energy)), View::Blank);
+        assert_eq!(bench.quiet(0), BLANK);
+        assert_eq!(bench.send(10, Message::EnergyStatus(energy)), BLANK);
         assert!(matches!(bench.status(20, driving(0)), View::Driving(_)));
     }
 
@@ -165,6 +182,7 @@ mod tests {
                 state_of_charge: StateOfCharge::from_half_percent(150),
                 direction: Direction::Drive,
                 ready: true,
+                odometer: READING,
             })
         );
     }
@@ -194,7 +212,7 @@ mod tests {
         bench.status(1_000, driving(500));
 
         assert!(matches!(bench.quiet(1_499), View::Driving(_)));
-        assert_eq!(bench.quiet(1_500), View::Blank);
+        assert_eq!(bench.quiet(1_500), BLANK);
     }
 
     #[test]
@@ -207,7 +225,7 @@ mod tests {
 
         assert_eq!(
             bench.repeat(500, Message::VehicleStatus(driving(500))),
-            View::Blank
+            BLANK
         );
         assert!(matches!(bench.status(550, driving(500)), View::Driving(_)));
     }
@@ -216,12 +234,35 @@ mod tests {
     fn the_needle_comes_back_at_the_received_speed() {
         let mut bench = Bench::new();
         bench.status(0, driving(1_000));
-        assert_eq!(bench.quiet(600), View::Blank);
+        assert_eq!(bench.quiet(600), BLANK);
 
         let View::Driving(view) = bench.status(700, driving(200)) else {
             panic!("the speed is not shown");
         };
         assert_eq!(view.speed, NeedleSpeed::from_metres_per_hour(20_000));
+    }
+
+    #[test]
+    fn the_odometer_adds_what_the_vcm_counts() {
+        let at = |distance| VehicleStatus {
+            distance,
+            ..driving(500)
+        };
+        let reading = |view| match view {
+            View::Driving(Driving { odometer, .. }) | View::Blank { odometer } => {
+                odometer.map(Distance::as_metres)
+            }
+            View::Charging(_) => None,
+        };
+        let mut bench = Bench::new();
+
+        assert_eq!(reading(bench.status(0, at(700))), Some(5_000));
+        // Nine lost messages lose no distance.
+        assert_eq!(reading(bench.status(490, at(712))), Some(5_012));
+        // A longer silence does.
+        assert_eq!(reading(bench.quiet(990)), Some(5_012));
+        assert_eq!(reading(bench.status(1_000, at(725))), Some(5_012));
+        assert_eq!(reading(bench.status(1_050, at(726))), Some(5_013));
     }
 
     #[test]

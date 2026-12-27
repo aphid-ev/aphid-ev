@@ -141,6 +141,21 @@ impl<const N: usize> Values<N> {
             .map(|(parameter, value)| (parameter.id, value))
     }
 
+    /// Sets a value that does not come from the bus, such as in a table that
+    /// only describes a record in the memory. `false`, and nothing changes,
+    /// when the table does not have the parameter or the value is outside
+    /// its bounds.
+    pub fn set_checked(&mut self, id: ParameterId, value: Value) -> bool {
+        let valid = self
+            .table
+            .get(id)
+            .is_some_and(|parameter| parameter.range.contains(value));
+        if valid {
+            self.set(id, value);
+        }
+        valid
+    }
+
     /// Whether the value changed. The caller has checked it.
     pub(crate) fn set(&mut self, id: ParameterId, value: Value) -> bool {
         self.iter_mut()

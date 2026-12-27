@@ -4,7 +4,7 @@
 use crate::manual::Manual;
 use can2::Message;
 use display_control::demo::Demo;
-use display_control::{Display, Inputs, View};
+use display_control::{Display, Distance, Inputs, View};
 use display_ui::assets::{Assets, ROUND_480, ROUND_720};
 use display_ui::{Picture, Rgb565};
 use ecu_core::{Application, Instant};
@@ -66,10 +66,10 @@ impl Simulator {
             source: Source::Demo,
             manual: Manual::default(),
             demo: Demo::new(Instant::ZERO),
-            display: Display::new(Instant::ZERO),
+            display: Display::new(Instant::ZERO, Some(Distance::ZERO)),
             panel,
             pictures: Self::pictures(panel),
-            view: View::Blank,
+            view: View::default(),
             now: Instant::ZERO,
             rest: Duration::ZERO,
         }
@@ -207,7 +207,7 @@ mod tests {
 
         simulator.manual.connected = false;
         run(&mut simulator, 0.6);
-        assert_eq!(simulator.view(), View::Blank);
+        assert!(matches!(simulator.view(), View::Blank { .. }));
         for _ in 0..2 {
             simulator.advance(REFRESH);
             assert!(simulator.pixels() == dial);

@@ -1,24 +1,35 @@
 //! What the display shows.
 
 use crate::needle::NeedleSpeed;
+use crate::odometer::Distance;
 use can2::{Direction, Power, StateOfCharge};
 
 /// Everything the application decides in one step.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Outputs {
     pub view: View,
+    /// The reading to store. `None` while it is not known.
+    pub odometer: Option<Distance>,
 }
 
 /// The values on the screen. A value that is not known is not in the view,
 /// so an old one cannot be drawn by mistake.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum View {
-    /// Nothing recent from the VCM, so no value is shown.
-    #[default]
-    Blank,
+    /// Nothing recent from the VCM, so only the odometer is shown.
+    Blank {
+        odometer: Option<Distance>,
+    },
     /// The car is awake and not charging, also when it stands still.
     Driving(Driving),
     Charging(Charging),
+}
+
+/// Without messages and with an unknown odometer.
+impl Default for View {
+    fn default() -> Self {
+        Self::Blank { odometer: None }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,6 +40,8 @@ pub struct Driving {
     pub direction: Direction,
     /// The green READY.
     pub ready: bool,
+    /// `None` when the stored reading could not be read.
+    pub odometer: Option<Distance>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

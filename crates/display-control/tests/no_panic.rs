@@ -2,7 +2,7 @@
 
 use can2::Message;
 use display_control::demo::Demo;
-use display_control::{Display, Inputs};
+use display_control::{Display, Distance, Inputs};
 use ecu_core::{Application, Instant};
 use proptest::prelude::*;
 
@@ -37,12 +37,13 @@ proptest! {
     #[test]
     fn step_does_not_panic(
         wake: u32,
+        metres: Option<u32>,
         steps in proptest::collection::vec(
             (any::<u32>(), proptest::collection::vec(message(), 0..3)),
             1..200,
         ),
     ) {
-        let mut display = Display::new(Instant::from_millis(wake));
+        let mut display = Display::new(Instant::from_millis(wake), metres.map(Distance::from_metres));
         for (now, messages) in steps {
             let mut inputs = Inputs::default();
             for (message, counter) in messages {
