@@ -106,10 +106,12 @@ mod tests {
             front,
             rear,
             fault_clear,
+            balance_to,
         } = outputs.contactors;
         assert!(!front.negative && !front.positive && !front.precharge);
         assert!(!rear.negative && !rear.positive);
         assert!(!fault_clear);
+        assert_eq!(balance_to, None);
     }
 
     #[test]

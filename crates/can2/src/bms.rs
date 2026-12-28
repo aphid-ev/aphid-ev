@@ -73,7 +73,8 @@ impl From<RearContactors> for Contactors {
 /// | Byte | Content |
 /// | --- | --- |
 /// | 0 | Bit 7 front negative, 6 front positive, 5 precharge, 4 rear negative, 3 rear positive, 2 fault clear |
-/// | 1 to 5 | Reserved |
+/// | 1 to 2 | Cell voltage to balance to, 1 mV per bit, 0 for no balancing |
+/// | 3 to 5 | Reserved |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ContactorCommand {
@@ -82,6 +83,10 @@ pub struct ContactorCommand {
     /// Clears a trip whose cause has gone, in a BMS with every output
     /// commanded open.
     pub fault_clear: bool,
+    /// The BMS controllers discharge the cells above this voltage. `None`
+    /// for no balancing, and a target of 0 mV is sent as `None`. A VCM from
+    /// before this field sends zeros here.
+    pub balance_to: Option<CellVoltage>,
 }
 
 impl ContactorCommand {
@@ -101,11 +106,16 @@ impl ContactorCommand {
             | u8::from(self.rear.positive) << 3
             | u8::from(self.fault_clear) << 2;
 
-        [bits, 0, 0, 0, 0, 0]
+        let [high, low] = self
+            .balance_to
+            .map_or(0, CellVoltage::as_millivolts)
+            .to_be_bytes();
+
+        [bits, high, low, 0, 0, 0]
     }
 
     pub(crate) fn from_bytes(data: [u8; 6]) -> Self {
-        let [bits, ..] = data;
+        let [bits, high, low, ..] = data;
         let bit = |n: u8| bits & 1 << n != 0;
 
         Self {
@@ -119,6 +129,10 @@ impl ContactorCommand {
                 positive: bit(3),
             },
             fault_clear: bit(2),
+            balance_to: match u16::from_be_bytes([high, low]) {
+                0 => None,
+                millivolts => CellVoltage::from_millivolts(millivolts),
+            },
         }
     }
 }
@@ -350,7 +364,51 @@ impl BmsMeasurements {
     }
 }
 
-/// The lowest and highest cell of a pack, to log and show.
+/// The charge that has left the battery, as a sum that the front BMS counts
+/// from its start, in mA·s. Positive out of the battery, negative into it, as
+/// [`StringCurrent`]. Both BMS controllers use it to estimate the state of
+/// charge.
+///
+/// The sum wraps, so only the difference between two of them has a meaning.
+/// Every value is valid, and there is no mark for an unknown one.
+///
+/// | Byte | Content |
+/// | --- | --- |
+/// | 0 to 3 | The sum, signed, 1 mA·s per bit |
+/// | 4 to 5 | Reserved |
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct StringCharge(i32);
+
+impl StringCharge {
+    pub const fn from_milliampere_seconds(sum: i32) -> Self {
+        Self(sum)
+    }
+
+    pub const fn as_milliampere_seconds(self) -> i32 {
+        self.0
+    }
+
+    /// The charge out of the battery since `earlier`, negative for charge
+    /// into it. Right across the wrap, as long as less than 2³¹ mA·s, or
+    /// 596 Ah, has flowed between the two.
+    pub const fn milliampere_seconds_since(self, earlier: Self) -> i32 {
+        self.0.wrapping_sub(earlier.0)
+    }
+
+    pub(crate) const fn to_bytes(self) -> [u8; 6] {
+        let [a, b, c, d] = self.0.to_be_bytes();
+
+        [a, b, c, d, 0, 0]
+    }
+
+    pub(crate) const fn from_bytes([a, b, c, d, ..]: [u8; 6]) -> Self {
+        Self(i32::from_be_bytes([a, b, c, d]))
+    }
+}
+
+/// The lowest and highest cell of a pack. The VCM balances both packs to the
+/// lowest cell and ends a charge on the highest one.
 ///
 /// | Byte | Content |
 /// | --- | --- |
