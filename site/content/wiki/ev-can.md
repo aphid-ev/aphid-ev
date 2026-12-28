@@ -114,8 +114,7 @@ The BMS controllers send status messages all the time they are in use. If
 those kept a node awake, the two controllers would keep each other awake and
 drain the 12 V battery. Every node stops sending 4 s before the first one
 sleeps, so a late message does not wake a node that has just gone to sleep.
-A node that stays awake longer, such as a BMS that balances its cells, does
-not send.
+A node that stays awake longer to finish its work does not send.
 
 The VCM does not wake on CAN2. The key or a charge cable wakes it; see
 [[vcm#operating-states]].

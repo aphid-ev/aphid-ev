@@ -116,7 +116,7 @@ service tool clears it.
 Each BMS looks after its own cells. It estimates the state of charge and
 reports, every 10 ms, the charge and discharge current the pack can take.
 It lowers these limits as a cell approaches its voltage or temperature
-limits. The VCM keeps the inverter torque and the OBC current request
+limits, see [[bms#current-limits]]. The VCM keeps the inverter torque and the OBC current request
 within the lower limit of the two packs. The packs are in series, so the
 same current flows through both.
 
@@ -130,9 +130,12 @@ datasheet.
 | Lowest cell voltage | below 3.00 V | below 2.70 V |
 | Cell temperature while charging | outside 0 °C to 45 °C | above 65 °C |
 | Cell temperature while discharging | outside −20 °C to 55 °C | above 65 °C |
-| String current | more than 10 % above the reported limit for 1 s | above 350 A for 100 ms |
+| String current | more than 10 % plus 5 A above the reported limit for 1 s | above 350 A for 100 ms |
 | Measurement lost: isoSPI chain, shunt, or the front BMS current on the rear BMS | for 500 ms | |
 
+- **Margin of 5 A.** The charge limit is zero in a full pack. Without a fixed
+  margin, an error of the current sensor or a little regeneration would then open
+  the contactors while driving.
 - **Open request.** The BMS sets the open request with a reason in its fast
   status, and the VCM does a controlled open. If the VCM still commands an
   output closed **1 s** after the request, the BMS opens its outputs itself

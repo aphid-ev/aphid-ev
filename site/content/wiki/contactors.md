@@ -155,15 +155,18 @@ page sets what they carry and how often.
 
 | Message | From | Period | Content |
 | --- | --- | --- | --- |
-| Contactor command | VCM, one frame for both BMS | 10 ms | One bit per contactor: negative and positive of each pack, and precharge of the front pack. A fault clear bit. |
+| Contactor command | VCM, one frame for both BMS | 10 ms | One bit per contactor: negative and positive of each pack, and precharge of the front pack. A fault clear bit. The cell voltage to balance to, see [[bms#balancing]]. |
 | Status | Each BMS | 10 ms | State with the reason for a block or a trip, output states, safe power seen, stack voltage fault, auxiliary contact mismatch, open request with its reason, allowed charge and discharge current, state of charge. |
 | Measurements | Each BMS | 10 ms | `V_stack`, `V_out`, and the string current from the front BMS. |
+| String charge | Front BMS | 100 ms | The sum of the string current over time, see [[bms#charge-counter]]. |
 | Cell extremes | Each BMS | 100 ms | Lowest and highest cell voltage and temperature. |
 | Cell values | Each BMS | 20 ms | Two cell voltages or four temperatures. All 48 cells and 12 sensors take 540 ms. |
 
 The status and the measurements together are the fast status on this page.
 The VCM needs both, so a BMS that stops sending either of them is lost. The
-VCM acts on nothing in the cell messages. They are there to log and show.
+VCM uses the cell extremes for [[bms#balancing|balancing]] and for the
+[[bms#charge-stop|end of a charge]]. Nothing acts on the cell values. They are
+there to log and show.
 
 A BMS marks a voltage or a current that it cannot measure as unknown. The
 VCM must never take an unknown voltage for 0 V, because `V_out` near 0 V is
@@ -202,8 +205,7 @@ the high-side switch.
 A BMS wakes on CAN2 traffic. It stops sending **1 s** after the last valid
 message from the VCM or the service tool, and goes back to sleep after
 **5 s** when all its outputs are off. The status messages of the other BMS
-do not keep it awake. It may stay awake longer to finish cell balancing, but
-it does not send then. [[EV-CAN#sleep]] has the rule for every node on CAN2.
+do not keep it awake. [[EV-CAN#sleep]] has the rule for every node on CAN2.
 
 ```mermaid
 stateDiagram-v2
@@ -362,7 +364,8 @@ sequenceDiagram
 
 ## Opening
 
-A controlled open is used for key off, the end of a charge, a
+A controlled open is used for key off, the
+[[bms#charge-stop|end of a charge and its balancing]], a
 [[bootloader#power-on|reset for an update]] and the faults the
 [[safety#fault-reactions|fault table]] marks as controlled.
 

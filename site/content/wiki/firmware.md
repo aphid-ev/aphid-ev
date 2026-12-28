@@ -138,6 +138,11 @@ check in CI.
 - Property tests check rules that hold for any input: no safe power while
   the interlock loop is open, no accelerating torque while a brake switch
   is closed, zero torque outside the drive state, and no panic.
+- A simulated battery runs two `bms-control` applications, one for each pack. It knows the
+  true state of charge of every cell, so the tests check the
+  [[bms#soc|estimate]], the [[bms#current-limits|current limits]] and the
+  [[bms#balancing|balancing]] against it. The same tool replays data recorded on the bench
+  or on CAN2. This is planned.
 - Every wire format has a test with the expected bytes written out.
 
 # VCM serial link {#link}
