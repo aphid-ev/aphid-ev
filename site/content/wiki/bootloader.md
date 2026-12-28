@@ -229,7 +229,7 @@ not valid. The image status says why:
 | 0 | Valid | The image passed the check, and the node starts it when the window closes |
 | 1 | Missing | No header magic. The region is erased, or the image was built without a header |
 | 2 | Length | The length is not sealed, is shorter than `0x210`, does not fit in the region or is not a multiple of 4 |
-| 3 | Checksum | The image does not match its CRC, usually after an interrupted update |
+| 3 | Checksum | The image does not match its CRC or has a flash word that cannot be read, usually after an interrupted update |
 
 ## `0x7f0 + node` catch bootloader
 
