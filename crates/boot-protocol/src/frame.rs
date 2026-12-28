@@ -88,12 +88,15 @@ impl Frame {
         Self::fixed(CATCH_BASE_ID + node.get() as u16, [])
     }
 
-    /// **Command response**: empty on success, one error code otherwise.
+    /// **Command response**: one status byte, 0 on success and an error
+    /// code otherwise.
     pub fn response(result: Result<()>) -> Self {
-        match result {
-            Ok(()) => Self::fixed(RESPONSE_ID, []),
-            Err(error) => Self::fixed(RESPONSE_ID, [error as u8]),
-        }
+        let status = match result {
+            Ok(()) => 0,
+            Err(error) => error as u8,
+        };
+
+        Self::fixed(RESPONSE_ID, [status])
     }
 
     /// A **Bootloader command** for `node`.
@@ -189,7 +192,7 @@ impl Frame {
         }
 
         match self.data() {
-            [] => Some(Ok(())),
+            [0] => Some(Ok(())),
             [code] => Error::from_code(*code).map(Err),
             _ => None,
         }
@@ -308,14 +311,35 @@ mod tests {
     }
 
     #[test]
-    fn responses_are_empty_or_one_code() {
-        assert_eq!(Frame::response(Ok(())).data(), &[] as &[u8]);
-        assert_eq!(Frame::response(Err(Error::Checksum)).data(), &[1]);
+    fn responses_carry_one_status_byte() {
+        assert_eq!(Frame::response(Ok(())).data(), &[0]);
+        assert_eq!(Frame::response(Err(Error::Checksum)).data(), &[2]);
         assert_eq!(Frame::response(Ok(())).id(), 0x7ef);
 
         for result in [Ok(()), Err(Error::Overflow), Err(Error::InvalidImage)] {
             assert_eq!(Frame::response(result).as_response(), Some(result));
         }
+
+        assert_eq!(Frame::new(0x7ef, &[]).unwrap().as_response(), None);
+    }
+
+    /// The `fdcan` crate in the bootloader sends a frame without data as a
+    /// remote frame, which the CAN/USB interface rejects.
+    #[test]
+    fn a_node_never_sends_an_empty_frame() {
+        let mut frames = vec![
+            Frame::wakeup(NODE, &Ok(SemVer::NONE)),
+            Frame::wakeup(NODE, &Err(ImageError::Missing)),
+            Frame::response(Ok(())),
+        ];
+        frames.extend(
+            (1..=u8::MAX)
+                .map_while(Error::from_code)
+                .map(|error| Frame::response(Err(error))),
+        );
+
+        assert_eq!(frames.len(), 3 + 9);
+        assert!(frames.iter().all(|frame| !frame.data().is_empty()));
     }
 
     #[test]
