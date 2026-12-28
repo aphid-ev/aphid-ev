@@ -43,6 +43,9 @@ pub enum Error {
     )]
     ProtocolMismatch { device: u16, host: u16 },
 
+    #[error("Could not write the log file: {0}")]
+    Log(#[from] std::io::Error),
+
     #[error("Bad control request payload: {0}")]
     Payload(#[from] can_usb_protocol::PayloadError),
 }
