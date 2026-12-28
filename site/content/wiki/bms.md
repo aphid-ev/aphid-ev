@@ -287,6 +287,10 @@ trip.
 - The string current is zero while the contactors are open. The BMS measures the
   offset then and subtracts it. A drift of 0.5 µV/°C leaves 0.1 A after a 20 °C
   change, or 2.4 Ah in a day of driving.
+- The offset is the mean over 200 ms, and the measurement starts when the outputs have
+  been open for 100 ms. It repeats until a contactor closes. The BMS does not take an
+  offset above 1 A. A broken shunt lead or a current through a welded contactor would
+  otherwise be subtracted from every later reading. The three figures are proposals.
 - A broken shunt lead drives the reading to a limit. The bias current of the
   amplifier, 28 to 49 µA, lifts an open input past 64 mV. This is calculated
   from the input resistance and has to be checked on the bench.
@@ -732,6 +736,9 @@ The front BMS is the only one with a shunt, so it counts the charge for both pac
   [[#measurement]].
 - It adds the result to a counter in whole numbers. The counter stands still while
   the contactors are open.
+- A millisecond without a valid measurement adds nothing. The BMS makes an open request
+  when the measurement has been lost for 500 ms, so at 250 A this is at most 0.03 % of
+  the pack.
 
 The front BMS sends the counter on CAN2 as a signed 32-bit number in mA·s, positive
 out of the battery. It starts from zero when the board starts, and it wraps. Only the

@@ -234,6 +234,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "bms-control"
+version = "0.1.0"
+dependencies = [
+ "bms-control",
+ "can2",
+ "ecu-core",
+ "postcard",
+ "proptest",
+ "serde",
+]
+
+[[package]]
 name = "boot-image"
 version = "0.1.0"
 dependencies = [

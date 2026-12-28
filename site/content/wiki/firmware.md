@@ -14,7 +14,8 @@ This page describes the split and the crates. [[Main firmware]] and
 Most of this is planned. Today `crates/ecu-core`, `crates/ev-can`,
 `crates/can2`, `crates/parameters`, `crates/boot-protocol`,
 `crates/vcm-common`, `crates/vcm-control`, `crates/vcm-supervisor`,
-`crates/display-control` and `crates/display-ui` exist. The VCM binaries only
+`crates/bms-control`, `crates/display-control` and `crates/display-ui` exist.
+`bms-control` only counts the [[bms#charge-counter|charge]] so far. The VCM binaries only
 start up, and the [[display]] binary shows the dial with
 simulated messages on a development kit.
 
