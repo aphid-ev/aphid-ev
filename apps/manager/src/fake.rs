@@ -37,6 +37,7 @@ pub struct FakeNode {
     power_loss_after: Option<usize>,
     corrupt_writes: bool,
     fail_writes: bool,
+    lost_catches: usize,
 }
 
 impl FakeNode {
@@ -56,6 +57,7 @@ impl FakeNode {
             power_loss_after: None,
             corrupt_writes: false,
             fail_writes: false,
+            lost_catches: 0,
         };
 
         if state == NodeState::Wakeup {
@@ -106,6 +108,12 @@ impl FakeNode {
         self.fail_writes = true;
     }
 
+    /// Loses the next `count` **Catch bootloader** frames, like a receive
+    /// FIFO that is full.
+    pub fn lose_catches(&mut self, count: usize) {
+        self.lost_catches = count;
+    }
+
     pub fn state(&self) -> NodeState {
         self.state
     }
@@ -150,7 +158,10 @@ impl FakeNode {
             NodeState::Off | NodeState::Application => {}
             NodeState::Wakeup => {
                 if frame.is_catch(self.id) {
-                    self.state = NodeState::Bootloader;
+                    match self.lost_catches.checked_sub(1) {
+                        Some(left) => self.lost_catches = left,
+                        None => self.state = NodeState::Bootloader,
+                    }
                 }
             }
             NodeState::Bootloader if self.block.is_some() => self.collect(frame),

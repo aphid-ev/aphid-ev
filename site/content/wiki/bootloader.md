@@ -178,8 +178,10 @@ refuses it with error 5 and erases nothing. A node in its wakeup window
 or its application ignores it.
 
 When a **Wakeup** from the node arrives, the programming device answers
-with **Catch bootloader** at once. The next probe then gets error 5, and
-the node is ready for **Erase flash**. Running an interrupted update again
+with **Catch bootloader** at once. It repeats the frame before every probe
+until the node answers, because the node sends only one **Wakeup** per
+reset and the frame can get lost. The next probe after the catch gets error
+5, and the node is ready for **Erase flash**. Running an interrupted update again
 therefore finds the node in its bootloader and starts over.
 
 ## Programming tool {#tool}
