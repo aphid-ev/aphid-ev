@@ -1,7 +1,8 @@
 use super::*;
 use crate::current::RawCurrent;
-use crate::inputs::Received;
-use ecu_core::Milliamperes;
+use crate::inputs::{BOARDS, BoardReading, CELLS_PER_BOARD, Received, SENSORS_PER_BOARD};
+use crate::measurements::{Freshness, Measured};
+use can2::{AliveCounter, CellVoltage, Celsius, Numbered, StringCurrent};
 
 const CLOSED: Contactors = Contactors {
     negative: true,
@@ -58,6 +59,7 @@ impl Bus {
             let rear = Inputs {
                 received: Received {
                     string_charge: sent.filter(|_| delivered),
+                    ..Received::default()
                 },
                 ..Inputs::default()
             };
@@ -252,4 +254,77 @@ fn both_controllers_count_with_the_gain() {
         assert_eq!(bus.counted, [expected; 2]);
         assert_eq!(bus.gaps, [0; 2]);
     }
+}
+
+/// The limits and the trips get the same corrected current as the counter,
+/// also while the contactors are open.
+#[test]
+fn the_front_bms_measures_the_corrected_mean_current() {
+    let config = Config {
+        current_gain: Fraction::from_percent(105),
+    };
+    let mut front = BmsController::new(Instant::ZERO, Bms::Front);
+    for step in 0..30 {
+        let now = Instant::from_millis(step * 10);
+        front.step(now, &inputs(Contactors::default(), 400), &config);
+    }
+
+    let mut half = inputs(CLOSED, 100_400);
+    half.currents[5..10].fill(Some(raw(200_400)));
+    let now = Instant::from_millis(300);
+    front.step(now, &half, &config);
+
+    assert_eq!(
+        front.measurements().current(now),
+        Measured::Valid(Milliamperes::new(157_500))
+    );
+}
+
+#[test]
+fn the_front_bms_loses_the_current_without_a_measurement() {
+    let mut front = BmsController::new(Instant::ZERO, Bms::Front);
+    front.step(Instant::ZERO, &inputs(CLOSED, 50_000), &Config::default());
+    for step in 1..=50 {
+        let now = Instant::from_millis(step * 10);
+        // The message of another node cannot replace the shunt.
+        let mut inputs = Inputs::default();
+        inputs.received.string_current = Some(Numbered {
+            message: Some(StringCurrent::ZERO),
+            counter: AliveCounter::new(step as u8),
+        });
+        front.step(now, &inputs, &Config::default());
+    }
+
+    assert_eq!(
+        front.measurements().current(Instant::from_millis(500)),
+        Measured::Invalid
+    );
+}
+
+#[test]
+fn the_rear_bms_is_valid_with_every_board_and_the_received_current() {
+    let mut rear = BmsController::new(Instant::ZERO, Bms::Rear);
+    let now = Instant::from_millis(10);
+    let mut inputs = Inputs {
+        // It has no shunt, so these mean nothing.
+        currents: inputs(CLOSED, 50_000).currents,
+        ..Inputs::default()
+    };
+    inputs.boards = [BoardReading {
+        cells: Some([CellVoltage::from_millivolts(3_700).unwrap(); CELLS_PER_BOARD]),
+        temperatures: Some([Celsius::from_degrees(20).unwrap(); SENSORS_PER_BOARD]),
+    }; BOARDS];
+    rear.step(now, &inputs, &Config::default());
+    assert_eq!(rear.measurements().freshness(now), Freshness::Invalid);
+
+    inputs.received.string_current = Some(Numbered {
+        message: StringCurrent::from_deciamperes(-120),
+        counter: AliveCounter::new(0),
+    });
+    rear.step(now, &inputs, &Config::default());
+    assert_eq!(rear.measurements().freshness(now), Freshness::Valid);
+    assert_eq!(
+        rear.measurements().current(now),
+        Measured::Valid(Milliamperes::new(-12_000))
+    );
 }

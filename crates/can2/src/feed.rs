@@ -5,6 +5,7 @@ use ecu_core::{Duration, Heartbeat, HeartbeatStatus, Instant};
 
 /// A message with the alive counter it was sent with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Numbered<T> {
     pub message: T,
     pub counter: AliveCounter,

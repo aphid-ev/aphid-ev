@@ -15,7 +15,8 @@ Most of this is planned. Today `crates/ecu-core`, `crates/ev-can`,
 `crates/can2`, `crates/parameters`, `crates/boot-protocol`,
 `crates/vcm-common`, `crates/vcm-control`, `crates/vcm-supervisor`,
 `crates/bms-control`, `crates/display-control` and `crates/display-ui` exist.
-`bms-control` so far corrects the current and counts the [[bms#charge-counter|charge]]. The VCM binaries only
+`bms-control` so far corrects the current, counts the [[bms#charge-counter|charge]] and
+tracks the [[bms#freshness|age of the measurements]]. The VCM binaries only
 start up, and the [[display]] binary shows the dial with
 simulated messages on a development kit.
 
