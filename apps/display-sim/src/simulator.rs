@@ -124,12 +124,15 @@ impl Simulator {
         // The demo goes on while it is not shown, so it keeps its place in
         // time and does not catch up when it is selected again.
         let demo = self.demo.frames(self.now).collect();
-        let frames = match self.source {
-            Source::Demo => demo,
-            Source::Manual => self.manual.frames(self.now),
+        let (frames, turn_signal) = match self.source {
+            Source::Demo => (demo, self.demo.turn_signal(self.now)),
+            Source::Manual => (self.manual.frames(self.now), self.manual.turn_signal),
         };
 
-        let mut inputs = Inputs::default();
+        let mut inputs = Inputs {
+            turn_signal,
+            ..Inputs::default()
+        };
         for frame in frames {
             if let Ok((message, counter)) = Message::decode(frame.id, &frame.data) {
                 inputs.receive(message, counter);
@@ -198,6 +201,26 @@ mod tests {
             panic!("{:?}", simulator.view());
         };
         assert_eq!(view.power, Some(power));
+    }
+
+    /// It is lit for as long as the lead is live, and does not flash by
+    /// itself.
+    #[test]
+    fn the_turn_signal_follows_its_lead_without_the_bus() {
+        let mut simulator = manual(driving(0));
+        simulator.manual.connected = false;
+        run(&mut simulator, 0.55);
+
+        for lit in [true, false] {
+            simulator.manual.turn_signal = lit;
+            for _ in 0..12 {
+                simulator.advance(REFRESH);
+                let View::Blank { turn_signal, .. } = simulator.view() else {
+                    panic!("{:?}", simulator.view());
+                };
+                assert_eq!(turn_signal, lit);
+            }
+        }
     }
 
     #[test]

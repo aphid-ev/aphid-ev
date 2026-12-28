@@ -21,9 +21,12 @@ pub enum View {
     /// Nothing keeps the display awake, so the backlight is off.
     #[default]
     Off,
-    /// Nothing recent from the VCM, so only the odometer is shown.
+    /// Nothing recent from the VCM, so only what the display knows by itself
+    /// is shown.
     Blank {
         odometer: Option<Distance>,
+        /// The green turn signal lamp. It does not come from the VCM.
+        turn_signal: bool,
     },
     /// The car is awake and not charging, also when it stands still.
     Driving(Driving),
@@ -40,6 +43,8 @@ pub struct Driving {
     pub ready: bool,
     /// `None` when the stored reading could not be read.
     pub odometer: Option<Distance>,
+    /// The green turn signal lamp.
+    pub turn_signal: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,4 +54,6 @@ pub struct Charging {
     /// Negative into the battery, as in the message. `None` without a
     /// recent message.
     pub power: Option<Power>,
+    /// The green turn signal lamp.
+    pub turn_signal: bool,
 }

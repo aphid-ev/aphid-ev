@@ -70,7 +70,11 @@ async fn application() {
 
     loop {
         let now = now();
-        let mut inputs = Inputs::default();
+        // The kit has no input for the turn signal lamp.
+        let mut inputs = Inputs {
+            turn_signal: demo.turn_signal(now),
+            ..Inputs::default()
+        };
         for frame in demo.frames(now) {
             match Message::decode(frame.id, &frame.data) {
                 Ok((message, counter)) => inputs.receive(message, counter),

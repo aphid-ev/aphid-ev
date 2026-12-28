@@ -1,6 +1,6 @@
 //! A frame buffer and the drawing into it.
 
-use crate::assets::{Area, Assets, Font, Needle};
+use crate::assets::{Area, Assets, Font, Lamp, Needle};
 use crate::color::{Channels, Rgb565};
 use crate::rotation::Rotation;
 use can2::{Direction, StateOfCharge};
@@ -26,6 +26,7 @@ struct Values {
     odometer: Option<[char; 5]>,
     /// `None` lights no letter.
     gear: Option<Direction>,
+    turn_signal: bool,
 }
 
 impl From<&View> for Values {
@@ -36,13 +37,19 @@ impl From<&View> for Values {
                 battery: driving.state_of_charge,
                 odometer: driving.odometer.map(Self::odometer),
                 gear: Some(driving.direction),
+                turn_signal: driving.turn_signal,
             },
-            View::Blank { odometer } => Self {
+            View::Blank {
+                odometer,
+                turn_signal,
+            } => Self {
                 odometer: odometer.map(Self::odometer),
+                turn_signal: *turn_signal,
                 ..Self::default()
             },
             View::Charging(charging) => Self {
                 battery: charging.state_of_charge,
+                turn_signal: charging.turn_signal,
                 ..Self::default()
             },
             View::Off => Self::default(),
@@ -110,7 +117,12 @@ impl<P: AsRef<[Rgb565]> + AsMut<[Rgb565]>> Picture<P> {
         if values == self.values {
             return;
         }
-        let Assets { speed, battery, .. } = self.assets;
+        let Assets {
+            speed,
+            battery,
+            turn_signal,
+            ..
+        } = self.assets;
         // The needles can cover the other values, so those are always drawn
         // again between the old needles and the new ones.
         if let Some(old) = self.values.speed {
@@ -121,6 +133,7 @@ impl<P: AsRef<[Rgb565]> + AsMut<[Rgb565]>> Picture<P> {
         }
         self.draw_odometer(values.odometer);
         self.draw_gear(values.gear);
+        self.draw_lamp(turn_signal, values.turn_signal);
         if let Some(new) = values.battery {
             self.draw_needle(battery, new.into());
         }
@@ -150,6 +163,24 @@ impl<P: AsRef<[Rgb565]> + AsMut<[Rgb565]>> Picture<P> {
                 Self::MUTED
             };
             self.write(letter, &fonts.gear, area, gear.color, opacity);
+        }
+    }
+
+    fn draw_lamp(&mut self, lamp: &Lamp, on: bool) {
+        let area = lamp.area();
+        if !on {
+            self.erase(area);
+            return;
+        }
+        let rows = self
+            .pixels
+            .as_mut()
+            .chunks_exact_mut(self.assets.dial.width());
+        let lit = lamp.lit().pixels().chunks_exact(area.width.max(1));
+        for (row, lit_row) in rows.skip(area.top).zip(lit) {
+            if let Some(to) = row.get_mut(area.left..area.left + area.width) {
+                to.copy_from_slice(lit_row);
+            }
         }
     }
 
@@ -315,7 +346,10 @@ mod tests {
     use crate::assets::{Field, ROUND_480, ROUND_720};
     use display_control::{Charging, Driving};
 
-    const BLANK: View = View::Blank { odometer: None };
+    const BLANK: View = View::Blank {
+        odometer: None,
+        turn_signal: false,
+    };
     const SCREENS: [&Assets; 2] = [&ROUND_480, &ROUND_720];
 
     /// The values are where the needle passes, unlike in the drawings.
@@ -352,6 +386,18 @@ mod tests {
             direction,
             ready: true,
             odometer: km.map(|km| Distance::from_metres(km * 1_000)),
+            turn_signal: false,
+        })
+    }
+
+    fn turning(metres_per_hour: u32) -> View {
+        View::Driving(Driving {
+            speed: NeedleSpeed::from_metres_per_hour(metres_per_hour),
+            state_of_charge: None,
+            direction: Direction::Drive,
+            ready: true,
+            odometer: None,
+            turn_signal: true,
         })
     }
 
@@ -362,12 +408,14 @@ mod tests {
             direction: Direction::Drive,
             ready: true,
             odometer: None,
+            turn_signal: false,
         })
     }
 
     fn odometer(metres: u32) -> View {
         View::Blank {
             odometer: Some(Distance::from_metres(metres)),
+            turn_signal: false,
         }
     }
 
@@ -407,11 +455,12 @@ mod tests {
             let views = up.clone().chain(up.rev()).enumerate();
             for (frame, speed) in views {
                 let charge = StateOfCharge::from_half_percent((frame * 7 % 201) as u8);
-                let view = match frame % 9 {
+                let view = match frame % 11 {
                     4 => BLANK,
                     5 => odometer(speed),
                     6 => with_values(speed, None, Direction::Neutral),
                     7 | 8 => charged(speed, charge),
+                    9 => turning(speed),
                     _ => with_values(speed, Some(speed), Direction::Drive),
                 };
                 let buffer = &mut buffers[frame % 2];
@@ -430,6 +479,7 @@ mod tests {
         let charging = View::Charging(Charging {
             state_of_charge: None,
             power: None,
+            turn_signal: false,
         });
         for assets in SCREENS {
             for view in [View::Off, BLANK, charging] {
@@ -639,6 +689,7 @@ mod tests {
                 View::Charging(Charging {
                     state_of_charge,
                     power,
+                    turn_signal: false,
                 })
             };
             let empty = drawn(assets, &charging(Some(StateOfCharge::EMPTY)));
@@ -648,6 +699,54 @@ mod tests {
             assert!(empty.pixels() != unknown.pixels());
             assert!(empty.pixels() != full.pixels());
             assert!(unknown.pixels() == picture(assets).pixels());
+        }
+    }
+
+    #[test]
+    fn the_turn_signal_is_lit_in_every_view_and_leaves_nothing_behind() {
+        for assets in SCREENS {
+            let Assets { turn_signal, .. } = assets;
+            let blank = |turn_signal| View::Blank {
+                odometer: None,
+                turn_signal,
+            };
+            let charging = |turn_signal| {
+                View::Charging(Charging {
+                    state_of_charge: None,
+                    power: None,
+                    turn_signal,
+                })
+            };
+            for (off, on) in [
+                (driving(0), turning(0)),
+                (blank(false), blank(true)),
+                (charging(false), charging(true)),
+            ] {
+                let mut picture = drawn(assets, &on);
+                assert_eq!(
+                    inside(&picture, turn_signal.area()),
+                    turn_signal.lit().pixels()
+                );
+                picture.draw(&off);
+                assert!(picture.pixels() == drawn(assets, &off).pixels());
+            }
+        }
+    }
+
+    /// At 70 km/h the needle is over the symbol. The arrows on both sides of
+    /// it have to be seen.
+    #[test]
+    fn the_needle_hides_little_of_the_turn_signal() {
+        for assets in SCREENS {
+            let area = assets.turn_signal.area();
+            let lit = inside(&drawn(assets, &turning(70_000)), area);
+            let off = inside(&drawn(assets, &driving(70_000)), area);
+            let symbol = assets.turn_signal.lit().pixels();
+            let dial = inside(&picture(assets), area);
+            let count =
+                |a: &[Rgb565], b: &[Rgb565]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+
+            assert!(count(&lit, &off) * 5 > count(symbol, &dial) * 4);
         }
     }
 

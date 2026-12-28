@@ -2,7 +2,8 @@
 //! bus.
 //!
 //! The demo runs through a script and starts over: ready, a drive in which
-//! the bus goes silent for two seconds, reverse, and a charge.
+//! the bus goes silent for two seconds, reverse, and a charge. The turn
+//! signal flashes while the car slows down.
 
 use can2::{
     AliveCounter, Direction, ENERGY_STATUS_PERIOD_MS, EnergyStatus, Message, Power, Speed,
@@ -32,6 +33,8 @@ impl Demo {
     const METRE: u32 = 36_000;
     /// Where `distance` starts over, which is where the message does.
     const DISTANCE_WRAP: u32 = Self::METRE * (1 << 16);
+    /// The period of the turn signals, for 86 flashes in a minute.
+    const FLASH_MS: u32 = 700;
 
     /// A demo that begins its script at `now`.
     pub const fn new(now: Instant) -> Self {
@@ -67,6 +70,13 @@ impl Demo {
             .into_iter()
             .flatten()
             .filter(move |_| !car.leg.silent)
+    }
+
+    /// The level of the lead to the turn signal lamp at `now`. The demo
+    /// switches it on and off, as the flasher relay does in the car.
+    pub fn turn_signal(&self, now: Instant) -> bool {
+        let lit = now.as_millis() % Self::FLASH_MS < Self::FLASH_MS / 2;
+        Car::at(now - self.started).leg.turning && lit
     }
 }
 
@@ -116,6 +126,8 @@ struct Leg {
     decawatts: i16,
     /// The bus is cut, but the car goes on.
     silent: bool,
+    /// The turn signal is on.
+    turning: bool,
 }
 
 impl Leg {
@@ -127,6 +139,7 @@ impl Leg {
         half_percent: (160, 160),
         decawatts: 20,
         silent: false,
+        turning: false,
     };
 
     const SCRIPT: [Self; 9] = [
@@ -141,7 +154,10 @@ impl Leg {
             ..Self::drive(2_000, (1_000, 1_000), (156, 155), 1_500)
         },
         Self::drive(4_000, (1_000, 1_000), (155, 154), 1_500),
-        Self::drive(8_000, (1_000, 0), (154, 155), -1_500),
+        Self {
+            turning: true,
+            ..Self::drive(8_000, (1_000, 0), (154, 155), -1_500)
+        },
         Self::reverse((0, 80)),
         Self::reverse((80, 0)),
         Self {
@@ -167,6 +183,7 @@ impl Leg {
             half_percent,
             decawatts,
             silent: false,
+            turning: false,
         }
     }
 
@@ -237,7 +254,10 @@ mod tests {
             .step_by(10)
             .map(|millis| {
                 let now = start + Duration::from_millis(millis);
-                let mut inputs = Inputs::default();
+                let mut inputs = Inputs {
+                    turn_signal: demo.turn_signal(now),
+                    ..Inputs::default()
+                };
                 for frame in demo.frames(now) {
                     let (message, counter) = Message::decode(frame.id, &frame.data).unwrap();
                     inputs.receive(message, counter);
@@ -289,6 +309,19 @@ mod tests {
         assert!((16_400..=16_500).contains(&times(false).next().unwrap()));
         assert!((16_900..=17_000).contains(&times(true).next().unwrap()));
         assert!((17_990..=18_050).contains(&times(true).next_back().unwrap()));
+    }
+
+    #[test]
+    fn the_turn_signal_flashes_while_the_car_slows_down() {
+        let first_round = run().into_iter().filter(|(millis, _)| *millis < 40_000);
+        let lit: Vec<_> = first_round
+            .filter(|(_, view)| matches!(view, View::Driving(driving) if driving.turn_signal))
+            .map(|(millis, _)| millis)
+            .collect();
+        let flashes = lit.windows(2).filter(|pair| pair[1] - pair[0] > 10).count() + 1;
+
+        assert!(lit.iter().all(|millis| (22_000..30_000).contains(millis)));
+        assert!((11..=13).contains(&flashes), "{flashes} flashes in 8 s");
     }
 
     #[test]
