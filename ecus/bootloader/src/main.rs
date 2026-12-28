@@ -138,6 +138,8 @@ fn init_clock(rcc: &mut RCC, pwr: &mut PWR, flash: &mut Flash) {
     //   PLLN = *72
     //   PLLR = /2  -> 144 MHz
     //   PLLQ = /6  ->  48 MHz
+    // The R and Q outputs are off at reset. Without PLLREN the switch of
+    // sysclk below never completes, and without PLLQEN FDCAN has no clock.
     rcc.pllcfgr().modify(|_, w| {
         w.pllsrc()
             .hse()
@@ -147,8 +149,12 @@ fn init_clock(rcc: &mut RCC, pwr: &mut PWR, flash: &mut Flash) {
             .div72()
             .pllr()
             .div2()
+            .pllren()
+            .set_bit()
             .pllq()
             .div6()
+            .pllqen()
+            .set_bit()
     });
 
     // Enable PLL and wait for it to stabilize
