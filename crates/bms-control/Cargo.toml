@@ -1,0 +1,23 @@
+[package]
+name = "bms-control"
+version = "0.1.0"
+description = "The application of the BMS controllers"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+can2 = { path = "../can2" }
+ecu-core = { path = "../ecu-core" }
+serde = { version = "1.0.229", features = ["derive"], default-features = false, optional = true }
+
+[dev-dependencies]
+# Tests build with serde, so CI checks the derives and the replay test.
+bms-control = { path = ".", features = ["serde"] }
+postcard = { version = "1.2.0", features = ["alloc"] }
+proptest = "1.12.0"
+
+[features]
+# Serialize and deserialize `Inputs` and `Outputs`, to record a drive and
+# replay it in a test.
+serde = ["dep:serde", "can2/serde", "ecu-core/serde"]
