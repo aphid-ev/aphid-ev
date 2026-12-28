@@ -164,7 +164,10 @@ pub async fn update<B: Bus>(
 }
 
 /// Probes until the node answers from its bootloader, and catches it when
-/// its wakeup frame shows it has just reset.
+/// its wakeup frame shows it has just reset. The catch goes out again with
+/// every probe after that: the node sends one wakeup frame per reset, so a
+/// single lost catch would otherwise miss it. The bootloader ignores a catch
+/// it does not need.
 async fn catch<B: Bus>(
     bus: &mut B,
     node: NodeId,
@@ -179,6 +182,9 @@ async fn catch<B: Bus>(
     let mut wakeup = None;
 
     while Instant::now() < deadline {
+        if wakeup.is_some() {
+            bus.send(&Frame::catch(node)).await?;
+        }
         bus.send(&probe).await?;
         let listen_until = (Instant::now() + timeouts.probe_interval).min(deadline);
 
@@ -325,6 +331,18 @@ mod tests {
             wakeup: Some(Err(ImageError::Missing))
         }));
         assert_eq!(steps.last(), Some(&Step::Done));
+    }
+
+    /// The node sends one wakeup frame per reset, so the programmer cannot
+    /// wait for another one when its catch is lost.
+    #[tokio::test(start_paused = true)]
+    async fn repeats_a_lost_catch() {
+        let mut bus = bus(NodeState::Wakeup);
+        bus.node.lose_catches(2);
+
+        run(&mut bus, &image(4000)).await.0.unwrap();
+
+        assert_eq!(bus.node.running(), Some(VERSION));
     }
 
     /// The node replaces an older image, and reports its version on wakeup.
