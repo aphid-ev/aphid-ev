@@ -85,40 +85,40 @@ pub enum Error {
     /// Block data ran past the length given in **Program block**, or the
     /// block is empty, longer than [`MAX_BLOCK_LEN`] or does not fit in the
     /// application region.
-    Overflow = 0,
+    Overflow = 1,
     /// The assembled block did not match the CRC in **Program block**.
-    Checksum = 1,
+    Checksum = 2,
     /// The node could not build a response frame.
-    Header = 2,
+    Header = 3,
     /// The CAN peripheral rejected a transmission.
-    FdCan = 3,
+    FdCan = 4,
     /// **Erase flash** carried the wrong key.
-    InvalidKey = 4,
+    InvalidKey = 5,
     /// Block offset is not aligned to [`PROGRAM_ALIGNMENT`].
-    Alignment = 5,
+    Alignment = 6,
     /// The flash peripheral reported an erase or programming failure.
-    Program = 6,
+    Program = 7,
     /// **Start application** found no valid image, so the node stays in the
     /// bootloader.
-    InvalidImage = 7,
+    InvalidImage = 8,
     /// No **Block data** arrived for [`BLOCK_TIMEOUT_MS`] while the node
     /// collected a block. The block is dropped and nothing is written.
-    Timeout = 8,
+    Timeout = 9,
 }
 
 impl Error {
     /// Decodes an error code, as the programming device sees it.
     pub const fn from_code(code: u8) -> Option<Self> {
         Some(match code {
-            0 => Self::Overflow,
-            1 => Self::Checksum,
-            2 => Self::Header,
-            3 => Self::FdCan,
-            4 => Self::InvalidKey,
-            5 => Self::Alignment,
-            6 => Self::Program,
-            7 => Self::InvalidImage,
-            8 => Self::Timeout,
+            1 => Self::Overflow,
+            2 => Self::Checksum,
+            3 => Self::Header,
+            4 => Self::FdCan,
+            5 => Self::InvalidKey,
+            6 => Self::Alignment,
+            7 => Self::Program,
+            8 => Self::InvalidImage,
+            9 => Self::Timeout,
             _ => return None,
         })
     }
@@ -250,10 +250,12 @@ mod tests {
 
     #[test]
     fn error_codes_round_trip() {
-        for code in 0..=8 {
+        for code in 1..=9 {
             assert_eq!(Error::from_code(code).map(|e| e as u8), Some(code));
         }
-        assert_eq!(Error::from_code(9), None);
+        // 0 is the status of a command that succeeded.
+        assert_eq!(Error::from_code(0), None);
+        assert_eq!(Error::from_code(10), None);
     }
 
     #[test]

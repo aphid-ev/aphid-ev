@@ -124,7 +124,7 @@ bootloader must never use ID 15.
    The image is sealed before it is sent, so the block that holds the
    header is a block like any other, and the blocks may go in any order.
 5. The programming device sends **Start application**. The node checks
-   the image again and starts it, or answers with error 7.
+   the image again and starts it, or answers with error 8.
 
 ## Planned: no wait after a power-on {#power-on}
 
@@ -174,11 +174,11 @@ The programming device does not know when the node resets, and a node
 left in the bootloader by an interrupted update sends no wakeup frame. To
 find the node in both cases, the programming device sends a probe every
 100 ms: an **Erase flash** with the wrong key. A node in the bootloader
-refuses it with error 4 and erases nothing. A node in its wakeup window
+refuses it with error 5 and erases nothing. A node in its wakeup window
 or its application ignores it.
 
 When a **Wakeup** from the node arrives, the programming device answers
-with **Catch bootloader** at once. The next probe then gets error 4, and
+with **Catch bootloader** at once. The next probe then gets error 5, and
 the node is ready for **Erase flash**. Running an interrupted update again
 therefore finds the node in its bootloader and starts over.
 
@@ -241,7 +241,7 @@ The node answers every bootloader command addressed to it with one
 response, including the commands it refuses, with two exceptions:
 
 - **Start application** gets no response when the image is valid, because
-  the node starts the application at once. It gets error 7 when the image
+  the node starts the application at once. It gets error 8 when the image
   is not valid.
 - A command frame with a DLC other than 0, 4 or 8 is ignored.
 
@@ -261,20 +261,21 @@ that gets no response within its own timeout starts the update again from
 flash that the lost block already wrote cannot be written twice without
 an erase.
 
-An empty frame means the command succeeded. A one-byte frame carries an
-error code:
+The frame carries one status byte. 0 means the command succeeded. Any other
+value is an error code:
 
-| Code | Name | Meaning |
+| Status | Name | Meaning |
 | --- | --- | --- |
-| 0 | Overflow | Block data ran past the length in **Program block**, or the block is empty, longer than 1792 bytes or does not fit in the application region |
-| 1 | Checksum | The assembled block did not match the CRC in **Program block** |
-| 2 | Header | The node could not build a response frame |
-| 3 | FdCan | The CAN peripheral rejected a transmission |
-| 4 | InvalidKey | **Erase flash** carried the wrong key |
-| 5 | Alignment | The block offset is not a multiple of 8 |
-| 6 | Program | The flash peripheral reported an erase or programming failure |
-| 7 | InvalidImage | **Start application** found no valid image |
-| 8 | Timeout | No block data arrived for 500 ms while the node collected a block |
+| 0 | Success | The node carried out the command |
+| 1 | Overflow | Block data ran past the length in **Program block**, or the block is empty, longer than 1792 bytes or does not fit in the application region |
+| 2 | Checksum | The assembled block did not match the CRC in **Program block** |
+| 3 | Header | The node could not build a response frame |
+| 4 | FdCan | The CAN peripheral rejected a transmission |
+| 5 | InvalidKey | **Erase flash** carried the wrong key |
+| 6 | Alignment | The block offset is not a multiple of 8 |
+| 7 | Program | The flash peripheral reported an erase or programming failure |
+| 8 | InvalidImage | **Start application** found no valid image |
+| 9 | Timeout | No block data arrived for 500 ms while the node collected a block |
 
 ## `0x7e0 + node` bootloader command
 
@@ -284,7 +285,7 @@ ignored and gets no response.
 ### Start application
 
 `dlc = 0`. The node checks the image again. With a valid image it starts
-the application and sends no response. Otherwise it answers with error 7
+the application and sends no response. Otherwise it answers with error 8
 and stays in the bootloader.
 
 ### Erase flash
@@ -296,7 +297,7 @@ and stays in the bootloader.
 | `key: u32` |
 
 The node erases every page of the application region, then responds. A
-key other than `0x12345678` gets error 4 and erases nothing.
+key other than `0x12345678` gets error 5 and erases nothing.
 
 ### Program block
 
@@ -314,9 +315,9 @@ multiple of 8, the programming granularity of the flash.
 complete.
 
 The node checks the block against the application region as soon as this
-frame arrives. An offset that is not a multiple of 8 gets error 5. A
+frame arrives. An offset that is not a multiple of 8 gets error 6. A
 block that is empty, longer than 1792 bytes or runs past the end of the
-region gets error 0. A refused block writes nothing, and the node ignores
+region gets error 1. A refused block writes nothing, and the node ignores
 the block data that follows it.
 
 `crc16` is CRC-16/IBM-SDLC over the `len` bytes of the block. Its check
@@ -329,7 +330,7 @@ When `len` is not a multiple of 8, the node pads the last double word with
 While the node collects a block it ignores every frame except block data
 for itself, until a sub-block reaches `len`. If no block data for the node
 arrives for 500 ms, the node drops the block, writes nothing, answers
-with error 8 and waits for commands again. The 500 ms count from the last
+with error 9 and waits for commands again. The 500 ms count from the last
 sub-block, so a long block that arrives without gaps never times out.
 
 ## `0x7d0 + node` block data

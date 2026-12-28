@@ -101,6 +101,10 @@ impl Can {
     /// Queues a frame, or drops it after [`SEND_TIMEOUT_MS`] with a full
     /// transmit queue. Blocking here instead would hang the node on a bus
     /// where nobody acknowledges its frames.
+    ///
+    /// The frame must carry data: `fdcan` 0.2.1 sends an empty one as a
+    /// remote frame, which the CAN/USB interface rejects. No frame that
+    /// `boot-protocol` builds for a node is empty.
     pub fn send(&mut self, frame: &Frame, ticks: &mut Ticks) -> Result<()> {
         let header = header(frame).ok_or(Error::Header)?;
         let mut timeout = Timeout::new(SEND_TIMEOUT_MS);
