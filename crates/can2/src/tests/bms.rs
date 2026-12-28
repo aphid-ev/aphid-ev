@@ -228,7 +228,10 @@ fn bms_status_has_these_bytes() {
 
 #[test]
 fn every_flag_of_the_status_has_its_own_bit() {
-    let mut flags = [BmsStatus::default(); 6];
+    let mut flags = [BmsStatus {
+        state: BmsState::Following,
+        ..BmsStatus::default()
+    }; 6];
     flags[0].contactors.negative = true;
     flags[1].contactors.positive = true;
     flags[2].contactors.precharge = true;
@@ -248,6 +251,7 @@ fn every_state_and_reason_round_trips() {
         BmsState::Following,
         BmsState::Blocked(BlockReason::CommandLost),
         BmsState::Blocked(BlockReason::SafePowerLost),
+        BmsState::Blocked(BlockReason::Started),
         BmsState::Blocked(BlockReason::Other),
         BmsState::Tripped(TripReason::CellVoltageHigh),
         BmsState::Tripped(TripReason::CellVoltageLow),
@@ -305,9 +309,17 @@ fn unknown_values_of_the_status_are_rejected() {
 }
 
 #[test]
-fn the_default_status_allows_no_current() {
+fn the_reason_of_a_start_has_this_code() {
+    let bytes = BmsStatus::default().to_bytes();
+
+    assert_eq!(bytes, [0x40, 0x03, 0, 0, 0, 0xff]);
+}
+
+#[test]
+fn the_default_status_is_blocked_and_allows_no_current() {
     let status = BmsStatus::default();
 
+    assert_eq!(status.state, BmsState::Blocked(BlockReason::Started));
     assert_eq!(status.discharge_limit, CurrentLimit::ZERO);
     assert_eq!(status.charge_limit, CurrentLimit::ZERO);
 }

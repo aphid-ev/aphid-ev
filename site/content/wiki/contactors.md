@@ -237,9 +237,9 @@ stateDiagram-v2
 ```
 
 `Following` drives the outputs as commanded. `Blocked` and `Tripped` hold
-every output off. A reset leads to `Blocked` from every state. The start needs a
-block reason of its own on CAN2, which `crates/can2` does not have yet. An older VCM
-reads it as an unknown reason and still acts on the block.
+every output off. A reset leads to `Blocked` from every state. The start has a
+block reason of its own on CAN2. An older VCM reads it as an unknown reason and
+still acts on the block.
 
 # VCM contactor states {#states}
 
