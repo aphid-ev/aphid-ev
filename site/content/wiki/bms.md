@@ -760,8 +760,9 @@ Each BMS estimates the state of charge of its own 48 cells with a Kalman filter.
 packs are in series, so the same charge flows through both, but their cells differ.
 The [[vcm]] shows the lower of the two packs.
 
-The library `crates/bms-control` has the charge counter and the
-[[#current-calibration|correction of the current]]. Nothing else in this section,
+The library `crates/bms-control` has the charge counter, the
+[[#current-calibration|correction of the current]] and the
+[[#freshness|age of the measurements]]. Nothing else in this section,
 [[#current-limits]], [[#balancing]] or [[#charge-stop]] is implemented yet.
 
 > [!NOTE]
@@ -1094,9 +1095,9 @@ first.
 ## Age of the measurements {#freshness}
 
 The limits need the voltage of every cell, every temperature and the string current. The
-BMS counts the time since the last valid value of each of them. For the cells that is one
-time for each cell board, see [[#isospi]]. The rear BMS counts it for the current in the
-CAN2 message of the front BMS. The oldest value decides:
+BMS counts the time since the last valid value of each of them. Each cell board has one time
+for its cells and one for its temperature sensors, see [[#isospi]]. The rear BMS counts it
+for the current in the CAN2 message of the front BMS. The oldest value decides:
 
 | Age of the oldest value | The limits |
 | --- | --- |
@@ -1110,7 +1111,8 @@ again at 50 A/s.
 
 The BMS never calculates a voltage limit from a stale voltage or current. A value that a
 check has found to be wrong, such as a frame with a wrong CRC or a channel that is
-[[#measurement|unknown]], does not reset the time.
+[[#measurement|unknown]], does not reset the time. Neither does a CAN2 message with the
+alive counter of the one before it.
 
 An old reading of the [[#charge-counter|charge counter]] does not change the limits. The
 filter waits for the next reading, which has the whole charge.

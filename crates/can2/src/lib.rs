@@ -110,6 +110,7 @@ trait Content: Copy {
 /// Counts the messages of one kind, from 0 to 15 and around. A receiver
 /// that sees the same count twice has not received a new message.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct AliveCounter(u8);
 
 impl AliveCounter {

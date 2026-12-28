@@ -3,12 +3,17 @@
 
 use bms_control::charge::ChargeUpdate;
 use bms_control::current::RawCurrent;
+use bms_control::inputs::{BOARDS, BoardReading};
+use bms_control::measurements::Freshness;
 use bms_control::{BmsController, Config, Inputs, Outputs};
-use can2::{Bms, Contactors, StringCharge};
+use can2::{
+    AliveCounter, Bms, CellVoltage, Celsius, Contactors, Numbered, StringCharge, StringCurrent,
+};
 use ecu_core::{Application, Fraction, Instant, Milliamperes};
 
 /// A short drive: the offset is measured, then a current that changes. The
-/// front BMS uses the currents and the rear BMS the message.
+/// front BMS uses the currents and the rear BMS the messages. The cell
+/// boards answer every 100 ms.
 fn drive() -> Vec<(Instant, Inputs)> {
     (0..200i32)
         .map(|step| {
@@ -21,6 +26,16 @@ fn drive() -> Vec<(Instant, Inputs)> {
             };
             let current = if closed { 300 + step * 1_000 } else { 300 };
             inputs.currents[..10].fill(Some(RawCurrent::new(Milliamperes::new(current))));
+            inputs.received.string_current = Some(Numbered {
+                message: StringCurrent::from_deciamperes((current / 100) as i16),
+                counter: AliveCounter::new(step as u8),
+            });
+            if step % 10 == 0 {
+                inputs.boards = [BoardReading {
+                    cells: Some([CellVoltage::from_millivolts(3_700).unwrap(); 8]),
+                    temperatures: Some([Celsius::from_degrees(20).unwrap(); 2]),
+                }; BOARDS];
+            }
             inputs.received.string_charge =
                 (step % 10 == 0).then(|| StringCharge::from_milliampere_seconds(step * 500));
             (Instant::from_millis(step.unsigned_abs() * 10), inputs)
@@ -28,7 +43,7 @@ fn drive() -> Vec<(Instant, Inputs)> {
         .collect()
 }
 
-type Step = (Outputs, Option<ChargeUpdate>);
+type Step = (Outputs, Option<ChargeUpdate>, Freshness);
 
 fn run(bms: Bms, config: &Config, drive: &[(Instant, Inputs)]) -> Vec<Step> {
     let mut controller = BmsController::new(Instant::ZERO, bms);
@@ -36,7 +51,8 @@ fn run(bms: Bms, config: &Config, drive: &[(Instant, Inputs)]) -> Vec<Step> {
         .iter()
         .map(|(now, inputs)| {
             let outputs = controller.step(*now, inputs, config);
-            (outputs, controller.charge())
+            let freshness = controller.measurements().freshness(*now);
+            (outputs, controller.charge(), freshness)
         })
         .collect()
 }
@@ -56,7 +72,12 @@ fn a_recorded_drive_replays_the_same() {
     for bms in [Bms::Front, Bms::Rear] {
         let results = run(bms, &recorded.0, &recorded.1);
         assert_eq!(run(bms, &replayed.0, &replayed.1), results);
-        assert!(results.iter().any(|(_, charge)| charge.is_some()));
+        assert!(results.iter().any(|(_, charge, _)| charge.is_some()));
+        assert!(
+            results
+                .iter()
+                .all(|(_, _, freshness)| *freshness == Freshness::Valid)
+        );
     }
 }
 
@@ -64,7 +85,7 @@ fn a_recorded_drive_replays_the_same() {
 fn outputs_serialise() {
     let outputs: Vec<Outputs> = run(Bms::Front, &Config::default(), &drive())
         .into_iter()
-        .map(|(outputs, _)| outputs)
+        .map(|(outputs, ..)| outputs)
         .collect();
     let bytes = postcard::to_allocvec(&outputs).unwrap();
     let decoded: Vec<Outputs> = postcard::from_bytes(&bytes).unwrap();
