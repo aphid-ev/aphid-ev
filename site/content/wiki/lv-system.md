@@ -34,7 +34,7 @@ The harness drawings are on the [[Rear loom]] page.
 
 # Original system {#original-system}
 
-The Beetle's original 12 V system meets the EV systems in four places:
+The Beetle's original 12 V system meets the EV systems in five places:
 
 - Its supply is the third MIDI fuse of the
   [[#primary-distribution|primary distribution box]].
@@ -48,6 +48,9 @@ The Beetle's original 12 V system meets the EV systems in four places:
 - The [[display|driver display]] takes its supply from an always-live circuit
   of the original fuse box, through a fuse of its own; see
   [[display#supply]].
+- The turn signals stay on the original harness. Their lamp in the
+  speedometer is replaced by an input on the display; see
+  [[display#turn-signal]].
 
 # Grounding {#grounding}
 

@@ -1,6 +1,7 @@
 // Driver display
-// The round display in place of the Beetle's speedometer. It gets
-// everything it shows from the VCM over CAN2, and it ends the bus (120 Ω).
+// The round display in place of the Beetle's speedometer. It gets what it
+// shows from the VCM over CAN2, except the turn signal, and it ends the bus
+// (120 Ω).
 //
 // The connector is not chosen, so the ports have no pins yet.
 
@@ -15,5 +16,8 @@ component DriverDisplay {
         pub port gnd   "GND";
         pub port can_h "CAN H";
         pub port can_l "CAN L";
+        // The lead of the original harness to the green turn signal lamp in
+        // the speedometer. There is one lamp and one lead for both sides.
+        pub port turn  "TURN";
     }
 }
