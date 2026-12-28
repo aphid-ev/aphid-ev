@@ -83,8 +83,10 @@ fn contactor_command_has_these_bytes() {
 fn a_command_without_a_target_does_not_balance() {
     for bytes in [[0, 0], [0xff, 0xff]] {
         let [high, low] = bytes;
-        let command = ContactorCommand::from_bytes([0, high, low, 0, 0, 0]);
-        assert_eq!(command.balance_to, None);
+        assert_eq!(
+            ContactorCommand::from_bytes([0, high, low, 0, 0, 0]),
+            Ok(ContactorCommand::default())
+        );
     }
 
     let zero = ContactorCommand {
@@ -93,7 +95,7 @@ fn a_command_without_a_target_does_not_balance() {
     };
     assert_eq!(
         ContactorCommand::from_bytes(zero.to_bytes()),
-        ContactorCommand::default()
+        Ok(ContactorCommand::default())
     );
 }
 
@@ -155,7 +157,10 @@ fn each_contactor_has_its_own_bit() {
 
     for (command, bit) in commands.into_iter().zip([7, 6, 5, 4, 3, 2]) {
         assert_eq!(command.to_bytes(), [1 << bit, 0, 0, 0, 0, 0]);
-        assert_eq!(ContactorCommand::from_bytes(command.to_bytes()), command);
+        assert_eq!(
+            ContactorCommand::from_bytes(command.to_bytes()),
+            Ok(command)
+        );
     }
 }
 
@@ -163,7 +168,7 @@ fn each_contactor_has_its_own_bit() {
 fn reserved_bits_of_the_command_close_nothing() {
     assert_eq!(
         ContactorCommand::from_bytes([0x03, 0, 0, 0xff, 0xff, 0xff]),
-        ContactorCommand::default()
+        Ok(ContactorCommand::default())
     );
 }
 

@@ -4,10 +4,10 @@
 //! and the trips. The `contactors` wiki page says what each side does with
 //! them.
 
-use crate::Error;
 use crate::quantity::{
     CellVoltage, Celsius, CurrentLimit, PackVoltage, StateOfCharge, StringCurrent,
 };
+use crate::{Content, Error};
 use boot_protocol::NodeId;
 
 /// One of the two BMS controllers, which is also one of the two packs.
@@ -97,8 +97,10 @@ impl ContactorCommand {
             Bms::Rear => self.rear.into(),
         }
     }
+}
 
-    pub(crate) fn to_bytes(self) -> [u8; 6] {
+impl Content for ContactorCommand {
+    fn to_bytes(self) -> [u8; 6] {
         let bits = u8::from(self.front.negative) << 7
             | u8::from(self.front.positive) << 6
             | u8::from(self.front.precharge) << 5
@@ -114,11 +116,11 @@ impl ContactorCommand {
         [bits, high, low, 0, 0, 0]
     }
 
-    pub(crate) fn from_bytes(data: [u8; 6]) -> Self {
+    fn from_bytes(data: [u8; 6]) -> Result<Self, Error> {
         let [bits, high, low, ..] = data;
         let bit = |n: u8| bits & 1 << n != 0;
 
-        Self {
+        Ok(Self {
             front: Contactors {
                 negative: bit(7),
                 positive: bit(6),
@@ -133,7 +135,7 @@ impl ContactorCommand {
                 0 => None,
                 millivolts => CellVoltage::from_millivolts(millivolts),
             },
-        }
+        })
     }
 }
 
@@ -283,8 +285,8 @@ pub struct BmsStatus {
     pub state_of_charge: Option<StateOfCharge>,
 }
 
-impl BmsStatus {
-    pub(crate) fn to_bytes(self) -> [u8; 6] {
+impl Content for BmsStatus {
+    fn to_bytes(self) -> [u8; 6] {
         let (state, reason) = self.state.codes();
         let [a, b, c] = CurrentLimit::encode_pair(self.discharge_limit, self.charge_limit);
 
@@ -304,7 +306,7 @@ impl BmsStatus {
         ]
     }
 
-    pub(crate) fn from_bytes(data: [u8; 6]) -> Result<Self, Error> {
+    fn from_bytes(data: [u8; 6]) -> Result<Self, Error> {
         let [bits, reasons, a, b, c, charge] = data;
         let bit = |n: u8| bits & 1 << n != 0;
         let (discharge_limit, charge_limit) = CurrentLimit::decode_pair([a, b, c]);
@@ -346,8 +348,8 @@ pub struct BmsMeasurements {
     pub current: Option<StringCurrent>,
 }
 
-impl BmsMeasurements {
-    pub(crate) fn to_bytes(self) -> [u8; 6] {
+impl Content for BmsMeasurements {
+    fn to_bytes(self) -> [u8; 6] {
         let [a, b] = PackVoltage::encode(self.stack);
         let [c, d] = PackVoltage::encode(self.output);
         let [e, f] = StringCurrent::encode(self.current);
@@ -355,12 +357,12 @@ impl BmsMeasurements {
         [a, b, c, d, e, f]
     }
 
-    pub(crate) const fn from_bytes([a, b, c, d, e, f]: [u8; 6]) -> Self {
-        Self {
+    fn from_bytes([a, b, c, d, e, f]: [u8; 6]) -> Result<Self, Error> {
+        Ok(Self {
             stack: PackVoltage::decode([a, b]),
             output: PackVoltage::decode([c, d]),
             current: StringCurrent::decode([e, f]),
-        }
+        })
     }
 }
 
@@ -395,15 +397,17 @@ impl StringCharge {
     pub const fn milliampere_seconds_since(self, earlier: Self) -> i32 {
         self.0.wrapping_sub(earlier.0)
     }
+}
 
-    pub(crate) const fn to_bytes(self) -> [u8; 6] {
+impl Content for StringCharge {
+    fn to_bytes(self) -> [u8; 6] {
         let [a, b, c, d] = self.0.to_be_bytes();
 
         [a, b, c, d, 0, 0]
     }
 
-    pub(crate) const fn from_bytes([a, b, c, d, ..]: [u8; 6]) -> Self {
-        Self(i32::from_be_bytes([a, b, c, d]))
+    fn from_bytes([a, b, c, d, ..]: [u8; 6]) -> Result<Self, Error> {
+        Ok(Self(i32::from_be_bytes([a, b, c, d])))
     }
 }
 
@@ -425,8 +429,8 @@ pub struct CellExtremes {
     pub max_temperature: Option<Celsius>,
 }
 
-impl CellExtremes {
-    pub(crate) fn to_bytes(self) -> [u8; 6] {
+impl Content for CellExtremes {
+    fn to_bytes(self) -> [u8; 6] {
         let [a, b] = CellVoltage::encode(self.min_voltage);
         let [c, d] = CellVoltage::encode(self.max_voltage);
 
@@ -440,13 +444,13 @@ impl CellExtremes {
         ]
     }
 
-    pub(crate) const fn from_bytes([a, b, c, d, e, f]: [u8; 6]) -> Self {
-        Self {
+    fn from_bytes([a, b, c, d, e, f]: [u8; 6]) -> Result<Self, Error> {
+        Ok(Self {
             min_voltage: CellVoltage::decode([a, b]),
             max_voltage: CellVoltage::decode([c, d]),
             min_temperature: Celsius::decode(e),
             max_temperature: Celsius::decode(f),
-        }
+        })
     }
 }
 
@@ -492,8 +496,8 @@ pub enum CellValues {
     Temperatures(TemperatureGroup, [Option<Celsius>; 4]),
 }
 
-impl CellValues {
-    pub(crate) fn to_bytes(self) -> [u8; 6] {
+impl Content for CellValues {
+    fn to_bytes(self) -> [u8; 6] {
         match self {
             Self::Voltages(group, [first, second]) => {
                 let [a, b] = CellVoltage::encode(first);
@@ -507,7 +511,7 @@ impl CellValues {
         }
     }
 
-    pub(crate) fn from_bytes([index, a, b, c, d, _]: [u8; 6]) -> Result<Self, Error> {
+    fn from_bytes([index, a, b, c, d, _]: [u8; 6]) -> Result<Self, Error> {
         if let Some(group) = VoltageGroup::new(index) {
             return Ok(Self::Voltages(
                 group,
