@@ -89,8 +89,11 @@ executing as expected. The two communicate over a serial link.
   The VCM inhibits drive, locks the inlet and pulls in the EV relay, which
   powers the OBC and the coolant pump. The contactors close through the
   normal precharge sequence, and the OBC derives the permitted current from
-  CP. When the charge is finished the VCM unlocks the inlet, opens the
-  contactors and goes back to sleep.
+  CP. The VCM keeps the charge current within the limits of the BMS
+  controllers and [[bms#charge-stop|ends the charge]] at a set cell voltage. It
+  then unlocks the inlet. The contactors stay closed while the cells
+  [[bms#balancing-end|balance]], for at most 10 hours and only while the cable is
+  connected. After that the VCM opens them and goes back to sleep.
 - **Fault:** torque is commanded to zero. For faults requiring HV shutdown,
   or if the main VCM processor stops responding on the internal
   communication bus, the safety processor removes the high-side

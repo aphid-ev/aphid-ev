@@ -83,7 +83,8 @@ themselves. [[contactors#roles]] describes who switches what, and
 
 Cutting safe power opens every contactor at once, whatever the current.
 
-Every fault latches. The VCM refuses to close the contactors again until
+Every fault latches, unless the table says that the next close is not refused.
+The VCM refuses to close the contactors again until
 the next key cycle, and clears the BMS trips with the fault clear bit only
 if the cause has gone. A key cycle is the VCM going to sleep and waking on
 the key or the charge cable. The monitor's latch clears the same way.
@@ -99,7 +100,8 @@ service tool clears it.
 | Any other monitor fault, see [[Monitor firmware]] | Monitor | The monitor cuts safe power. |
 | Contactor command lost for 100 ms | BMS | That BMS opens its outputs and blocks, see [[contactors#bms-rules]]. |
 | BMS fast status lost for 100 ms | VCM main | Immediate open on both packs. |
-| A BMS not reporting 500 ms after wake | VCM main | No close. |
+| A BMS not reporting, or still blocked, 500 ms after wake | VCM main | No close. |
+| A BMS blocked while closed, such as after a reset | VCM main | Immediate open on both packs. The BMS does not close again by itself, see [[contactors#bms-rules]]. |
 | Safe power lost while closed | BMS | Each BMS switches its outputs off and blocks. The VCM main commands every output open. |
 | Safe power present before the monitor enabled it, or still present 100 ms after release | VCM main | No close. |
 | Welded contactor, by the voltages or by an auxiliary contact, see [[contactors#aux-contacts]] | VCM main | No close. The driver is warned. |
@@ -108,6 +110,7 @@ service tool clears it.
 | `V_out` lead broken, see [[contactors#broken-v-out-lead]] | BMS | The BMS reports `V_out` as unknown until the service tool clears the fault. The VCM main makes a controlled open and refuses every close. |
 | `V_link` and the BMS voltages more than 20 V apart for 1 s | VCM main | Recorded. The contactors stay closed, and the next close is refused. |
 | Auxiliary contact open while its contactor is closed | VCM main | Recorded. The contactors stay closed, and the next close is refused. |
+| Balancing does not converge, see [[bms#balancing-end]] | VCM main | Recorded. Balancing ends and the contactors open. The next close is not refused. |
 | BMS open request, see [[#cell-protection]] | BMS | Controlled open. |
 | BMS trip, see [[#cell-protection]] | BMS | The BMS has opened its own outputs. The VCM main commands every output open on both packs. |
 
@@ -116,7 +119,8 @@ service tool clears it.
 Each BMS looks after its own cells. It estimates the state of charge and
 reports, every 10 ms, the charge and discharge current the pack can take.
 It lowers these limits as a cell approaches its voltage or temperature
-limits, see [[bms#current-limits]]. The VCM keeps the inverter torque and the OBC current request
+limits, see [[bms#current-limits]], and when its measurements get
+[[bms#freshness|old]]. The VCM keeps the inverter torque and the OBC current request
 within the lower limit of the two packs. The packs are in series, so the
 same current flows through both.
 
@@ -146,6 +150,18 @@ datasheet.
   a short circuit. The front BMS therefore trips after 100 ms, as for a current
   above 350 A. The 500 ms for a lost shunt measurement apply when the BMS can
   tell that the reading is not valid, see [[bms#measurement]].
+
+The open requests and the trips do not depend on the
+[[bms#soc|state of charge]] or on the [[bms#current-limits|current limits]].
+The BMS compares each measurement with a fixed value from its parameters. The
+one exception is the open request for the string current, which checks that the
+VCM keeps to the reported limit. The trip at 350 A does not use the limit. An
+error in the estimate or in the calculation of the limits can therefore not
+turn off the protection against a high or low cell voltage, a high or low
+temperature or a short circuit.
+
+The shunt has a tolerance of ±5 %. The trip at 350 A acts between 333 A and
+368 A until the gain has been [[bms#current-calibration|calibrated]].
 
 The trip limits are wide enough that they only act when the VCM has failed
 to react. They are the second channel for the cells, since the monitor

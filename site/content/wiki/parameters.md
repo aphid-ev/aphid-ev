@@ -52,6 +52,21 @@ the ECU. The other parameters can be written at any time.
 | BMS | Every contactor of its pack open |
 | Display | Speed known and zero |
 
+## Parameters of the BMS {#bms-parameters}
+
+The table of the BMS does not exist in code yet. The [[bms]] page has the planned
+parameters with their start values:
+
+- [[bms#current-calibration|Gain of the current]], in the front BMS
+- [[bms#soc-parameters|State of charge]]
+- [[bms#current-limits|Current limits]], with the resistance at five temperatures
+- [[bms#balancing-parameters|Balancing]], with those of the VCM
+- [[safety#cell-protection|Open requests and trips]]
+
+The offset of the current is not a parameter. The BMS measures it every time the
+contactors are open. The charge voltage and the times of the
+[[bms#charge-stop|end of a charge]] are parameters of the VCM.
+
 # Protocol {#protocol}
 
 The service tool is the only node that sends requests. It sends one at a
@@ -185,3 +200,17 @@ drives on the wrong pedal calibration.
 
 When the power fails during the very first save, the FRAM is damaged and not
 blank. The ECU reports the fault until the values are saved again.
+
+## Other stored values {#stored-values}
+
+The FRAM of a BMS also holds values that are not parameters. No firmware stores them yet.
+
+| Value | Written | When it is missing or damaged |
+| --- | --- | --- |
+| State of charge, variance and `V_slow`, see [[bms#soc-start]] | Once a second | The filter starts from the cell voltages |
+| Broken `V_out` lead, see [[contactors#broken-v-out-lead]] | When the fault is found | `V_out` is reported as unknown |
+
+The state of charge has two copies with a sequence number and a CRC-32, like the
+parameters. A loss of power during a write then leaves a valid copy. Each value in the
+table has its own place, which stays the same in every version of the firmware. The
+parameter commands do not read or write them.

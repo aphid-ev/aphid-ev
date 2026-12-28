@@ -29,7 +29,11 @@ parts are planned.
 | Outputs | Stop and reverse lamps, the EV and fan relays, DCDC EN | *TBD* |
 | Faults | Latches each fault and picks the reaction | [[safety#fault-reactions]] |
 
-Charging adds the inlet lock, the status LEDs and the proximity pilot.
+Charging adds these parts, which are planned too:
+
+- The inlet lock, the status LEDs and the proximity pilot, see [[obc#inlet]].
+- The current request to the OBC and the end of the charge, see [[bms#charge-stop]].
+- The balancing target, and the checks that end the balancing, see [[bms#balancing-end]].
 
 # Pedal calibration
 

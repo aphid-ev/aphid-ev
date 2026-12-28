@@ -63,5 +63,6 @@ battery on the negative leg, between the last cell module and the negative
 contactor, with its sense pair on the front pack's
 [[bms#measurement|BMS controller]].
 
-- Shunt resistor: **BAS-M-R0001-R-5.0**
+- Shunt resistor: **BAS-M-R0001-R-5.0**, 100 µΩ ±5 %. The BMS corrects the tolerance
+  with a [[bms#current-calibration|calibrated gain]].
 - Isolated amplifier: **AMC3302-Q1**

@@ -37,6 +37,12 @@ Master firmware that measures every cell, enforces the pack limits, controls its
   - The BMS stores the state of charge and its uncertainty in the FRAM and blends in the cell voltages at start.
   - The VCM leads the balancing while the charge cable is connected. A BMS does not stay awake to balance.
   - The open request on the string current has a margin of 10 % plus 5 A.
+- The wiki pages were extended on 2026-12-29, after a review by the user. The user decided then:
+  - The charge voltage is not sent to the BMS. A charge to less than 4.10 V stops when the highest cell reaches the voltage. This can be improved later if it is needed.
+  - The string charge has no counter for the starts of the front BMS.
+  - `R` has higher values for cold cells until a module has been measured.
+  - Balancing runs for at most 10 hours after a charge. The 12 V load is measured in the finished car, in `pcez.47`.
+- A BMS starts blocked after every wake and reset, as under "BMS rules" on the `contactors` wiki page.
 - The figures marked as proposals on the `bms` page are start values. The user accepted them on 2026-12-28. The measurement in `2h7v.gd` and the cell datasheet confirm or replace them.
 - All of this code runs on the host on simulated data and on recorded data, locally and as tests in CI. The user asked for this on 2026-12-28. The simulation is `2h7v.nc`.
 
