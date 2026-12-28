@@ -44,11 +44,14 @@ fn main() {
     let dial = Drawing::load("assets/dial.svg");
     let needle = Drawing::load("assets/needle.svg");
     let battery = Drawing::load("assets/battery-needle.svg");
+    let turn_signal = Drawing::load("assets/turn-signal.svg");
     let layout = Drawing::load("assets/layout.svg");
 
     let mut source = String::new();
     for (name, side) in SCREENS {
-        let dial = out.image(&format!("dial-{side}"), &dial.rasterize(side, Color::BLACK));
+        let dial = dial.rasterize(side, Color::BLACK);
+        let turn_signal = out.lamp("turn-signal", &turn_signal, &dial);
+        let dial = out.image(&format!("dial-{side}"), &dial);
         let speed = out.needle("needle", &needle, side, (side / 2, side / 2));
         let battery = out.needle("battery", &battery, side, layout.centre("battery", side));
 
@@ -64,6 +67,7 @@ fn main() {
              dial: {dial},\n\
              speed: {speed},\n\
              battery: {battery},\n\
+             turn_signal: {turn_signal},\n\
              fonts: Fonts {{ {fonts} }},\n\
              odometer: {},\n\
              gear: {},\n\
@@ -125,14 +129,9 @@ impl Drawing {
         let color = PremultipliedColorU8::from_rgba(color.red, color.green, color.blue, 255);
         let color = u16::from_le_bytes(Output::rgb565(&color.unwrap()));
 
-        let area = self.bounds(id, side);
         format!(
-            "Field {{ area: Area {{ left: {}, top: {}, width: {}, height: {} }}, \
-             color: Rgb565::from_bits({color}) }}",
-            area.left,
-            area.top,
-            area.right - area.left,
-            area.bottom - area.top
+            "Field {{ area: {}, color: Rgb565::from_bits({color}) }}",
+            self.bounds(id, side).area()
         )
     }
 
@@ -182,13 +181,18 @@ impl Drawing {
     fn rasterize(&self, side: u32, background: Color) -> Pixmap {
         let mut pixmap = Pixmap::new(side, side).unwrap();
         pixmap.fill(background);
-        let scale = self.scale(side);
+        self.draw_over(&mut pixmap);
+        pixmap
+    }
+
+    /// Draws on top of a square `pixmap`, scaled to its size.
+    fn draw_over(&self, pixmap: &mut Pixmap) {
+        let scale = self.scale(pixmap.width());
         resvg::render(
             &self.tree,
             Transform::from_scale(scale, scale),
             &mut pixmap.as_mut(),
         );
-        pixmap
     }
 }
 
@@ -345,6 +349,17 @@ impl Bounds {
             })
     }
 
+    /// The Rust expression for the area of these bounds.
+    fn area(&self) -> String {
+        format!(
+            "Area {{ left: {}, top: {}, width: {}, height: {} }}",
+            self.left,
+            self.top,
+            self.right - self.left,
+            self.bottom - self.top
+        )
+    }
+
     /// A position on the canvas, counted from the top left corner of these
     /// bounds.
     fn relative_to_corner(&self, x: u32, y: u32) -> (i64, i64) {
@@ -401,6 +416,21 @@ impl Output {
             self.image(&format!("{name}-{side}"), &needle),
             self.alpha(&format!("{name}-{side}"), &needle),
             bounds.relative_to_corner(side / 2, side / 2),
+        )
+    }
+
+    /// A lamp that is drawn lit at its place on the canvas. The bitmap has
+    /// the dial behind it, so the MCU copies it without any blending.
+    fn lamp(&self, name: &str, drawing: &Drawing, dial: &Pixmap) -> String {
+        let side = dial.width();
+        let bounds = Bounds::of_visible(&drawing.rasterize(side, Color::TRANSPARENT))
+            .unwrap_or_else(|| panic!("{}: nothing is visible", drawing.path));
+        let mut lit = dial.clone();
+        drawing.draw_over(&mut lit);
+        format!(
+            "Lamp {{ area: {}, lit: {} }}",
+            bounds.area(),
+            self.image(&format!("{name}-{side}"), &bounds.crop(&lit)),
         )
     }
 

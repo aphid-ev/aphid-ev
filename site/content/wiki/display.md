@@ -6,8 +6,9 @@ created: 2026-12-21
 ---
 
 The driver display is a round screen that will replace the speedometer of
-the 1961 Beetle. It keeps the look of the original VDO dial and gets
-everything it shows from the [[vcm|VCM]] over [[EV-CAN#vehicle-buses|CAN2]].
+the 1961 Beetle. It keeps the look of the original VDO dial. It gets what it
+shows from the [[vcm|VCM]] over [[EV-CAN#vehicle-buses|CAN2]], except the
+[turn signal lamp](#turn-signal), which has an input of its own.
 
 The display and the MCU are chosen. The board is not designed. The firmware in
 [`ecus/display/firmware`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/display/firmware)
@@ -22,7 +23,7 @@ messages. It has not run on the kit yet.
 | Awake, not ready | Speed, state of charge, direction, odometer |
 | Ready or driving | The same, and a green READY |
 | Charging | State of charge and charging power |
-| No message from the VCM for 500 ms | The odometer only. Every other value is blank and no gear is lit |
+| No message from the VCM for 500 ms | The odometer and the turn signal lamp only. Every other value is blank and no gear is lit |
 | Not kept awake for 1 s | Nothing, the backlight is off |
 | Not kept awake for 5 s | Asleep |
 
@@ -36,12 +37,15 @@ fault is latched, and it stays lit while driving. See
 A value that is no longer received is blanked and never left standing,
 because an old speed or an old direction looks the same as a current one.
 
-The first version has no warning lamps and no turn signal or high beam
-indicator. The layout of the dial is not decided.
+The turn signal lamp is a green double arrow, the same for left and right. It
+is shown whenever the backlight is on, also while the car charges.
+
+The first version has no warning lamps and no high beam indicator. The layout
+of the dial is not decided.
 
 # Graphics {#graphics}
 
-The dial and the two needles are SVG files in
+The dial, the two needles and the turn signal lamp are SVG files in
 [`crates/display-ui/assets`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/display-ui/assets).
 They are rasterized to 16-bit bitmaps when the firmware is built, so the MCU
 does not need to know about SVG. The files there now are placeholders until
@@ -52,6 +56,7 @@ the real dial is drawn.
 | Dial | 461 KB | 1037 KB |
 | Placeholder needle, with transparency | 24 KB | 51 KB |
 | Placeholder battery needle, with transparency | 6 KB | 12 KB |
+| Turn signal lamp | 3 KB | 6 KB |
 | Characters, in three fonts | 18 KB | 38 KB |
 
 The smaller size is for the development kit's own screen. A firmware contains
@@ -76,11 +81,16 @@ The state of charge is shown like the fuel in an old car, by a small needle that
 points down at a scale from 0 to 1/1. The needle is removed while the state of
 charge is unknown, so that it cannot be taken for an empty battery.
 
+The bitmap of the turn signal lamp has the dial behind the symbol, so the MCU
+copies it to light the lamp and copies the dial to turn it off. The lamp is at
+the top between 60 and 80. The needle covers the middle of it at 70 km/h, and
+the arrows can still be seen on both sides.
+
 Each needle is one bitmap that the MCU rotates to its value for every frame.
 Two frames take turns, one shown while the other is drawn. Each remembers
 the values that it shows. When one of them changes, the old needles are
-removed, the odometer and the gear are written again, and the new needles are
-drawn over them. The rest of the dial is not touched.
+removed, the odometer, the gear and the lamp are drawn again, and the new
+needles are drawn over them. The rest of the dial is not touched.
 
 # Speed and distance {#speed}
 
@@ -112,6 +122,31 @@ over the real reading after one failed read. A new FRAM starts from zero.
 The odometer reading is also a calibration parameter of the display. It can
 be written over CAN2, for example to carry on from the reading of the old
 speedometer.
+
+# Turn signal {#turn-signal}
+
+The turn signals stay on the Beetle's original harness, so no ECU knows their
+state. The original speedometer has one green lamp for both sides, fed by one
+lead that goes on and off with the signals. The display takes over that lead on
+an input of its own.
+
+The symbol follows the lead and does not flash by itself. If the flasher relay
+changes its rate because of a broken bulb, the driver sees it on the display.
+
+The lead does not keep the display awake, so a lead that is stuck at 12 V does
+not drain the battery through the screen. The VCM keeps the display awake while
+the key is on. If CAN2 is cut while driving, the display goes dark after 1 s,
+and the symbol with it.
+
+The input will have the circuit of the
+[[vcm-electrical#switch-inputs|switch inputs of the VCM]]: a 4.7 kΩ pull-down,
+a divider of 220 kΩ over 150 kΩ, a BAV99 clamp and 10 nF at the pin of the
+MCU. The pull-down goes straight to ground, without the FET that some of the
+VCM's inputs have. That assumes that the lead is dead with the key off.
+
+The circuit also assumes that the lead has 12 V while the lamp is lit, and that
+the lamp got its ground from the housing of the speedometer. Neither has been
+measured in the car.
 
 # Panel {#panel}
 
@@ -205,7 +240,7 @@ for the [[can-usb|CAN/USB interface]], so its parameters and firmware can be
 changed with the key off. A watchdog resets a display that hangs, because it
 would otherwise stay on and drain the 12 V battery.
 
-![Schematic of the driver display with CAN2 from the front battery pack through the service socket, its ground to the body and a note about the 12 V supply](/static/generated/wiring/driver_display.svg#inline "Driver display")
+![Schematic of the driver display with CAN2 from the front battery pack through the service socket, its ground to the body and notes about the 12 V supply and the turn signal lead](/static/generated/wiring/driver_display.svg#inline "Driver display")
 
 The loom drawings are on [[Cab loom#display-branch]].
 

@@ -79,7 +79,7 @@ impl Window {
 
         ui.separator();
         ui.heading("View");
-        ui.label("Only the speed is drawn so far.");
+        ui.label("READY and the charging power are not drawn yet.");
         Self::describe(self.simulator.view(), ui);
     }
 
@@ -93,9 +93,16 @@ impl Window {
             Some(reading) => format!("{} m", reading.as_metres()),
             None => "unknown".to_owned(),
         };
+        let lamp = |lit| if lit { "lit" } else { "off" }.to_owned();
         let rows = match view {
             View::Off => vec![("Off", String::new())],
-            View::Blank { odometer: reading } => vec![("Odometer", odometer(reading))],
+            View::Blank {
+                odometer: reading,
+                turn_signal,
+            } => vec![
+                ("Odometer", odometer(reading)),
+                ("Turn signal", lamp(turn_signal)),
+            ],
             View::Driving(view) => vec![
                 (
                     "Speed",
@@ -106,8 +113,9 @@ impl Window {
                 ),
                 ("State of charge", charge(view.state_of_charge)),
                 ("Direction", format!("{:?}", view.direction)),
-                ("READY", if view.ready { "lit" } else { "off" }.to_owned()),
+                ("READY", lamp(view.ready)),
                 ("Odometer", odometer(view.odometer)),
+                ("Turn signal", lamp(view.turn_signal)),
             ],
             View::Charging(view) => vec![
                 ("State of charge", charge(view.state_of_charge)),
@@ -120,6 +128,7 @@ impl Window {
                         None => "blank".to_owned(),
                     },
                 ),
+                ("Turn signal", lamp(view.turn_signal)),
             ],
         };
         egui::Grid::new("view").show(ui, |ui| {
@@ -161,6 +170,10 @@ impl eframe::App for Window {
 impl Manual {
     fn controls(&mut self, ui: &mut Ui) {
         ui.checkbox(&mut self.connected, "Bus connected");
+        ui.checkbox(
+            &mut self.turn_signal,
+            "Turn signal lead live, not from CAN2",
+        );
 
         let mut kmh = f32::from(self.status.speed.as_deci_kmh()) / 10.0;
         ui.add(egui::Slider::new(&mut kmh, 0.0..=160.0).text("km/h"));

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The turn signal lamp while it is lit, at its place on the dial. It is one
+     lamp for both sides, as in the original speedometer. See ../README.md. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="0 0 720 720">
+  <path fill="#35d04f" d="M320,112 L343,93 V106 H377 V93 L400,112 L377,131 V118 H343 V131 Z"/>
+</svg>

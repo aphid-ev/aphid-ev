@@ -1,8 +1,9 @@
 # Driver display
 
 The round display that replaces the car's speedometer. An STM32U5G9 drives
-the panel over DSI and gets everything it shows from the VCM over CAN2. The
-design is on the [display wiki page](../../site/content/wiki/display.md).
+the panel over DSI. It gets what it shows from the VCM over CAN2, except the
+turn signal lamp, which has an input of its own. The design is on the
+[display wiki page](../../site/content/wiki/display.md).
 
 - `hardware/` — KiCad project for the board. Empty so far.
 - `firmware/` — embassy firmware, a standalone cargo workspace. It runs only on

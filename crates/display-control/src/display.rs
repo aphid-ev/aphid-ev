@@ -44,17 +44,22 @@ impl Display {
         now: Instant,
         status: Option<VehicleStatus>,
         odometer: Option<Distance>,
+        turn_signal: bool,
     ) -> View {
         match status {
             None => {
                 self.needle = None;
-                View::Blank { odometer }
+                View::Blank {
+                    odometer,
+                    turn_signal,
+                }
             }
             Some(status) if status.state == VehicleState::Charging => {
                 self.needle = None;
                 View::Charging(Charging {
                     state_of_charge: status.state_of_charge,
                     power: self.energy.latest(now).map(|energy| energy.power),
+                    turn_signal,
                 })
             }
             Some(status) => {
@@ -66,6 +71,7 @@ impl Display {
                     direction: status.direction,
                     ready: status.state == VehicleState::Ready,
                     odometer,
+                    turn_signal,
                 })
             }
         }
@@ -93,7 +99,7 @@ impl Application for Display {
         let status = self.vehicle.latest(now).copied();
         let odometer = self.odometer.follow(status.map(|status| status.distance));
 
-        let view = self.view(now, status, odometer);
+        let view = self.view(now, status, odometer, inputs.turn_signal);
         // The display is never busy: the binary finishes each write to the
         // FRAM before it looks at `sleep`.
         let sleep = self.sleep.status(now, false);
@@ -139,7 +145,10 @@ mod tests {
 
     /// The stored reading that the tests start with.
     const READING: Option<Distance> = Some(Distance::from_metres(5_000));
-    const BLANK: View = View::Blank { odometer: READING };
+    const BLANK: View = View::Blank {
+        odometer: READING,
+        turn_signal: false,
+    };
 
     /// A display and the alive counter of the next message to it.
     struct Bench {
@@ -202,6 +211,7 @@ mod tests {
                 direction: Direction::Drive,
                 ready: true,
                 odometer: READING,
+                turn_signal: false,
             })
         );
     }
@@ -268,7 +278,7 @@ mod tests {
             ..driving(500)
         };
         let reading = |view| match view {
-            View::Driving(Driving { odometer, .. }) | View::Blank { odometer } => {
+            View::Driving(Driving { odometer, .. }) | View::Blank { odometer, .. } => {
                 odometer.map(Distance::as_metres)
             }
             View::Off | View::Charging(_) => None,
@@ -333,6 +343,43 @@ mod tests {
         }
     }
 
+    /// Without a message, while driving and while charging.
+    #[test]
+    fn the_turn_signal_follows_its_lead_in_every_view_that_is_lit() {
+        for status in [None, Some(driving(500)), Some(CHARGING)] {
+            let mut bench = Bench::new();
+            if let Some(status) = status {
+                bench.status(0, status);
+            }
+            for (millis, lit) in [(10, true), (20, false), (30, true)] {
+                let inputs = Inputs {
+                    turn_signal: lit,
+                    ..Inputs::default()
+                };
+                let shown = match bench.step(millis, &inputs).view {
+                    View::Off => None,
+                    View::Blank { turn_signal, .. } => Some(turn_signal),
+                    View::Driving(view) => Some(view.turn_signal),
+                    View::Charging(view) => Some(view.turn_signal),
+                };
+                assert_eq!(shown, Some(lit), "{status:?}");
+            }
+        }
+    }
+
+    /// A lead that is stuck at 12 V must not drain the battery.
+    #[test]
+    fn the_turn_signal_does_not_keep_the_display_awake() {
+        let lit = Inputs {
+            turn_signal: true,
+            ..Inputs::default()
+        };
+        let mut bench = Bench::new();
+
+        assert_eq!(bench.step(1_000, &lit).view, View::Off);
+        assert!(bench.step(5_000, &lit).sleep);
+    }
+
     #[test]
     fn charging_power_blanks_1_s_after_the_last_energy_status() {
         let power = Power::from_decawatts(-660);
@@ -340,6 +387,7 @@ mod tests {
             View::Charging(Charging {
                 state_of_charge: Some(StateOfCharge::FULL),
                 power,
+                turn_signal: false,
             })
         };
         let mut bench = Bench::new();

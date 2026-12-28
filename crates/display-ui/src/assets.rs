@@ -11,6 +11,8 @@ pub struct Assets {
     pub speed: Needle,
     /// The needle of the battery gauge.
     pub battery: Needle,
+    /// The green double arrow for both turn signals.
+    pub turn_signal: Lamp,
     pub fonts: Fonts,
     /// The window of the odometer, for all its digits together.
     pub odometer: Field,
@@ -117,6 +119,25 @@ impl Needle {
     /// pixels too.
     pub const fn centre(&self) -> (i32, i32) {
         self.centre
+    }
+}
+
+/// A lamp in the dial. While it is off the dial shows at its place.
+#[derive(Debug, Clone, Copy)]
+pub struct Lamp {
+    area: Area,
+    lit: Image,
+}
+
+impl Lamp {
+    pub const fn area(&self) -> Area {
+        self.area
+    }
+
+    /// What the area looks like while the lamp is lit, with the dial around
+    /// the symbol.
+    pub const fn lit(&self) -> &Image {
+        &self.lit
     }
 }
 
@@ -233,6 +254,39 @@ mod tests {
             for (pixel, &alpha) in pixels.zip(needle.alpha()) {
                 let limit = (u16::from(alpha) * 63 + 127) / 255;
                 assert!(pixel.to_bits() >> 5 & 0x3f <= limit);
+            }
+        }
+    }
+
+    #[test]
+    fn the_turn_signal_is_a_green_symbol_that_is_as_wide_on_both_sides() {
+        for (assets, side) in SCREENS {
+            let (area, lit) = (assets.turn_signal.area(), assets.turn_signal.lit());
+            assert_eq!((lit.width(), lit.height()), (area.width, area.height));
+            assert_eq!(area.left + area.width / 2, side / 2);
+
+            let greens = lit.pixels().iter().filter(|pixel| {
+                let bits = pixel.to_bits();
+                // Green has one bit more than the other two.
+                (bits >> 6 & 31) > 2 * (bits >> 11) && (bits >> 6 & 31) > 2 * (bits & 31)
+            });
+            assert!(greens.count() > lit.pixels().len() / 3);
+        }
+    }
+
+    /// Each value is erased by itself, so it must not remove another one.
+    #[test]
+    fn the_values_do_not_overlap() {
+        for (assets, side) in SCREENS {
+            let areas = [
+                assets.odometer.area,
+                assets.gear.area,
+                assets.turn_signal.area(),
+            ];
+            for index in 0..side * side {
+                let (x, y) = (index % side, index / side);
+                let covering = areas.iter().filter(|area| area.contains(x, y));
+                assert!(covering.count() <= 1, "{x}, {y}");
             }
         }
     }

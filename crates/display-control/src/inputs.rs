@@ -2,8 +2,8 @@
 
 use can2::{AliveCounter, EnergyStatus, Message, Numbered, VehicleStatus};
 
-/// The newest valid message of each kind received since the last step, and
-/// whether anything keeps the display awake. `None` when none arrived.
+/// The newest valid message of each kind received since the last step, or
+/// `None` when none arrived, and what does not come from a message.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Inputs {
     pub vehicle_status: Option<Numbered<VehicleStatus>>,
@@ -11,6 +11,9 @@ pub struct Inputs {
     /// A valid message arrived from the VCM, or a request from the service
     /// tool.
     pub keep_awake: bool,
+    /// The Beetle's own harness feeds the lead to the turn signal lamp of
+    /// the original speedometer. It goes on and off with the signals.
+    pub turn_signal: bool,
 }
 
 impl Inputs {
@@ -62,6 +65,7 @@ mod tests {
                     counter: AliveCounter::new(7),
                 }),
                 keep_awake: true,
+                turn_signal: false,
             }
         );
     }

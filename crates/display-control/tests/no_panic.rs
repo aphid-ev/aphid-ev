@@ -39,13 +39,13 @@ proptest! {
         wake: u32,
         metres: Option<u32>,
         steps in proptest::collection::vec(
-            (any::<u32>(), proptest::collection::vec(message(), 0..3)),
+            (any::<u32>(), any::<bool>(), proptest::collection::vec(message(), 0..3)),
             1..200,
         ),
     ) {
         let mut display = Display::new(Instant::from_millis(wake), metres.map(Distance::from_metres));
-        for (now, messages) in steps {
-            let mut inputs = Inputs::default();
+        for (now, turn_signal, messages) in steps {
+            let mut inputs = Inputs { turn_signal, ..Inputs::default() };
             for (message, counter) in messages {
                 inputs.receive(message, counter);
             }
@@ -61,6 +61,7 @@ proptest! {
     ) {
         let mut demo = Demo::new(Instant::from_millis(start));
         for now in steps {
+            demo.turn_signal(Instant::from_millis(now));
             for frame in demo.frames(Instant::from_millis(now)) {
                 prop_assert!(Message::decode(frame.id, &frame.data).is_ok());
             }

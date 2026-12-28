@@ -2,7 +2,7 @@
 //!
 //! One [`Display`] holds the application's state and implements
 //! [`ecu_core::Application`]. Each step takes the CAN2 messages received
-//! since the last one and returns what to show and the odometer reading to
+//! since the last one and the state of the turn signal lamp, and returns what to show and the odometer reading to
 //! store with an [`OdometerStore`]. It draws nothing: that is the
 //! `display-ui` crate. The `display` wiki page says what is shown when.
 //!

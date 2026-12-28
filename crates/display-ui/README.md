@@ -20,6 +20,9 @@ bitmaps of the characters that the display writes, from the font files in
 - The battery scale in `dial.svg` goes from 0 at 230 degrees to full at 130
   degrees, clockwise from straight up, so the needle points down. It is in
   `Scale` too.
+- `turn-signal.svg` is the turn signal lamp while it is lit, drawn at its place
+  on the dial. While it is off only the dial is shown there, so an unlit lens
+  belongs to `dial.svg`. The needle passes over it.
 - `layout.svg` is never shown. Its rectangles say where the values are written:
   `odometer` for the five digits together and `gear` for the three letters. The
   characters get the fill colour, and the letters of the gears that are not

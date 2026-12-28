@@ -14,6 +14,9 @@ pub struct Manual {
     pub energy: EnergyStatus,
     /// Whether the VCM's frames reach the display.
     pub connected: bool,
+    /// The level of the lead to the turn signal lamp, which does not come
+    /// over the bus. In the car the flasher relay switches it on and off.
+    pub turn_signal: bool,
     counter: AliveCounter,
 }
 
@@ -31,6 +34,7 @@ impl Default for Manual {
                 power: Power::from_decawatts(1_000),
             },
             connected: true,
+            turn_signal: false,
             counter: AliveCounter::default(),
         }
     }
