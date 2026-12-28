@@ -95,6 +95,18 @@ pub enum Error {
     UnknownFrame,
 }
 
+/// What a message says, as bytes 0 to 5 of its frame. [`Message`] adds the
+/// alive counter and the CRC. The trait is private, so that the only way in
+/// from a frame is [`Message::decode`], which checks the CRC.
+trait Content: Copy {
+    /// Reserved bits are zero.
+    fn to_bytes(self) -> [u8; 6];
+
+    /// [`Error::BadValue`] if a field holds a value that this version does
+    /// not know. Reserved bits are ignored.
+    fn from_bytes(data: [u8; 6]) -> Result<Self, Error>;
+}
+
 /// Counts the messages of one kind, from 0 to 15 and around. A receiver
 /// that sees the same count twice has not received a new message.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -193,7 +205,7 @@ pub struct VehicleStatus {
     pub direction: Direction,
 }
 
-impl VehicleStatus {
+impl Content for VehicleStatus {
     fn to_bytes(self) -> [u8; 6] {
         let [speed_high, speed_low] = self.speed.as_deci_kmh().to_be_bytes();
         let [distance_high, distance_low] = self.distance.to_be_bytes();
@@ -240,19 +252,19 @@ pub struct EnergyStatus {
     pub power: Power,
 }
 
-impl EnergyStatus {
+impl Content for EnergyStatus {
     fn to_bytes(self) -> [u8; 6] {
         let [high, low] = self.power.as_decawatts().to_be_bytes();
 
         [high, low, 0, 0, 0, 0]
     }
 
-    fn from_bytes(data: [u8; 6]) -> Self {
+    fn from_bytes(data: [u8; 6]) -> Result<Self, Error> {
         let [high, low, ..] = data;
 
-        Self {
+        Ok(Self {
             power: Power::from_decawatts(i16::from_be_bytes([high, low])),
-        }
+        })
     }
 }
 
@@ -387,16 +399,14 @@ impl Message {
 
         let content = [a, b, c, d, e, f];
         let message = match kind {
-            Kind::ContactorCommand => Self::ContactorCommand(ContactorCommand::from_bytes(content)),
-            Kind::BmsStatus(bms) => Self::BmsStatus(bms, BmsStatus::from_bytes(content)?),
-            Kind::BmsMeasurements(bms) => {
-                Self::BmsMeasurements(bms, BmsMeasurements::from_bytes(content))
-            }
-            Kind::StringCharge => Self::StringCharge(StringCharge::from_bytes(content)),
-            Kind::CellExtremes(bms) => Self::CellExtremes(bms, CellExtremes::from_bytes(content)),
-            Kind::CellValues(bms) => Self::CellValues(bms, CellValues::from_bytes(content)?),
-            Kind::VehicleStatus => Self::VehicleStatus(VehicleStatus::from_bytes(content)?),
-            Kind::EnergyStatus => Self::EnergyStatus(EnergyStatus::from_bytes(content)),
+            Kind::ContactorCommand => Self::ContactorCommand(Content::from_bytes(content)?),
+            Kind::BmsStatus(bms) => Self::BmsStatus(bms, Content::from_bytes(content)?),
+            Kind::BmsMeasurements(bms) => Self::BmsMeasurements(bms, Content::from_bytes(content)?),
+            Kind::StringCharge => Self::StringCharge(Content::from_bytes(content)?),
+            Kind::CellExtremes(bms) => Self::CellExtremes(bms, Content::from_bytes(content)?),
+            Kind::CellValues(bms) => Self::CellValues(bms, Content::from_bytes(content)?),
+            Kind::VehicleStatus => Self::VehicleStatus(Content::from_bytes(content)?),
+            Kind::EnergyStatus => Self::EnergyStatus(Content::from_bytes(content)?),
         };
 
         Ok((message, AliveCounter::new(counter)))
