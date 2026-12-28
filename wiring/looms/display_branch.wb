@@ -5,7 +5,8 @@
 // display, which is the end of the bus. Only the
 // CAN pair comes from the pack. The display takes its always-on 12 V from
 // the Beetle's own fuse box, which is not modelled, and grounds to the body.
-// Both leads stay in the dash.
+// Both leads stay in the dash. So does the lead of the turn signal lamp,
+// which the original harness already brings to the speedometer.
 //
 // The branch hangs off a mated Deutsch DT 2-way pair, like the branches of
 // the cab loom.
@@ -63,13 +64,14 @@ extend Vehicle {
 
 // --- View: driver display ---
 // CAN2 from the front pack through the service socket, and the grounds to
-// the body. The 12 V feed comes
-// from a circuit that is not modelled.
+// the body. The 12 V feed and the turn signal come from the original
+// harness, which is not modelled.
 
 view schematic "Driver display" {
     grid: 20;
 
     text "12 V: the Beetle's own fuse box, always on" at (40, 4);
+    text "TURN: the original harness, lead of the turn signal lamp" at (40, 2);
 
     include front at (4, 10) ports {
         east: can_h, can_l;
@@ -82,7 +84,7 @@ view schematic "Driver display" {
 
     include display at (40, 10) ports {
         west: can_h, can_l;
-        east: gnd;
+        east: gnd, pwr, turn;
     }
 
     include body at (58, 10) ports {
@@ -102,7 +104,8 @@ view harness "Main loom — display branch" {
 }
 
 // --- View: display loom ---
-// The dash-side build document. The 12 V and ground leads are not drawn.
+// The dash-side build document. The 12 V, ground and turn signal leads are
+// not drawn.
 
 view harness "Display loom" {
     grid: 20;
