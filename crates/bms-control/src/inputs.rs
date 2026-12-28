@@ -1,7 +1,7 @@
 //! The snapshot the BMS application takes each step.
 
+use crate::current::RawCurrent;
 use can2::{Contactors, StringCharge};
-use ecu_core::Milliamperes;
 
 /// How many milliseconds of current one step can take. Twice the period of
 /// the step, so that a late step loses no charge.
@@ -12,10 +12,9 @@ pub const MAX_CURRENTS: usize = 20;
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Inputs {
     /// The mean string current of each millisecond since the last step,
-    /// oldest first and positive out of the battery. The offset is still in
-    /// it. `None` for a millisecond without a valid measurement and after
+    /// oldest first. `None` for a millisecond without a valid measurement and after
     /// the newest one. The rear BMS has no shunt, so it has only `None`.
-    pub currents: [Option<Milliamperes>; MAX_CURRENTS],
+    pub currents: [Option<RawCurrent>; MAX_CURRENTS],
     /// The contactor outputs of this BMS as the pins drive them now.
     pub contactors: Contactors,
     pub received: Received,
@@ -48,9 +47,8 @@ mod tests {
     fn the_newest_string_charge_wins() {
         let mut received = Received::default();
         for sum in [100, 200] {
-            received.receive_can2(can2::Message::StringCharge(
-                StringCharge::from_milliampere_seconds(sum),
-            ));
+            let charge = StringCharge::from_milliampere_seconds(sum);
+            received.receive_can2(can2::Message::StringCharge(charge));
         }
 
         assert_eq!(

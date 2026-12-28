@@ -7,7 +7,8 @@
 //! gathered, and applies the outputs it returns. The `firmware` wiki page
 //! describes the structure, and the `bms` page the behaviour.
 //!
-//! So far it only counts the charge out of the battery.
+//! So far it corrects the string current and counts the charge out of the
+//! battery.
 
 // Tests link the standard test harness, so std is only excluded otherwise.
 #![cfg_attr(not(test), no_std)]
@@ -23,11 +24,13 @@
 )]
 
 pub mod charge;
+pub mod config;
 mod controller;
 pub mod current;
 pub mod inputs;
 pub mod outputs;
 
+pub use config::Config;
 pub use controller::BmsController;
 pub use inputs::Inputs;
 pub use outputs::Outputs;

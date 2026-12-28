@@ -335,8 +335,8 @@ To calibrate the gain:
    the current that the BMS shows.
 4. Repeat the measurement with the current in the other direction, to check it.
 
-The gain is 1.00 until then. The BMS accepts 0.90 to 1.10, a proposal, and only in the
-[[parameters#safe-state|safe state]]. The calibration has to be repeated when the shunt
+The gain is 1.00 until then. It has steps of 0.01 %. The BMS accepts 0.90 to 1.10, a
+proposal, and only in the [[parameters#safe-state|safe state]]. The calibration has to be repeated when the shunt
 or the front board is replaced. The resistance of the shunt changes by up to 50 ppm/°C
 (DigiKey's listing of the part), or 0.2 % over 40 °C, which is not corrected.
 
@@ -760,8 +760,9 @@ Each BMS estimates the state of charge of its own 48 cells with a Kalman filter.
 packs are in series, so the same charge flows through both, but their cells differ.
 The [[vcm]] shows the lower of the two packs.
 
-The library `crates/bms-control` has the charge counter, without the gain. Nothing else in this section, [[#current-limits]], [[#balancing]] or
-[[#charge-stop]] is implemented yet.
+The library `crates/bms-control` has the charge counter and the
+[[#current-calibration|correction of the current]]. Nothing else in this section,
+[[#current-limits]], [[#balancing]] or [[#charge-stop]] is implemented yet.
 
 > [!NOTE]
 > The calibration values from here to [[#left-out]] are provisional. None of them has been

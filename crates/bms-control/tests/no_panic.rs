@@ -1,10 +1,20 @@
 //! The step function does not panic, whatever it is given.
 
+use bms_control::config::CURRENT_GAIN;
+use bms_control::current::RawCurrent;
 use bms_control::inputs::{MAX_CURRENTS, Received};
-use bms_control::{BmsController, Inputs};
+use bms_control::{BmsController, Config, Inputs};
 use can2::{Bms, Contactors, StringCharge};
-use ecu_core::{Application, Instant, Milliamperes};
+use ecu_core::{Application, Fraction, Instant, Milliamperes};
 use proptest::prelude::*;
+
+fn config() -> impl Strategy<Value = Config> {
+    let bounds =
+        CURRENT_GAIN.min.as_hundredths_of_percent()..=CURRENT_GAIN.max.as_hundredths_of_percent();
+    bounds.prop_map(|gain| Config {
+        current_gain: Fraction::from_hundredths_of_percent(gain),
+    })
+}
 
 fn inputs() -> impl Strategy<Value = Inputs> {
     let current = prop_oneof![
@@ -30,7 +40,7 @@ fn inputs() -> impl Strategy<Value = Inputs> {
                 ..Inputs::default()
             };
             for (slot, current) in inputs.currents.iter_mut().zip(currents) {
-                *slot = current.map(Milliamperes::new);
+                *slot = current.map(|current| RawCurrent::new(Milliamperes::new(current)));
             }
             inputs
         },
@@ -46,12 +56,14 @@ proptest! {
     #[test]
     fn step_does_not_panic(
         bms in bms(),
+        config in config(),
         wake in any::<u32>(),
         steps in proptest::collection::vec((any::<u32>(), inputs()), 1..50),
     ) {
         let mut controller = BmsController::new(Instant::from_millis(wake), bms);
         for (now, inputs) in steps {
-            controller.step(Instant::from_millis(now), &inputs, &());
+            let now = Instant::from_millis(now);
+            controller.step(now, &inputs, &config);
         }
     }
 
@@ -61,6 +73,7 @@ proptest! {
     #[test]
     fn step_does_not_panic_at_its_period(
         bms in bms(),
+        config in config(),
         wake in (u32::MAX - 1_000)..=u32::MAX,
         open in any::<bool>(),
         inputs in proptest::collection::vec(inputs(), 1..100),
@@ -71,7 +84,7 @@ proptest! {
                 inputs.contactors = Contactors::default();
             }
             let now = Instant::from_millis(wake.wrapping_add(step * 10));
-            controller.step(now, &inputs, &());
+            controller.step(now, &inputs, &config);
         }
     }
 }
