@@ -24,12 +24,21 @@ Master firmware that measures every cell, enforces the pack limits, controls its
 - Linked behind the bootloader from M3.
 
 ## Decisions
-- The BMS sleeps by the rule on the `ev-can` wiki page, with the type from `c89b.48`. The other BMS does not keep it awake, and it sends nothing while it stays awake to balance.
+- The BMS sleeps by the rule on the `ev-can` wiki page, with the type from `c89b.48`. The other BMS does not keep it awake.
 - The first valid fast status is on CAN2 within 500 ms of the first contactor command, from sleep. If traffic arrives while the BMS goes to sleep and its supply stays on, it makes a new application without a reset, because a reset has the bootloader's wait.
 - The BMS never resets on a request over CAN while a contactor is closed (`thmn.89`). The user decided this on 2026-12-22.
 - A broken `V_out` lead is detected while the pack is closed and stored in the FRAM, as under "Broken `V_out` lead" on the `contactors` wiki page. The VCM's fault clear bit does not clear it. The user chose this on 2026-12-23.
 - The BMS reads the auxiliary contacts with a pulse at start and 40 ms after each change of a main output, and reports `contact_mismatch`, as under "Auxiliary contacts" on the `contactors` wiki page. It reports a mismatch until the first reading. A parameter turns the check off for contactors without the contact. The user decided this on 2026-12-23.
 - One firmware runs on both masters; front or rear is a parameter or node ID from M1.
+- The state of charge, the current limits and the balancing follow "State of charge", "Current limits" and "Balancing" on the `bms` wiki page. The user decided on 2026-12-28:
+  - Each BMS runs its own Kalman filter for its cells. The VCM takes the lower state of charge and the lower limits.
+  - The front BMS samples the current at about 1 kHz and sends a wrapping `i32` sum of it on CAN2. Both filters use that sum and run at a slower rate.
+  - The estimator may use `f32`. Protection and limits stay in integers.
+  - The BMS stores the state of charge and its uncertainty in the FRAM and blends in the cell voltages at start.
+  - The VCM leads the balancing while the charge cable is connected. A BMS does not stay awake to balance.
+  - The open request on the string current has a margin of 10 % plus 5 A.
+- The figures marked as proposals on the `bms` page are start values. The user accepted them on 2026-12-28. The measurement in `2h7v.gd` and the cell datasheet confirm or replace them.
+- All of this code runs on the host on simulated data and on recorded data, locally and as tests in CI. The user asked for this on 2026-12-28. The simulation is `2h7v.nc`.
 
 ## Safety
 Every limit, the precharge timing and the contactor fault reactions follow M1. Each is covered by a host test.
