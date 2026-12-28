@@ -173,14 +173,18 @@ impl OpenReason {
     }
 }
 
-/// Why a BMS ignores close commands until it gets one with every output
-/// open.
+/// Why a BMS ignores close commands. The `contactors` wiki page says what
+/// releases it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
 pub enum BlockReason {
     CommandLost = 1,
     SafePowerLost = 2,
+    /// The BMS has started, after a wake or a reset, and has not been
+    /// released since. A BMS that resets while the car drives can then not
+    /// close its contactors without precharge.
+    Started = 3,
     /// A reason that this version does not know.
     Other = 15,
 }
@@ -190,6 +194,7 @@ impl BlockReason {
         match code {
             1 => Self::CommandLost,
             2 => Self::SafePowerLost,
+            3 => Self::Started,
             _ => Self::Other,
         }
     }
@@ -224,16 +229,23 @@ impl TripReason {
 }
 
 /// What a BMS does with the contactor commands.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum BmsState {
     /// It drives its outputs as commanded.
-    #[default]
     Following,
-    /// It holds its outputs open until a command has every output open.
+    /// It holds its outputs open until it is released.
     Blocked(BlockReason),
     /// It holds its outputs open until the VCM clears the trip.
     Tripped(TripReason),
+}
+
+/// A BMS that has just started, so that a status that nobody has filled in
+/// never says that the BMS follows commands.
+impl Default for BmsState {
+    fn default() -> Self {
+        Self::Blocked(BlockReason::Started)
+    }
 }
 
 impl BmsState {
@@ -256,8 +268,8 @@ impl BmsState {
     }
 }
 
-/// The state of a BMS and what its pack allows. `Default` allows no
-/// current.
+/// The state of a BMS and what its pack allows. `Default` is blocked and
+/// allows no current.
 ///
 /// | Byte | Content |
 /// | --- | --- |
