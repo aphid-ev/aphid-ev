@@ -23,7 +23,7 @@ A round display in the dash replaces the speedometer of the 1961 Beetle. It keep
 - A bootloader port for its MCU.
 - The wiring of the display, and the wiki page.
 
-Out of scope for now: warning lamps, turn signal and high beam indicators, touch, dimming with the lights, and diagnostics pages.
+Out of scope for now: warning lamps, the high beam indicator, touch, dimming with the lights, and diagnostics pages.
 
 ## Decisions
 Agreed with the user on 2026-12-21:
@@ -53,6 +53,9 @@ Agreed with the user on 2026-12-27:
 - The firmware uses embassy from the branch `stm32u5-gfxmmu` of the user's fork, with the commit pinned in `Cargo.lock` (`c89b.e6`).
 - CAN, FRAM and sleep are left out at first, but the firmware is built on the shared crates from the start.
 
+Agreed with the user on 2026-12-28:
+- The display shows the turn signals with one green double arrow, like the lamp in the original speedometer. The original harness drives it, so the display board gets an input for the lead to that lamp (`c89b.xv`, `c89b.sw`).
+
 Chosen by Claude, for the user to correct:
 - External RAM, if it is needed, is PSRAM on the HSPI or OCTOSPI, because the U5 has no controller for parallel SDRAM.
 - The display grounds to the body at the dash, so it needs no ground lead through the tunnel.
@@ -60,8 +63,11 @@ Chosen by Claude, for the user to correct:
 - The message layouts in `crates/can2`: `VehicleStatus` on 0x600 every 50 ms and `EnergyStatus` on 0x610 every 200 ms.
 - The display sends only its bootloader's frames and the answers to parameter requests on CAN2.
 - An odometer write is refused while the car moves.
+- The turn signal lamp follows its lead without blinking of its own, is shown also when CAN2 is silent, and does not keep the display awake.
+- The input for the lamp lead has the circuit of the VCM's switch inputs.
 
 ## Open questions
+- Whether the lead of the turn signal lamp has 12 V while the lamp is lit, and is dead with the key off. `c89b.ag` measures it.
 - Whether the board needs external flash or RAM. `c89b.sf` decides it.
 
 ## Safety
