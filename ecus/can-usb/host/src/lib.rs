@@ -9,8 +9,10 @@ mod device;
 mod error;
 #[cfg(test)]
 mod fake;
+mod log;
 mod transport;
 
 pub use device::*;
 pub use error::*;
+pub use log::*;
 pub use transport::*;

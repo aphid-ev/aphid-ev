@@ -503,6 +503,7 @@ The `can-usb` command line tool in `ecus/can-usb/host` tests the interface:
 | --- | --- |
 | `can-usb info` | Prints the protocol version, the firmware version and the serial number |
 | `can-usb listen` | Prints every event with its time in microseconds, unwrapped |
+| `can-usb log <file>` | Records the bus to a file until Ctrl-C, see [Recording](#recording) |
 | `can-usb ping` | Sends a frame every 5 seconds and prints the events up to its echo |
 | `can-usb throughput` | Sends frames as fast as the interface takes them and prints what came back |
 
@@ -531,6 +532,28 @@ it.
 
 With `--mode loopback` the interface receives its own frames, so the
 commands wait for them on `0x7cf`.
+
+## Recording {#recording}
+
+`can-usb log drive.log -m listen-only` writes every frame to a new file. It does
+not overwrite an existing one. In listen-only mode the interface does not affect
+the bus. Ctrl-C stops the recording. The tool then prints how many frames it
+wrote and how many the interface reported lost. A corrupt USB packet does not end the
+recording, but an unplugged interface does.
+
+The file has the format of `candump -L` from
+[can-utils](https://github.com/linux-can/can-utils), one frame on each line:
+
+```text
+(0000000012.345678) can0 131#FFED297900000ACA
+# (0000000012.345901) Overrun(4 lost)
+```
+
+The time is that of [`receive_timed()`](#time), in seconds. It is the
+interface's clock and not the time of day. Lost frames, bus errors and
+changes of the bus state are on lines that start with `#`. `canplayer` from
+can-utils ignores every line that does not start with `(`. The `LogReader` in the host
+library reads the file back.
 
 ## Throughput
 

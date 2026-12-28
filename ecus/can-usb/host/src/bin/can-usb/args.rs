@@ -1,5 +1,6 @@
 use can_usb_protocol::{Bitrate, Mode};
 use clap::{Parser, Subcommand};
+use std::path::PathBuf;
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
@@ -25,6 +26,13 @@ pub enum Command {
 
     /// Listen to CAN frames and print them out to the console
     Listen,
+
+    /// Record the bus to a file in the log format of `candump -L`, until
+    /// Ctrl-C
+    Log {
+        /// The file to create. An existing file is not overwritten
+        file: PathBuf,
+    },
 
     /// Send Ping-frame and expect Pong
     Ping {
@@ -97,6 +105,14 @@ mod tests {
 
         assert_eq!(args.bitrate, Bitrate::Kbit250);
         assert_eq!(args.mode, Mode::ListenOnly);
+    }
+
+    #[test]
+    fn log_needs_a_file() {
+        assert!(Args::try_parse_from(["can-usb", "log"]).is_err());
+
+        let args = Args::try_parse_from(["can-usb", "log", "drive.log"]).unwrap();
+        assert!(matches!(args.command, Command::Log { file } if file == *"drive.log"));
     }
 
     #[test]

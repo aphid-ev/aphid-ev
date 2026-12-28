@@ -3,6 +3,9 @@ use boot_protocol::BUS_TEST_ID;
 use can_usb_host::*;
 use can_usb_protocol::{Bitrate, Config, Frame, Mode};
 use clap::Parser;
+use std::fs::File;
+use std::io::BufWriter;
+use std::path::Path;
 use std::time::Duration;
 use throughput::Tally;
 use tokio::time::{Instant, sleep_until, timeout, timeout_at};
@@ -35,6 +38,7 @@ async fn app(args: Args) -> Result<()> {
     match args.command {
         Command::Info => info(&usb_can).await,
         Command::Listen => listen(usb_can).await,
+        Command::Log { file } => log(usb_can, &file).await,
         Command::Ping { period } => ping(usb_can, args.mode, Duration::from_secs(period)).await,
         Command::Throughput { count } => throughput(usb_can, args.bitrate, args.mode, count).await,
     }
@@ -60,6 +64,21 @@ async fn listen(mut usb_can: UsbCanDevice) -> Result<()> {
         let event = usb_can.receive_timed().await?;
         println!("{event}");
     }
+}
+
+/// Records the bus to `file` until Ctrl-C.
+async fn log(mut usb_can: UsbCanDevice, file: &Path) -> Result<()> {
+    let output = BufWriter::new(File::create_new(file)?);
+    let mut writer = LogWriter::new(output);
+
+    println!("Recording to {}, stop with Ctrl-C", file.display());
+    let recorded = writer.record(&mut usb_can, tokio::signal::ctrl_c()).await;
+
+    println!(
+        "Recorded {} frames. {} lost in overruns, {} bus errors, {} corrupt packets",
+        writer.frames, writer.lost, writer.bus_errors, writer.corrupt_packets
+    );
+    recorded
 }
 
 /// Sends a test frame every `period` and prints the events up to its echo.
