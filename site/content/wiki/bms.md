@@ -297,9 +297,48 @@ trip.
 - The BMS treats a current reading at the limit as above 350 A. It cannot tell a
   broken lead from a short circuit, so both trip after 100 ms, see
   [[safety#cell-protection]].
+- These checks use the reading before the calibration below. A gain then cannot move the
+  point where the amplifier clips.
 - The shunt pair has no fuses. Its two leads are at the same potential within
   millivolts, and every other pack potential on the board is behind resistors, apart
   from the pins of the connector.
+
+## Calibration of the current {#current-calibration}
+
+The offset and the gain are calibrated separately, for the whole chain from the shunt to
+the ADC:
+
+```text
+I = gain * (reading - offset)
+```
+
+| | Offset | Gain |
+| --- | --- | --- |
+| Main source | The amplifier, up to 0.5 A | The shunt, ±5 % |
+| Found by | The BMS, every time the contactors are open | A comparison with a reference meter |
+| Kept in | RAM | A parameter of the front BMS |
+
+The front BMS corrects the current before anything uses it. The charge counter, the
+current on CAN2, the current limits and the trips therefore all have the same value.
+
+Without a calibrated gain, the trip at 350 A acts somewhere between 333 A and 368 A, and
+the 250 A limit lies between 238 A and 263 A. The charge counter has the same error of
+5 %.
+
+To calibrate the gain:
+
+1. Let the BMS measure the offset with the contactors open.
+2. Pass a steady current through the shunt and measure it with a reference meter in the
+   same circuit. The current should be as high as is practical. At 12 A, a remaining
+   offset of 0.1 A alone gives an error of 0.8 %.
+3. Set the new gain to the old gain times the current of the reference meter, divided by
+   the current that the BMS shows.
+4. Repeat the measurement with the current in the other direction, to check it.
+
+The gain is 1.00 until then. The BMS accepts 0.90 to 1.10, a proposal, and only in the
+[[parameters#safe-state|safe state]]. The calibration has to be repeated when the shunt
+or the front board is replaced. The resistance of the shunt changes by up to 50 ppm/°C
+(DigiKey's listing of the part), or 0.2 % over 40 °C, which is not corrected.
 
 ## From the amplifiers to the ADC
 
@@ -704,8 +743,8 @@ today, so the limit is only met when it
 The brown-out reset of the MCU is set to its highest level in the option bytes. It
 resets at 2.76 to 2.86 V on the 3.3 V rail. The pins then go high-impedance, the
 pull-downs switch every contactor output off, and the transceiver keeps the
-converter on. After the reset the BMS follows [[contactors#bms-rules]] and closes
-nothing without a command.
+converter on. After the reset the BMS is blocked, as after every start, and closes
+nothing before the conditions under [[contactors#bms-rules]] hold.
 
 If the 5 V stays below 3 to 4.3 V for 100 to 350 ms, the transceiver goes to sleep and
 switches the converter off. The contactors are then open. The next traffic on CAN2
@@ -719,11 +758,16 @@ current as unknown in that range.
 
 Each BMS estimates the state of charge of its own 48 cells with a Kalman filter. The
 packs are in series, so the same charge flows through both, but their cells differ.
-The [[vcm]] shows the lower of the two packs. No firmware implements this section or
-[[#current-limits]] yet.
+The [[vcm]] shows the lower of the two packs.
 
-The figures marked as proposals below are starting values. They have to be checked
-against measurements on a Zoe cell module.
+The library `crates/bms-control` has the charge counter, without the gain. Nothing else in this section, [[#current-limits]], [[#balancing]] or
+[[#charge-stop]] is implemented yet.
+
+> [!NOTE]
+> The calibration values from here to [[#left-out]] are provisional. None of them has been
+> measured on a Renault Zoe module. They are starting values for the simulation and the
+> first tests. This includes the voltages, resistances, temperatures and times that are
+> called proposals, and the capacity.
 
 ## Charge counter {#charge-counter}
 
@@ -732,16 +776,16 @@ The front BMS is the only one with a shunt, so it counts the charge for both pac
 - It takes a current value every millisecond. Each value is the mean of many ADC
   samples spread over that millisecond. One step of the ADC is about 0.35 A, and
   the mean has a finer resolution. It also reduces the ripple from the inverter.
-- It subtracts the offset that it measured with the contactors open, see
-  [[#measurement]].
-- It adds the result to a counter in whole numbers. The counter stands still while
-  the contactors are open.
+- It corrects the offset and the gain, see [[#current-calibration]].
+- It adds the result to a 64-bit integer in µA·s. A current of 1 mA for one millisecond is
+  1 µA·s, so the parts of a mA·s are kept from one value to the next.
+- The counter stands still while the contactors are open.
 - A millisecond without a valid measurement adds nothing. The BMS makes an open request
   when the measurement has been lost for 500 ms, so at 250 A this is at most 0.03 % of
   the pack.
 
-The front BMS sends the counter on CAN2 as a signed 32-bit number in mA·s, positive
-out of the battery. It starts from zero when the board starts, and it wraps. Only the
+The front BMS sends the counter on CAN2 in whole mA·s, as a signed 32-bit number that is
+positive out of the battery. It starts from zero when the board starts, and it wraps. Only the
 difference between two readings has a meaning, and that is correct up to 596 Ah in
 either direction. A pack holds about 130 Ah.
 
@@ -776,12 +820,25 @@ filter calculates `V_slow` and does not estimate it.
 Every second has two steps.
 
 **Predict.** The charge that left the cell lowers the state of charge. The uncertainty
-grows, because the current and the capacity are not exact:
+grows, because the current is not exact:
 
 ```text
-x = x - gain * charge / capacity
+x = x - (charge + balancing) / capacity
 P = P + Q
 ```
+
+`charge` is the difference between two readings of the charge counter and the same for all
+cells. `balancing` is the charge that the cell lost through its own
+[[#balancing|balancing resistor]]. That current does not pass through the shunt, so the
+counter does not have it:
+
+```text
+balancing = V / R_bal * t_on
+```
+
+`t_on` is the time that the balancing of this cell was on during the step, without the
+pauses for the measurements. Ten hours of balancing without this term would give an error
+of 0.6 %.
 
 **Correct.** The filter calculates which voltage the model expects at `x` and compares
 it with the measured voltage. `V` and `I` are means over the same second:
@@ -796,21 +853,57 @@ P     = (1 - K * H) * P
 - `H` is the slope of the OCV table at `x`, in volts for the whole range. Where the
   curve is flat, a voltage says little about the state of charge. `H` is then small,
   and so is the correction.
-- `N` is the variance of the voltage error. It grows with the square of the current,
-  because an error in `R0` matters more at a high current.
 - `K` is how much of the voltage error goes into `x`. It is large when the estimate is
   uncertain and small when the voltage is.
 
 The current therefore gives the fast changes, and the voltage slowly removes the
 drift. `x` is one number and not a vector, so the filter needs no matrices.
 
+## Variances {#soc-variances}
+
+`Q` is the variance that one step adds to the state of charge. `N` is the variance of the
+voltage error in one step:
+
+```text
+Q = s_I^2 * t_I * dt / capacity^2
+N = s_V^2 + (r_N * I_rms)^2
+```
+
+| Symbol | Meaning | Unit | Start value |
+| --- | --- | --- | --- |
+| `x` | State of charge, 0 to 1 | none | |
+| `P`, `Q` | Variances of `x` | none | |
+| `H` | Slope of the OCV table | V | From the table |
+| `N` | Variance of the voltage error | V² | |
+| `K` | Gain of the filter | 1/V | |
+| `charge`, `balancing` | Charge out of the cell pair in the step | A·s | |
+| `capacity` | Capacity of the cell pair | A·s | 468,000 A·s, or 130 Ah |
+| `dt` | Length of the step | s | 1 s |
+| `s_I` | Error of the current, as a standard deviation | A | 0.5 A |
+| `t_I` | How long an error of the current lasts | s | 60 s |
+| `s_V` | Error of the voltage at zero current, as a standard deviation | V | 0.25 V |
+| `r_N` | Increase of the voltage error with the current | Ω | 4 mΩ |
+| `I_rms` | RMS value of the current during the step | A | |
+
+- **Q.** The start values give 6.8 × 10⁻¹¹ for a step of one second. After an hour without
+  corrections, that is a standard deviation of 0.05 %. `Q` does not cover errors in the gain
+  or the capacity. The smallest `P` under [[#soc-start]] does that.
+- **N.** It grows with the square of the current, because an error in `R0` matters more at
+  a high current. The voltage model uses the mean of the current, but `N` uses the RMS
+  value. A second with 100 A out and 100 A in has a mean of zero, while its voltages are
+  still uncertain. Both BMS controllers calculate the RMS value from the string current
+  that is sent every 10 ms.
+- **After a gap.** When the receiver rejects a reading of the charge counter, `x` keeps its
+  value and `P` grows by `(250 A * gap / capacity)^2`. `gap` is the time between the
+  readings in seconds.
+
 ## Tuning {#soc-tuning}
 
 Most of the voltage error comes from the OCV table and the resistance. It is about the
 same from one second to the next, so many readings do not average it out. The filter
 assumes that every reading has a new error. `N` therefore has to be much larger than
-the noise of the voltage measurement, or the filter trusts the voltage too much. The
-proposal is the square of 250 mV for each reading at zero current. A model error of 10 mV that lasts
+the noise of the voltage measurement, or the filter trusts the voltage too much. This is
+why `s_V` is as large as 250 mV. A model error of 10 mV that lasts
 for ten minutes, or 600 readings, has the same weight.
 
 A simulation of three hours of driving on 2026-12-28 gave the errors below. It used an
@@ -826,25 +919,49 @@ filter. A real cell gives larger errors.
 | OCV table 10 mV wrong | 1.0 % |
 | Estimate 15 % wrong at the start, before the correction at start | 0.3 % |
 
-Voltage errors between 100 and 500 mV in `N` changed the result by less than 0.3 %, so the
+Values of `s_V` between 100 and 500 mV changed the result by less than 0.3 %, so the
 tuning is not critical.
 
-The gain and the capacity only matter as a ratio. Two voltages of a rested pack with a
-known charge between them give that ratio, which removes the tolerance of the shunt.
+For the state of charge, the gain and the capacity only matter as a ratio. Two voltages of
+a rested pack with a known charge between them give that ratio. It does not replace the
+[[#current-calibration|calibration of the gain]], because the trips and the current limits
+need the right current. The gain is therefore calibrated first, and the capacity after it.
 
 ## Start and sleep {#soc-start}
 
-The BMS stores `x` and `P` of every cell in its [[parameters#storage|FRAM]] while it
-runs. The board has no clock in sleep, so it does not know how long the cells have
-rested.
+The BMS stores `x` and `P` of every cell and `V_slow` in its
+[[parameters#stored-values|FRAM]] after every step of the filter. The board has no clock in
+sleep, so it does not know how long the cells have rested.
 
 At start it loads the stored values and makes one correction with the cell voltages
-before the contactors close. It uses the square of 15 mV for `N`, because cells that have not rested
-for long are a little off their OCV. It takes `P` as at least 3 % squared, because `P`
+before the contactors close. It takes `P` as at least 3 % squared, because `P`
 does not include the errors of the model.
 
-If the FRAM holds no valid copy, `x` comes from the OCV table alone. The BMS reports
-the state of charge as unknown until it has read every cell.
+If the car was driven until a moment ago, the cells have not relaxed. Their voltages are
+still off by about the stored `V_slow`. After a long rest `V_slow` is zero. The BMS cannot
+tell the two apart, so it takes the middle and adds the distance to both ends to the
+uncertainty:
+
+```text
+V_slow = stored / 2
+N      = (15 mV)^2 + (stored / 2)^2
+```
+
+The 15 mV cover the slower relaxation that `V_slow` does not describe. After this
+correction, `V_slow` fades as usual.
+
+A calculation on 2026-12-28 compared this with two simpler ways. It used the approximate OCV
+curve of the simulation, an `R1` of 0.3 mΩ and rests from zero to one hour.
+
+| `V_slow` at the start | Largest error after 100 A | After 200 A |
+| --- | --- | --- |
+| Zero, as if the cells had rested | 3.0 % | 5.9 % |
+| The stored value, as if no time had passed | 3.0 % | 5.9 % |
+| Half of the stored value, with the larger `N` | 1.1 % | 1.3 % |
+
+If the FRAM holds no valid copy, `x` comes from the OCV table alone, `V_slow` is zero and
+`P` is 10 % squared, a proposal. The BMS reports the state of charge as unknown until it
+has read every cell.
 
 ## What the BMS reports
 
@@ -862,13 +979,14 @@ current limits use whole numbers.
 | Parameter | Start value |
 | --- | --- |
 | Capacity | 130 Ah, from two 65 Ah cells in parallel |
-| Gain of the current | 1.00 |
 | `R0`, `R1` and the time constant of `V_slow` | From the measurement of a module |
-| Voltage error at zero current, and its increase with current | 250 mV, and 4 mV for each ampere |
-| Current error in `Q` | 0.5 A that lasts for a minute |
+| `s_V` and `r_N` | 250 mV and 4 mΩ |
+| `s_I` and `t_I` | 0.5 A and 60 s |
+| Balancing resistor `R_bal` | 39 Ω |
 | Voltages for 0 % and 100 % | 3.40 V and 4.10 V |
 
-The OCV table is a constant in the firmware.
+The OCV table is a constant in the firmware. The gain of the current is under
+[[#current-calibration]].
 
 # Current limits {#current-limits}
 
@@ -877,7 +995,8 @@ take. The VCM keeps the torque and the charger within the lower limit of the two
 The charge limit applies to regeneration and to the charger.
 
 The limits do not use the state of charge. An error in the estimate can then not
-overload a cell.
+overload a cell. The [[safety#cell-protection|open requests and trips]] do not depend on
+the limits either, except for the check that the current stays within them.
 
 Each limit is the lowest of three values.
 
@@ -904,6 +1023,12 @@ charge    = (4.10 V - V_highest) / R - I
 
 `I` is the string current, positive for discharge. A result below zero counts as zero.
 
+At the voltage limit, the last cell voltage equals 3.20 V or 4.10 V and the term with `R`
+is zero. The limit is then the current that already flows in that direction, not zero.
+While 40 A charges a pack whose highest cell is at 4.10 V, the charge limit is 40 A. It is
+zero when no current flows at that voltage, or when the voltage has passed the limit by the
+current times `R`.
+
 An example is a lowest cell at 3.30 V while 100 A flows, with `R` at 1 mΩ. The cell has
 100 mV left, which is another 100 A, so the limit is 200 A. If the driver uses it and
 the cell reaches 3.20 V, the last term is zero and the limit stays at the current that
@@ -913,8 +1038,19 @@ Each new reading corrects the result, so `R` does not have to be exact. A value 
 too high gives a limit that starts low and rises as the current does. A value that is
 too low lets the voltage pass the limit before the next readings correct it. The limit
 swings if `R` is less than half of the real resistance. `R` is therefore set
-above the resistance measured after 10 s. The proposal is 1 mΩ for two cells in
-parallel until a module has been measured.
+above the resistance measured after 10 s.
+
+`R` is a table over the temperature, because a cold cell has a higher resistance. The BMS
+uses the lowest temperature sensor of the pack and interpolates in a straight line. Below
+the first entry and above the last one it uses that entry.
+
+| Lowest temperature | -10 °C | 0 °C | 10 °C | 25 °C | 40 °C |
+| --- | --- | --- | --- | --- | --- |
+| `R` for two cells in parallel, proposal | 4 mΩ | 3 mΩ | 2 mΩ | 1 mΩ | 1 mΩ |
+
+None of these values has been measured. The three cold entries are raised by assumption,
+because an `R` that is too low is the unsafe side. They make the limits of a cold pack start
+lower and rise as the current does. A measurement of a cold module replaces them.
 
 `I` has to be the current from the same moment as the voltages, not the latest one. The
 BMS reads the cells every 100 ms, and one reading takes 77 ms, see [[#isospi]].
@@ -931,59 +1067,228 @@ The reported limit moves towards the calculated one every 10 ms. It falls by at 
 keeps the torque from pumping when a cell is close to its limit. Both rates are
 proposals.
 
+A fall from 250 A to zero then takes half a second. In these cases the reported limit takes
+the lower value at once:
+
+| Condition | Limit | New value |
+| --- | --- | --- |
+| Lowest cell below 3.10 V, a proposal | Discharge | The calculated one |
+| Highest cell above 4.13 V, a proposal | Charge | The calculated one |
+| A temperature at which the maximum for charging is zero | Charge | Zero |
+| A measurement is invalid, see [[#freshness]] | Both | Zero |
+| The BMS makes an open request, is blocked or has tripped | Both | Zero |
+
+The two voltages are halfway or more from the voltage limit to the open request at 3.00 V
+or 4.15 V. The rise is always limited to 50 A/s, also after such a fall. When a limit drops
+to zero without an open request, the VCM has one second to bring the current below 5 A
+before the overcurrent open request.
+
 The voltages 3.20 V and 4.10 V are inside the 3.00 V and 4.15 V of the
 [[safety#cell-protection|open requests]], so the limits act first. Both limits are zero
 until the BMS has read every cell once.
 
-At 4.10 V the charge limit is zero, so a full car has no regeneration at first.
+A full car that stands still has a charge limit of zero, so it has no regeneration at
+first.
+
+## Age of the measurements {#freshness}
+
+The limits need the voltage of every cell, every temperature and the string current. The
+BMS counts the time since the last valid value of each of them. For the cells that is one
+time for each cell board, see [[#isospi]]. The rear BMS counts it for the current in the
+CAN2 message of the front BMS. The oldest value decides:
+
+| Age of the oldest value | The limits |
+| --- | --- |
+| Below 250 ms | Follow the calculation. One missed reading of the cells changes nothing. |
+| From 250 ms, a proposal | The values are stale. Both limits fall to zero at 500 A/s and do not rise. |
+| From 500 ms | The values are invalid. Both limits are zero at once, and the BMS makes the open request for a lost measurement. |
+
+A limit of 250 A has fallen to 125 A when the open request comes, so the car loses half of
+its power before the contactors open. If valid values return before 500 ms, the limits rise
+again at 50 A/s.
+
+The BMS never calculates a voltage limit from a stale voltage or current. A value that a
+check has found to be wrong, such as a frame with a wrong CRC or a channel that is
+[[#measurement|unknown]], does not reset the time.
+
+An old reading of the [[#charge-counter|charge counter]] does not change the limits. The
+filter waits for the next reading, which has the whole charge.
 
 ## Parameters
 
-The fixed maxima, the temperatures, 3.20 V, 4.10 V and `R` are BMS parameters. The BMS
-refuses a voltage outside the open request limits. All of them can only be written in
-the [[parameters#safe-state|safe state]].
+The fixed maxima, the temperatures, 3.20 V, 4.10 V, 3.10 V, 4.13 V and the table of `R` are
+BMS parameters. The BMS refuses a voltage outside the open request limits. All of them can
+only be written in the [[parameters#safe-state|safe state]].
 
 # Balancing {#balancing}
 
 The BMS balances only when the VCM asks for it. If each BMS balanced to the lowest cell
 of its own pack, the two packs could drift apart.
 
-- While the charge cable is connected, the VCM takes the lowest cell of both packs from
-  the cell extremes on CAN2. It sends that voltage to both BMS controllers in the
-  contactor command. Zero means no balancing.
-- Each BMS discharges the cells that are more than 5 mV above that voltage, a proposal.
-- The BMS stops when the command is lost, when the target is zero, or when it has
-  tripped.
-- The BMS ignores a target below the balancing floor of 3.60 V, a proposal. A cell that
+While the charge cable is connected, the VCM takes the lowest cell of both packs from
+the cell extremes on CAN2. It sends that voltage to both BMS controllers in the
+contactor command. Zero means no balancing.
+
+A BMS discharges a cell only while all of these hold:
+
+- The command is valid and has a target, and the BMS is neither blocked nor tripped.
+- The target is at least the balancing floor of 3.60 V. A cell that
   loses charge by itself, or a wrong target, can then not empty the others. Balancing
   waits until the charger has brought the lowest cell up to the floor.
+- The string current has been below 5 A in both directions for 60 s. Two cells that differ
+  by 0.2 mΩ then differ by at most 1 mV from the current, and `V_slow` has mostly faded.
+- The cell voltages are not stale, see [[#freshness]].
 
-The floor is a BMS parameter. The BMS refuses a value below the 3.20 V of the
-[[#voltage-limit|voltage limit]]. Like the other limits, it can only be written in the
-[[parameters#safe-state|safe state]].
+With these conditions, balancing does not run while the car charges at full current. It
+starts when the current falls at the [[#charge-stop|end of the charge]].
 
-The BMS does not stay awake to balance. The VCM keeps it awake.
+Each cell has a hysteresis. The BMS starts to discharge it when it is more than 5 mV above
+the target, and stops when it is less than 2 mV above.
 
-With the 39 Ω resistors of the ST board, balancing takes about 0.1 A from a cell. Ten
-hours remove 1 Ah, or 0.8 %. That is enough for slow drift, but not for modules that
-start at different levels. Those have to be charged to the same voltage before the
-battery is assembled.
+## Voltages while balancing {#balancing-voltage}
+
+The balancing current also flows through the leads to the cell. A lead and its contacts of
+50 mΩ would lower the reading by 5 mV at 0.1 A, as much as the hysteresis. The balancing
+is therefore off whenever the cells are measured:
+
+- The L9963E pauses the balancing during each conversion of the cells when its bit
+  `BAL_AUTO_PAUSE` is set, which is the default. The BMS also sets `T_CELL_SET` to 700 µs,
+  the longest wait between the pause and the conversion (DS13636 Rev 12, section 4.12.1).
+- The conversion takes up to 21 ms of every 100 ms, so a cell is discharged for about 80 % of
+  the time.
+- The same voltages are used for the balancing, the limits, the trips and the filter.
+
+Whether 700 µs is enough with the filters of the cell board has to be checked on the bench.
+The reading of a cell must not change when its balancing is turned on.
+
+The BMS leaves the silent balancing of the L9963E off (`slp_bal_conf`). A cell board that
+loses the BMS then stops balancing when it goes to sleep, 2 s after the last command.
+
+## When balancing ends {#balancing-end}
+
+The VCM decides when balancing ends. The contactors are closed until then, because the DC-DC
+converter has to supply the 12 V system. The BMS does not stay awake to balance. The VCM keeps
+it awake.
+
+After the end of the charge, the VCM sends a target of zero and opens the contactors when
+the first of these happens:
+
+| Condition | Result |
+| --- | --- |
+| The highest cell of both packs is within 5 mV of the lowest | Balanced |
+| 10 hours have passed since the end of the charge, a proposal | Not finished. The next charge continues. |
+| The difference has not become at least 1 mV smaller in 3 hours, a proposal | Not converging. The VCM records a fault. |
+| The cable is removed | Not finished |
+
+The third row finds a cell that loses charge by itself, a balancing circuit that does not
+work and a cell with a wrong reading. None of these can keep the contactors closed. The
+fault does not stop the car from driving, see [[safety#fault-reactions]].
+
+With the 39 Ω resistors of the ST board, balancing takes about 0.1 A from a cell, or
+0.08 A with the pauses. Ten hours remove 0.8 Ah, or 0.6 %. Near 4.10 V that lowers a cell by
+about 6 mV, calculated from the approximate OCV curve. This is enough for slow drift, but
+not for modules that start at different levels. Those have to be charged to the same
+voltage before the battery is assembled.
+
+The request to the OBC is zero during these hours, so the battery supplies the 12 V system.
+That load has not been measured. It has to be measured in the finished car, and the 10 hours
+are then checked against it.
+
+## Parameters {#balancing-parameters}
+
+| Parameter | ECU | Start value | Bounds |
+| --- | --- | --- | --- |
+| Balancing floor | BMS | 3.60 V | At least the 3.20 V of the voltage limit |
+| Start, above the target | BMS | 5 mV | 3 to 20 mV |
+| Stop, above the target | BMS | 2 mV | 0 to 2 mV |
+| Largest string current | BMS | 5 A | 0 to 10 A |
+| Time below that current | BMS | 60 s | 10 to 600 s |
+| Difference that counts as balanced | VCM | 5 mV | 3 to 20 mV |
+| Longest time after the charge | VCM | 10 h | 0 to 24 h |
+| Time without progress | VCM | 3 h | 1 to 24 h |
+
+All values are proposals. The BMS parameters can only be written in the
+[[parameters#safe-state|safe state]]. The difference that counts as balanced must not be
+smaller than the start value of the BMS. Otherwise a cell between the two is never
+discharged and the balancing never finishes.
 
 # End of charge {#charge-stop}
 
-The voltage where the charger stops is a parameter of the VCM, with a default of
-**4.10 V** and a maximum of 4.12 V. The open request at 4.15 V is above both. The VCM
-ends the charge when the highest cell of either pack reaches the voltage, or when the
-lower charge limit of the two packs has been below 2 A for 10 s. To charge above 4.10 V,
-the charge voltage in the [[#voltage-limit|BMS limit]] has to be raised too.
+The voltage where the charge ends is a parameter of the VCM, with a default of
+**4.10 V** and a maximum of 4.12 V. A lower value, such as 4.00 V, keeps the battery at a
+lower level and leaves room for regeneration from the start of the next drive. The BMS does
+not know this voltage. It is not part of any CAN message.
 
-Balancing continues after that while the cable stays connected. The contactors stay
-closed, because the DC-DC converter has to supply the 12 V system. The VCM opens them
-when the highest cell of both packs is within 5 mV of the lowest, or when the cable is
-removed.
+The charger delivers what the charging point and the [[obc]] allow. The VCM keeps the current
+request to the OBC within the lower [[#voltage-limit|charge limit]] of the two packs. What
+happens at the end depends on the voltage:
 
-The parameter does not change the BMS limit for regeneration. A lower value leaves room
-for regeneration from the start of the next drive.
+- **At 4.10 V**, the charge limit of the BMS falls when the highest cell comes close. It holds
+  that cell at the voltage while the current fades. This is the constant-voltage phase. It has
+  no controller of its own, because the limit already does this.
+- **At a lower voltage**, the VCM ends the charge when the highest cell reaches it. There is no
+  constant-voltage phase. The cell voltage falls a little when the current stops, so the charge
+  ends slightly below the set level.
+- **Above 4.10 V**, the voltage limit in the BMS has to be raised too.
+
+The [[safety#cell-protection|open request]] at 4.15 V and the trip at 4.25 V do not use
+this voltage. They act if the charger does not follow the request.
+
+## Complete or not {#charge-complete}
+
+A low charge limit alone does not mean that the battery is full. The limit is also low when a
+cell is too cold or too hot, or when a measurement is stale. The voltage of the highest cell
+tells these apart, so the BMS does not have to send which limit applies:
+
+| Highest cell of both packs | Current into the battery | The VCM |
+| --- | --- | --- |
+| At the charge voltage or above it for 10 s | Any | The charge is complete. |
+| At most 25 mV below the charge voltage | Below 2 A for 60 s | The charge is complete. |
+| Lower | Below 2 A | The charge waits. It continues when the limit rises. |
+| Lower | Below 2 A for 30 minutes | The charge ends as not complete. |
+
+The times, the 25 mV and the 2 A are proposals. The current is the string current that the
+front BMS measures, not the request to the OBC.
+
+The second row is for the constant-voltage phase, which can hold the highest cell a little
+below the charge voltage. The DC-DC converter takes its current from the OBC first, so the
+battery gets less than the limit allows. The difference is the current of the converter times
+`R`, or 1 mV for each ampere at 1 mΩ. The converter takes at most about
+[[obc#connectors|9 A]], which is 18 mV at the 2 mΩ of a cell at 10 °C. In a colder pack with
+that load the charge can end as not complete.
+
+A simulation on 2026-12-29 charged one cell at 12 A with 1 mV of noise on the voltage. `R` was
+between 1 and 2.5 mΩ, the real resistance between 0.5 and 2.5 mΩ, and the DC-DC converter
+took 0 or 9 A. The charge was complete in every case:
+
+| Charge voltage | Highest cell voltage | Charge missing at the end |
+| --- | --- | --- |
+| 4.10 V | 4.101 V | 0.1 to 3.0 % |
+| 4.00 V | 4.003 V | 0 to 2.2 % |
+
+The model used the approximate OCV curve and a charger that follows the request in about a
+second. The real OBC has not been measured.
+
+When the charge is complete, the request to the OBC goes to zero.
+[[#balancing-end|Balancing]] then continues while the cable stays connected. After a charge
+that is not complete, the VCM opens the contactors without balancing, and the
+[[obc#inlet|LED]] at the inlet is red.
+
+# Left out of the first version {#left-out}
+
+The first version does not have these functions. The design is easier to calibrate and
+check without them, and the protection of the cells does not need them.
+
+- Estimating the resistance or the capacity while the car drives.
+- A `V_slow` for each cell.
+- Cell models with more time constants, or a Kalman filter with several states.
+- An estimate of the state of health.
+- Separate current limits for long and short loads.
+- Parts on the board that only improve the state of charge.
+- A counter of the starts of the front BMS in the string charge message. It would find the
+  jumps of the [[#charge-counter|charge counter]] that the check against 640 A lets through.
+- A constant-voltage phase at a charge voltage below 4.10 V. The BMS would need that voltage
+  in the contactor command, see [[#charge-stop]].
 
 # Packaging
 
@@ -1093,7 +1398,7 @@ A broken lead looks like an open contactor. The BMS therefore also reads the
 contacts while the contactors are closed. [[contactors#aux-contacts]] says when it
 reads them and what the VCM does with the result.
 
-## PACK ID
+## PACK ID {#pack-id}
 
 This input is a wire to ground in the front pack and open in the rear pack.
 
@@ -1158,5 +1463,5 @@ index. Check all of it again before ordering.
 
 # Current shunt
 
-- Shunt resistor: **BAS-M-R0001-R-5.0**, 100 µΩ
+- Shunt resistor: **BAS-M-R0001-R-5.0**, 100 µΩ ±5 %, see [[bms#current-calibration]]
 - Isolated amplifier: **AMC3302-Q1**, see [[bms#measurement]]

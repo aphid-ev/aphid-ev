@@ -165,8 +165,9 @@ page sets what they carry and how often.
 The status and the measurements together are the fast status on this page.
 The VCM needs both, so a BMS that stops sending either of them is lost. The
 VCM uses the cell extremes for [[bms#balancing|balancing]] and for the
-[[bms#charge-stop|end of a charge]]. Nothing acts on the cell values. They are
-there to log and show.
+[[bms#charge-stop|end of a charge]]. When those of either pack are older than
+**500 ms**, a proposal, the VCM requests no charge current and sends no balancing
+target. Nothing acts on the cell values. They are there to log and show.
 
 A BMS marks a voltage or a current that it cannot measure as unknown. The
 VCM must never take an unknown voltage for 0 V, because `V_out` near 0 V is
@@ -182,7 +183,12 @@ missing. The contactor command and the fast status time out after
 
 # BMS rules {#bms-rules}
 
-The BMS follows the contactor command, with four exceptions:
+The BMS starts blocked, with every output open, after every wake and every reset.
+This includes a reset by the watchdog or by a low supply. It does not store that
+its contactors were closed. Without this rule, a BMS that resets while the car
+drives could close its contactors on the next command, without precharge.
+
+After that the BMS follows the contactor command, with four exceptions:
 
 1. **Command lost.** No valid command for 100 ms. The BMS opens all its
    outputs and blocks.
@@ -192,10 +198,20 @@ The BMS follows the contactor command, with four exceptions:
    from closing again when safe power returns.
 3. **Cell protection.** The BMS opens its outputs and trips on the limits
    under [[safety#cell-protection]].
-4. **Blocked.** A blocked BMS ignores close bits until it has received a
-   command with every output open. It then follows the command again. This
-   keeps a contactor from closing without precharge when the bus or safe
-   power comes back.
+4. **Blocked.** A blocked BMS ignores close bits until both of these hold. It
+   then follows the command again.
+   - It has received a valid command with every output open since it was
+     blocked.
+   - It has valid values of every cell voltage, every temperature and the
+     string current, and none of them is [[bms#freshness|stale]]. The rear BMS
+     needs the string current from the front BMS.
+
+   This keeps a contactor from closing without precharge when the bus, safe
+   power or the BMS itself comes back.
+
+A BMS that was blocked while the car was on never closes its contactors in the
+middle of a sequence. The VCM opens both packs and starts again from step 1 of
+[[#closing]], after the next key cycle.
 
 Safe power present with no output commanded on is normal between the
 monitor enabling safe power and the first close command, and after a
@@ -210,10 +226,10 @@ do not keep it awake. [[EV-CAN#sleep]] has the rule for every node on CAN2.
 ```mermaid
 stateDiagram-v2
     [*] --> Sleep
-    Sleep --> Following: CAN2 traffic
+    Sleep --> Blocked: CAN2 traffic
     Following --> Blocked: Command lost for 100 ms, or safe power lost
     Blocked --> Sleep: Not kept awake for 5 s
-    Blocked --> Following: Command with every output open
+    Blocked --> Following: Command with every output open, measurements valid
     Following --> Tripped: Cell protection limit
     Blocked --> Tripped: Cell protection limit
     Tripped --> Following: Fault clear with every output open, cause gone
@@ -221,7 +237,9 @@ stateDiagram-v2
 ```
 
 `Following` drives the outputs as commanded. `Blocked` and `Tripped` hold
-every output off.
+every output off. A reset leads to `Blocked` from every state. The start needs a
+block reason of its own on CAN2, which `crates/can2` does not have yet. An older VCM
+reads it as an unknown reason and still acts on the block.
 
 # VCM contactor states {#states}
 
@@ -257,6 +275,10 @@ starts the application at once, which is
 [[bootloader#power-on|planned]]. Then the VCM checks:
 
 - Neither BMS reports a trip or an open request.
+- Neither BMS is blocked. A BMS starts blocked and needs the first command and its
+  first reading of the cells to follow. With the 50 ms for [[bms#pack-id|PACK ID]] and the
+  times under [[bms#isospi]] this takes about 150 ms, by calculation. It has to be done
+  within the same 500 ms.
 - Neither BMS sees safe power. Safe power present before the monitor has
   enabled it means a stuck high-side switch, which the monitor could not
   cut.

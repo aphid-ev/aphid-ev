@@ -160,8 +160,8 @@ with a shared return to the VCM.
 | LED | Meaning |
 | --- | --- |
 | Green, pulsing | Charging |
-| Green, steady | Charged |
-| Red | Fault |
+| Green, steady | Charged. The contactors can still be closed for the balancing, see [[bms#balancing-end]]. |
+| Red | Fault, or the charge ended before it was complete, see [[bms#charge-complete]] |
 
 ## Lock {#lock}
 
@@ -180,7 +180,7 @@ but optional: the car charges without it.
 
 The bolt stays in place without power. The VCM drives the motor from an
 H-bridge and reads the feedback switch on one input. It unlocks the inlet
-when the charge is finished, before it goes to sleep, so the cable comes
+when the charge is finished, also while the cells are still balancing, so the cable comes
 out without the key. A stop button beside the inlet ends a charge early and
 unlocks. The lock's manual release covers a flat 12 V battery.
 
