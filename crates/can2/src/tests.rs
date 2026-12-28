@@ -204,7 +204,7 @@ fn the_alive_counter_wraps_after_15() {
 }
 
 /// One message of each kind from each sender.
-fn every_message() -> [Message; 11] {
+fn every_message() -> [Message; 12] {
     let values = CellValues::Voltages(VoltageGroup::default(), [None; 2]);
 
     [
@@ -213,6 +213,7 @@ fn every_message() -> [Message; 11] {
         Message::BmsStatus(Bms::Rear, BmsStatus::default()),
         Message::BmsMeasurements(Bms::Front, BmsMeasurements::default()),
         Message::BmsMeasurements(Bms::Rear, BmsMeasurements::default()),
+        Message::StringCharge(StringCharge::default()),
         Message::CellExtremes(Bms::Front, CellExtremes::default()),
         Message::CellExtremes(Bms::Rear, CellExtremes::default()),
         Message::CellValues(Bms::Front, values),
@@ -227,7 +228,7 @@ fn every_message_has_its_own_identifier() {
     assert_eq!(
         every_message().map(|message| message.id()),
         [
-            0x100, 0x111, 0x112, 0x121, 0x122, 0x201, 0x202, 0x301, 0x302, 0x600, 0x610
+            0x100, 0x111, 0x112, 0x121, 0x122, 0x131, 0x201, 0x202, 0x301, 0x302, 0x600, 0x610
         ]
     );
 }

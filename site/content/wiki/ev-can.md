@@ -67,6 +67,7 @@ An identifier is a base plus the node ID of the sender in the low four bits:
 | `0x100` | Contactor command | VCM | 10 ms |
 | `0x110` + node | BMS status | Each BMS | 10 ms |
 | `0x120` + node | BMS measurements | Each BMS | 10 ms |
+| `0x131` | String charge | Front BMS | 100 ms |
 | `0x200` + node | Cell extremes | Each BMS | 100 ms |
 | `0x300` + node | Cell values | Each BMS | 20 ms |
 | `0x600` | Vehicle status | VCM | 50 ms |

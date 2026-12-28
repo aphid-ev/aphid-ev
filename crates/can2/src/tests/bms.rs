@@ -35,6 +35,7 @@ fn contactor_command_has_these_bytes() {
                 positive: false,
             },
             fault_clear: true,
+            balance_to: None,
         }),
         0x100,
         1,
@@ -51,11 +52,92 @@ fn contactor_command_has_these_bytes() {
                 positive: true,
             },
             fault_clear: false,
+            balance_to: None,
         }),
         0x100,
         2,
         [0x28, 0, 0, 0, 0, 0, 0x02, 0x60],
     );
+    assert_bytes(
+        Message::ContactorCommand(ContactorCommand {
+            front: Contactors {
+                precharge: true,
+                ..Contactors::default()
+            },
+            rear: RearContactors {
+                negative: false,
+                positive: true,
+            },
+            fault_clear: false,
+            balance_to: CellVoltage::from_millivolts(3687),
+        }),
+        0x100,
+        3,
+        [0x28, 0x0e, 0x67, 0, 0, 0, 0x03, 0xdc],
+    );
+}
+
+/// Zeros are what a VCM without the field sends, and `0xffff` is an unknown
+/// voltage in the other messages.
+#[test]
+fn a_command_without_a_target_does_not_balance() {
+    for bytes in [[0, 0], [0xff, 0xff]] {
+        let [high, low] = bytes;
+        let command = ContactorCommand::from_bytes([0, high, low, 0, 0, 0]);
+        assert_eq!(command.balance_to, None);
+    }
+
+    let zero = ContactorCommand {
+        balance_to: CellVoltage::from_millivolts(0),
+        ..ContactorCommand::default()
+    };
+    assert_eq!(
+        ContactorCommand::from_bytes(zero.to_bytes()),
+        ContactorCommand::default()
+    );
+}
+
+#[test]
+fn string_charge_has_these_bytes() {
+    assert_bytes(
+        Message::StringCharge(StringCharge::from_milliampere_seconds(-1_234_567)),
+        0x131,
+        10,
+        [0xff, 0xed, 0x29, 0x79, 0, 0, 0x0a, 0xca],
+    );
+    // The lowest sum is a value like any other, and not an unknown one.
+    assert_bytes(
+        Message::StringCharge(StringCharge::from_milliampere_seconds(i32::MIN)),
+        0x131,
+        11,
+        [0x80, 0, 0, 0, 0, 0, 0x0b, 0x71],
+    );
+}
+
+#[test]
+fn only_the_front_bms_sends_the_string_charge() {
+    let message = Message::StringCharge(StringCharge::default());
+
+    assert_eq!(message.sender(), NodeId::FRONT_BMS);
+    assert!(!message.keeps_awake());
+    for id in [0x130, 0x132] {
+        assert_eq!(
+            Message::decode(id, &sealed(id, [0; 7])),
+            Err(Error::UnknownFrame)
+        );
+    }
+}
+
+#[test]
+fn the_charge_between_two_sums_is_right_across_the_wrap() {
+    for start in [0, -5, i32::MAX - 10, i32::MIN + 10] {
+        for charge in [0, 1, -1, 468_000_000, -468_000_000, i32::MAX, i32::MIN] {
+            let earlier = StringCharge::from_milliampere_seconds(start);
+            let later = StringCharge::from_milliampere_seconds(start.wrapping_add(charge));
+
+            assert_eq!(later.milliampere_seconds_since(earlier), charge);
+        }
+    }
 }
 
 #[test]
@@ -80,7 +162,7 @@ fn each_contactor_has_its_own_bit() {
 #[test]
 fn reserved_bits_of_the_command_close_nothing() {
     assert_eq!(
-        ContactorCommand::from_bytes([0x03, 0xff, 0xff, 0xff, 0xff, 0xff]),
+        ContactorCommand::from_bytes([0x03, 0, 0, 0xff, 0xff, 0xff]),
         ContactorCommand::default()
     );
 }
@@ -98,6 +180,7 @@ fn each_bms_takes_its_own_part_of_the_command() {
             positive: true,
         },
         fault_clear: false,
+        balance_to: None,
     };
 
     assert_eq!(command.contactors(Bms::Front), command.front);
