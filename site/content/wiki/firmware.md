@@ -15,7 +15,7 @@ Most of this is planned. Today `crates/ecu-core`, `crates/ev-can`,
 `crates/can2`, `crates/parameters`, `crates/boot-protocol`,
 `crates/vcm-common`, `crates/vcm-control`, `crates/vcm-supervisor`,
 `crates/bms-control`, `crates/display-control` and `crates/display-ui` exist.
-`bms-control` only counts the [[bms#charge-counter|charge]] so far. The VCM binaries only
+`bms-control` so far corrects the current and counts the [[bms#charge-counter|charge]]. The VCM binaries only
 start up, and the [[display]] binary shows the dial with
 simulated messages on a development kit.
 
@@ -23,7 +23,7 @@ simulated messages on a development kit.
 
 | Crate | Used by | Holds |
 | --- | --- | --- |
-| `crates/ecu-core` | Every ECU | Units, time, debounce and timeout filters, the latched fault set, the rule for [[EV-CAN#sleep|sleep on CAN2]] |
+| `crates/ecu-core` | Every ECU | Units, time, debounce and timeout filters, the latched fault set, the bounds of a parameter, the rule for [[EV-CAN#sleep|sleep on CAN2]] |
 | `crates/ev-can` | VCM main and monitor | The [[EV-CAN]] messages on CAN1 |
 | `crates/can2` | VCM main, BMS, display, manager | The messages between the DIY ECUs, with their alive counter and CRC, and the check for repeated or missing messages, see [[EV-CAN#can2-messages]] |
 | `crates/parameters` | Every ECU that has parameters, manager | The parameter model, the protocol and the storage format, see [[Parameters]] |

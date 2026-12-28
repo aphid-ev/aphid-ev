@@ -1,7 +1,6 @@
-//! The zero point of the string current.
+//! The string current: its zero point, its gain, and the correction with both.
 
-use ecu_core::Instant;
-use ecu_core::{Debounce, Duration, Milliamperes};
+use ecu_core::{Debounce, Duration, Fraction, Instant, Milliamperes};
 
 /// How long the contactors have been open before the current counts as
 /// zero.
@@ -12,6 +11,19 @@ pub const OFFSET_SAMPLES: u16 = 200;
 /// comes from a broken shunt lead, or from a current through a contactor
 /// that has welded.
 pub const MAX_OFFSET: Milliamperes = Milliamperes::new(1_000);
+
+/// A current as the shunt and its amplifier give it, positive out of the
+/// battery. The errors of both are still in it, so only a
+/// [`CurrentCorrection`] turns it into a current that other code can use.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct RawCurrent(Milliamperes);
+
+impl RawCurrent {
+    pub const fn new(current: Milliamperes) -> Self {
+        Self(current)
+    }
+}
 
 /// The offset of the current measurement, measured while no current can
 /// flow. Zero until the first measurement is complete.
@@ -44,7 +56,7 @@ impl CurrentOffset {
         &mut self,
         now: Instant,
         contactors_open: bool,
-        currents: impl Iterator<Item = Milliamperes>,
+        currents: impl Iterator<Item = RawCurrent>,
     ) {
         if !self.settled.update(now, contactors_open) {
             self.restart();
@@ -52,7 +64,7 @@ impl CurrentOffset {
         }
 
         for current in currents {
-            self.sum += i64::from(current.get());
+            self.sum += i64::from(current.0.get());
             self.samples += 1;
             if self.samples == OFFSET_SAMPLES {
                 self.finish();
@@ -82,9 +94,59 @@ impl Default for CurrentOffset {
     }
 }
 
+/// Corrects the raw current with the offset, which it measures, and the
+/// gain, which is a parameter: `gain * (reading - offset)`.
+#[derive(Debug, Clone, Default)]
+pub struct CurrentCorrection {
+    offset: CurrentOffset,
+    /// What rounding to 1 mA left from the last current, in the steps of
+    /// [`Fraction`]. The next one gets it, so that rounding does not add up
+    /// in the charge.
+    remainder: i64,
+}
+
+impl CurrentCorrection {
+    pub const fn new() -> Self {
+        Self {
+            offset: CurrentOffset::new(),
+            remainder: 0,
+        }
+    }
+
+    /// Measures the offset, as [`CurrentOffset::update`].
+    pub fn measure_offset(
+        &mut self,
+        now: Instant,
+        contactors_open: bool,
+        currents: impl Iterator<Item = RawCurrent>,
+    ) {
+        self.offset.update(now, contactors_open, currents);
+    }
+
+    /// The current that flows, from the newest measurement `raw`.
+    pub fn correct(&mut self, raw: RawCurrent, gain: Fraction) -> Milliamperes {
+        let one = i64::from(Fraction::ONE.as_hundredths_of_percent());
+        let current = i64::from((raw.0 - self.offset.get()).get());
+        let scaled = current * i64::from(gain.as_hundredths_of_percent()) + self.remainder;
+
+        self.remainder = scaled.rem_euclid(one);
+        let whole = scaled.div_euclid(one);
+        let saturated = whole.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
+        Milliamperes::new(saturated as i32)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn percent(hundredths: u16) -> Fraction {
+        Fraction::from_hundredths_of_percent(hundredths)
+    }
+
+    fn raw(milliamperes: i32) -> RawCurrent {
+        RawCurrent::new(Milliamperes::new(milliamperes))
+    }
 
     /// Runs `offset` for `steps` steps of 10 ms from `start`, with a
     /// constant current. Returns the time of the next step.
@@ -97,7 +159,7 @@ mod tests {
     ) -> Instant {
         for step in 0..steps {
             let now = start + Duration::from_millis(step * 10);
-            offset.update(now, open, [Milliamperes::new(milliamperes); 10].into_iter());
+            offset.update(now, open, [raw(milliamperes); 10].into_iter());
         }
         start + Duration::from_millis(steps * 10)
     }
@@ -165,6 +227,77 @@ mod tests {
             run(&mut offset, now, 20, true, current);
 
             assert_eq!(offset.get(), Milliamperes::new(expected), "{current} mA");
+        }
+    }
+
+    /// The offset belongs to the reading, so the gain scales what is left.
+    #[test]
+    fn the_offset_is_subtracted_before_the_gain() {
+        let mut correction = CurrentCorrection::new();
+        run(&mut correction.offset, Instant::ZERO, 30, true, 1_000);
+
+        assert_eq!(
+            correction.correct(raw(101_000), percent(9_500)),
+            Milliamperes::new(95_000)
+        );
+        assert_eq!(
+            correction.correct(raw(-99_000), percent(9_500)),
+            Milliamperes::new(-95_000)
+        );
+    }
+
+    #[test]
+    fn a_gain_of_one_changes_nothing() {
+        let mut correction = CurrentCorrection::new();
+        for current in [0, 1, -1, 349_999, -640_000] {
+            assert_eq!(
+                correction.correct(raw(current), Fraction::ONE),
+                Milliamperes::new(current)
+            );
+        }
+    }
+
+    /// 7 mA times 0.95 is 6.65 mA, which no single current can show.
+    #[test]
+    fn rounding_does_not_add_up() {
+        for (gain, current, tenth_of_microamperes) in [
+            (9_500, 7, 66_500),
+            (9_500, -7, -66_500),
+            (10_500, 7, 73_500),
+            (10_001, -3, -30_003),
+        ] {
+            let mut correction = CurrentCorrection::new();
+            let sum: i64 = (0..10_000)
+                .map(|_| i64::from(correction.correct(raw(current), percent(gain)).get()))
+                .sum();
+
+            assert_eq!(sum, tenth_of_microamperes, "{current} mA at {gain}");
+        }
+    }
+
+    #[test]
+    fn each_current_is_within_1_ma() {
+        let mut correction = CurrentCorrection::new();
+        for current in (-640_000..=640_000).step_by(997) {
+            let exact = i64::from(current) * 9_517;
+            let corrected = correction.correct(raw(current), percent(9_517));
+
+            assert!((i64::from(corrected.get()) * 10_000 - exact).abs() < 10_000);
+        }
+    }
+
+    #[test]
+    fn the_largest_reading_does_not_overflow() {
+        let mut correction = CurrentCorrection::new();
+        assert_eq!(
+            correction.correct(raw(640_000), percent(11_000)),
+            Milliamperes::new(704_000)
+        );
+        for (current, expected) in [(i32::MAX, i32::MAX), (i32::MIN, i32::MIN)] {
+            assert_eq!(
+                correction.correct(raw(current), Fraction::MAX),
+                Milliamperes::new(expected)
+            );
         }
     }
 }

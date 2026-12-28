@@ -1,4 +1,5 @@
 use super::*;
+use crate::current::RawCurrent;
 use crate::inputs::Received;
 use ecu_core::Milliamperes;
 
@@ -8,19 +9,24 @@ const CLOSED: Contactors = Contactors {
     precharge: false,
 };
 
+const fn raw(milliamperes: i32) -> RawCurrent {
+    RawCurrent::new(Milliamperes::new(milliamperes))
+}
+
 /// Ten milliseconds of a constant current.
 fn inputs(contactors: Contactors, milliamperes: i32) -> Inputs {
     let mut inputs = Inputs {
         contactors,
         ..Inputs::default()
     };
-    inputs.currents[..10].fill(Some(Milliamperes::new(milliamperes)));
+    inputs.currents[..10].fill(Some(raw(milliamperes)));
     inputs
 }
 
 /// Both controllers on one bus, stepped every 10 ms.
 struct Bus {
     now: Instant,
+    config: Config,
     front: BmsController,
     rear: BmsController,
     /// The charge that each has counted, and the gaps it has seen.
@@ -32,6 +38,7 @@ impl Bus {
     fn new() -> Self {
         Self {
             now: Instant::ZERO,
+            config: Config::default(),
             front: BmsController::new(Instant::ZERO, Bms::Front),
             rear: BmsController::new(Instant::ZERO, Bms::Rear),
             counted: [0; 2],
@@ -44,14 +51,20 @@ impl Bus {
     fn run(&mut self, steps: u32, front: Inputs, delivered: bool) {
         for _ in 0..steps {
             self.now = self.now + Duration::from_millis(10);
-            let sent = self.front.step(self.now, &front, &()).string_charge;
+            let sent = self
+                .front
+                .step(self.now, &front, &self.config)
+                .string_charge;
             let rear = Inputs {
                 received: Received {
                     string_charge: sent.filter(|_| delivered),
                 },
                 ..Inputs::default()
             };
-            assert_eq!(self.rear.step(self.now, &rear, &()), Outputs::default());
+            assert_eq!(
+                self.rear.step(self.now, &rear, &self.config),
+                Outputs::default()
+            );
 
             for (index, bms) in [&self.front, &self.rear].into_iter().enumerate() {
                 match bms.charge() {
@@ -160,10 +173,14 @@ fn a_millisecond_without_a_measurement_adds_nothing() {
 #[test]
 fn a_late_step_takes_every_current() {
     let mut late = inputs(CLOSED, 100_000);
-    late.currents.fill(Some(Milliamperes::new(100_000)));
+    late.currents.fill(Some(raw(100_000)));
     let mut front = BmsController::new(Instant::ZERO, Bms::Front);
-    let first = front.step(Instant::from_millis(100), &inputs(CLOSED, 0), &());
-    let second = front.step(Instant::from_millis(200), &late, &());
+    let first = front.step(
+        Instant::from_millis(100),
+        &inputs(CLOSED, 0),
+        &Config::default(),
+    );
+    let second = front.step(Instant::from_millis(200), &late, &Config::default());
 
     assert_eq!(
         first.string_charge,
@@ -182,7 +199,11 @@ fn the_front_bms_sends_at_the_period() {
         .map(|step| step * 10)
         .filter(|millis| {
             front
-                .step(Instant::from_millis(*millis), &inputs(CLOSED, 0), &())
+                .step(
+                    Instant::from_millis(*millis),
+                    &inputs(CLOSED, 0),
+                    &Config::default(),
+                )
                 .string_charge
                 .is_some()
         })
@@ -197,7 +218,7 @@ fn the_front_bms_ignores_a_received_reading() {
     let mut front = BmsController::new(Instant::ZERO, Bms::Front);
     let mut inputs = inputs(CLOSED, 0);
     inputs.received.string_charge = Some(StringCharge::from_milliampere_seconds(77));
-    front.step(Instant::from_millis(10), &inputs, &());
+    front.step(Instant::from_millis(10), &inputs, &Config::default());
 
     assert_eq!(front.charge(), None);
 }
@@ -210,9 +231,25 @@ fn the_rear_bms_sends_nothing() {
         let outputs = rear.step(
             Instant::from_millis(step * 10),
             &inputs(CLOSED, 50_000),
-            &(),
+            &Config::default(),
         );
         assert_eq!(outputs, Outputs::default());
         assert_eq!(rear.charge(), None);
+    }
+}
+
+/// One hour at 100.007 A, of which the gain leaves a part of 1 mA in every
+/// millisecond.
+#[test]
+fn both_controllers_count_with_the_gain() {
+    for (hundredths, expected) in [(9_500, 342_023_940), (10_500, 378_026_460)] {
+        let mut bus = Bus::new();
+        bus.config.current_gain = Fraction::from_hundredths_of_percent(hundredths);
+        assert_eq!(bus.config.check(), Ok(()));
+        bus.run(50, inputs(Contactors::default(), 0), true);
+        bus.run(360_000, inputs(CLOSED, 100_007), true);
+
+        assert_eq!(bus.counted, [expected; 2]);
+        assert_eq!(bus.gaps, [0; 2]);
     }
 }
