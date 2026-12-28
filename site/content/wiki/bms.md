@@ -947,8 +947,13 @@ of its own pack, the two packs could drift apart.
 - Each BMS discharges the cells that are more than 5 mV above that voltage, a proposal.
 - The BMS stops when the command is lost, when the target is zero, or when it has
   tripped.
-- The BMS never discharges a cell below 3.60 V this way, a proposal. A cell that loses
-  charge by itself can then not empty the others.
+- The BMS ignores a target below the balancing floor of 3.60 V, a proposal. A cell that
+  loses charge by itself, or a wrong target, can then not empty the others. Balancing
+  waits until the charger has brought the lowest cell up to the floor.
+
+The floor is a BMS parameter. The BMS refuses a value below the 3.20 V of the
+[[#voltage-limit|voltage limit]]. Like the other limits, it can only be written in the
+[[parameters#safe-state|safe state]].
 
 The BMS does not stay awake to balance. The VCM keeps it awake.
 
