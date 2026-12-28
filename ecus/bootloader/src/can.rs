@@ -93,8 +93,14 @@ impl Can {
         let mut buffer = [0u8; 8];
 
         match self.fdcan.receive0(&mut buffer) {
-            Ok(ReceiveOverrun::NoOverrun(header)) => from_fdcan(header, &buffer),
-            _ => None,
+            // Overrun means that an earlier frame was lost. This one is
+            // intact, and the flag stays set until reset, so dropping it
+            // would drop every frame from here on. A lost sub-block shows
+            // up as a block timeout.
+            Ok(ReceiveOverrun::NoOverrun(header) | ReceiveOverrun::Overrun(header)) => {
+                from_fdcan(header, &buffer)
+            }
+            Err(_) => None,
         }
     }
 
