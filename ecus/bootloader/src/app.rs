@@ -15,8 +15,18 @@ impl App {
 
     /// Checks the image in the application region. Run it again after every
     /// update: the result describes the flash as it is now.
+    ///
+    /// An image with a damaged double word is refused even if its CRC is
+    /// right. The data can read back correctly while the ECC is wrong, and
+    /// then the application would get the NMI.
     pub fn validate(&self, crc: &mut Crc) -> Result<SemVer, ImageError> {
-        image::validate(self.flash.application.as_slice(), crc)
+        let (image, damaged) =
+            flash::detect_damage(|| image::validate(self.flash.application.as_slice(), crc));
+
+        match image {
+            Ok(_) if damaged => Err(ImageError::Checksum),
+            image => image,
+        }
     }
 
     /// Starts the application. Only call this with an image that `validate`

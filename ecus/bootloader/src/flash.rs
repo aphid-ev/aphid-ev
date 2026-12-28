@@ -1,5 +1,6 @@
 use crate::pac::FLASH;
-use core::sync::atomic::{Ordering, fence};
+use core::sync::atomic::{AtomicBool, Ordering, fence};
+use cortex_m_rt::exception;
 
 const UNLOCK_KEY1: u32 = 0x45670123;
 const UNLOCK_KEY2: u32 = 0xCDEF89AB;
@@ -130,6 +131,35 @@ impl From<Error> for boot_protocol::Error {
             Error::Program => Self::Program,
         }
     }
+}
+
+/// Set by the NMI handler when a read hit a damaged double word.
+static DAMAGED: AtomicBool = AtomicBool::new(false);
+
+/// A reset or a power cut while the flash is written or erased can leave a
+/// double word with an error that its ECC cannot correct. Every read of it
+/// raises an NMI. `validate` reads the image at every reset, so without this
+/// handler the node would hang before it can be reached over CAN.
+#[exception]
+unsafe fn NonMaskableInt() {
+    // ECCD is cleared by writing a one, and raises the NMI until then. The
+    // code this interrupts never touches ECCR.
+    let flash = unsafe { &*FLASH::ptr() };
+    flash.eccr().modify(|_, w| w.eccd().set_bit());
+
+    DAMAGED.store(true, Ordering::Relaxed);
+}
+
+/// Runs `read` and returns its result, and whether it read a damaged double
+/// word.
+pub fn detect_damage<T>(read: impl FnOnce() -> T) -> (T, bool) {
+    DAMAGED.store(false, Ordering::Relaxed);
+    let result = read();
+    // The NMI of the last read is taken before the flag is.
+    cortex_m::asm::dsb();
+    cortex_m::asm::isb();
+
+    (result, DAMAGED.load(Ordering::Relaxed))
 }
 
 pub struct Flash {
