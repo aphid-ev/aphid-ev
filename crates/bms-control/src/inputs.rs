@@ -2,6 +2,8 @@
 
 use crate::auxiliary::MainContacts;
 use crate::current::RawCurrent;
+use crate::state_of_charge::ChargeEstimate;
+use crate::voltages::LeadState;
 use can2::{AliveCounter, CellVoltage, Celsius, ContactorCommand, Numbered};
 use ecu_core::{Instant, Millivolts};
 
@@ -14,6 +16,19 @@ pub const BOARDS: usize = 6;
 pub const CELLS_PER_BOARD: usize = 8;
 /// The temperature sensors that one board measures.
 pub const SENSORS_PER_BOARD: usize = 2;
+
+/// One value for each cell, by the board that measures it. The board at the
+/// pack negative is first, and so is its cell at that end.
+pub type PerCell<T> = [[T; CELLS_PER_BOARD]; BOARDS];
+
+/// What the FRAM held when the BMS started. `None` for a value without a
+/// valid copy.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct Stored {
+    pub output_lead: Option<LeadState>,
+    pub charge: Option<ChargeEstimate>,
+}
 
 /// Everything the BMS application reads in one step.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

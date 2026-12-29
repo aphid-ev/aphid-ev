@@ -21,7 +21,8 @@ current, counts the [[bms#charge-counter|charge]], tracks the
 [[bms#current-limits|current limits]], checks the
 [[contactors#measurements|pack voltages]] and the
 [[contactors#aux-contacts|auxiliary contacts]], and makes the
-[[safety#cell-protection|open requests and trips]]. The VCM binaries only
+[[safety#cell-protection|open requests and trips]]. It also estimates the
+[[bms#soc|state of charge]]. The VCM binaries only
 start up, and the [[display]] binary shows the dial with
 simulated messages on a development kit.
 
@@ -153,8 +154,8 @@ check in CI.
 
 `tools/battery-sim` runs the applications of both BMS controllers on a simulated
 battery. It knows the true state of every cell, so the tests check the
-[[bms#current-limits|current limits]] against it. Tests of the [[bms#soc|state of charge]] and
-the [[bms#balancing|balancing]] follow when those are implemented.
+[[bms#current-limits|current limits]] and the [[bms#soc|state of charge]] against it. Tests of
+the [[bms#balancing|balancing]] follow when that is implemented.
 
 - **Cells.** Each pack has 48 cell pairs in series, with a random spread of capacity,
   resistance and starting charge. A cell has an open-circuit voltage, a resistance
@@ -178,8 +179,9 @@ typical for NMC cells, and the resistance is chosen to fit the table under
 [[bms#voltage-limit]].
 
 `just bms sim` runs one profile and writes the true and the reported values to a CSV file,
-one line per second. `just bms sim --help` lists the options. The reported state of charge is
-empty until `bms-control` calculates it.
+one line per second. `just bms sim --help` lists the options. For each pack the file has the true state of charge of the
+lowest and the highest cell, the estimate and the variance of the filter for its lowest cell, and
+the value that the BMS reports.
 
 # VCM serial link {#link}
 

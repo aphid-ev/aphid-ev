@@ -4,9 +4,12 @@ use bms_control::auxiliary::MainContacts;
 use bms_control::config::CURRENT_GAIN;
 use bms_control::contactors::MAX_CLOSING_DIFFERENCE;
 use bms_control::current::RawCurrent;
-use bms_control::inputs::{BoardReading, CellReading, MAX_CURRENTS, PackVoltages, Received};
+use bms_control::inputs::{
+    BoardReading, CellReading, MAX_CURRENTS, PackVoltages, Received, Stored,
+};
 use bms_control::limits::LimitConfig;
 use bms_control::protection::{ProtectionConfig, TRIP_CURRENT};
+use bms_control::state_of_charge::{CellEstimate, ChargeConfig, ChargeEstimate};
 use bms_control::voltages::LeadState;
 use bms_control::{BmsController, Config, Inputs, Outputs};
 use can2::{
@@ -61,12 +64,21 @@ fn contacts() -> impl Strategy<Value = Option<MainContacts>> {
     )
 }
 
-fn lead() -> impl Strategy<Value = Option<LeadState>> {
-    prop_oneof![
+fn stored() -> impl Strategy<Value = Stored> {
+    let output_lead = prop_oneof![
         Just(None),
         Just(Some(LeadState::Broken)),
         Just(Some(LeadState::Intact)),
-    ]
+    ];
+    let cell = (0.0..=1.0f32, 0.0..=1.0f32)
+        .prop_map(|(charge, variance)| CellEstimate::new(charge, variance).unwrap());
+    let cells = proptest::array::uniform6(proptest::array::uniform8(cell));
+    let charge =
+        (cells, -10.0..=10.0f32).prop_map(|(cells, slow)| ChargeEstimate::new(cells, slow));
+    (output_lead, any::<bool>(), charge).prop_map(|(output_lead, valid, charge)| Stored {
+        output_lead,
+        charge: charge.filter(|_| valid),
+    })
 }
 
 /// Often every output open, so that the BMS is released now and then.
@@ -114,6 +126,7 @@ fn config() -> impl Strategy<Value = Config> {
                     trip_current: Milliamperes::new(trip),
                     ..ProtectionConfig::default()
                 },
+                charge: ChargeConfig::default(),
             };
             assert_eq!(config.check(), Ok(()));
             config
@@ -188,6 +201,14 @@ fn check(bms: Bms, before: Contactors, inputs: &Inputs, outputs: &Outputs, confi
     }
 }
 
+/// Every value is a number from 0 to 1.
+fn check_estimate(controller: &BmsController) {
+    let cells = controller.estimate().map(ChargeEstimate::cells);
+    for cell in cells.into_iter().flatten().flatten() {
+        assert!(CellEstimate::new(cell.charge(), cell.variance()).is_some());
+    }
+}
+
 fn bms() -> impl Strategy<Value = Bms> {
     prop_oneof![Just(Bms::Front), Just(Bms::Rear)]
 }
@@ -197,12 +218,12 @@ proptest! {
     #[test]
     fn step_does_not_panic(
         bms in bms(),
-        lead in lead(),
+        stored in stored(),
         config in config(),
         wake in any::<u32>(),
         steps in proptest::collection::vec((any::<u32>(), inputs()), 1..50),
     ) {
-        let mut controller = BmsController::new(Instant::from_millis(wake), bms, lead);
+        let mut controller = BmsController::new(Instant::from_millis(wake), bms, stored);
         let mut before = Contactors::OPEN;
         for (now, inputs) in steps {
             let now = Instant::from_millis(now);
@@ -210,6 +231,7 @@ proptest! {
             check(bms, before, &inputs, &outputs, &config);
             before = outputs.contactors;
             controller.measurements().freshness(now);
+            check_estimate(&controller);
         }
     }
 
@@ -220,14 +242,14 @@ proptest! {
     #[test]
     fn step_does_not_panic_at_its_period(
         bms in bms(),
-        lead in lead(),
+        stored in stored(),
         config in config(),
         wake in (u32::MAX - 1_000)..=u32::MAX,
         open in any::<bool>(),
         measured in any::<bool>(),
         inputs in proptest::collection::vec(inputs(), 1..100),
     ) {
-        let mut controller = BmsController::new(Instant::from_millis(wake), bms, lead);
+        let mut controller = BmsController::new(Instant::from_millis(wake), bms, stored);
         let mut before = Contactors::OPEN;
         for (step, mut inputs) in (0u32..).zip(inputs) {
             if open {
@@ -247,6 +269,7 @@ proptest! {
             let outputs = controller.step(now, &inputs, &config);
             check(bms, before, &inputs, &outputs, &config);
             before = outputs.contactors;
+            check_estimate(&controller);
         }
     }
 }

@@ -789,8 +789,8 @@ The library `crates/bms-control` has the charge counter, the
 command, see [[contactors#bms-rules]], and makes the
 [[safety#cell-protection|open requests and trips]]. It checks the
 [[contactors#measurements|pack voltages]] and the [[contactors#aux-contacts|auxiliary contacts]],
-and it calculates the [[#current-limits|current limits]].
-Nothing else in this section, [[#balancing]] or [[#charge-stop]] is implemented yet.
+and it calculates the [[#current-limits|current limits]] and the state of charge. It does not
+yet store the state of charge. [[#balancing]] and [[#charge-stop]] are not implemented.
 
 > [!NOTE]
 > The calibration values from here to [[#left-out]] are provisional. None of them has been
@@ -915,6 +915,9 @@ N = s_V^2 + (r_N * I_rms)^2
   still uncertain. The BMS calculates the RMS value from the mean string current of each
   step of 10 ms.
 
+A second without any valid current makes no correction, because the drop over the resistance is
+then unknown. A cell without a reading in that second is not corrected either.
+
 ## Tuning {#soc-tuning}
 
 Most of the voltage error comes from the OCV table and the resistance. It is about the
@@ -926,16 +929,23 @@ for ten minutes, or 600 readings, has the same weight.
 
 A simulation of three hours of driving on 2026-12-28 gave the errors below. It used an
 approximate OCV curve for an NMC cell and a cell that follows the same model as the
-filter. A real cell gives larger errors.
+filter. The [[firmware#battery-sim|simulated battery]] runs the filter of the BMS on cells with
+another model, and gave the last column on 2026-12-29. All of its cells were alike. A real cell
+gives larger errors.
 
-| Fault put into the simulation | Error after 3 h |
-| --- | --- |
-| Current gain 5 % wrong, the tolerance of the shunt without its measured value | 2.2 % |
-| Capacity 5 % wrong | 2.2 % |
-| Current offset of 0.5 A | 0.7 % |
-| Resistance 50 % too high | 1.0 % |
-| OCV table 10 mV wrong | 1.0 % |
-| Estimate 15 % wrong at the start, before the correction at start | 0.3 % |
+| Fault put into the simulation | Error after 3 h | With the simulated battery |
+| --- | --- | --- |
+| Current gain 5 % wrong, the tolerance of the shunt without its measured value | 2.2 % | 2.6 % |
+| Capacity 5 % wrong | 2.2 % | 2.8 % |
+| Current offset of 0.5 A | 0.7 % | 1.0 % |
+| Resistance 50 % too high | 1.0 % | 0.9 % |
+| OCV table 10 mV wrong | 1.0 % | 1.5 % |
+| Estimate 15 % wrong at the start, before the correction at start | 0.3 % | 0.6 % |
+
+The filter uses one capacity for all cells, so a cell with less capacity than the others adds its
+own error. With a standard deviation of 1 % between the cells and a capacity that is 5 % too low,
+the worst of the 96 cells was 4.3 % wrong. This is the highest value of six runs with different
+cells.
 
 Values of `s_V` between 100 and 500 mV changed the result by less than 0.3 %, so the
 tuning is not critical.
@@ -994,16 +1004,24 @@ current limits use whole numbers.
 
 ## Parameters {#soc-parameters}
 
-| Parameter | Start value |
-| --- | --- |
-| Capacity | 130 Ah, from two 65 Ah cells in parallel |
-| `R0`, `R1` and the time constant of `V_slow` | From the measurement of a module |
-| `s_V` and `r_N` | 250 mV and 4 mΩ |
-| `s_I` and `t_I` | 0.5 A and 60 s |
-| Balancing resistor `R_bal` | 39 Ω |
-| Voltages for 0 % and 100 % | 3.40 V and 4.10 V |
+The bounds are proposals.
 
-The OCV table is a constant in the firmware. The gain of the current is under
+| Parameter | Start value | Bounds |
+| --- | --- | --- |
+| Capacity | 130 Ah, from two 65 Ah cells in parallel | 80 to 150 Ah |
+| `R0` | 0.6 mΩ, a proposal | 0 to 5 mΩ |
+| `R1` | 0.3 mΩ, a proposal | 0 to 5 mΩ |
+| Time constant of `V_slow` | 60 s, a proposal | 10 to 600 s |
+| `s_V` | 250 mV | 50 to 1000 mV |
+| `r_N` | 4 mΩ | 0 to 20 mΩ |
+| `s_I` | 0.5 A | 0 to 5 A |
+| `t_I` | 60 s | 1 to 600 s |
+| Balancing resistor `R_bal` | 39 Ω | Not set yet |
+| Voltage for 0 % | 3.40 V | 3.00 to 3.60 V |
+| Voltage for 100 % | 4.10 V | 3.90 to 4.20 V |
+
+A measurement of a module replaces the resistances and the time constant. The
+OCV table is a constant in the firmware, with approximate values for an NMC cell. The gain of the current is under
 [[#current-calibration]].
 
 # Current limits {#current-limits}

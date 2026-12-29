@@ -1,7 +1,8 @@
 //! The battery, the two BMS controllers, the VCM and the car together.
 
 use bms_control::Config;
-use bms_control::inputs::PackVoltages;
+use bms_control::inputs::{BOARDS, CELLS_PER_BOARD, PackVoltages};
+use bms_control::state_of_charge::{CellEstimate, ChargeEstimate};
 use can2::Bms;
 use ecu_core::{Duration, Instant, Millivolts};
 
@@ -39,6 +40,9 @@ pub struct Scenario {
     /// Of the cells at the start, and of the air, in °C.
     pub temperature: f64,
     pub spread: Spread,
+    /// How much too high the state of charge in the FRAM of each BMS is, from
+    /// -1 to 1. `None` for a blank FRAM.
+    pub stored_error: Option<f64>,
     pub errors: Errors,
     /// The parameters of both BMS controllers.
     pub config: Config,
@@ -53,6 +57,7 @@ impl Default for Scenario {
             resistance: 1.0,
             temperature: 20.0,
             spread: Spread::default(),
+            stored_error: None,
             errors: Errors::default(),
             config: Config::default(),
         }
@@ -90,10 +95,17 @@ impl Simulation {
                 &mut Random::new(seed, stream),
             )
         };
+        let packs = [pack(0), pack(1)];
+        let controller = |bms| {
+            let stored = scenario
+                .stored_error
+                .and_then(|error| Self::stored(&packs[Self::index(bms)], error));
+            Controller::new(bms, seed, stored)
+        };
         Self {
             now: Instant::ZERO,
-            packs: [pack(0), pack(1)],
-            controllers: [Bms::Front, Bms::Rear].map(|bms| Controller::new(bms, seed)),
+            controllers: [Bms::Front, Bms::Rear].map(controller),
+            packs,
             vcm: Vcm::new(Instant::ZERO),
             bus: Bus::new(Random::new(seed, 2)),
             load: Load::new(scenario.profile),
@@ -103,6 +115,17 @@ impl Simulation {
             delivered: 0.0,
             scenario,
         }
+    }
+
+    /// The estimate that a BMS stored after a long drive, wrong by `error`.
+    fn stored(pack: &Pack, error: f64) -> Option<ChargeEstimate> {
+        let (boards, _) = pack.cells().as_chunks::<CELLS_PER_BOARD>();
+        let mut cells = [[CellEstimate::new(0.0, 0.0)?; CELLS_PER_BOARD]; BOARDS];
+        for (estimate, cell) in cells.iter_mut().flatten().zip(boards.iter().flatten()) {
+            let charge = (cell.charge() + error).clamp(0.0, 1.0);
+            *estimate = CellEstimate::new(charge as f32, 1.0e-6)?;
+        }
+        ChargeEstimate::new(cells, 0.0)
     }
 
     const fn index(bms: Bms) -> usize {
@@ -128,6 +151,11 @@ impl Simulation {
     /// To turn balancing resistors on. The BMS does not do that yet.
     pub fn pack_mut(&mut self, bms: Bms) -> &mut Pack {
         &mut self.packs[Self::index(bms)]
+    }
+
+    /// To change an error during the run.
+    pub fn errors_mut(&mut self) -> &mut Errors {
+        &mut self.scenario.errors
     }
 
     pub fn controller(&self, bms: Bms) -> &Controller {

@@ -11,7 +11,8 @@
 //! counts the charge out of the battery and tracks the age of every
 //! measurement. It also checks the pack voltages and the auxiliary contacts,
 //! calculates the current limits, and opens the contactors when a cell or the
-//! current is outside its limits.
+//! current is outside its limits. A filter for each cell estimates the state of
+//! charge.
 
 // Tests link the standard test harness, so std is only excluded otherwise.
 #![cfg_attr(not(test), no_std)]
@@ -37,6 +38,7 @@ pub mod limits;
 pub mod measurements;
 pub mod outputs;
 pub mod protection;
+pub mod state_of_charge;
 pub mod voltages;
 
 pub use config::Config;

@@ -5,12 +5,13 @@ use crate::charge::ChargeCounter;
 use crate::config::Config;
 use crate::contactors::{Conditions, ContactorControl};
 use crate::current::CurrentCorrection;
-use crate::inputs::Inputs;
+use crate::inputs::{Inputs, Stored};
 use crate::limits::CurrentLimits;
 use crate::measurements::{Measured, Measurements};
 use crate::outputs::Outputs;
 use crate::protection::Protection;
-use crate::voltages::{LeadState, OutputLead, StackCheck};
+use crate::state_of_charge::{ChargeEstimate, ChargeEstimator};
+use crate::voltages::{OutputLead, StackCheck};
 use can2::{Bms, BmsMeasurements, BmsState, BmsStatus};
 use ecu_core::{Application, Fraction, Instant, Milliamperes};
 
@@ -73,21 +74,23 @@ pub struct BmsController {
     measurements: Measurements,
     protection: Protection,
     limits: CurrentLimits,
+    charge: ChargeEstimator,
 }
 
 impl BmsController {
-    /// The application of `bms` as it wakes at `now`. `output_lead` comes
-    /// from the FRAM, and is `None` without a valid copy there.
-    pub const fn new(now: Instant, bms: Bms, output_lead: Option<LeadState>) -> Self {
+    /// The application of `bms` as it wakes at `now`, with what is `stored`
+    /// in the FRAM.
+    pub const fn new(now: Instant, bms: Bms, stored: Stored) -> Self {
         Self {
             contactors: ContactorControl::new(now, bms),
             contacts: ContactCheck::new(now),
-            output_lead: OutputLead::new(output_lead),
+            output_lead: OutputLead::new(stored.output_lead),
             stack: StackCheck::new(),
             meter: CurrentMeter::new(),
             measurements: Measurements::new(),
             protection: Protection::new(),
             limits: CurrentLimits::new(now),
+            charge: ChargeEstimator::new(now, stored.charge),
         }
     }
 
@@ -99,6 +102,12 @@ impl BmsController {
     /// The charge that has left the battery since the start.
     pub const fn charge(&self) -> ChargeCounter {
         self.meter.counter
+    }
+
+    /// The state of charge of every cell. `None` until every cell has been
+    /// read once.
+    pub const fn estimate(&self) -> Option<&ChargeEstimate> {
+        self.charge.estimate()
     }
 }
 
@@ -125,6 +134,15 @@ impl Application for BmsController {
         self.measurements.update_current(now, current);
         // After the current, which the readings of the cells are paired with.
         self.measurements.update_boards(now, &inputs.boards);
+
+        self.charge.step(
+            now,
+            current,
+            self.meter.counter,
+            &inputs.boards,
+            &self.measurements,
+            &config.charge,
+        );
 
         // With the limits from the last step, which the VCM has got.
         let verdict = self.protection.step(
@@ -176,7 +194,9 @@ impl Application for BmsController {
                 open_request: verdict.open_request,
                 discharge_limit: self.limits.discharge().into(),
                 charge_limit: self.limits.charge().into(),
-                ..BmsStatus::default()
+                state_of_charge: self
+                    .estimate()
+                    .map(|estimate| estimate.reported(&config.charge)),
             },
             measurements: BmsMeasurements {
                 stack: voltages.stack.map(Into::into),
@@ -200,9 +220,12 @@ mod tests {
         SENSORS_PER_BOARD,
     };
     use crate::measurements::Freshness;
+    use crate::state_of_charge::CellEstimate;
+    use crate::voltages::LeadState;
     use can2::{
         AliveCounter, BlockReason, CellVoltage, Celsius, ContactorCommand, Contactors,
-        CurrentLimit, Numbered, OpenReason, RearContactors, StringCurrent, TripReason,
+        CurrentLimit, Numbered, OpenReason, RearContactors, StateOfCharge, StringCurrent,
+        TripReason,
     };
     use ecu_core::{Duration, Millivolts};
 
@@ -212,7 +235,10 @@ mod tests {
         precharge: false,
     };
 
-    const INTACT: Option<LeadState> = Some(LeadState::Intact);
+    const INTACT: Stored = Stored {
+        output_lead: Some(LeadState::Intact),
+        charge: None,
+    };
 
     const fn raw(milliamperes: i32) -> RawCurrent {
         RawCurrent::new(Milliamperes::new(milliamperes))
@@ -434,6 +460,7 @@ mod tests {
             safe_power: true,
             stack_voltage_fault: false,
             open_request: None,
+            state_of_charge: StateOfCharge::from_half_percent(101),
             ..blocked
         };
 
@@ -697,6 +724,69 @@ mod tests {
         assert_eq!(bus.outputs[0].status.open_request, None);
     }
 
+    /// Two BMS controllers that differ only in what the FRAM held, through every
+    /// kind of open request and a trip.
+    #[test]
+    fn a_wrong_state_of_charge_changes_no_protection() {
+        let stored = |charge| Stored {
+            charge: ChargeEstimate::new(
+                [[CellEstimate::new(charge, 0.0).unwrap(); CELLS_PER_BOARD]; BOARDS],
+                0.0,
+            ),
+            ..INTACT
+        };
+        let mut warm = inputs(CLOSED, 0);
+        warm.boards[1].temperatures = Some([Celsius::from_degrees(56).unwrap(); 2]);
+        let silent = Inputs {
+            boards: Inputs::default().boards,
+            ..inputs(CLOSED, 0)
+        };
+        for fault in [
+            with_cell(CLOSED, 4_160),
+            with_cell(CLOSED, 2_990),
+            warm,
+            silent,
+            inputs(CLOSED, 300_000),
+            inputs(CLOSED, 400_000),
+        ] {
+            let run = |charge| {
+                let mut bus = Bus::new();
+                bus.front = BmsController::new(Instant::ZERO, Bms::Front, stored(charge));
+                let mut results = Vec::new();
+                for (steps, inputs) in [
+                    (50, inputs(Contactors::OPEN, 0)),
+                    (1_000, inputs(CLOSED, 0)),
+                    (300, fault),
+                ] {
+                    for _ in 0..steps {
+                        bus.run(1, inputs);
+                        results.push(bus.outputs[0]);
+                    }
+                }
+                results
+            };
+            let reported = |outputs: &Outputs| outputs.status.state_of_charge;
+            let protection = |outputs: &Outputs| Outputs {
+                status: BmsStatus {
+                    state_of_charge: None,
+                    ..outputs.status
+                },
+                ..*outputs
+            };
+            let [empty, full] = [0.0, 1.0].map(run);
+
+            assert!(
+                empty
+                    .iter()
+                    .zip(&full)
+                    .any(|(a, b)| reported(a) != reported(b))
+            );
+            assert!(empty.iter().map(protection).eq(full.iter().map(protection)));
+            let last = full.last().unwrap().status;
+            assert!(matches!(last.state, BmsState::Tripped(_)), "{last:?}");
+        }
+    }
+
     /// A broken shunt lead reads the same. With the smallest gain the current
     /// is still above the limit.
     #[test]
@@ -728,7 +818,7 @@ mod tests {
             ..inputs(contactors, 0)
         };
         bus.run(15, broken(CLOSED));
-        assert_eq!(bus.outputs[0].output_lead, INTACT);
+        assert_eq!(bus.outputs[0].output_lead, INTACT.output_lead);
         bus.run(1, broken(CLOSED));
 
         let [front, _] = bus.outputs;
@@ -737,7 +827,14 @@ mod tests {
         // The VCM opens the contactors, not the BMS.
         assert_eq!(front.contactors, CLOSED);
 
-        bus.front = BmsController::new(bus.now, Bms::Front, front.output_lead);
+        bus.front = BmsController::new(
+            bus.now,
+            Bms::Front,
+            Stored {
+                output_lead: front.output_lead,
+                ..INTACT
+            },
+        );
         bus.run(10, inputs(Contactors::OPEN, 0));
         assert_eq!(bus.outputs[0].measurements.output, None);
         bus.run(1, inputs(CLOSED, 0));
@@ -764,7 +861,7 @@ mod tests {
         bus.run(100, released);
 
         for outputs in bus.outputs {
-            assert_eq!(outputs.output_lead, INTACT);
+            assert_eq!(outputs.output_lead, INTACT.output_lead);
         }
     }
 
