@@ -48,7 +48,23 @@ ci: host::ci can-usb::ci vcm::ci bms::ci display::ci bootloader::ci wiring::chec
 # Remove the cargo target directory of every Rust workspace
 clean: host::clean can-usb::clean vcm::clean bms::clean display::clean bootloader::clean
 
-# Release notes since a component's last tag (vcm, vcm-hw, bms, bms-hw, display, display-hw, can-usb, can-usb-hw, bootloader, manager)
+# Build the files to order a board from JLCPCB into fab/, by board (can-usb, bms-master) or release tag (can-usb-hw-revA)
+fab board:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    board={{ quote(board) }}
+    name="${board%-hw-rev*}"
+    # A unit with several boards has a directory for each under hardware/.
+    unit="$name" dir=''
+    [ -d "ecus/$unit" ] || unit="${name%-*}" dir="${name##*-}"
+    [ -d "ecus/$unit/hardware/$dir" ] || { echo "error: no board '$name' under ecus/" >&2; exit 1; }
+    # A tag names the revision, which has to be the one in the title blocks.
+    # Files from an earlier run must not pass for it.
+    [ "$board" = "$name" ] || rm -rf "fab/$board"
+    {{ just_executable() }} "$unit" fab "$dir"
+    [ "$board" = "$name" ] || [ -d "fab/$board" ] || { echo "error: the board does not have the revision of $board" >&2; exit 1; }
+
+# Release notes of a component: its tag on this commit, or else the changes since its last tag (vcm, vcm-hw, bms, bms-master-hw, bms-slave-hw, display, display-hw, can-usb, can-usb-hw, bootloader, manager)
 changelog component:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -56,10 +72,14 @@ changelog component:
         vcm | bms | display | can-usb)
             paths=("ecus/{{ component }}/firmware/**" "crates/**")
             tags='^{{ component }}-fw-v[0-9]' ;;
-        vcm-hw | bms-hw | display-hw | can-usb-hw)
+        vcm-hw | display-hw | can-usb-hw)
             unit="{{ trim_end_match(component, '-hw') }}"
             paths=("ecus/$unit/hardware/**")
             tags="^$unit-hw-rev" ;;
+        bms-master-hw | bms-slave-hw)
+            board="{{ trim_end_match(component, '-hw') }}"
+            paths=("ecus/bms/hardware/${board#bms-}/**")
+            tags="^$board-hw-rev" ;;
         bootloader)
             paths=("ecus/bootloader/**" "crates/**")
             tags='^bootloader-fw-v[0-9]' ;;
@@ -72,7 +92,9 @@ changelog component:
     esac
     args=()
     for path in "${paths[@]}"; do args+=(--include-path "$path"); done
-    git cliff --unreleased --tag-pattern "$tags" "${args[@]}"
+    range=--unreleased
+    if git tag --points-at HEAD | grep -q "$tags"; then range=--latest; fi
+    git cliff "$range" --tag-pattern "$tags" "${args[@]}"
 
 # aphid-server image tag for the site: the aphid release that builds it
 aphid-server-version:

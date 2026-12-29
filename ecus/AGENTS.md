@@ -48,8 +48,15 @@ Applies to everything under `ecus/`. The bootloader has additional rules in
   Edit the shared file, not the rules in Board Setup.
 - `just <ecu> erc` and `just <ecu> drc` run the rule checks;
   `just <ecu> export` writes schematics to `site/static/generated/hardware/`.
-- Fabrication outputs and exports are not committed.
+- Fabrication outputs and exports are not committed. `just fab <board>` builds
+  the files to order a board from JLCPCB, and checks that they are complete.
+- The title block of every sheet and of the board holds the revision, one
+  capital letter. The silkscreen shows it with `${REVISION}`. The first change
+  after a release sets the next letter.
+- Every part that JLCPCB mounts has its part number in the `JLCPCB` field. A
+  part the user mounts is marked "Do not populate". A test point is excluded
+  from the BOM and from the position files.
 - The pin assignment in the schematic is the reference. When firmware pin
   mappings and the schematic disagree, report it; do not pick one silently.
 - A firmware must state which board revisions it supports. Board revisions
-  are tagged `<component>-hw-revX`.
+  are tagged as in the root `AGENTS.md`.

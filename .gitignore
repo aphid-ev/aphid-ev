@@ -9,6 +9,9 @@ battery-sim.csv
 /site/static/generated/
 /wiring/out/
 
+# Files to order boards (`just fab`)
+/fab/
+
 # KiCad
 *-backups/
 .history/

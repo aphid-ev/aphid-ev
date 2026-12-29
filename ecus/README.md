@@ -26,5 +26,6 @@ just vcm check     # fmt and clippy
 just vcm flash     # flash and run through probe-rs
 just vcm erc       # electrical rules check on every schematic
 just vcm drc       # design rules check on every board
+just fab vcm       # files to order the board from JLCPCB, into fab/
 just vcm export    # schematic PDF and SVGs into site/static/generated/hardware/vcm
 ```
