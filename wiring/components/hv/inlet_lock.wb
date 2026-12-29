@@ -5,7 +5,7 @@
 // switch is closed while locked. The lock has a manual release and a
 // 500 mm four-wire tail; pin numbers here follow the tail's wire order.
 //
-// The lock is optional: the car charges without it.
+// The VCM charges only while the feedback switch is closed.
 
 component InletLock {
     part:         "BS-EL0003";

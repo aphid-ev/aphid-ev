@@ -27,12 +27,14 @@ The car charges from AC through the Mitsubishi Outlander OBC, with the BMS limit
 
 ## Decisions
 - The OBC handles the control pilot and regulates charge current to what the charging point advertises. The VCM does not read CP.
-- Per the `obc` page: a Type 2 inlet, single-phase at up to 16 A. The proximity pilot, the inlet lock and the status LEDs connect to the VCM. The inlet part, the LED meanings and the lock feedback are still open.
+- Per the `obc` page: a Type 2 inlet, single-phase at up to 16 A. The proximity pilot, the inlet lock and the status LEDs connect to the VCM.
 - The end of the charge and the balancing follow "End of charge" and "Balancing" on the `bms` wiki page. The user decided on 2026-12-29:
   - The charge voltage is a parameter of the VCM only and is not sent to the BMS.
   - A charge that stays below 2 A for 30 minutes before it is complete ends. The LED is red and the cells are not balanced.
   - Balancing runs for at most 10 hours.
-- The inlet unlocks when the charge has ended, also while the cells balance.
+- The inlet lock follows the rules under "Lock" on the `obc` wiki page. The VCM requests charge current only while the feedback switch is closed, and unlocks only after the charge current has stopped, also while the cells balance.
+- The stop button beside the inlet ends the charge and unlocks. The user decided on 2026-12-29 to keep it, because having to turn the key to stop a charge is awkward.
+- Open: how the VCM knows that the current has stopped, and what it does when the lock does not reach its position.
 
 ## Safety
 Charging stops and the contactors open on any BMS limit, lost CAN peer or interlock fault, as specified in M1.

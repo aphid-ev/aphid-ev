@@ -60,17 +60,13 @@ component Vcm {
 
         // Interlock termination — single input, no output
         pub port interlock "INTLK" pin 19;
-
-        // Spare 12 V I/O: a low-side switch with a read-back, so firmware
-        // uses the pin as an output or as an input. 1 A continuous.
-        pub port io_1 "IO 1" pin 10;
     }
 
     // Plug B, light grey: the supply and the outputs.
     connector b: Mx150_20B {
         // The one supply, always live behind a 10 A fuse. It feeds the
-        // electronics and every high-side output: safe power, the lamps, the
-        // lock motor and the LEDs. B+ and ground each take two pins, which
+        // electronics and every output: safe power, the lamps, the relay
+        // coils, the lock motor and the LEDs. B+ and ground each take two pins, which
         // keeps a contact at 5 A or less, half its rating.
         pub port b_pos "B+"  pins [1, 11];
         pub port gnd   "GND" pins [2, 12];
@@ -86,7 +82,7 @@ component Vcm {
         pub port brake   "STOP"    pin 13;
         pub port reverse "REVERSE" pin 4;
 
-        // EV relay drive — low-side switch for the EV and pump relay coils
+        // EV relay drive — high-side switch for the EV and pump relay coils
         // in the rear EV fuse box, on when the EV system is on. FAN CTRL
         // does the same for the radiator fan relay.
         pub port ev_ctrl  "EV CTRL"  pin 5;
@@ -108,12 +104,6 @@ component Vcm {
         pub port inlet_gnd "INLET GND" pin 19;
         pub port lock_fb   "LOCK FB"   pin 10;
         pub port chg_stop  "CHG STOP"  pin 20;
-
-        // Spare 12 V I/O: a high-side switch with a read-back, so firmware
-        // uses the pin as an output or as an input. 4 A on the two together
-        // and 3 A on one.
-        pub port io_3 "IO 3" pin 6;
-        pub port io_4 "IO 4" pin 16;
     }
 }
 

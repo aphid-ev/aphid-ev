@@ -29,4 +29,4 @@ Build the first VCM boards from the finished layout, as far as power and both MC
 Nothing is connected to a contactor, a pack or the car in this task.
 
 ## Expected result
-A powered revA board with its rails in tolerance, and the STM32G491 and the STM32G431 each reachable over SWD on their Tag-Connect TC2030 footprints.
+A powered revA board with its rails in tolerance, and the STM32G491 and the STM32G431 each reachable over SWD on their STDC14 headers, which the user solders on the underside.

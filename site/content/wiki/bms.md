@@ -452,10 +452,20 @@ board.
 
 # Contactor outputs {#outputs}
 
-Three ST VNL5090S5-E switch the low side of the coils. It is the low-side switch
-of the VCM, and it has the same circuit here, see
-[[vcm-electrical#low-side-outputs]]. The figures are from its datasheet unless
-another source is named.
+Three ST VNL5090S5-E switch the low side of the coils. The figures are from its
+datasheet, DS8791, unless another source is named. Each switch has this circuit:
+
+- The supply pin is on the 5 V rail through 1 kΩ, with a 100 nF capacitor at the
+  pin.
+- The input has 1 kΩ in series, which is ST's value, and a 100 kΩ pull-down at the
+  pin.
+- The status output has a 10 kΩ pull-up to the 3.3 V rail and 1 kΩ in series to the
+  MCU.
+- The drain has a 10 nF, 100 V capacitor to ground at the connector.
+
+The switch clamps its drain at about 46 V. The dual version, the VNLD5090-E, takes
+its supply from its input pin and needs 4.5 V there. The VNL5090S5-E switches on a
+3.3 V input.
 
 | Coil | Current | Source |
 | --- | --- | --- |
@@ -1524,8 +1534,7 @@ index. Check all of it again before ordering.
   ordered separately and soldered by hand.
 - The isoSPI transceiver and its transformer have the least stock. Reserve them at
   JLCPCB before the layout is finished, or have them sourced.
-- The VCM has the same low-side switch, CAN protection, choke, converter, regulator
-  and debug connector.
+- The VCM has the same MCU, CAN protection, choke, converter and regulator.
 - The connectors are under [[#connectors]].
 
 # Current shunt {#shunt}

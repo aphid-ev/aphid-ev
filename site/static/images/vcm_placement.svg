@@ -7,8 +7,7 @@
 
   <!-- Areas, 8 units per mm, origin in the top left corner of the board -->
   <path class="lv" d="M0 0H680.8V837.6L656.8 861.6H24L0 837.6Z"/>
-  <path class="hv" d="M308 124H680.8V313H453V380H348V226H308Z"/>
-  <rect class="hv" x="0" y="156" width="120" height="184"/>
+  <path class="hv" d="M308 124H680.8V313H453V226H308Z"/>
   <path class="barrier" d="M0 168.8H36V861.6H24L0 837.6Z" fill="url(#placement-hatch)"/>
   <path class="barrier" d="M680.8 168.8H644.8V861.6H656.8L680.8 837.6Z" fill="url(#placement-hatch)"/>
   <rect class="barrier" x="328" y="784.8" width="24" height="76.8" fill="url(#placement-hatch)"/>
@@ -48,12 +47,6 @@
   <text class="net" x="623.6" y="267.6">TVS</text>
 
   <!-- Suggested areas -->
-  <rect class="area" x="40" y="160" width="76" height="176"/>
-  <text x="78" y="209.6">IO 1</text>
-  <text x="78" y="228.8">and</text>
-  <text x="78" y="248">IO 2</text>
-  <text x="78" y="267.2">low</text>
-  <text x="78" y="286.4">side</text>
   <rect class="area" x="236.8" y="160" width="40" height="64"/>
   <text class="net" x="256.8" y="184">CAN</text>
   <text class="net" x="256.8" y="200">ESD</text>
@@ -63,10 +56,6 @@
   <text x="290.4" y="340">termination,</text>
   <text x="290.4" y="359.2">three</text>
   <text x="290.4" y="378.4">transceivers</text>
-  <rect class="area" x="352" y="264" width="98.4" height="112"/>
-  <text x="401.2" y="300.8">EV CTRL,</text>
-  <text x="401.2" y="320">FAN CTRL</text>
-  <text x="401.2" y="339.2">low side</text>
   <rect class="area" x="456" y="220" width="85.6" height="80"/>
   <text x="498.8" y="250.4">High-side</text>
   <text x="498.8" y="269.6">resistors</text>
@@ -86,20 +75,23 @@
   <text class="net" x="529.6" y="349.6">Coil</text>
   <text x="548" y="412">5 V supply</text>
   <rect class="area" x="456" y="468" width="82.4" height="68"/>
-  <text class="net" x="497.2" y="502">Read-backs</text>
+  <text class="net" x="497.2" y="494">SAFE PWR</text>
+  <text class="net" x="497.2" y="510">dividers</text>
   <rect class="part" x="148" y="516" width="32.8" height="28"/>
   <text class="net" x="164.4" y="530">3.3 V</text>
-  <rect class="part" x="116" y="576" width="139.2" height="139.2"/>
+  <rect class="area" x="132" y="592" width="107.2" height="107.2"/>
   <text x="185.6" y="636">Main MCU</text>
   <text x="185.6" y="655.2">turned 180°</text>
   <rect class="area" x="264" y="628" width="32" height="40"/>
   <text class="net" x="280" y="648">Xtal</text>
   <rect class="area" x="304" y="568" width="66.4" height="152"/>
-  <text class="net" x="337.2" y="628">Accel.</text>
-  <text class="net" x="337.2" y="644">for</text>
-  <text class="net" x="337.2" y="660">main</text>
+  <text class="net" x="337.2" y="620">Accel.,</text>
+  <text class="net" x="337.2" y="636">HOME</text>
+  <text class="net" x="337.2" y="652">for</text>
+  <text class="net" x="337.2" y="668">main</text>
   <rect class="area" x="376" y="568" width="66.4" height="152"/>
-  <text class="net" x="409.2" y="612">Accel.,</text>
+  <text class="net" x="409.2" y="596">Accel.,</text>
+  <text class="net" x="409.2" y="612">HOME,</text>
   <text class="net" x="409.2" y="628">brakes,</text>
   <text class="net" x="409.2" y="644">INTLK</text>
   <text class="net" x="409.2" y="660">for</text>
@@ -112,10 +104,6 @@
   <text class="net" x="562" y="559.6">3.3 V</text>
   <rect class="area" x="552" y="608" width="32" height="40"/>
   <text class="net" x="568" y="628">Xtal</text>
-  <rect class="part" x="118.4" y="761.6" width="64" height="68"/>
-  <text x="150.4" y="795.6">Debug</text>
-  <rect class="part" x="490.4" y="761.6" width="64" height="68"/>
-  <text x="522.4" y="795.6">Debug</text>
 
   <!-- Island of the 3.3 V rail of the monitor -->
   <path class="split" d="M370 560H536V536H600V726H370Z"/>
