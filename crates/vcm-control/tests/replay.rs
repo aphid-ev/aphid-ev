@@ -1,7 +1,7 @@
 //! A recorded drive is a list of inputs with their times, serialised with
 //! serde. Replaying it gives the same outputs and faults as the drive did.
 
-use can2::{BmsMeasurements, BmsStatus};
+use can2::{AliveCounter, BmsMeasurements, BmsStatus, Numbered};
 use ecu_core::{Application, Instant, Millivolts};
 use vcm_control::inputs::{InverterStatus, Received, ReceivedBms};
 use vcm_control::{Config, Inputs, Outputs, Vcm};
@@ -10,9 +10,16 @@ use vcm_control::{Config, Inputs, Outputs, Vcm};
 fn drive() -> Vec<(Instant, Inputs)> {
     (0..50u32)
         .map(|step| {
+            let counter = AliveCounter::new(step as u8);
             let bms = ReceivedBms {
-                status: Some(BmsStatus::default()),
-                measurements: Some(BmsMeasurements::default()),
+                status: Some(Numbered {
+                    message: BmsStatus::default(),
+                    counter,
+                }),
+                measurements: Some(Numbered {
+                    message: BmsMeasurements::default(),
+                    counter,
+                }),
             };
             let mut inputs = Inputs::default();
             inputs.switches.ign = true;

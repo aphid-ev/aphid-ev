@@ -6,8 +6,8 @@
 //! gathered, and applies the outputs it returns. The `firmware` wiki page
 //! describes the structure.
 //!
-//! Safety-relevant: the fault reactions, the heartbeat timeouts and the
-//! direction rules live here. Change them only with a test that covers the
+//! Safety-relevant: the contactor sequence, the fault reactions, the
+//! heartbeat timeouts and the direction rules live here. Change them only with a test that covers the
 //! change.
 
 // Tests link the standard test harness, so std is only excluded otherwise.
@@ -24,6 +24,7 @@
 )]
 
 pub mod config;
+pub mod contactors;
 pub mod direction;
 pub mod fault;
 pub mod inputs;

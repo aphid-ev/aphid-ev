@@ -1,8 +1,8 @@
 //! The step function does not panic, whatever it is given.
 
 use can2::{
-    BlockReason, Bms, BmsMeasurements, BmsState, BmsStatus, Contactors, Message, OpenReason,
-    PackVoltage, StateOfCharge, StringCurrent, TripReason,
+    AliveCounter, BlockReason, Bms, BmsMeasurements, BmsState, BmsStatus, Contactors, Message,
+    OpenReason, PackVoltage, StateOfCharge, StringCurrent, TripReason,
 };
 use ecu_core::{Application, Instant, Milliamperes, Millivolts};
 use proptest::prelude::*;
@@ -181,7 +181,7 @@ fn bms_message() -> impl Strategy<Value = Message> {
 fn received() -> impl Strategy<Value = Received> {
     (
         proptest::option::of(inverter_status()),
-        proptest::collection::vec(bms_message(), 0..8),
+        proptest::collection::vec((bms_message(), any::<u8>()), 0..8),
         proptest::option::of(monitor()),
     )
         .prop_map(|(inverter_status, bms_messages, monitor)| {
@@ -190,8 +190,8 @@ fn received() -> impl Strategy<Value = Received> {
                 monitor,
                 ..Received::default()
             };
-            for message in bms_messages {
-                received.receive_can2(message);
+            for (message, counter) in bms_messages {
+                received.receive_can2(message, AliveCounter::new(counter));
             }
             received
         })

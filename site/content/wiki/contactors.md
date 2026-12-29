@@ -276,13 +276,13 @@ every timeout or failed check goes to `Fault`.
 stateDiagram-v2
     [*] --> Waking: Key or charge cable
     Waking --> Open: Both BMS reporting, checks pass
-    Open --> Enabling: Close requested
+    Open --> Enabling: Close requested, open for 300 ms, checks pass
     Enabling --> WeldCheck: Both BMS see safe power
     WeldCheck --> Precharging: No welded contactor
     Precharging --> Closing: Precharge complete
     Closing --> Closed: Front positive closed, precharge open
     Closed --> Opening: Key off, end of charge or reset request
-    Opening --> Open: Current below 5 A or 1 s
+    Opening --> Open: Current below 5 A or 1 s, then safe power gone
     Open --> [*]: Monitor released, VCM sleeps
     Enabling --> Fault
     WeldCheck --> Fault
@@ -298,7 +298,10 @@ The VCM starts sending contactor commands with every output open as soon as
 it wakes. That traffic wakes both BMS controllers. Both have to send valid
 fast status within **500 ms**. A BMS can only do that when its bootloader
 starts the application at once, which is
-[[bootloader#power-on|planned]]. Then the VCM checks:
+[[bootloader#power-on|planned]]. The VCM also sends the fault clear bit until the checks pass, so
+that a BMS that is still awake from the last key cycle releases a trip whose cause has gone.
+All of these have to hold at the same time within the 500 ms. A check that fails then is a
+fault:
 
 - Neither BMS reports a trip or an open request.
 - Neither BMS is blocked. A BMS starts blocked and needs the first command and its
@@ -317,11 +320,18 @@ starts the application at once, which is
 
 ## Closing
 
-For driving, the close is requested when the key is in RUN. The VCM starts
-the sequence as soon as the checks under [[#waking]] have passed. It does
+For driving, the close is requested when the key is in RUN. A key that
+leaves RUN for less than **100 ms**, a proposal, does not count as off. The VCM starts
+the sequence when every contactor has been open for **300 ms** after the checks under
+[[#waking]] passed. Each BMS measures the [[bms#shunt|offset of its current]] in that time. It does
 not wait for START, which only makes the car
 [[vcm#operating-states|ready to drive]]. For charging, the charge cable
 requests the close.
+
+The checks under [[#waking]] have to hold at the start of every close, also when the VCM has
+not slept since the last one. After an open, the charge that is left in the DC link holds `V_out`
+above 20 V, so the VCM waits until the inverter has discharged it. The inverter's time for that
+is not known yet.
 
 The car closes the contactors the same way for driving and for charging.
 Each step waits for the measurements to settle before it checks them.
@@ -332,10 +342,11 @@ Each step waits for the measurements to settle before it checks them.
    of both packs alone. After **100 ms**, `V_out` of each pack has to be
    below 20 V. A higher voltage means that pack's positive contactor has
    welded. On the front pack it can also be the precharge contactor. The
-   VCM then opens both.
+   VCM then opens both and waits **50 ms**, a proposal.
 3. **Check the negative contactors.** The VCM closes the positive contactor
    of both packs alone, with the same check after 100 ms. A voltage now
-   means the negative contactor has welded. The VCM then opens both.
+   means the negative contactor has welded. The VCM then opens both and waits
+   50 ms again.
    Both packs are checked at the same time. With one contactor of each pack
    closed there is still no closed circuit, so the sense dividers hold
    `V_out` near 0 V unless a contactor has welded. In steps 2 and 3 the VCM
@@ -350,6 +361,14 @@ Each step waits for the measurements to settle before it checks them.
 6. **Close the front positive.** The VCM closes it, waits **50 ms**, opens
    the precharge contactor and waits another 50 ms. `V_out` of the front
    pack then has to be within 5 V of its `V_stack`.
+
+The waits with every contactor open in steps 2 and 3 are there because a contactor may release
+more slowly than the next one closes. Without them the negative and the positive contactors of
+both packs could be closed at the same time for a moment, which connects the packs to the DC link
+without precharge.
+
+A failed check, a fault or a key off before step 6 is complete opens every contactor at once. The
+car takes no current before that.
 
 A mismatch of the auxiliary contacts 100 ms after the last step means a broken
 auxiliary lead. The car can still drive.
@@ -369,7 +388,8 @@ Precharge has failed when either holds:
 - Precharge is not complete within **500 ms**.
 
 After a failed precharge the VCM opens everything. It tries again after
-**30 s**, at most twice. A third failure latches `Fault` until the next key
+**30 s**, at most twice. Turning the key does not shorten the 30 s, because they
+let the resistor cool. A third failure latches `Fault` until the next key
 cycle.
 
 ```mermaid
@@ -419,17 +439,20 @@ A controlled open is used for key off, the
 
 1. The VCM commands zero torque from the inverter and zero current from the
    OBC.
-2. It waits until the string current is below **5 A**, or at most **1 s**.
+2. It waits until both BMS report a string current below **5 A**, or at most **1 s**. An
+   unknown current does not count as below.
 3. It commands every output open on both BMS. One frame has the command for
    both.
-4. For a key off, the end of a charge or a reset, it asks the monitor to
-   release safe power. Both BMS have to report safe power gone within
-   **100 ms**. Otherwise the high-side switch is stuck on, which is a fault.
+4. In the same step it asks the monitor to release safe power, after a fault too. The coils
+   then lose both of their switches, so a BMS that does not follow the command cannot hold a
+   contactor closed. After **100 ms** both BMS have to report safe power gone. Otherwise the
+   high-side switch is stuck on, which is a fault. A mismatch of the
+   [[#aux-contacts|auxiliary contacts]] at that time means a welded contactor.
 
 An immediate open skips step 2. The VCM commands every output open in the
 next frame, whatever the current.
 
-The weld checks run only while closing. After an open, the DC link stays
+The weld checks with the voltages run only while closing. After an open, the DC link stays
 charged until the inverter discharges it, and both `V_out` dividers sit in
 series across it, so `V_out` is not 0 V.
 

@@ -1,6 +1,6 @@
 //! The snapshot the main application takes each step.
 
-use can2::{Bms, BmsMeasurements, BmsStatus};
+use can2::{AliveCounter, Bms, BmsMeasurements, BmsStatus, Numbered};
 use ecu_core::Millivolts;
 use vcm_common::link::MonitorToMain;
 
@@ -68,8 +68,8 @@ pub struct Received {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ReceivedBms {
-    pub status: Option<BmsStatus>,
-    pub measurements: Option<BmsMeasurements>,
+    pub status: Option<Numbered<BmsStatus>>,
+    pub measurements: Option<Numbered<BmsMeasurements>>,
 }
 
 /// The inverter's status on EV-CAN. Only `dc_link` is verified; see the
@@ -106,11 +106,13 @@ impl Received {
 
     /// Sorts a decoded CAN2 message into its slot, as
     /// [`Received::receive_ev_can`] does.
-    pub fn receive_can2(&mut self, message: can2::Message) {
+    pub fn receive_can2(&mut self, message: can2::Message, counter: AliveCounter) {
         match message {
-            can2::Message::BmsStatus(bms, status) => self.bms_mut(bms).status = Some(status),
-            can2::Message::BmsMeasurements(bms, measurements) => {
-                self.bms_mut(bms).measurements = Some(measurements);
+            can2::Message::BmsStatus(bms, message) => {
+                self.bms_mut(bms).status = Some(Numbered { message, counter });
+            }
+            can2::Message::BmsMeasurements(bms, message) => {
+                self.bms_mut(bms).measurements = Some(Numbered { message, counter });
             }
             _ => {}
         }
@@ -179,9 +181,10 @@ mod tests {
             inverter_temperature: 35,
         });
 
-        received.receive_can2(can2::Message::ContactorCommand(
-            can2::ContactorCommand::default(),
-        ));
+        received.receive_can2(
+            can2::Message::ContactorCommand(can2::ContactorCommand::default()),
+            AliveCounter::default(),
+        );
 
         assert_eq!(received, Received::default());
     }
@@ -197,19 +200,29 @@ mod tests {
             ..BmsMeasurements::default()
         };
         let mut received = Received::default();
-        received.receive_can2(can2::Message::BmsStatus(Bms::Front, status));
-        received.receive_can2(can2::Message::BmsMeasurements(Bms::Rear, measurements));
+        let counter = AliveCounter::new(3);
+        received.receive_can2(can2::Message::BmsStatus(Bms::Front, status), counter);
+        received.receive_can2(
+            can2::Message::BmsMeasurements(Bms::Rear, measurements),
+            counter,
+        );
 
         assert_eq!(
             received,
             Received {
                 front_bms: ReceivedBms {
-                    status: Some(status),
+                    status: Some(Numbered {
+                        message: status,
+                        counter,
+                    }),
                     measurements: None,
                 },
                 rear_bms: ReceivedBms {
                     status: None,
-                    measurements: Some(measurements),
+                    measurements: Some(Numbered {
+                        message: measurements,
+                        counter,
+                    }),
                 },
                 ..Received::default()
             }

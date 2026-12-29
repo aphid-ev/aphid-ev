@@ -101,13 +101,15 @@ service tool clears it.
 | Contactor command lost for 100 ms | BMS | That BMS opens its outputs and blocks, see [[contactors#bms-rules]]. |
 | BMS fast status lost for 100 ms | VCM main | Immediate open on both packs. |
 | A BMS not reporting, or still blocked, 500 ms after wake | VCM main | No close. |
-| A BMS blocked while closed, such as after a reset | VCM main | Immediate open on both packs. The BMS does not close again by itself, see [[contactors#bms-rules]]. |
+| A BMS blocked during a close or while closed, such as after a reset | VCM main | Immediate open on both packs. The BMS does not close again by itself, see [[contactors#bms-rules]]. |
 | Front pack commanded closed without precharge, see [[contactors#bms-rules]] | Front BMS | It opens its outputs and blocks. The VCM main commands every output open on both packs. |
 | Safe power lost while closed | BMS | Each BMS switches its outputs off and blocks. The VCM main commands every output open. |
+| Safe power not seen by both BMS 100 ms after the request | VCM main | No close. |
+| A BMS reports a stack voltage fault before a close | VCM main | No close. |
 | Safe power present before the monitor enabled it, or still present 100 ms after release | VCM main | No close. |
 | Welded contactor, by the voltages or by an auxiliary contact, see [[contactors#aux-contacts]] | VCM main | No close. The driver is warned. |
 | Precharge failed | VCM main | Every output open. Two retries 30 s apart, then latched. |
-| `V_out` unknown, or more than 5 V below `V_stack`, for 100 ms while closed | VCM main | Controlled open. A contactor or a connection has a high resistance, or `V_out` is not measured. |
+| `V_out` or `V_stack` unknown, or `V_out` more than 5 V below `V_stack`, for 100 ms while closed or at a check of the close | VCM main | Controlled open. A contactor or a connection has a high resistance, or `V_out` is not measured. |
 | `V_out` lead broken, see [[contactors#broken-v-out-lead]] | BMS | The BMS reports `V_out` as unknown until the service tool clears the fault. The VCM main makes a controlled open and refuses every close. |
 | `V_link` and the BMS voltages more than 20 V apart for 1 s | VCM main | Recorded. The contactors stay closed, and the next close is refused. |
 | Auxiliary contact open while its contactor is closed | VCM main | Recorded. The contactors stay closed, and the next close is refused. |
