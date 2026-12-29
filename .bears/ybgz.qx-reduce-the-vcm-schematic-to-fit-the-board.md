@@ -1,10 +1,10 @@
 ---
 id: ybgz.qx
 title: Reduce the VCM schematic to fit the board
-status: open
+status: done
 priority: P1
 created: "2026-12-29T20:22:40.708990800Z"
-updated: "2026-12-29T20:22:40.708990800Z"
+updated: "2026-12-29T22:40:40.359057164Z"
 tags:
   - manual
   - vcm
@@ -13,7 +13,7 @@ tags:
 ---
 
 ## Summary
-Change the schematic to the smaller VCM that the user decided on 2026-12-29. It removes about 630 mm² of the 2,460 mm² of courtyard on the top side. `ybgz.ch` adds 40 mm² for the pedal home switch. The `vcm-electrical` wiki page and the wiring model already describe the result.
+Change the schematic to the smaller VCM that the user decided on 2026-12-29. It removes about 550 mm² of the 2,460 mm² of courtyard on the top side. `ybgz.ch` adds 40 mm² for the pedal home switch. The `vcm-electrical` wiki page and the wiring model already describe the result.
 
 Reference designators are those of commit c7c8fe1. Do not renumber before the deletions are done.
 
@@ -30,7 +30,7 @@ The lock bridge U1201 and the LOCK FB and CHG STOP inputs stay. R1204 stays on t
 1. **Relays.** U1001 OUT2, which was IO 3, becomes `EV_CTRL` on plug B pin 5. OUT3, which was IO 4, becomes `FAN_CTRL` on plug B pin 15. Keep their input resistors and header capacitors: R1005, R1007, R1011, R1012, C1003 and C1005.
 2. **Header.** Pins A10, B6 and B16 are unconnected.
 3. **Main MCU.** Replace U301 with the STM32G491RET6, symbol `STM32G491RETx`, the part on the BMS master. Pins are below. It has one 100 nF capacitor for each VDD pin.
-4. **Pull-down FETs.** Replace Q701 to Q708 with four dual 2N7002DW in SOT-363. All eight inputs keep their FET. Put BRAKE 1 and BRAKE 2 in different packages.
+4. **Pull-down FETs.** Q701 to Q708 stay as single 2N7002 in SOT-23. The user decided on 2026-12-29 that they are easier to route than dual FETs.
 5. **Pull-downs.** Change the ten 4.7 kΩ resistors on the inputs, R715 to R718, R720, R722, R732 to R734 and R736, to 0603.
 6. **Debug connectors.** Replace J301 and J601 with the symbol `Connector:Conn_ST_STDC14` and the footprint `Connector_PinHeader_1.27mm:PinHeader_2x07_P1.27mm_Vertical_SMD`, on the underside. Exclude them from the JLCPCB assembly. Leave pins 1, 2, 9, 10, 13 and 14 open. Pin 11 goes to ground.
 

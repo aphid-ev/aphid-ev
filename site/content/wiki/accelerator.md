@@ -173,8 +173,7 @@ A microswitch at the rest stop tells both MCUs of the VCM that the lever is at
 rest. It is on the ACCEL HOME pin of the VCM, beside ACCEL 2. The switch wire
 runs in the same cable and through the same connectors as the sensor's wires,
 and the switch returns through ACCEL GND. The circuit is under
-[[vcm-electrical#accel-home]]. The input is not in the schematic of the VCM
-board or in the firmware yet.
+[[vcm-electrical#accel-home]]. The firmware does not read the input yet.
 
 The switch senses the lever and not the sensor shaft. It finds two faults that
 the checks on the two signals do not find:

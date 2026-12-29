@@ -9,10 +9,6 @@ This page describes the circuit behind every pin of the [[vcm|DIY VCM]] and
 the parts chosen for it. The pinout is under [[vcm#io]] and the design
 targets are on the [[VCM requirements]] page.
 
-The schematic in `ecus/vcm/hardware` is older than this page. It still has
-four spare I/O, low-side switches for the relays, the 100-pin
-main MCU and more MCU signals to the inlet lock. It does not have ACCEL HOME yet.
-
 # Parts {#parts}
 
 | Function | Part | Count |
@@ -184,8 +180,7 @@ normally closed switch without a change to the board. A pressed brake
 pedal also draws nothing from BRAKE 1 while the car sleeps. IGN and CRANK
 are high only while the key is on, and the key wakes the VCM.
 
-Each input has its own FET. The eight FETs are four dual 2N7002DW in SOT-363.
-BRAKE 1 and BRAKE 2 are in different packages. If the inputs shared one and it failed open,
+Each input has its own 2N7002 in SOT-23. If the inputs shared one and it failed open,
 the pull-downs would join the inputs to each other, and a live input would
 hold INTLK high with the loop open.
 
@@ -255,13 +250,14 @@ stops.
 The older TPS7B4250-Q1 is pin-compatible. Its output is rated for 22 V and
 its standby current is 15 µA at most.
 
-Both MCUs measure the voltage on the pin, each through the divider, filter
-and clamp of an accelerator signal. 5 V reads as 3.0 V. The pin has no
+Both MCUs measure the voltage on the pin, each through its own divider, filter
+and clamp. The divider is 33 kΩ over 33 kΩ, both 1 %, a ratio of 0.5, and 5 V reads
+as 2.5 V. With 100 nF it filters at about 96 Hz. The pin has no
 10 nF capacitor, because the output capacitor of the regulator is on it.
 
 The ADCs of both MCUs use VADC, 3.3 V, as their reference, so this input
-reads full scale at 5.5 V, the upper limit of the monitor's supply check.
-A short of the pin to the battery reads as 5.5 V and is not found.
+reads full scale at 6.6 V. A short of the pin to the battery reads as 6.6 V, above
+the 5.5 V limit of the monitor's supply check.
 
 ## Accelerator home switch (ACCEL HOME) {#accel-home}
 
