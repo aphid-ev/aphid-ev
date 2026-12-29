@@ -251,6 +251,8 @@ dependencies = [
  "bms-control",
  "can2",
  "ecu-core",
+ "embedded-storage",
+ "parameters",
  "postcard",
  "proptest",
  "serde",

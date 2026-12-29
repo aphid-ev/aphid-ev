@@ -398,6 +398,11 @@ impl ChargeEstimate {
         &self.cells
     }
 
+    /// `V_slow` on the wiki page.
+    pub const fn slow_voltage(&self) -> f32 {
+        self.slow
+    }
+
     /// The cell with the lowest state of charge.
     pub fn lowest(&self) -> CellEstimate {
         let [[first, ..], ..] = self.cells;

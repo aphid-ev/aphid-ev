@@ -39,6 +39,7 @@ pub mod measurements;
 pub mod outputs;
 pub mod protection;
 pub mod state_of_charge;
+pub mod storage;
 pub mod voltages;
 
 pub use config::Config;
