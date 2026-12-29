@@ -25,8 +25,8 @@ other parts are planned.
 | Vehicle state | Off, on, ready, drive, charge and fault, with wake and sleep | [[vcm#operating-states]] |
 | Contactors | Runs the closing and opening sequences through the BMS controllers and the monitor | [[contactors#states]] |
 | Direction | Steps between R, N and D | [[direction#shifting]] |
-| Torque | Turns the pedal position into the torque request, inside the BMS current limits | *TBD* |
-| Outputs | Stop and reverse lamps, the EV and fan relays, DCDC EN | *TBD* |
+| Torque | Turns the pedal position into the torque request, inside the BMS current limits | [[#torque]] |
+| Outputs | Stop and reverse lamps, the EV and fan relays, DCDC EN | [[#outputs]] |
 | Faults | Latches each fault and picks the reaction | [[safety#fault-reactions]] |
 
 Charging adds these parts, which are planned too:
@@ -43,3 +43,170 @@ below a fixed level; see [[Monitor firmware#fixed-limits]]. The main
 application refuses a calibration whose rest position is above that level.
 A host test checks that no accepted calibration and torque map makes the
 monitor trip.
+
+# Torque {#torque}
+
+The VCM asks the inverter for torque only in [[vcm#operating-states|drive]]. The motor
+torques below are at the motor shaft. The driving values are parameters, listed under
+[[#driving-parameters]], so that they can be changed while testing the car.
+
+The figures in m/s² are estimates. They assume 1000 kg, second gear with a total ratio of 9:1
+and a tyre radius of 0.32 m. None of the three has been measured.
+
+## Pedal map {#pedal-map}
+
+| Pedal travel | Torque |
+| --- | --- |
+| Released | Regeneration of 25 Nm, about 0.7 m/s² |
+| 0 to 15 % | The regeneration falls evenly to zero |
+| 15 % | Zero, the car coasts |
+| 15 to 100 % | Driving torque, from zero to the maximum |
+
+The driving torque is progressive. With `t` as the part of the travel from 15 to 100 %, from 0
+to 1, and `p` as the shape parameter:
+
+```
+torque = maximum * ((1 - p) * t + p * t²)
+```
+
+`p` = 0 gives a linear map. With the default of 0.4, half pedal gives 32 % of the maximum.
+
+The maximum is 150 Nm forward and 75 Nm in reverse. The car does not creep.
+
+The position where the driving torque starts has to be at or above the
+[[Monitor firmware#torque|released limit]] of the monitor, 20 % of the supply on ACCEL 1. The main
+application refuses a calibration and a map that break this rule.
+
+## Speed limit {#speed-limit}
+
+| Direction | The driving torque starts to fall | It is zero |
+| --- | --- | --- |
+| Forward | 90 km/h | 100 km/h |
+| Reverse | 15 km/h | 20 km/h |
+
+The speed is the motor speed divided by the ratio in rpm per km/h. The ratio is a parameter. The
+speed limit does not reduce the regeneration.
+
+## Regeneration {#regeneration}
+
+- With a brake switch closed the regeneration is 40 Nm, about 1.1 m/s², whatever the position of
+  the pedal.
+- The regeneration falls evenly from its full value at 10 km/h to zero at 3 km/h. Below that the
+  motor could push the car backwards.
+- The regeneration is zero while the car rolls against the selected direction. It would
+  accelerate the car there.
+
+## Time filter {#torque-filter}
+
+The torque request follows the map through a first-order filter with two time constants:
+
+- Torque that grows, in either direction, has a time constant of 170 ms. It reaches 95 % after
+  about 0.5 s. This spares the gearbox when the play in the gears is taken up.
+- Torque that falls towards zero has a time constant of 50 ms. From 200 Nm it is below 10 Nm after
+  150 ms. The monitor trips after 200 ms.
+- From driving to regeneration, or back, the torque first falls towards zero with the short
+  constant. Below 2 Nm it counts as zero, and then it grows with the long one.
+
+The filter never delays these two rules:
+
+- With a brake switch closed the driving torque is zero in the same step.
+- Outside drive the torque is zero in the same step.
+
+## Battery limits {#battery-limits}
+
+The torque keeps the current within the lower [[bms#current-limits|limit]] of the two packs. `V` is
+the DC-link voltage from the inverter and `ω` the motor speed in rad/s:
+
+| Torque | Limit |
+| --- | --- |
+| Driving | 0.80 * (discharge limit - 5 A) * `V` / `ω` |
+| Regeneration | charge limit * `V` / `ω` |
+
+The factor of 0.80 is the lowest efficiency of the motor and the inverter that is expected, and
+the 5 A are for the DC-DC converter. Both are proposals, to be checked in the car. The limit applies
+after the filter, so that a limit that falls acts at once. A discharge limit of 5 A or less gives
+no driving torque at any speed, and a charge limit of zero no regeneration. A full battery has
+a charge limit of zero.
+
+# Driver input faults {#input-faults}
+
+The car can be driven home with one of these faults. They are recorded, and they refuse neither
+ready mode nor the next close of the contactors.
+
+| Fault | Reaction |
+| --- | --- |
+| The brake switches disagree for 1 s while the EV relay is on | The brake counts as applied when either switch is closed, with or without the fault. A switch that sticks closed therefore gives no driving torque until it is repaired. |
+| A pair of gear lever switches gives a reading that is not possible for 100 ms | The selected direction stays and the lever is ignored. It counts again when both pairs are right and the lever is at rest. The key still turns the car off. |
+
+Brake switch 2 has its feed behind the EV relay, so the two are not compared while the relay is off.
+
+# Outputs {#outputs}
+
+| Output | On |
+| --- | --- |
+| Stop lamps | While a brake switch is closed, and while the car slows down by more than 0.7 m/s² with regeneration, see [[#stop-lamps]]. |
+| Reverse lamp | While R is the selected direction. Moving the lever is not enough. |
+| EV relay, with the coolant pump | From wake until the contactors are open and `V_out` of both packs is below 20 V, but at most 10 s after they opened. |
+| DCDC EN | While the contactors are closed and no controlled open has begun. |
+| Fan relay | Above 55 °C in the motor or the inverter, until both are below 45 °C. Also while a temperature is unknown. |
+
+- **Fan.** The scale of the temperatures from the inverter is not verified, see [[EV-CAN]]. Until it
+  is, the fan follows the EV relay.
+- The outputs while charging are not decided here.
+
+## Stop lamps {#stop-lamps}
+
+Without the brake pedal, the lamps come on when both of these hold:
+
+- The car slows down by more than the limit. The VCM takes the deceleration from the change of the
+  motor speed over 0.3 s, divided by the ratio in rpm per km/h.
+- The torque that is requested from the inverter is a regeneration of more than 5 Nm.
+
+The limit is 0.7 m/s². The lamps go off below it, or when the regeneration ends. They come on
+0.1 m/s² above it, so that they do not flicker.
+
+The deceleration is that of the car, so it is right with any load. The regeneration parameters have
+no part in the rule. When a full battery takes little regeneration, the car slows down less and the
+lamps stay off.
+
+The deceleration also has the air resistance and the slope of the road in it. A slope of 5 % gives
+0.5 m/s². The lamps therefore come on earlier uphill and later downhill, as the car really slows
+down. The second condition keeps them off while the car only coasts.
+
+UN Regulation 13-H requires that the lamps go off at the latest when the deceleration from
+regeneration has fallen below 0.7 m/s², according to
+[a UN working document](https://digitallibrary.un.org/record/663663/files/%5BE_%5DECE_TRANS_WP.29_GRRF_2009_14_Rev.1-EN.pdf).
+The current text of the regulation has not been read, and SFRO has not been asked. Check both
+before the inspection.
+
+# Driving parameters {#driving-parameters}
+
+Every value is a parameter of the main application. The defaults are there to start testing
+with. The bounds keep every accepted setting inside the fixed limits of
+the [[Monitor firmware#torque|monitor]].
+
+| Parameter | Default | Bounds |
+| --- | --- | --- |
+| Maximum torque forward | 150 Nm | 0 to 200 Nm |
+| Maximum torque in reverse | 75 Nm | 0 to 200 Nm |
+| Travel where the driving torque starts | 15 % | 10 to 30 % |
+| Shape of the pedal map | 0.4 | 0 to 1 |
+| Regeneration, pedal released | 25 Nm | 0 to 60 Nm |
+| Regeneration, brake applied | 40 Nm | 0 to 60 Nm, at least the one above |
+| Regeneration at full value from | 10 km/h | 5 to 20 km/h |
+| Regeneration is zero below | 3 km/h | 3 to 10 km/h, below the one above, and at least 200 rpm at the motor |
+| Speed limit forward, start and end | 90 and 100 km/h | 10 to 120 km/h, start below end |
+| Speed limit in reverse, start and end | 15 and 20 km/h | 5 to 30 km/h, start below end |
+| Motor speed per km/h | 75 rpm, a guess | 50 to 100 rpm |
+| Time constant, growing torque | 170 ms | 50 to 1000 ms |
+| Time constant, falling torque | 50 ms | 10 to 50 ms |
+| Lowest efficiency | 80 % | 50 to 95 % |
+| Current of the DC-DC converter | 5 A | 0 to 20 A |
+| Deceleration below which the stop lamps are off | 0.7 m/s² | 0.3 to 1.2 m/s² |
+| Time over which the deceleration is measured | 0.3 s | 0.1 to 1 s |
+| Fan on and off | 55 and 45 °C | 30 to 70 °C, off below on |
+| Time before the brake switches disagree | 1 s | 0.2 to 5 s |
+
+These rules are not parameters, because they protect against unintended torque: no driving torque
+with a brake switch closed, no torque outside drive, and zero torque without a valid pedal signal,
+motor speed or battery limit.

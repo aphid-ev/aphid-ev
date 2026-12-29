@@ -114,6 +114,7 @@ service tool clears it.
 | `V_link` and the BMS voltages more than 20 V apart for 1 s | VCM main | Recorded. The contactors stay closed, and the next close is refused. |
 | Auxiliary contact open while its contactor is closed | VCM main | Recorded. The contactors stay closed, and the next close is refused. |
 | Balancing does not converge, see [[bms#balancing-end]] | VCM main | Recorded. Balancing ends and the contactors open. The next close is not refused. |
+| Brake switches disagree, or gear lever switches in an impossible state, see [[main-firmware#input-faults]] | VCM main | Recorded. The car keeps driving, and the next close is not refused. |
 | BMS open request, see [[#cell-protection]] | BMS | Controlled open. |
 | BMS trip, see [[#cell-protection]] | BMS | The BMS has opened its own outputs. The VCM main commands every output open on both packs. |
 
