@@ -1,5 +1,6 @@
 //! The BMS application's state and its step function.
 
+use crate::auxiliary::{ContactCheck, ContactReport};
 use crate::charge::{ChargeCounter, ChargeReceiver, ChargeUpdate};
 use crate::config::Config;
 use crate::contactors::{Conditions, ContactorControl};
@@ -75,6 +76,7 @@ impl CurrentMeter {
 #[derive(Debug, Clone)]
 pub struct BmsController {
     contactors: ContactorControl,
+    contacts: ContactCheck,
     output_lead: OutputLead,
     stack: StackCheck,
     /// `None` in the rear BMS.
@@ -90,6 +92,7 @@ impl BmsController {
     pub const fn new(now: Instant, bms: Bms, output_lead: Option<LeadState>) -> Self {
         Self {
             contactors: ContactorControl::new(now, bms),
+            contacts: ContactCheck::new(now),
             output_lead: OutputLead::new(output_lead),
             stack: StackCheck::new(),
             meter: match bms {
@@ -160,6 +163,16 @@ impl Application for BmsController {
             .contactors
             .step(now, inputs.received.contactor_command, conditions);
 
+        let contacts = if config.auxiliary_contacts {
+            self.contacts.step(now, contactors.into(), inputs.contacts)
+        } else {
+            // It starts over if the parameter turns the check on again.
+            self.contacts = ContactCheck::new(now);
+            ContactReport {
+                mismatch: false,
+                read: false,
+            }
+        };
         let cells = self.measurements.cell_sum(now);
 
         Outputs {
@@ -169,9 +182,7 @@ impl Application for BmsController {
                 contactors,
                 safe_power: inputs.safe_power,
                 stack_voltage_fault: self.stack.update(now, voltages.stack, cells),
-                // The BMS reports a mismatch until it has read the contacts
-                // for the first time, and it does not read them yet.
-                contact_mismatch: true,
+                contact_mismatch: contacts.mismatch,
                 // The limits are zero until something calculates them.
                 ..BmsStatus::default()
             },
@@ -180,6 +191,7 @@ impl Application for BmsController {
                 output: voltages.output.map(Into::into),
                 current: current.map(Into::into),
             },
+            read_contacts: contacts.read,
             output_lead: self.output_lead.state(),
             string_charge,
         }

@@ -1,5 +1,6 @@
 //! The step function does not panic, whatever it is given.
 
+use bms_control::auxiliary::MainContacts;
 use bms_control::config::CURRENT_GAIN;
 use bms_control::contactors::MAX_CLOSING_DIFFERENCE;
 use bms_control::current::RawCurrent;
@@ -60,6 +61,12 @@ fn voltages() -> impl Strategy<Value = PackVoltages> {
     })
 }
 
+fn contacts() -> impl Strategy<Value = Option<MainContacts>> {
+    proptest::option::of(
+        any::<[bool; 2]>().prop_map(|[negative, positive]| MainContacts { negative, positive }),
+    )
+}
+
 fn lead() -> impl Strategy<Value = Option<LeadState>> {
     prop_oneof![
         Just(None),
@@ -97,8 +104,9 @@ fn contactor_command() -> impl Strategy<Value = Option<Numbered<ContactorCommand
 fn config() -> impl Strategy<Value = Config> {
     let bounds =
         CURRENT_GAIN.min.as_hundredths_of_percent()..=CURRENT_GAIN.max.as_hundredths_of_percent();
-    bounds.prop_map(|gain| Config {
+    (bounds, any::<bool>()).prop_map(|(gain, auxiliary_contacts)| Config {
         current_gain: Fraction::from_hundredths_of_percent(gain),
+        auxiliary_contacts,
     })
 }
 
@@ -115,7 +123,7 @@ fn inputs() -> impl Strategy<Value = Inputs> {
     let boards = proptest::array::uniform6(board());
     (
         currents,
-        (any::<bool>(), voltages()),
+        (any::<bool>(), voltages(), contacts()),
         boards,
         contactor_command(),
         string_charge,
@@ -124,7 +132,7 @@ fn inputs() -> impl Strategy<Value = Inputs> {
         .prop_map(
             |(
                 currents,
-                (safe_power, voltages),
+                (safe_power, voltages, contacts),
                 boards,
                 contactor_command,
                 string_charge,
@@ -132,6 +140,7 @@ fn inputs() -> impl Strategy<Value = Inputs> {
             )| {
                 let mut inputs = Inputs {
                     voltages,
+                    contacts,
                     safe_power,
                     boards,
                     received: Received {

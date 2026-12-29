@@ -58,6 +58,7 @@ The table of the BMS does not exist in code yet. The [[bms]] page has the planne
 parameters with their start values:
 
 - [[bms#current-calibration|Gain of the current]], in the front BMS
+- [[contactors#aux-contacts|Check of the auxiliary contacts]], on or off
 - [[bms#soc-parameters|State of charge]]
 - [[bms#current-limits|Current limits]], with the resistance at five temperatures
 - [[bms#balancing-parameters|Balancing]], with those of the VCM

@@ -1,4 +1,5 @@
 use super::*;
+use crate::auxiliary::MainContacts;
 use crate::current::RawCurrent;
 use crate::inputs::{
     BOARDS, BoardReading, CELLS_PER_BOARD, PackVoltages, Received, SENSORS_PER_BOARD,
@@ -99,15 +100,27 @@ impl Bus {
         assert_eq!(self.outputs.map(|outputs| outputs.contactors), [CLOSED; 2]);
     }
 
+    /// The auxiliary contacts of contactors that work, if `outputs` asked
+    /// for them.
+    fn contacts(outputs: &Outputs) -> Option<MainContacts> {
+        outputs.read_contacts.then(|| outputs.contactors.into())
+    }
+
     /// Runs `steps` steps. `delivered` says whether the charge that the
     /// front BMS sends reaches the rear one.
     fn run(&mut self, steps: u32, front: Inputs, delivered: bool) {
         for _ in 0..steps {
             self.now = self.now + Duration::from_millis(10);
+            let [front_before, rear_before] = self.outputs;
+            let front = Inputs {
+                contacts: Self::contacts(&front_before),
+                ..front
+            };
             let sent = step(&mut self.front, self.now, front, &self.config);
             let count = self.now.as_millis() / 10;
             let rear = Inputs {
                 currents: Inputs::default().currents,
+                contacts: Self::contacts(&rear_before),
                 received: Received {
                     string_charge: sent.string_charge.filter(|_| delivered),
                     string_current: Some(Numbered {
@@ -300,6 +313,61 @@ fn a_front_bms_blocks_on_a_close_without_precharge() {
     assert_eq!(front.status.state, blocked);
     assert_eq!(front.contactors, Contactors::OPEN);
     assert_eq!(rear.contactors, CLOSED);
+}
+
+/// A mismatch would keep the VCM from closing.
+#[test]
+fn the_contacts_agree_after_the_start_and_after_a_close() {
+    let mut bus = Bus::new();
+    let mismatch = |bus: &Bus| bus.outputs.map(|outputs| outputs.status.contact_mismatch);
+    bus.run(1, inputs(Contactors::OPEN, 0), true);
+    assert_eq!(mismatch(&bus), [true; 2]);
+    bus.run(1, inputs(Contactors::OPEN, 0), true);
+    assert_eq!(mismatch(&bus), [false; 2]);
+    bus.run(20, inputs(CLOSED, 0), true);
+    assert_eq!(mismatch(&bus), [false; 2]);
+}
+
+#[test]
+fn a_contactor_that_does_not_open_is_a_mismatch() {
+    let config = Config::default();
+    let mut front = BmsController::new(Instant::ZERO, Bms::Front, INTACT);
+    let mut outputs = Outputs::default();
+    let mut status = |millis, contactors| {
+        let inputs = Inputs {
+            contacts: outputs.read_contacts.then_some(CLOSED.into()),
+            ..inputs(contactors, 0)
+        };
+        outputs = step(&mut front, Instant::from_millis(millis), inputs, &config);
+        outputs.status
+    };
+    status(10, Contactors::OPEN);
+    assert_eq!(status(20, CLOSED).contactors, CLOSED);
+    for millis in (30..=100).step_by(10) {
+        status(millis, CLOSED);
+    }
+    assert!(!status(110, CLOSED).contact_mismatch);
+
+    assert!(!status(120, Contactors::OPEN).contact_mismatch);
+    for millis in (130..=160).step_by(10) {
+        assert!(!status(millis, Contactors::OPEN).contact_mismatch);
+    }
+    assert!(status(170, Contactors::OPEN).contact_mismatch);
+}
+
+#[test]
+fn a_parameter_turns_the_contacts_off() {
+    let mut bus = Bus::new();
+    bus.config.auxiliary_contacts = false;
+    for contactors in [Contactors::OPEN, CLOSED] {
+        for _ in 0..20 {
+            bus.run(1, inputs(contactors, 0), true);
+            for outputs in bus.outputs {
+                assert!(!outputs.status.contact_mismatch);
+                assert!(!outputs.read_contacts);
+            }
+        }
+    }
 }
 
 #[test]
@@ -551,6 +619,7 @@ fn both_controllers_count_with_the_gain() {
 fn the_front_bms_measures_the_corrected_mean_current() {
     let config = Config {
         current_gain: Fraction::from_percent(105),
+        ..Config::default()
     };
     let mut front = BmsController::new(Instant::ZERO, Bms::Front, INTACT);
     for count in 0..30 {
