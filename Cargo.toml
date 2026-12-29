@@ -21,3 +21,14 @@ exclude = [
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/aphid-ev/aphid-ev"
+
+# The battery simulation runs hours of the BMS application in the tests, so
+# the packages in its loop are optimized there too. The checks for overflow
+# stay on.
+[profile.dev.package]
+battery-sim.opt-level = 2
+bms-control.opt-level = 2
+can2.opt-level = 2
+crc.opt-level = 2
+ecu-core.opt-level = 2
+fastrand.opt-level = 2

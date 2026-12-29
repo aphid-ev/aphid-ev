@@ -1,0 +1,133 @@
+//! The part of the VCM that the BMS controllers need: it closes the
+//! contactors and keeps them closed.
+//!
+//! This is not `vcm-control`, and not a test of it. It leaves out the checks
+//! for welded contactors, and starts again by itself after a BMS has opened
+//! its contactors, where the car waits for the next key cycle.
+
+use can2::{
+    Bms, BmsMeasurements, BmsState, BmsStatus, ContactorCommand, Contactors, Feed, Message,
+    Numbered, RearContactors,
+};
+use ecu_core::{Duration, Instant, Millivolts};
+
+use crate::bus::{Bus, Sender};
+
+/// How long a BMS may be silent.
+const TIMEOUT: Duration = Duration::from_millis(100);
+/// How long the contactors are open before a close. The front BMS measures
+/// the offset of the current in this time.
+const OPEN_TIME: Duration = Duration::from_millis(500);
+/// How long each step of the sequence takes.
+const SETTLE: Duration = Duration::from_millis(100);
+/// The precharge is complete below this difference.
+const PRECHARGED: Millivolts = Millivolts::new(10_000);
+
+/// A step of the closing sequence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Step {
+    Open,
+    /// Everything but the positive side of the front pack.
+    Prepare,
+    Precharge,
+    /// The front positive, with the precharge contactor still on.
+    Positive,
+    Closed,
+}
+
+impl Step {
+    fn command(self) -> ContactorCommand {
+        let closed = self != Self::Open;
+        ContactorCommand {
+            front: Contactors {
+                negative: closed,
+                positive: matches!(self, Self::Positive | Self::Closed),
+                precharge: matches!(self, Self::Precharge | Self::Positive),
+            },
+            rear: RearContactors {
+                negative: closed,
+                positive: closed,
+            },
+            ..ContactorCommand::default()
+        }
+    }
+}
+
+/// The simulated VCM.
+#[derive(Debug, Clone)]
+pub struct Vcm {
+    step: Step,
+    /// When the step began.
+    since: Instant,
+    front: Feed<BmsStatus>,
+    rear: Feed<BmsStatus>,
+    voltages: BmsMeasurements,
+    sender: Sender,
+}
+
+impl Vcm {
+    pub fn new(now: Instant) -> Self {
+        Self {
+            step: Step::Open,
+            since: now,
+            front: Feed::new(now, None, TIMEOUT),
+            rear: Feed::new(now, None, TIMEOUT),
+            voltages: BmsMeasurements::default(),
+            sender: Sender::default(),
+        }
+    }
+
+    /// Whether the sequence is complete, so that the car can take current.
+    pub fn is_closed(&self) -> bool {
+        self.step == Step::Closed
+    }
+
+    pub fn receive(&mut self, now: Instant, received: Numbered<Message>) {
+        let Numbered { message, counter } = received;
+        match message {
+            Message::BmsStatus(bms, message) => {
+                let feed = match bms {
+                    Bms::Front => &mut self.front,
+                    Bms::Rear => &mut self.rear,
+                };
+                feed.receive(now, Numbered { message, counter });
+            }
+            Message::BmsMeasurements(Bms::Front, measurements) => self.voltages = measurements,
+            _ => {}
+        }
+    }
+
+    fn is_precharged(&self) -> bool {
+        match (self.voltages.stack, self.voltages.output) {
+            (Some(stack), Some(output)) => {
+                Millivolts::from(stack).abs_diff(output.into()) < PRECHARGED
+            }
+            _ => false,
+        }
+    }
+
+    /// Runs one step at `now` and sends the command.
+    pub fn step(&mut self, now: Instant, bus: &mut Bus) {
+        let following = [&self.front, &self.rear].into_iter().all(|feed| {
+            feed.latest(now)
+                .is_some_and(|status| status.state == BmsState::Following)
+        });
+        let elapsed = now - self.since;
+
+        let next = match self.step {
+            _ if !following => Step::Open,
+            Step::Open if elapsed >= OPEN_TIME => Step::Prepare,
+            Step::Prepare if elapsed >= SETTLE => Step::Precharge,
+            Step::Precharge if elapsed >= SETTLE && self.is_precharged() => Step::Positive,
+            Step::Positive if elapsed >= SETTLE => Step::Closed,
+            step => step,
+        };
+        if next != self.step {
+            self.step = next;
+            self.since = now;
+        }
+
+        self.sender
+            .send(bus, Message::ContactorCommand(self.step.command()));
+    }
+}

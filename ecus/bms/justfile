@@ -6,6 +6,11 @@ ecu := 'bms'
 import '../firmware.just'
 import '../hardware.just'
 
+# Run both BMS applications on a simulated battery and write a CSV file, see `just bms sim --help`
+[no-cd]
+sim *args:
+    cargo run --release --manifest-path '{{ source_directory() }}/../../Cargo.toml' -p battery-sim -- {{ args }}
+
 # Everything CI runs for this unit. ERC and DRC are off until the system
 # design is settled; run `just bms ci-hardware` by hand. Task: v438
 ci: ci-firmware
