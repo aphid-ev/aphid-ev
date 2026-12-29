@@ -1,8 +1,8 @@
 //! The state of charge of every cell, with a Kalman filter for each.
 //!
-//! Nothing that protects the cells uses the result. This is the only module
-//! with floating point. It uses only `+`, `-`, `*` and `/`, so the host and
-//! the MCU calculate the same bits. The `bms` wiki page has the equations
+//! Nothing that protects the cells uses the result. Only this estimate uses
+//! floating point, and only with `+`, `-`, `*` and `/`, so the host and the
+//! MCU calculate the same bits. The `bms` wiki page has the equations
 //! under "State of charge".
 
 use can2::{CellVoltage, StateOfCharge};
@@ -109,22 +109,6 @@ impl AmpereSeconds {
     }
 }
 
-fn volts(voltage: Millivolts) -> f32 {
-    voltage.get() as f32 / 1_000.0
-}
-
-fn amperes(current: Milliamperes) -> f32 {
-    current.get() as f32 / 1_000.0
-}
-
-fn ohms(resistance: Microohms) -> f32 {
-    resistance.get() as f32 / 1_000_000.0
-}
-
-fn seconds(duration: Duration) -> f32 {
-    duration.as_millis() as f32 / 1_000.0
-}
-
 /// The parameters of the filter. They are whole numbers, as every parameter
 /// of an ECU is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -163,14 +147,14 @@ impl ChargeConfig {
     /// What a step of `elapsed` seconds adds to the variance of the charge,
     /// `Q` on the wiki page.
     fn charge_variance(&self, elapsed: f32) -> f32 {
-        let error = amperes(self.current_error) / self.capacity.get() as f32;
-        error * error * seconds(self.current_error_time) * elapsed
+        let error = self.current_error.as_amperes() / self.capacity.get() as f32;
+        error * error * self.current_error_time.as_secs_f32() * elapsed
     }
 
     /// The variance of the voltage error, `N` on the wiki page.
     fn voltage_variance(&self, current: MeanCurrent) -> f32 {
-        let fixed = volts(self.voltage_error);
-        let resistance = ohms(self.resistance_error);
+        let fixed = self.voltage_error.as_volts();
+        let resistance = self.resistance_error.as_ohms();
         fixed * fixed + resistance * resistance * current.square
     }
 }
@@ -359,7 +343,7 @@ impl ChargeEstimate {
         let mut estimate = stored.unwrap_or(Self {
             cells: voltages.map(|board| {
                 board.map(|voltage| CellEstimate {
-                    charge: OPEN_CIRCUIT.charge_at(volts(voltage.into())),
+                    charge: OPEN_CIRCUIT.charge_at(Millivolts::from(voltage).as_volts()),
                     variance: UNKNOWN_VARIANCE,
                 })
             }),
@@ -374,14 +358,17 @@ impl ChargeEstimate {
         let cells = estimate.cells.iter_mut().flatten();
         for (cell, voltage) in cells.zip(voltages.iter().flatten()) {
             cell.variance = cell.variance.max(START_VARIANCE);
-            cell.correct(volts((*voltage).into()) + estimate.slow, variance);
+            cell.correct(
+                Millivolts::from(*voltage).as_volts() + estimate.slow,
+                variance,
+            );
         }
         estimate
     }
 
     /// Runs one step of the filter.
     pub fn step(&mut self, step: &ChargeStep, config: &ChargeConfig) {
-        let elapsed = seconds(step.elapsed);
+        let elapsed = step.elapsed.as_secs_f32();
         let capacity = config.capacity.get() as f32;
         let variance = config.charge_variance(elapsed);
         let cells = self.cells.iter_mut().flatten();
@@ -392,9 +379,9 @@ impl ChargeEstimate {
         let Some(current) = step.current else {
             return;
         };
-        let settled = current.mean * ohms(config.slow_resistance);
-        self.slow += (settled - self.slow) * elapsed / (seconds(config.slow_time) + elapsed);
-        let drop = current.mean * ohms(config.fast_resistance) + self.slow;
+        let settled = current.mean * config.slow_resistance.as_ohms();
+        self.slow += (settled - self.slow) * elapsed / (config.slow_time.as_secs_f32() + elapsed);
+        let drop = current.mean * config.fast_resistance.as_ohms() + self.slow;
         let variance = config.voltage_variance(current);
         for (cells, voltages) in self.cells.iter_mut().zip(&step.voltages) {
             let Some(voltages) = voltages else {
@@ -427,7 +414,7 @@ impl ChargeEstimate {
     /// between the voltages for 0 % and 100 %.
     pub fn reported(&self, config: &ChargeConfig) -> StateOfCharge {
         let [empty, full] = [config.empty_voltage, config.full_voltage]
-            .map(|voltage| OPEN_CIRCUIT.charge_at(volts(voltage)));
+            .map(|voltage| OPEN_CIRCUIT.charge_at(voltage.as_volts()));
         let part = (self.lowest().charge - empty) / (full - empty);
         let one = f32::from(Fraction::ONE.as_hundredths_of_percent());
         let hundredths = part.clamp(0.0, 1.0) * one + 0.5;
@@ -512,12 +499,16 @@ impl ChargeEstimator {
             return;
         };
 
-        if let Some(current) = current.map(amperes) {
+        if let Some(current) = current.map(Milliamperes::as_amperes) {
             self.current.add([current, current * current]);
         }
         for (sum, reading) in self.voltages.iter_mut().zip(readings) {
             if let Some(cells) = reading.cells {
-                sum.add(cells.voltages.map(|voltage| volts(voltage.into())));
+                sum.add(
+                    cells
+                        .voltages
+                        .map(|voltage| Millivolts::from(voltage).as_volts()),
+                );
             }
         }
         let elapsed = now - self.since;

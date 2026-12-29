@@ -1,5 +1,6 @@
 //! Physical quantities as integer newtypes. The logic uses no floating
-//! point.
+//! point, except in an estimate that nothing depends on for safety. The
+//! conversions to `f32` are for that.
 //!
 //! Arithmetic on quantities saturates: `+`, `-` and `*` stop at the limits of
 //! the type instead of panicking or wrapping. An unsigned subtraction in the
@@ -22,6 +23,10 @@ impl Millivolts {
 
     pub const fn get(self) -> u32 {
         self.0
+    }
+
+    pub const fn as_volts(self) -> f32 {
+        self.0 as f32 / 1_000.0
     }
 
     /// The size of the difference, whichever is larger.
@@ -74,6 +79,10 @@ impl Milliamperes {
 
     pub const fn get(self) -> i32 {
         self.0
+    }
+
+    pub const fn as_amperes(self) -> f32 {
+        self.0 as f32 / 1_000.0
     }
 
     /// The size of the current, whichever way it flows.
@@ -209,6 +218,12 @@ mod tests {
         assert_eq!(mv(1) - mv(2), Millivolts::ZERO);
         assert_eq!(mv(500).abs_diff(mv(4500)), mv(4000));
         assert_eq!(mv(4500).abs_diff(mv(500)), mv(4000));
+    }
+
+    #[test]
+    fn floating_point_values() {
+        assert_eq!(mv(4_125).as_volts(), 4.125);
+        assert_eq!(Milliamperes::new(-1_500).as_amperes(), -1.5);
     }
 
     #[test]

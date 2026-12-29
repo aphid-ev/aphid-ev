@@ -90,6 +90,10 @@ impl Microohms {
     pub const fn get(self) -> u32 {
         self.0
     }
+
+    pub const fn as_ohms(self) -> f32 {
+        self.0 as f32 / 1_000_000.0
+    }
 }
 
 /// The current that gives this voltage over the resistance, rounded down.

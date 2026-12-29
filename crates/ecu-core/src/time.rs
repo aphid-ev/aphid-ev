@@ -84,6 +84,11 @@ impl Duration {
     pub const fn as_millis(self) -> u32 {
         self.0
     }
+
+    /// In seconds, as in the standard library.
+    pub const fn as_secs_f32(self) -> f32 {
+        self.0 as f32 / 1_000.0
+    }
 }
 
 #[cfg(test)]
@@ -149,5 +154,10 @@ mod tests {
     fn seconds_saturate() {
         assert_eq!(Duration::from_secs(2), Duration::from_millis(2_000));
         assert_eq!(Duration::from_secs(u32::MAX), Duration::MAX);
+    }
+
+    #[test]
+    fn seconds_in_floating_point() {
+        assert_eq!(Duration::from_millis(1_250).as_secs_f32(), 1.25);
     }
 }
