@@ -7,7 +7,7 @@
 	(title_block
 		(title "CAN/USB interface")
 		(date "2026-11-22")
-		(rev "0.1.0")
+		(rev "A")
 		(company "Aphid EV")
 		(comment 1 "github.com/aphid-ev/aphid-ev")
 	)
@@ -11751,7 +11751,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "22p"
+		(property "Value" "10pf"
 			(at 144.78 31.7499 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11795,7 +11795,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C1555"
+		(property "JLCPCB" "C32949"
 			(at 140.97 30.48 0)
 			(hide yes)
 			(show_name no)
@@ -17064,7 +17064,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "22p"
+		(property "Value" "10pf"
 			(at 124.46 31.7499 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -17108,7 +17108,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "C1555"
+		(property "JLCPCB" "C32949"
 			(at 128.27 30.48 0)
 			(hide yes)
 			(show_name no)
@@ -17223,7 +17223,7 @@
 				)
 			)
 		)
-		(property "JLCPCB" "0603"
+		(property "JLCPCB" "C22765"
 			(at 209.55 133.35 0)
 			(hide yes)
 			(show_name no)
