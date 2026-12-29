@@ -60,20 +60,20 @@ The car body is the 12 V return, as in the original Beetle.
   battery.
 - The VCM, the inverter B-, the OBC/DC-DC signal ground and the rear BMS
   each have their own lead to that stud. The VCM has two, one for each of
-  its ground pins. The front BMS reaches it through
-  the tunnel cable from the rear pack.
+  its ground pins. The relay stud of the rear EV fuse box has one for the relay
+  coils. The front BMS reaches it through the tunnel cable from the rear pack.
 - The coolant pump, the radiator fan, the stop lamps, the reverse light and
   the [[display|driver display]] ground to the body where they sit.
 - The DC-DC returns through its case, on a strap straight to battery
   negative; see [[#dcdc|DC/DC]].
 
 The sensors and switches that the VCM reads on a ground of its own keep
-that ground: the accelerator sensor and the charge inlet's lock feedback,
-LEDs and stop button.
+that ground: the accelerator sensor with its home switch, and the charge inlet's
+lock feedback, LEDs and stop button.
 
 The battery strap is 35 mm², the same as the battery lead.
 
-![Schematic of the ground leads: the battery strap and the ECU grounds on the body's ground stud, and the pump, fan, lamps and display grounded to the body](/static/generated/wiring/ground_distribution.svg#inline "Ground distribution")
+![Schematic of the ground leads: the battery strap, the ECU grounds and the relay coils on the body's ground stud, and the pump, fan, lamps and display grounded to the body](/static/generated/wiring/ground_distribution.svg#inline "Ground distribution")
 
 # DC/DC {#dcdc}
 
@@ -97,13 +97,12 @@ other original loads stay on the Beetle's own fuse box.
 | VCM | 10 A | Rear | Always on |
 | Inverter B+ | 10 A | Rear | Always on |
 | OBC/DC-DC sense | 7.5 A | Rear | Always on |
-| Relay coils | 3 A | Rear | Always on |
 | Driver display | *TBD* | In the dash, from the Beetle's fuse box | Always on |
 | Inverter ignition, OBC/DC-DC IGCT and brake switch 2 | 7.5 A | Rear | EV relay |
 | Coolant water pump | 10 A | Rear | Pump relay |
 | Cooling fan | 10 A | Rear | Fan relay |
 
-The VCM switches the relay coils on the low side. One output pulls in the
+The VCM feeds the relay coils from its high-side outputs. One output pulls in the
 EV relay and the pump relay together, and a second output pulls in the fan
 relay.
 
@@ -129,7 +128,7 @@ converter's full output of about 125 A. The battery lead to the input stud
 is 35 mm² as well, because it is not fused.
 
 The rear EV box has a 60 A MIDI fuse and 10 mm² cable. Its fuses add up to
-58 A. The Beetle's original system also has a 60 A MIDI fuse and
+55 A. The Beetle's original system also has a 60 A MIDI fuse and
 10 mm² cable. That rating is a starting value: check it against the
 original loads.
 
@@ -172,7 +171,7 @@ A hard-wired box without a bus bar, such as the Littelfuse HWB18 or HWB60,
 was rejected. Its terminals take at most 5 mm² wire, so the feed would have
 to fan out through thinner leads that only the MIDI fuse protects.
 
-![Schematic of the rear EV fuse box: seven fuses on one bus, three of them feeding a relay each](/static/generated/wiring/rear_ev_fuse_box.svg#inline "Rear EV fuse box")
+![Schematic of the rear EV fuse box: six fuses on one bus, three of them feeding a relay each](/static/generated/wiring/rear_ev_fuse_box.svg#inline "Rear EV fuse box")
 
 Every fuse is always live, so a switched load goes through its fuse, then
 its relay, then to the load. A short jumper at the back of the box links
@@ -181,12 +180,18 @@ each of those fuses to pin 30 of its relay.
 Three fuses supply always-on loads: the VCM, the inverter's B+ and the
 sense input of the OBC/DC-DC. The VCM fuse is 10 A, because the one feed
 also supplies the VCM's high-side outputs: safe power to the contactor
-coils, the stop and reverse lamps, and the inlet lock. The lamp outputs
+coils, the stop and reverse lamps, the relay coils and the inlet lock. The lamp outputs
 are designed for LED lamps. 10 A is also the rating of one contact of the
 VCM's header, so the feed splits at a splice beside the VCM into two
-1.5 mm² leads, one for each B+ pin. A fourth fuse feeds the relay stud and so the relay coils.
+1.5 mm² leads, one for each B+ pin.
 
-The relay-coil fuse is 3 A and the EV-signal fuse 7.5 A. The current the
+The relay stud goes to ground, on its own lead to the ground stud beside the
+12 V battery. The VCM feeds 12 V to pin 85 of a relay, so pin 86 is the negative
+end of the coil. Many relays with a diode across the coil have it the other way
+around and would short the output of the VCM. Fit relays without a diode or with a
+resistor.
+
+The EV-signal fuse is 7.5 A. The current the
 OBC/DC-DC draws on IGCT is not documented, so check the EV-signal rating on
 the bench.
 
@@ -199,7 +204,7 @@ Three relays supply loads that should be off while the car is idle:
   line.
 - The fan relay feeds the electric cooling fan.
 
-Three fuse positions and two relay positions are spare.
+Four fuse positions and two relay positions are spare.
 
 The housing letters its columns A to D and numbers its rows 1 to 10, seen
 from below where the wires enter. The [[pinouts#rear-fuse-box|pinout]] uses
@@ -214,10 +219,9 @@ and D is 31 to 40. Each relay takes two rows.
 | Inverter B+ | A4 | | | | |
 | Cooling fan | A5 | 3 | B5 | B6 | D6 |
 | OBC/DC-DC sense | A6 | | | | |
-| Spare | A7 to A9 | 4 and 5 | B7, B9 | B8, B10 | D8, D10 |
-| Relay coils | A10 | | | | |
+| Spare | A7 to A10 | 4 and 5 | B7, B9 | B8, B10 | D8, D10 |
 
-A jumper links A1 to B1, A3 to B3 and A5 to B5, and A10 to the relay stud.
+A jumper links A1 to B1, A3 to B3 and A5 to B5.
 Unused cavities take a plug.
 
 A cable seal fits one wire, so two circuits split at a splice outside the

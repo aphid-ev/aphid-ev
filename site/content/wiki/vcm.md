@@ -90,8 +90,9 @@ executing as expected. The two communicate over a serial link.
   powers the OBC and the coolant pump. The contactors close through the
   normal precharge sequence, and the OBC derives the permitted current from
   CP. The VCM keeps the charge current within the limits of the BMS
-  controllers and [[bms#charge-stop|ends the charge]] at a set cell voltage. It
-  then unlocks the inlet. The contactors stay closed while the cells
+  controllers and [[bms#charge-stop|ends the charge]] at a set cell voltage. The
+  stop button beside the inlet also ends it. When the charge current has stopped, the VCM
+  unlocks the inlet. The contactors stay closed while the cells
   [[bms#balancing-end|balance]], for at most 10 hours and only while the cable is
   connected. After that the VCM opens them and goes back to sleep.
 - **Fault:** torque is commanded to zero. For faults requiring HV shutdown,
@@ -138,13 +139,12 @@ not use it.
 
 ## Microcontrollers
 
-The main firmware runs on an STM32G491VE, which has 512 KB of flash and
-100 pins, with a separate 48-pin STM32G431CB monitoring it. Every DIY ECU
+The main firmware runs on an STM32G491RE, which has 512 KB of flash and
+64 pins, with a separate 48-pin STM32G431CB monitoring it. Every DIY ECU
 except the [[display#mcu|display]] uses the STM32G4 family, so one
 bootloader and one HAL cover nearly the whole car.
-The main MCU is the 512 KB device of the [[bms]] controllers in a larger
-package, so they share one flash layout. The pin count that sets the
-package is under [[VCM electrical#timers]].
+The main MCU is the same part as in the [[bms]] controllers, so they share one
+flash layout. The pin count is under [[VCM electrical#timers]].
 
 The STM32G474 was considered for its dual-bank flash, which would let an
 update be written to the idle bank and swapped in once checked. Firmware is
@@ -179,7 +179,7 @@ them on the other row, so position n faces position n + 10.
 | 7 | D1 | 17 | D2 |
 | 8 | R1 | 18 | R2 |
 | 9 | PARK BRK | 19 | INTLK |
-| 10 | IO 1 | 20 | CRANK |
+| 10 | Unused | 20 | CRANK |
 
 | Pin | Plug B, light grey | Pin | Plug B, light grey |
 | --- | --- | --- | --- |
@@ -188,7 +188,7 @@ them on the other row, so position n faces position n + 10.
 | 3 | SAFE PWR | 13 | STOP |
 | 4 | REVERSE | 14 | DCDC EN |
 | 5 | EV CTRL | 15 | FAN CTRL |
-| 6 | IO 3 | 16 | IO 4 |
+| 6 | Unused | 16 | Unused |
 | 7 | LOCK A | 17 | LOCK B |
 | 8 | LED RED | 18 | LED GRN |
 | 9 | PP | 19 | INLET GND |
@@ -247,20 +247,11 @@ The end of the [[safety#interlock|HV interlock loop]]. The pin carries
 
 ### Relay and lamp outputs
 
-EV CTRL and FAN CTRL switch relay coils in the rear EV fuse box on the low
-side. EV CTRL pulls in the EV relay and the pump relay together, and
+EV CTRL and FAN CTRL are high-side outputs that feed the relay coils in the rear
+EV fuse box. EV CTRL pulls in the EV relay and the pump relay together, and
 FAN CTRL the radiator fan relay. STOP and REVERSE are high-side outputs
 that feed the stop lamps and the reverse light directly. They are designed
 for LED lamps; see [[VCM electrical#outputs]].
-
-### Spare I/O (IO 1, IO 3 and IO 4)
-
-Three pins have no assigned signal. IO 1 is a low-side switch for a load
-that is fed from 12 V, such as a relay or a buzzer. IO 3 and IO 4 are
-high-side switches for a load that is grounded to the chassis, such as a
-lamp. Each pin has a read-back of its voltage, so the firmware also uses it
-as an input for a switch or a sensor of up to 12 V. See
-[[VCM electrical#spare-io]].
 
 ### Ignition
 
@@ -317,9 +308,8 @@ enable to the OBC:
   while charging, so its output needs PWM or a software blink.
 - The stop button input, a switch closed to ground.
 
-The feedback switch, the LEDs and the button share one ground return pin.
-The lock is optional, so the car has to charge with the lock pins left
-open.
+The feedback switch, the LEDs and the button share one ground return pin. The car does not
+charge with the lock left out.
 
 ### External 5 V feed
 

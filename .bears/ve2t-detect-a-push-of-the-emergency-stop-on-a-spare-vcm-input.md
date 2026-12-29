@@ -1,10 +1,10 @@
 ---
 id: ve2t
 title: Detect a push of the emergency stop on a spare VCM input
-status: open
+status: cancelled
 priority: P3
 created: "2026-12-22T17:31:32.728521869Z"
-updated: "2026-12-22T17:31:32.728521869Z"
+updated: "2026-12-29T20:23:06.807979547Z"
 tags:
   - wiring
   - vcm

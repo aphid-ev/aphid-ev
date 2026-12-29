@@ -61,12 +61,6 @@ supply.
 The stop and reverse lamp outputs shall be designed for **LED lamps**. An
 output shall carry one 27 W bulb at most.
 
-## Low side drivers
-
-The low side drivers shall be able to sink **1 A** continuously, and
-**5 A** during inrush events. They shall be grounded to two separate pins
-on the connectors.
-
 # Mechanical
 
 Most mechanical properties are set by the ModICE enclosure.
@@ -103,7 +97,7 @@ distance between the mounting holes is **101.6 mm** (4″).
 # I/O
 
 The VCM shall have the signals of the pinout under [[vcm#io]], which is
-generated from the wiring model. Three of the 40 positions are spare I/O.
+generated from the wiring model. Three of the 40 positions are unused.
 
 # Functional states
 

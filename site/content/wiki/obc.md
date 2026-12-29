@@ -165,9 +165,14 @@ with a shared return to the VCM.
 
 ## Lock {#lock}
 
-A Type 2 plug has no latch, so only friction holds it in the inlet. The
-BESEN BS-EL0003 lock drives a bolt into the plug. The lock is designed in
-but optional: the car charges without it.
+A Type 2 plug has no latch, so only friction holds it in the inlet. The BESEN
+BS-EL0003 lock drives a bolt into the plug.
+
+The lock is required. IEC 61851-1:2017, clause 6.3.2.3, asks for a mechanical or
+electromechanical means that prevents both intentional and unintentional
+disconnection under load. SFRO's handbook for electric vehicles says that charging
+equipment should meet IEC 61851, and that the inspectors follow its recommendations.
+The handbook also says that the plug should be dead before it is removed.
 
 | Property | Value |
 | --- | --- |
@@ -178,11 +183,20 @@ but optional: the car charges without it.
 | Feedback | Switch between the white and blue leads, closed while locked |
 | Tail | 500 mm, four wires of 24 AWG |
 
-The bolt stays in place without power. The VCM drives the motor from an
-H-bridge and reads the feedback switch on one input. It unlocks the inlet
-when the charge is finished, also while the cells are still balancing, so the cable comes
-out without the key. A stop button beside the inlet ends a charge early and
-unlocks. The lock's manual release covers a flat 12 V battery.
+The bolt stays in place without power. The VCM drives the motor from an H-bridge and
+reads the feedback switch on one input. These rules apply:
+
+- The VCM locks the plug before it requests charge current, and requests current only
+  while the feedback switch is closed.
+- It unlocks only after the charge current has stopped.
+- It unlocks when the charge is finished, also while the cells are still balancing, so
+  the cable comes out without the key.
+- A stop button beside the inlet ends a charge early and unlocks. It works without the
+  key.
+
+The lock's manual release covers a flat 12 V battery and a lock that is stuck. If the
+plug is released by hand during a charge, the control pilot still opens before the
+phase and the neutral, and the charging point switches off within 100 ms.
 
 The charge sequence is described under
 [[vcm#operating-states|operating states]].
@@ -210,3 +224,11 @@ the AC lead.
   [inlet](https://evshop.eu/en/plugs-sockets/178-type-2-ev-socket-3-phase-32a.html)
   and the
   [lock](https://evshop.eu/en/plugs-sockets/176-electronic-lock.html).
+- [SFRO, Bygghandbok för elfordon, version 1.0](https://sfro.com/images/stories/dok/elfordon-1_0_final.pdf),
+  page 13: the charger.
+- [IEC 61851-1 test report](https://www.sblhg.com/zb_users/upload/2026/05/202605151778909886543050.pdf):
+  the wording of clause 6.3.2.3.
+- [IEC 62196-2 test report](https://img03.71360.com/w3/ogv4kw/20240724/7ca1e685859b5959abc390ee7ac2d75f.pdf?dl=1&dlf=CN234NDE+001+TR_extsigned.pdf):
+  the order in which the contacts of a Type 2 plug open.
+- [IEC 61851-1:2010](https://electropartage.fr/wp-content/uploads/2024/10/IEC61851-1-2010-V1.pdf),
+  table A.7: the 100 ms.

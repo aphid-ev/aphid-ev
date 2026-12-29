@@ -9,13 +9,15 @@ This page describes the circuit behind every pin of the [[vcm|DIY VCM]] and
 the parts chosen for it. The pinout is under [[vcm#io]] and the design
 targets are on the [[VCM requirements]] page.
 
-The schematic in `ecus/vcm/hardware` follows this page.
+The schematic in `ecus/vcm/hardware` is older than this page. It still has
+four spare I/O, low-side switches for the relays, the 100-pin
+main MCU and more MCU signals to the inlet lock. It does not have ACCEL HOME yet.
 
 # Parts {#parts}
 
 | Function | Part | Count |
 | --- | --- | --- |
-| Main MCU | STM32G491VET6, LQFP100 | 1 |
+| Main MCU | STM32G491RET6, LQFP64 | 1 |
 | Monitor MCU | STM32G431CBT6, LQFP48 | 1 |
 | CAN transceiver | NXP TJA1042T/3 | 3 |
 | CAN bus protection | NUP2105L | 2 |
@@ -26,17 +28,15 @@ The schematic in `ecus/vcm/hardware` follows this page.
 | 3.3 V regulator | TI TLV75533 | 2 |
 | Accelerator 5 V supply | TI TPS7B4255-Q1 | 1 |
 | High-side switch | ST VNQ7050AJ, four channels of 50 mΩ | 2 |
-| Low-side switch | ST VNL5090S5-E, one channel of 90 mΩ | 3 |
 | Inlet lock H-bridge | TI DRV8876 | 1 |
 | FRAM | Infineon FM25V02A-GTR | 1 |
 
 The monitor MCU, the CAN transceiver, the bus protection and the 3.3 V
 regulator are the parts of the [[can-usb]]. The main MCU is the
-512 KB device of the [[bms]] controllers in a larger package, so the two
-share one flash layout.
+part of the [[bms]] controllers, so the two share one flash layout.
 
-Every logic input of the switches and the H-bridge accepts 3.3 V levels, so
-the MCUs drive them without level shifters.
+Every logic input of the switches and the H-bridge accepts 3.3 V levels, so the
+MCUs drive them without level shifters.
 
 # Power supply {#power}
 
@@ -55,8 +55,7 @@ pins join into one net at the header.
 - The LMR51610 makes 5 V from the protected supply. It accepts 4 to 65 V.
 - Each MCU has its own TLV75533 on the 5 V rail, so a fault in one 3.3 V
   supply does not stop the other MCU.
-- The 5 V rail also feeds the CAN transceivers and the supply pins of the
-  low-side switches.
+- The 5 V rail also feeds the CAN transceivers.
 
 The VCM has no protection against a short in the high-side switch of the
 LMR51610. That fault puts the protected supply on the 5 V rail. The
@@ -94,8 +93,8 @@ ADC pin stays below 3.3 V without a clamp of its own.
 
 ## Sleep current
 
-With the buck converter off, both MCUs, the CAN transceivers and the
-low-side switches are unpowered. The parts that stay on B+ draw their
+With the buck converter off, both MCUs and the CAN transceivers are
+unpowered. The parts that stay on B+ draw their
 standby current:
 
 | Part | Standby current |
@@ -130,15 +129,16 @@ unpowered or failed MCU cannot pull the signal away from the other.
 | PP | Pull-up for measuring, wake circuit | ADC input | |
 | B+ | Divider | ADC input | |
 
-LOCK FB and CHG STOP are switches to INLET GND and ACCEL HOME is a switch
-to ACCEL GND, so they have pull-ups instead of pull-downs; see
-[[#inlet-switches]] and [[#accel-home]].
+LOCK FB and CHG STOP are switches to INLET GND and ACCEL HOME is a switch to
+ACCEL GND, so they have pull-ups instead of pull-downs; see [[#inlet-switches]]
+and [[#accel-home]].
 
 ## 12 V switch inputs {#switch-inputs}
 
 The ten switch inputs have no input chip. Each header pin has a 10 nF,
 100 V capacitor to ground and a 4.7 kΩ pull-down. The pull-down puts
-2.6 mA through a closed switch at 12 V, which keeps the contacts clean.
+2.6 mA through a closed switch at 12 V, which keeps the contacts clean. It
+dissipates 44 mW at 14.4 V, so a 0603 resistor is large enough.
 
 From the header pin, each MCU that reads the input has its own circuit:
 
@@ -157,7 +157,7 @@ The clamp holds the pin at about 3.9 V, which is above the 3.3 V rail, so
 the pin has to be 5 V tolerant. The clamp carries about 11 µA at 12 V and
 0.1 mA at the 32.4 V of the TVS diode.
 
-The clamp is a BAV99 and not the BAT54S of the read-back inputs. One
+The clamp is a BAV99 and not the BAT54S of the PP input. One
 microampere of leakage moves the pin by 0.09 V through the divider. A
 Schottky diode leaks several microamperes when it is hot, and a silicon
 diode leaks far less.
@@ -184,7 +184,8 @@ normally closed switch without a change to the board. A pressed brake
 pedal also draws nothing from BRAKE 1 while the car sleeps. IGN and CRANK
 are high only while the key is on, and the key wakes the VCM.
 
-Each input has its own FET. If the inputs shared one and it failed open,
+Each input has its own FET. The eight FETs are four dual 2N7002DW in SOT-363.
+BRAKE 1 and BRAKE 2 are in different packages. If the inputs shared one and it failed open,
 the pull-downs would join the inputs to each other, and a live input would
 hold INTLK high with the loop open.
 
@@ -264,12 +265,13 @@ A short of the pin to the battery reads as 5.5 V and is not found.
 
 ## Accelerator home switch (ACCEL HOME) {#accel-home}
 
-This input is planned and not in the schematic yet. The switch closes to
-ACCEL GND while the pedal is released; see [[accelerator#home-switch]].
+The switch closes to ACCEL GND while the pedal is released; see
+[[accelerator#home-switch]].
 
-The pin has the circuit of the [[#inlet-switches|inlet switches]]: 10 nF at
-the header and a pull-up of 1 kΩ from the main MCU's 3.3 V rail through a
-1N4148W. Each MCU reads the pin through its own 10 kΩ, with 100 nF and a BAV99
+The pin has 10 nF at the header and a pull-up of 1 kΩ from the main MCU's
+3.3 V rail through a 1N4148W. A closed switch carries 2.7 mA. The diode keeps a
+short of the pin to 12 V out of the 3.3 V rail. It takes about 0.6 V off the
+open level, so an open switch reads about 2.7 V. Each MCU reads the pin through its own 10 kΩ, with 100 nF and a BAV99
 to its own 3.3 V rail at the MCU pin.
 
 The pedal is released while the car sleeps, so the switch is closed then. The
@@ -280,15 +282,13 @@ Accelerating torque is then a fault in the monitor.
 
 ## Inlet switches (LOCK FB and CHG STOP) {#inlet-switches}
 
-Each pin has 10 nF at the header and a pull-up of 1 kΩ from the main MCU's
-3.3 V rail through a 1N4148W. A closed switch carries 2.7 mA. The diode
-keeps a short of the pin to 12 V out of the 3.3 V rail, and it takes about
-0.6 V off the open level, so an open switch reads about 2.7 V. The main MCU
-reads the pin through 10 kΩ, with 100 nF and a BAV99 at the MCU pin.
+Each pin has the circuit of [[#accel-home|ACCEL HOME]], read by the main MCU only.
 
-The pull-up comes from the 3.3 V rail, so it draws nothing while the VCM
-sleeps. CHG STOP leaves the car at the inlet and shares an NUP2105L with
-PP.
+- LOCK FB is closed while the plug is locked. A broken wire reads as unlocked, so the
+  car does not charge.
+- CHG STOP is closed while the stop button is pressed. A broken wire reads as not
+  pressed, and the charge can then be stopped at the charging point. The button is
+  outside the car, so the pin shares an NUP2105L with PP.
 
 ## Proximity pilot (PP) {#pp}
 
@@ -353,8 +353,8 @@ two select pins choose which channel the sense pin shows.
 | --- | --- | --- | --- |
 | 1 | STOP | Main MCU | Main MCU |
 | 1 | REVERSE | Main MCU | Main MCU |
-| 1 | IO 3 | Main MCU, timer PWM | Main MCU |
-| 1 | IO 4 | Main MCU, timer PWM | Main MCU |
+| 1 | EV CTRL | Main MCU | Main MCU |
+| 1 | FAN CTRL | Main MCU | Main MCU |
 | 2 | SAFE PWR | Monitor MCU | Monitor MCU |
 | 2 | DCDC EN | Main MCU | Monitor MCU |
 | 2 | LED RED | Main MCU | Monitor MCU |
@@ -370,8 +370,8 @@ two select pins choose which channel the sense pin shows.
 
 DCDC EN and the inlet LEDs draw a few milliamperes, which is too little for
 the sense pin to measure. They share the monitor's chip for that reason.
-The two spare outputs can carry 3 A, and they are on the main MCU's chip,
-where the main MCU reads their current.
+The lamps and the relay coils are on the main MCU's chip, where the main MCU
+reads their current.
 
 The monitor drives both select pins of chip 2, so it can show any of the
 four channels on the sense pin. If an LED output later feeds a larger
@@ -452,99 +452,40 @@ single 27 W bulb, which is less than three 21 W stop lamp bulbs.
 A channel has 100 mΩ at most when it is hot. Four channels of one chip at
 3 A each dissipate 3.6 W. ST gives 23.5 °C/W for the chip on a four-layer
 board, so the chip would be 85 °C above the ambient temperature. That is
-the 150 °C limit at 60 °C ambient. IO 3 and IO 4 therefore carry 4 A
-together at most, and 3 A on one of them.
+the 150 °C limit at 60 °C ambient. The LED lamps and the relay coils draw far
+less.
 
-## Low-side outputs
+## Relay outputs (EV CTRL and FAN CTRL) {#relay-outputs}
 
-Three VNL5090S5-E switch a load to ground: EV CTRL, FAN CTRL and IO 1. Each
-limits its current to at least 13 A, shuts down when it overheats and
-clamps its drain at about 46 V, so a relay coil needs no flyback diode. The
-clamp starts above 36 V, which is above the 32.4 V of the TVS diode on the
-supply. Each has an open-drain status output to the main MCU.
+EV CTRL feeds the coils of the EV relay and the pump relay, and FAN CTRL the
+coil of the fan relay. The other end of each coil goes to ground through the
+relay stud of the [[LV system#rear-distribution|rear EV fuse box]].
 
-The dual version of the switch, the VNLD5090-E, takes its supply from its
-input pin and needs 4.5 V there. The VNL5090S5-E has a supply pin on the
-5 V rail and switches on a 3.3 V input.
+- A control wire that is shorted to the chassis leaves its relay off, and the
+  chip limits the current. With a switch on the low side, the same short would
+  hold the relay on, also while the car sleeps.
+- When an output switches off, the chip clamps the pin at about 46 V below the
+  supply and takes the energy of the coil. The board has no flyback diode.
+- The sense pin shows a shorted output. The current of a coil is too small to be
+  measured well, so it only tells a connected coil from an open one.
 
-Each switch has this circuit:
+The board has no low-side switches and no spare I/O.
 
-- The supply pin is on the 5 V rail through 1 kΩ, with a 100 nF capacitor
-  at the pin.
-- The input has 1 kΩ in series, which is ST's value, and a 100 kΩ
-  pull-down at the pin. The output is off while the main MCU is in
-  reset.
-- The status output has a 10 kΩ pull-up to the main MCU's 3.3 V rail and
-  1 kΩ in series to the MCU.
-- The drain has a 10 nF, 100 V capacitor to ground at the header.
+## Inlet lock (LOCK A and LOCK B) {#inlet-lock}
 
-The status output is low in two cases. While the switch is on, low means
-that the switch has overheated. While the switch is off, low means that the
-drain is below about 1.2 V, so no load is connected or the pin is shorted
-to ground. A spare pin with nothing on it reads low while it is off.
+The DRV8876 is an H-bridge with a 3.5 A peak rating, for a lock that draws 650 mA.
+Three signals from the main MCU control it: two direction inputs and the sleep
+input.
 
-## Spare I/O (IO 1, IO 3 and IO 4) {#spare-io}
-
-IO 1 is a low-side switch. IO 3 and IO 4 are high-side channels of chip 1.
-IO 2 gave its place to ACCEL HOME, and the others keep their names. A
-low-side pin switches a load that is fed from 12 V, such as a relay coil or
-a buzzer. A high-side pin feeds a load that is grounded to the chassis, or
-gives another unit a 12 V enable signal that is off while the VCM has no
-power.
-
-Each of the three pins has a read-back to the main MCU:
-
-- A divider of 27 kΩ over 10 kΩ with a 100 nF capacitor and a BAT54S to the
-  main MCU's 3.3 V rail.
-- One MCU pin that is both an ADC input and a timer capture input.
-- A place for a pull-up resistor to the protected supply, which is empty.
-
-The read-back checks the output. It is also the input when the switch
-stays off. The divider pulls the pin down with 37 kΩ, so a switch to 12 V
-needs no other part, and a switch to ground needs the pull-up.
-
-One divider serves both uses of the MCU pin. The ADC reads up to 12.2 V at
-the header. The timer sees a high level when the header pin is above
-8.6 V. A divider with a wider ADC range would not reach the high level of
-the timer pin at 12 V.
-
-The divider and its capacitor filter the read-back at about 220 Hz. The
-timer cannot measure a frequency much above that on the pin.
-
-### Pull-up for a switch to ground
-
-The place takes a 4.7 kΩ resistor in an 0805 footprint. It lifts an open
-pin to 10.6 V from a 12 V supply and puts 2.6 mA through a closed switch.
-The pin reads high down to a supply of 9.7 V.
-
-| Pull-up | Open pin at 12 V | Reads high down to a supply of | Switch current at 12 V |
-| --- | --- | --- | --- |
-| 10 kΩ | 9.4 V | 10.9 V | 1.2 mA |
-| 4.7 kΩ | 10.6 V | 9.7 V | 2.6 mA |
-| 2.2 kΩ | 11.3 V | 9.1 V | 5.5 mA |
-
-10 kΩ is the highest value that works, and only while the DC/DC holds the
-supply up. 2.2 kΩ dissipates 94 mW at 14.4 V with the switch closed, which
-is why the footprint is an 0805.
-
-A fitted pull-up has two costs:
-
-- The protected supply stays on while the VCM sleeps. A 4.7 kΩ pull-up
-  draws 0.3 mA with the switch open and 2.6 mA with it closed. The sleep
-  requirement is 0.5 mA, and the VCM draws about 0.28 mA without the
-  pull-up.
-- On IO 3 and IO 4 the pull-up holds the pin at 10.6 V while the output is
-  off, so the pin is an input only.
-
-## Inlet lock (LOCK A and LOCK B)
-
-The DRV8876 is an H-bridge with a 3.5 A peak rating, for a lock that draws
-650 mA. The main MCU has two direction inputs, a sleep input and a fault
-output on it. A current output of 1 mA per ampere goes through 3.3 kΩ
-to an ADC input, which reads 3.3 V per ampere. The same resistor and the
-3.3 V rail as reference set the current limit to 1 A. The bridge chops
-the current at the limit and reports no fault for it. With nothing on the lock pins the bridge reports no fault, so the
-car charges without a lock.
+- The two direction inputs have pull-downs in the chip, so the motor is off while the
+  MCU is in reset. The bolt stays where it is.
+- The chip reads its mode pin when the sleep input goes high. The main MCU sets the
+  sleep input, so the 3.3 V rail on the mode pin is stable by then.
+- 3.3 kΩ from the current output to ground and the 3.3 V rail as the reference limit
+  the motor current to 1 A.
+- After an overcurrent the chip tries again by itself. Its fault output is not
+  connected. LOCK FB shows whether the lock has moved, which also finds a broken
+  wire and a jammed bolt.
 
 # CAN {#can}
 
@@ -602,7 +543,7 @@ converter is off while the VCM sleeps, so standby would save nothing.
 - An open-drain output of the monitor MCU on the reset pin of the main MCU.
 - The standby pin under [[#can]].
 
-Each MCU has its own crystal and its own debug connector.
+Each MCU has its own crystal and its own [[#debug|debug connector]].
 
 Both MCUs have CAN1 on PB8 and PB9, the pins the [[bootloader]] uses. PB8
 is also the BOOT0 pin, and the receive line of an idle bus is high. The
@@ -616,7 +557,7 @@ monitor MCU has no parameters and no FRAM.
 
 | FRAM pin | Main MCU, SPI3 |
 | --- | --- |
-| CS | PD0 |
+| CS | PD2 |
 | SCK | PC10 |
 | SO | PC11 |
 | SI | PC12 |
@@ -629,22 +570,35 @@ are tied to 3.3 V.
 
 | Timer use | Pins |
 | --- | --- |
-| PWM for the three spare I/O | Three channels of one timer, on the inputs of the low-side switch and the two high-side channels |
-| Frequency and pulse measurement on the three spare I/O | Three capture channels of a second timer, on the read-backs |
 | PWM for LED GRN | One timer channel, so the LED fades while charging |
 | ADC trigger | One timer without pins, for the accelerator samples |
 
-On the main MCU, TIM3 has the three PWM channels on PC6, PC8 and PC9, and
-TIM2 has the three capture channels on PA0, PA2 and PA3, which are also ADC
-inputs.
-TIM2 counts 32 bits. LED GRN is on TIM4 channel 4.
+LED GRN is on TIM3 channel 4, PB1.
 
 No other output needs PWM. The switches turn on and off in tens of
 microseconds, so PWM stays at a few hundred hertz.
 
-The main MCU uses about 65 of the 86 I/O pins of the 100-pin package. The
-64-pin package has 52, which is why the VCM uses the larger one. The
-monitor MCU uses about 25 pins and fits the 48-pin package.
+The main MCU uses all 52 I/O pins of the 64-pin package, and the monitor MCU
+about 26 of the 48-pin package.
+
+The ten switch inputs, LOCK FB, CHG STOP, ACCEL HOME and the three accelerator inputs of the main MCU
+need 5 V tolerant pins, because their clamps hold a pin above the 3.3 V rail. In
+this package those are PC0, PC2 to PC4, PC6 to PC15, PA8 to PA15, PB3, PB5, PB7 to
+PB9, PB15 and PD2. PB4 and PB6 tolerate only 5.5 V. PB6 is the sleep output of
+the inlet lock, and PB4 drives the status LED.
+
+# Debug connectors {#debug}
+
+Each MCU has the footprint of a 14-pin STDC14 header on the underside of the board,
+for the cable of an ST-LINK/V3. The header is a 2 x 7 surface-mount part with a
+pitch of 1.27 mm. JLCPCB does not fit it. It is soldered by hand on a board for
+development, and removed before the board goes into its enclosure.
+
+SWDIO, SWCLK, SWO, NRST, 3.3 V and ground are connected. The two pins of the
+virtual COM port are open.
+
+After the [[bootloader]] is flashed once through this connector, firmware updates go
+over CAN.
 
 # Placement {#placement}
 
@@ -655,19 +609,21 @@ parts fill at most about three quarters of an area, counted by their courtyards.
 
 ![Placement of the VCM board with the header at the top, the load circuits under plug B, the inputs under plug A and the two MCUs at the bottom](/static/images/vcm_placement.svg#inline "Placement of the VCM board, top side")
 
-- **Load current.** It stays in the upper part of the board, between plug B and the
-  low-side switches. The ground current of the low-side switches and the lock
-  bridge goes to the two ground pins of plug B without passing under an MCU or the
-  accelerator dividers.
-- **Turned MCUs.** Both MCUs are turned 180° from their place in KiCad. The switch
-  inputs of the main MCU and the high-side control pins of the monitor MCU then face
-  the header. The debug pins of both face their connectors.
+- **Load current.** It stays in the upper right part of the board, between plug B,
+  the reverse battery FET and the high-side switches. The loads return to the
+  chassis, so their current does not flow in the ground of the board. The lock motor
+  is the exception. Its bridge is close to the ground pins of plug B.
+- **Turned MCUs.** Both MCUs are turned 180° from their place in KiCad. The output
+  pins of the main MCU and the high-side control pins of the monitor MCU then face
+  the header.
 - **Accelerator.** The accelerator pins of the two MCUs then face each other. The
   dividers, filters and clamps go between them, at the ADC pins. Each half stays on
   the side of its own MCU.
 - **Monitor supply.** The clamps of BRAKE 1, BRAKE 2 and INTLK for the monitor MCU are
   in the same area. The 3.3 V rail of the monitor is then one island in the power
   layer. Its CAN1 transceiver is outside the island and gets the rail through a track.
+- **Debug.** The two debug headers are on the underside, so they take no space on
+  the top side. The drawing does not show them.
 - **CAN.** The CAN pins of both MCUs face away from the transceivers. The signals go
   around the MCUs on an inner layer, next to a ground plane. At 500 kbit/s the extra
   length does not matter.
@@ -675,12 +631,10 @@ parts fill at most about three quarters of an area, counted by their courtyards.
 # References
 
 - ST, VNQ7050AJ datasheet, DocID027405
-- ST, VNL5090N3-E and VNL5090S5-E datasheet, DS8791
-- ST, VNLD5090-E datasheet, DS9044
 - TI, LMR51606 and LMR51610 datasheet, SLUSEY1
 - TI, TPS7B4255-Q1 datasheet, SBVS392
 - TI, TPS7B4250-Q1 datasheet, SLVSCA0
 - Vishay, SQD50P06-15L datasheet, document 69098
-- TI, DRV8876-Q1 datasheet, SLVSDS6
+- TI, DRV8876 datasheet, SLVSDS7
 - NXP, TJA1042 datasheet
 - TDK, ACT1210D datasheet, cmf_automotive_signal_act1210d_en

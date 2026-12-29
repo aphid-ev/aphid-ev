@@ -9,7 +9,7 @@ extend Vehicle {}
 
 // --- View: 12V power harness ---
 // The heavy leads: the battery and the DC-DC on the left, the primary box's
-// studs, the rear EV box's fuse stud and the ground stud on the right.
+// studs, the rear EV box's two studs and the ground stud on the right.
 
 view harness "12V power harness" {
     grid: 20;
@@ -23,6 +23,7 @@ view harness "12V power harness" {
     include main_fuses.batt at (36, 6);
     include ev_fuses.l1     at (36, 12);
     include aux.neg         at (36, 21);
+    include ev_fuses.l2     at (36, 27);
 }
 
 // --- View: primary fuse box harness ---

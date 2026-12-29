@@ -64,8 +64,8 @@ extend Vehicle {
     wire red 1.0 "EV SIG" [sp_ev_sig,       inv.ignition];
     wire red 1.0 "EV SIG" [sp_ev_sig,       charger.igct];
 
-    // The VCM switches the relay coils on the low side and enables the
-    // DC/DC output once precharge is complete. One output pulls in the EV
+    // The VCM feeds the relay coils 12 V and enables the DC/DC output once
+    // precharge is complete. The coils return through the box's relay stud. One output pulls in the EV
     // and pump relays, whose coils join at a splice.
     splice sp_ev_ctrl "EV control splice";
 
@@ -85,8 +85,8 @@ extend Vehicle {
     // --- Ground ---
     // The body is the return. Battery negative is strapped to the ground
     // stud beside the battery. The ECUs come back to that stud on their own
-    // leads: the VCM, the inverter B-, the OBC signal ground and the rear
-    // BMS. The front BMS reaches it through the tunnel loom
+    // leads: the VCM, the inverter B-, the OBC signal ground, the rear BMS
+    // and the relay coils. The front BMS reaches it through the tunnel loom
     // (looms/tunnel.wb). The pump, the fan and the lamps ground to the body
     // where they sit.
     // The DC-DC returns through the OBC/DC-DC case, on a strap to battery
@@ -102,6 +102,9 @@ extend Vehicle {
     wire black 2.5 "INV B-"  [inv.b_neg,   body.stud];
     wire black 1.0 "OBC GND" [charger.gnd, body.stud];
     wire black 2.5 "BMS GND" [rear.gnd,    body.stud];
+
+    // The relay coils of the rear EV fuse box, from its relay stud.
+    wire black 1.0 "COIL GND" [ev_fuses.coil_gnd, body.stud];
 
     wire black 1.5 "GND" [pump.gnd,      body.gnd];
     wire black 2.5 "GND" [fan.gnd,       body.gnd];
@@ -175,6 +178,10 @@ view schematic "Ground distribution" {
 
     include front at (4, 35) ports {
         east: gnd;
+    }
+
+    include ev_fuses at (4, 41) ports {
+        east: coil_gnd;
     }
 
     include body at (26, 19) ports {
