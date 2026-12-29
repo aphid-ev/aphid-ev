@@ -22,7 +22,7 @@ Decided on 2026-12-13: build revision A with these values and change them if the
 ## Steps
 - Measure ACCEL 1 and ACCEL 2 at the sensor, at rest and at full pedal, with the VCM unplugged and then plugged in. A change of more than a few millivolts means the load matters.
 - Look at both outputs on an oscilloscope with the VCM plugged in, for ringing or oscillation from the 10 nF.
-- If the resistive load is too heavy, fit higher divider values. Keep the ratio of 0.6 and change all six dividers, the ACCEL 5V ones included, so the three channels still scale alike. Higher values raise the leakage error of the BAT54S clamps and lower the filter corner in proportion.
+- If the resistive load is too heavy, fit higher divider values. Keep the ratio of 0.6 for the four dividers of ACCEL 1 and ACCEL 2. The two of ACCEL 5V load only the regulator and stay at 0.5, so that a short to the battery reads above 5.5 V. Higher values raise the leakage error of the BAV99 clamps and lower the filter corner in proportion.
 - If the capacitive load is the problem, fit a smaller header capacitor.
 - Record the measured values, and any changed part values, on the `vcm-electrical` wiki page and in the schematic.
 
