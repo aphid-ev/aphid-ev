@@ -49,6 +49,7 @@ recipes, so a change that passes `just <component> ci` locally passes CI.
 - `just <ecu> build | check | flash` — firmware (`can-usb`, `vcm`, `bms`, `display`).
   `just vcm flash` takes the MCU: `main` or `monitor`.
 - `just <ecu> erc | drc | export` — KiCad checks and schematic export.
+- `just fab <board>` — the files to order a board from JLCPCB, in `fab/`.
 - `just bootloader ci` — build the bootloader for every MCU family.
 - `just wiring check | render` and `just site build | serve`.
 - `just docs` — generate all artifacts and build the site.
@@ -188,7 +189,18 @@ Tags are per component and never moved:
 
 - `<unit>-fw-vX.Y.Z` and `bootloader-fw-vX.Y.Z` for firmware, `manager-vX.Y.Z`
   for the app. Major means wire-incompatible with the previous version.
-- `<unit>-hw-revX` on the exact commit whose files were sent to fabrication.
+- `<unit>-hw-revX` for a board, and `bms-master-hw-revX` and `bms-slave-hw-revX`
+  for the two boards of the BMS. X is one capital letter.
+
+A board revision is one set of released files. Any change to the Gerbers, the
+BOM or the placement file takes the next letter, and there are no minor
+numbers. An equivalent part chosen for stock at the order keeps the letter and
+is noted in the release.
+
+The user pushes the tag. `hardware-release.yml` then builds the files with
+`just fab <tag>` and attaches them to a draft release. The user orders from the
+draft and publishes it after the order, so the tag is on the exact commit whose
+files were sent to fabrication.
 
 Agents never create tags or releases.
 

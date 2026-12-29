@@ -53,6 +53,17 @@ Components are versioned and tagged separately: `<component>-fw-vX.Y.Z` for
 firmware, `<component>-hw-revX` for board revisions and `manager-vX.Y.Z` for
 the desktop app.
 
+To order a board from JLCPCB:
+
+1. Build the files with `just fab can-usb` and upload them to JLCPCB. Check
+   the preview, above all the rotation of the ICs. Correct a wrong rotation in
+   the preview.
+2. Push the tag, such as `can-usb-hw-revA`. The hardware release workflow
+   creates a draft release with the Gerbers, the BOM, the placement file and
+   the schematic.
+3. Order with the files from the draft, then publish it. Note in the release
+   if JLCPCB mounted another part than the one in the BOM.
+
 ## License
 
 Copyright 2024-2026 The Aphid EV contributors.

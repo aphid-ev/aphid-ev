@@ -20,7 +20,7 @@ BMS master boards for the front and rear packs, drawn from a blank sheet to the 
 
 ## Scope
 - The master in `ecus/bms/hardware/master`: clean ERC and DRC, isolated current and voltage measurement, isoSPI, contactor coil drivers, CAN2.
-- Ordering, assembly and bring-up. Tag `bms-hw-revA`.
+- Ordering, assembly and bring-up. Tag `bms-master-hw-revA`.
 
 Out of scope: the cell module board (`u7ek`).
 

@@ -1,0 +1,79 @@
+name: Hardware release
+
+# Builds the files to order a board from JLCPCB: Gerbers, BOM, placement file
+# and schematic. One workflow serves every board, because the tag names it:
+# can-usb-hw-revA, bms-master-hw-revA. A tag also creates a draft release with
+# the files. The user orders from the draft and publishes it after the order.
+#
+# A manual run builds the files of a branch without a release, to try them in
+# JLCPCB's preview before the tag is pushed.
+on:
+  push:
+    tags: ['*-hw-rev*']
+  workflow_dispatch:
+    inputs:
+      board:
+        description: Board to build, such as can-usb, vcm, display or bms-master
+        required: true
+        type: string
+        default: can-usb
+  # Test the workflow on the CAN/USB interface when the workflow changes.
+  pull_request:
+    paths:
+      - ecus/hardware.just
+      - .github/actions/**
+      - .github/scripts/**
+      - .github/workflows/hardware-release.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: ./.github/actions/setup
+        with:
+          kicad: true
+      - run: just fab "$BOARD"
+        env:
+          BOARD: ${{ github.event_name == 'push' && github.ref_name || inputs.board || 'can-usb' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fab
+          path: fab
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the release
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0   # the release notes need the history and the tags
+      - uses: ./.github/actions/setup
+      - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2.90.7
+        with:
+          tool: git-cliff@2.14.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fab
+          path: fab
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          just changelog "${TAG%-rev*}" > notes.md
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file notes.md "fab/$TAG"/*
