@@ -2,7 +2,7 @@
 
 use can2::{AliveCounter, Bms, BmsMeasurements, BmsStatus, Numbered};
 use ecu_core::Millivolts;
-use vcm_common::link::MonitorToMain;
+use vcm_common::link::{Accelerator, MonitorToMain};
 
 /// Everything the main application reads in one step.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -40,6 +40,14 @@ pub struct Switches {
     pub chg_stop: bool,
 }
 
+impl Switches {
+    /// The brake is applied when either switch is closed, also while they
+    /// disagree.
+    pub const fn is_brake_applied(&self) -> bool {
+        self.brake1 || self.brake2
+    }
+}
+
 /// The voltage at each ADC pin, in millivolts. The dividers in front of the
 /// pins are scaled in `vcm-common`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -51,6 +59,17 @@ pub struct Analog {
     pub b_plus: Millivolts,
     pub safe_power: Millivolts,
     pub pp: Millivolts,
+}
+
+impl Analog {
+    /// The accelerator at the ADC pins.
+    pub const fn accelerator(&self) -> Accelerator {
+        Accelerator {
+            signal1: self.accel1,
+            signal2: self.accel2,
+            supply: self.accel_supply,
+        }
+    }
 }
 
 /// The newest valid message of each kind received since the last step,

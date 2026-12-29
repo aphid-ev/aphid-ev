@@ -51,6 +51,12 @@ pub enum Fault {
     MeasurementDisagreement,
     /// An auxiliary contact reads open while its contactor is closed.
     AuxiliaryContactOpen,
+    /// The accelerator's signals or its supply have been outside their limits
+    /// for 100 ms.
+    Accelerator,
+    /// The two brake switches have disagreed for a second while the EV relay
+    /// is on.
+    BrakeSwitches,
     /// A BMS asks for the contactors to open.
     BmsOpenRequest,
     /// A BMS has tripped and opened its own outputs.
@@ -61,6 +67,9 @@ pub enum Fault {
 /// includes the ones before it, so the most severe latched fault decides.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Reaction {
+    /// The fault is kept for the driver and the service tool, and changes
+    /// nothing else. The next close is not refused.
+    RecordedOnly,
     /// The contactors stay as they are and the car keeps driving, but the
     /// next close is refused.
     Recorded,
@@ -71,6 +80,13 @@ pub enum Reaction {
     ControlledOpen,
     /// Every output open in the next frame, whatever the current.
     ImmediateOpen,
+}
+
+impl Reaction {
+    /// Whether the contactors stay open once they are open.
+    pub fn refuses_close(self) -> bool {
+        self >= Self::Recorded
+    }
 }
 
 impl ecu_core::Fault for Fault {
@@ -95,6 +111,8 @@ impl ecu_core::Fault for Fault {
         Self::StackVoltage,
         Self::MeasurementDisagreement,
         Self::AuxiliaryContactOpen,
+        Self::Accelerator,
+        Self::BrakeSwitches,
         Self::BmsOpenRequest,
         Self::BmsTrip,
     ];
@@ -113,6 +131,7 @@ impl ecu_core::Fault for Fault {
             Self::InverterLost
             | Self::OutputBelowStack
             | Self::VoltageUnknown
+            | Self::Accelerator
             | Self::BmsOpenRequest => Reaction::ControlledOpen,
             Self::FrontBmsMissing
             | Self::RearBmsMissing
@@ -121,6 +140,7 @@ impl ecu_core::Fault for Fault {
             | Self::StackVoltage
             | Self::WeldedContactor => Reaction::NoClose,
             Self::MeasurementDisagreement | Self::AuxiliaryContactOpen => Reaction::Recorded,
+            Self::BrakeSwitches => Reaction::RecordedOnly,
         }
     }
 }
@@ -156,6 +176,8 @@ mod tests {
             (Fault::StackVoltage, Reaction::NoClose),
             (Fault::MeasurementDisagreement, Reaction::Recorded),
             (Fault::AuxiliaryContactOpen, Reaction::Recorded),
+            (Fault::Accelerator, Reaction::ControlledOpen),
+            (Fault::BrakeSwitches, Reaction::RecordedOnly),
             (Fault::BmsOpenRequest, Reaction::ControlledOpen),
             (Fault::BmsTrip, Reaction::ImmediateOpen),
         ];
@@ -163,6 +185,14 @@ mod tests {
         assert_eq!(table.len(), Fault::ALL.len());
         for (fault, reaction) in table {
             assert_eq!(fault.reaction(), reaction, "{fault:?}");
+        }
+    }
+
+    #[test]
+    fn only_a_recorded_only_fault_allows_the_next_close() {
+        for &fault in Fault::ALL {
+            let allows = !fault.reaction().refuses_close();
+            assert_eq!(allows, fault == Fault::BrakeSwitches, "{fault:?}");
         }
     }
 

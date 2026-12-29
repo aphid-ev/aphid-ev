@@ -540,9 +540,10 @@ impl ContactorSequence {
     ) -> State {
         let expired = self.timer.is_expired(now);
         let abandon = !conditions.close_requested || reaction >= Some(Reaction::NoClose);
+        let refused = reaction.is_some_and(Reaction::refuses_close);
 
         match self.state {
-            State::Waking | State::Open | State::Fault if reaction.is_some() => State::Fault,
+            State::Waking | State::Open | State::Fault if refused => State::Fault,
             State::Waking if conditions.both(Pack::is_ready) => State::Open,
             State::Open
                 if expired
@@ -565,10 +566,8 @@ impl ContactorSequence {
             State::Closed => State::Closed,
             State::Unloading if expired || conditions.both(Pack::is_unloaded) => State::Opening,
             State::Unloading => State::Unloading,
-            State::Opening if expired => match reaction {
-                Some(_) => State::Fault,
-                None => State::Open,
-            },
+            State::Opening if expired && refused => State::Fault,
+            State::Opening if expired => State::Open,
             State::Opening => State::Opening,
 
             // A close in progress carries no load, so it opens at once.
