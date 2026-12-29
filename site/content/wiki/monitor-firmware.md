@@ -184,7 +184,7 @@ This fault is triggered when the supply is outside **4.5 V** to **5.5 V**,
 The monitor does not know the torque map of the main application. It
 checks the torque request on [[EV-CAN]] against limits that hold for any
 map. Accelerating and braking torque are defined under
-[[safety#definitions]]. Below *TBD* rpm the car counts as standing, and
+[[safety#definitions]]. Below **200 rpm** at the motor, about 3 km/h, the car counts as standing, and
 torque in either direction is accelerating torque.
 
 The pedal is released while ACCEL 1 is below **20 %** of the supply. The
@@ -205,11 +205,12 @@ This fault is also triggered when one of these holds for more than
 **200 ms**:
 
 - The pedal is released and the accelerating torque is above the creep
-  allowance of *TBD* Nm.
+  allowance of **10 Nm**. The car does not creep, so this only leaves room for
+  the end of the [[main-firmware#torque-filter|time filter]].
 - A brake switch is closed and the accelerating torque is above the creep
   allowance.
-- The torque in either direction is above *TBD* Nm, the highest torque the
-  main application may request.
+- The torque in either direction is above **210 Nm**. The main application may
+  request at most 200 Nm.
 
 The monitor does not compare the size of the torque with the pedal
 position while the pedal is pressed. A driver who gets more torque than

@@ -40,7 +40,8 @@ switch fuse in the
 | Low | Low | Fault: feed lost, wire open or short to ground |
 | High | High | Fault: short to 12 V or between the two wires |
 
-The reaction to a fault is not specified yet.
+With a fault the VCM keeps the selected direction and ignores the lever, see
+[[main-firmware#input-faults]].
 
 A single parking brake switch shares the feed and the loom. It is a warning
 input and has no second switch.
