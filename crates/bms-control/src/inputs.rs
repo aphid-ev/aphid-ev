@@ -1,5 +1,6 @@
 //! The snapshot the BMS application takes each step.
 
+use crate::auxiliary::MainContacts;
 use crate::current::RawCurrent;
 use can2::{
     AliveCounter, Bms, CellVoltage, Celsius, ContactorCommand, Numbered, StringCharge,
@@ -29,6 +30,11 @@ pub struct Inputs {
     /// pack negative is first.
     pub boards: [BoardReading; BOARDS],
     pub voltages: PackVoltages,
+    /// The auxiliary contacts, when [`Outputs::read_contacts`] asked for them
+    /// in the last step. `None` without a valid reading.
+    ///
+    /// [`Outputs::read_contacts`]: crate::Outputs::read_contacts
+    pub contacts: Option<MainContacts>,
     /// The supply of the contactor coils from the VCM is present.
     pub safe_power: bool,
     pub received: Received,

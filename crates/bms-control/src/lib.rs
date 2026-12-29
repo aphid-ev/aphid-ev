@@ -9,7 +9,7 @@
 //!
 //! So far it follows the contactor commands, corrects the string current,
 //! counts the charge out of the battery and tracks the age of every
-//! measurement. It also checks the pack voltages.
+//! measurement. It also checks the pack voltages and the auxiliary contacts.
 //! It does not yet open the contactors on a cell or current
 //! limit.
 
@@ -26,6 +26,7 @@
     )
 )]
 
+pub mod auxiliary;
 pub mod charge;
 pub mod config;
 pub mod contactors;

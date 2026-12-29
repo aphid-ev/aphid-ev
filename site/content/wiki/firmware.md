@@ -18,7 +18,8 @@ Most of this is planned. Today `crates/ecu-core`, `crates/ev-can`,
 `bms-control` so far follows the [[contactors#bms-rules|contactor command]], corrects the
 current, counts the [[bms#charge-counter|charge]], tracks the
 [[bms#freshness|age of the measurements]] and checks the
-[[contactors#measurements|pack voltages]]. It does not protect the cells yet. The VCM binaries only
+[[contactors#measurements|pack voltages]] and the
+[[contactors#aux-contacts|auxiliary contacts]]. It does not protect the cells yet. The VCM binaries only
 start up, and the [[display]] binary shows the dial with
 simulated messages on a development kit.
 

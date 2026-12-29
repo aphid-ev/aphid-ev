@@ -146,7 +146,8 @@ mismatch:
 | Main output open, contact closed | The contactor has welded, or the BMS cannot read the contacts | Does not close, or stops the close. The fault is a welded contactor. |
 | Main output closed, contact open | The auxiliary lead is broken. The voltage checks find a contactor that did not close. | Records the fault and keeps the contactors closed. The next close is refused until the fault is cleared on a key cycle. |
 
-- The BMS reports a mismatch until it has read the contacts for the first time.
+- The BMS reports a mismatch until it has read the contacts for the first time. A
+  reading that fails is repeated in the next step and does not change the bit.
 - After a change of an output the bit keeps its value until the next reading. The
   VCM checks it at the end of the 100 ms waits, when the reading is done.
 - A broken lead reads as an open contact. It hides a weld, which the voltages then

@@ -23,6 +23,8 @@ pub struct Config {
     /// [`CurrentCorrection`](crate::current::CurrentCorrection). The rear
     /// BMS does not use it.
     pub current_gain: Fraction,
+    /// The main contactors have auxiliary contacts, and the BMS checks them.
+    pub auxiliary_contacts: bool,
 }
 
 impl Config {
@@ -38,6 +40,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             current_gain: CURRENT_GAIN.default,
+            auxiliary_contacts: true,
         }
     }
 }
@@ -50,6 +53,7 @@ mod tests {
     fn the_default_config_passes_its_check() {
         assert_eq!(Config::default().check(), Ok(()));
         assert_eq!(Config::default().current_gain, Fraction::ONE);
+        assert!(Config::default().auxiliary_contacts);
     }
 
     #[test]
@@ -63,6 +67,7 @@ mod tests {
         ] {
             let config = Config {
                 current_gain: Fraction::from_hundredths_of_percent(hundredths),
+                ..Config::default()
             };
             assert_eq!(config.check().is_ok(), accepted, "{hundredths}");
         }

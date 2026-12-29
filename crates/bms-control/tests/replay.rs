@@ -1,6 +1,7 @@
 //! A recorded drive is the parameters and a list of inputs with their times,
 //! serialised with serde. Replaying it gives the same outputs and charge as the drive did.
 
+use bms_control::auxiliary::MainContacts;
 use bms_control::charge::ChargeUpdate;
 use bms_control::current::RawCurrent;
 use bms_control::inputs::{BOARDS, BoardReading, PackVoltages};
@@ -25,6 +26,10 @@ fn drive() -> Vec<(Instant, Inputs)> {
                 stack: Some(Millivolts::new(177_600)),
                 output: Some(Millivolts::new(177_000)),
             };
+            inputs.contacts = Some(MainContacts {
+                negative: closed,
+                positive: closed,
+            });
             inputs.safe_power = closed;
             inputs.received.contactor_command = Some(Numbered {
                 message: ContactorCommand {
@@ -79,6 +84,7 @@ fn a_recorded_drive_replays_the_same() {
     let recorded = (
         Config {
             current_gain: Fraction::from_percent(103),
+            auxiliary_contacts: true,
         },
         drive(),
     );

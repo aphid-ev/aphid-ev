@@ -15,6 +15,9 @@ pub struct Outputs {
     pub status: BmsStatus,
     /// To send on CAN2 in every step.
     pub measurements: BmsMeasurements,
+    /// Read the auxiliary contacts now, for the next step. A reading takes a
+    /// pulse of 5 ms, which the binary makes.
+    pub read_contacts: bool,
     /// To keep in the FRAM. The binary writes it when it differs from what is
     /// there. `None` when the FRAM had no valid copy, and nothing is written.
     pub output_lead: Option<LeadState>,
