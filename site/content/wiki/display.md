@@ -97,8 +97,9 @@ needles are drawn over them. The rest of the dial is not touched.
 The original speedometer is driven by a cable from the front wheel. The
 display uses the motor speed instead. The gearbox is locked in second gear
 and there is no clutch, so the motor speed and the car's speed have a
-constant ratio. The ratio is a calibration parameter of the VCM, which sends
-the speed ready to show.
+constant ratio. The VCM has the gear ratio, the final drive ratio and the tyre
+circumference as [[main-firmware#car-speed|parameters]], and sends the speed
+ready to show.
 
 The VCM also adds up the distance, from the speed, and sends a counter of the
 metres driven since it woke. The display adds the change of that counter to
