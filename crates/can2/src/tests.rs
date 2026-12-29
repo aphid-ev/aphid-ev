@@ -1,8 +1,6 @@
 use super::*;
 use ecu_core::Fraction;
 
-mod bms;
-
 const STATUS: VehicleStatus = VehicleStatus {
     speed: Speed::from_deci_kmh(513),
     distance: 12_345,
@@ -12,7 +10,7 @@ const STATUS: VehicleStatus = VehicleStatus {
 };
 
 /// The frame for `content` with a valid CRC, to test the checks after it.
-fn sealed(id: u16, content: [u8; 7]) -> [u8; 8] {
+pub(crate) fn sealed(id: u16, content: [u8; 7]) -> [u8; 8] {
     let [a, b, c, d, e, f, g] = content;
     let mut data = [a, b, c, d, e, f, g, 0];
     data[7] = Message::checksum(id, &data);
