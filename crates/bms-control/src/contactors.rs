@@ -5,23 +5,43 @@
 //! has the rules and the states under "BMS rules".
 
 use can2::{BlockReason, Bms, BmsState, ContactorCommand, Contactors, Feed, Numbered, TripReason};
-use ecu_core::{Duration, Instant};
+use ecu_core::{Duration, Instant, Millivolts};
 
+use crate::inputs::PackVoltages;
 use crate::measurements::Freshness;
 
 /// How long the outputs follow the last command after it arrived.
 pub const COMMAND_TIMEOUT: Duration = Duration::from_millis(100);
+
+/// How far apart the voltages on the two sides of the contactors may be when
+/// the front pack closes. Wider than the 10 V at which the VCM closes it, so
+/// that the two measurements do not have to agree exactly.
+pub const MAX_CLOSING_DIFFERENCE: Millivolts = Millivolts::new(20_000);
 
 /// What the outputs depend on in one step, besides the command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Conditions {
     /// The coils have their supply from the VCM.
     pub safe_power: bool,
-    /// The state of all measurements together.
+    /// The state of all measurements together. The two voltages below are
+    /// not among them.
     pub measurements: Freshness,
+    pub voltages: PackVoltages,
     /// The limit that a cell or the current is outside of now. `None` once
     /// the cause has gone.
     pub trip: Option<TripReason>,
+}
+
+impl Conditions {
+    /// Whether the DC link has been charged, as far as the pack can tell.
+    /// An open circuit outside the pack looks the same, and only the VCM
+    /// finds that.
+    fn is_precharged(&self) -> bool {
+        match (self.voltages.stack, self.voltages.output) {
+            (Some(stack), Some(output)) => stack.abs_diff(output) <= MAX_CLOSING_DIFFERENCE,
+            _ => false,
+        }
+    }
 }
 
 /// The state of a BMS and its contactor outputs.
@@ -77,6 +97,13 @@ impl ContactorControl {
         self.outputs
     }
 
+    /// Whether `commanded` connects the front pack, which was not connected
+    /// before. The rear pack closes while the front one is open, so no
+    /// current flows then and it needs no precharge.
+    fn connects_front(&self, commanded: Contactors) -> bool {
+        self.bms == Bms::Front && commanded.is_closed() && !self.outputs.is_closed()
+    }
+
     /// The state after a step in which the command `new` arrived.
     /// `commanded` is `None` when the command has been lost.
     fn next_state(
@@ -97,6 +124,11 @@ impl ContactorControl {
                 (None, None) => BmsState::Blocked(BlockReason::CommandLost),
                 (None, Some(contactors)) if !contactors.is_open() && !conditions.safe_power => {
                     BmsState::Blocked(BlockReason::SafePowerLost)
+                }
+                (None, Some(contactors))
+                    if self.connects_front(contactors) && !conditions.is_precharged() =>
+                {
+                    BmsState::Blocked(BlockReason::NotPrecharged)
                 }
                 (None, Some(_)) => BmsState::Following,
             },

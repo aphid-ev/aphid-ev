@@ -3,14 +3,14 @@
 
 use bms_control::charge::ChargeUpdate;
 use bms_control::current::RawCurrent;
-use bms_control::inputs::{BOARDS, BoardReading};
+use bms_control::inputs::{BOARDS, BoardReading, PackVoltages};
 use bms_control::measurements::Freshness;
 use bms_control::{BmsController, Config, Inputs, Outputs};
 use can2::{
     AliveCounter, Bms, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors, Numbered,
     RearContactors, StringCharge, StringCurrent,
 };
-use ecu_core::{Application, Fraction, Instant, Milliamperes};
+use ecu_core::{Application, Fraction, Instant, Milliamperes, Millivolts};
 
 /// A short drive: the offset is measured, then a current that changes. The
 /// front BMS uses the currents and the rear BMS the messages. The cell
@@ -20,6 +20,10 @@ fn drive() -> Vec<(Instant, Inputs)> {
         .map(|step| {
             let mut inputs = Inputs::default();
             let closed = step >= 50;
+            inputs.voltages = PackVoltages {
+                stack: Some(Millivolts::new(177_600)),
+                output: Some(Millivolts::new(177_000)),
+            };
             inputs.safe_power = closed;
             inputs.received.contactor_command = Some(Numbered {
                 message: ContactorCommand {

@@ -252,6 +252,7 @@ fn every_state_and_reason_round_trips() {
         BmsState::Blocked(BlockReason::CommandLost),
         BmsState::Blocked(BlockReason::SafePowerLost),
         BmsState::Blocked(BlockReason::Started),
+        BmsState::Blocked(BlockReason::NotPrecharged),
         BmsState::Blocked(BlockReason::Other),
         BmsState::Tripped(TripReason::CellVoltageHigh),
         BmsState::Tripped(TripReason::CellVoltageLow),
@@ -313,6 +314,16 @@ fn the_reason_of_a_start_has_this_code() {
     let bytes = BmsStatus::default().to_bytes();
 
     assert_eq!(bytes, [0x40, 0x03, 0, 0, 0, 0xff]);
+}
+
+#[test]
+fn a_block_without_precharge_has_this_code() {
+    let status = BmsStatus {
+        state: BmsState::Blocked(BlockReason::NotPrecharged),
+        ..BmsStatus::default()
+    };
+
+    assert_eq!(status.to_bytes(), [0x40, 0x04, 0, 0, 0, 0xff]);
 }
 
 #[test]

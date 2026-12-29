@@ -1,11 +1,14 @@
 use super::*;
 use crate::current::RawCurrent;
-use crate::inputs::{BOARDS, BoardReading, CELLS_PER_BOARD, Received, SENSORS_PER_BOARD};
+use crate::inputs::{
+    BOARDS, BoardReading, CELLS_PER_BOARD, PackVoltages, Received, SENSORS_PER_BOARD,
+};
 use crate::measurements::{Freshness, Measured};
 use can2::{
     AliveCounter, BlockReason, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors,
     Numbered, RearContactors, StringCurrent,
 };
+use ecu_core::Millivolts;
 
 const CLOSED: Contactors = Contactors {
     negative: true,
@@ -25,6 +28,10 @@ fn inputs(contactors: Contactors, milliamperes: i32) -> Inputs {
             cells: Some([CellVoltage::from_millivolts(3_700).unwrap(); CELLS_PER_BOARD]),
             temperatures: Some([Celsius::from_degrees(20).unwrap(); SENSORS_PER_BOARD]),
         }; BOARDS],
+        voltages: PackVoltages {
+            stack: Some(Millivolts::new(177_600)),
+            output: Some(Millivolts::new(177_600)),
+        },
         safe_power: true,
         received: Received {
             contactor_command: Some(Numbered {
@@ -269,6 +276,26 @@ fn the_status_says_what_the_bms_does() {
             ..following
         }
     );
+}
+
+#[test]
+fn a_front_bms_blocks_on_a_close_without_precharge() {
+    let mut bus = Bus::new();
+    let empty = |contactors| Inputs {
+        voltages: PackVoltages {
+            output: Some(Millivolts::ZERO),
+            ..inputs(contactors, 0).voltages
+        },
+        ..inputs(contactors, 0)
+    };
+    bus.run(10, empty(Contactors::OPEN), true);
+    bus.run(1, empty(CLOSED), true);
+
+    let [front, rear] = bus.outputs;
+    let blocked = BmsState::Blocked(BlockReason::NotPrecharged);
+    assert_eq!(front.status.state, blocked);
+    assert_eq!(front.contactors, Contactors::OPEN);
+    assert_eq!(rear.contactors, CLOSED);
 }
 
 /// From the frames on the bus, where one has a wrong CRC.
