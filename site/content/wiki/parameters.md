@@ -204,14 +204,25 @@ blank. The ECU reports the fault until the values are saved again.
 
 ## Other stored values {#stored-values}
 
-The FRAM of a BMS also holds values that are not parameters. No firmware stores them yet.
+The FRAM of a BMS also holds values that are not parameters. `bms-control` has the format of the
+state of charge. The format of the broken lead is not written yet, and no firmware uses either.
 
-| Value | Written | When it is missing or damaged |
-| --- | --- | --- |
-| State of charge, variance and `V_slow`, see [[bms#soc-start]] | Once a second | The filter starts from the cell voltages |
-| Broken `V_out` lead, see [[contactors#broken-v-out-lead]] | When the fault is found | `V_out` is reported as unknown |
+| Value | Bytes in the FRAM | Written | When it is missing or damaged |
+| --- | --- | --- | --- |
+| Parameters | 0 to 2047 | On a save | See above |
+| Broken `V_out` lead, see [[contactors#broken-v-out-lead]] | 2048 to 2111 | When the fault is found | `V_out` is reported as unknown |
+| State of charge, variance and `V_slow`, see [[bms#soc-start]] | 2112 to 3391 | Once a second | The filter starts from the cell voltages |
 
-The state of charge has two copies with a sequence number and a CRC-32, like the
-parameters. A loss of power during a write then leaves a valid copy. Each value in the
-table has its own place, which stays the same in every version of the firmware. The
-parameter commands do not read or write them.
+Each value has its own place, which stays the same in every version of the firmware. The
+parameter commands do not read or write the last two.
+
+The state of charge uses the same format as the parameters, with two copies of 640 bytes. A loss of
+power during a write then leaves a valid copy. ID 1 is `V_slow` in volts. IDs 2 and 3 are the state
+of charge and the variance of the first cell at the pack negative, both from 0 to 1. The other 47
+cells follow in order. The value of each is the bits of an `f32`. A copy with a missing value, a
+state of charge or a variance outside 0 to 1, or a value that is not a number counts as damaged.
+
+The FRAM is specified for 10^14 cycles of reading or writing. One write a second, with the reads
+that belong to it, uses each byte at most four times a second, so this limit does not matter. A write
+moves about 2,500 bytes on SPI, which takes 2 ms at 10 MHz. That fits in a step of 10 ms. The
+clock of the SPI is not decided, and the time for the CRC has not been measured.

@@ -9,6 +9,8 @@ repository.workspace = true
 [dependencies]
 can2 = { path = "../can2" }
 ecu-core = { path = "../ecu-core" }
+embedded-storage = "0.3.1"
+parameters = { path = "../parameters" }
 serde = { version = "1.0.229", features = ["derive"], default-features = false, optional = true }
 
 [dev-dependencies]

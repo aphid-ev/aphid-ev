@@ -789,8 +789,8 @@ The library `crates/bms-control` has the charge counter, the
 command, see [[contactors#bms-rules]], and makes the
 [[safety#cell-protection|open requests and trips]]. It checks the
 [[contactors#measurements|pack voltages]] and the [[contactors#aux-contacts|auxiliary contacts]],
-and it calculates the [[#current-limits|current limits]] and the state of charge. It does not
-yet store the state of charge. [[#balancing]] and [[#charge-stop]] are not implemented.
+and it calculates the [[#current-limits|current limits]] and the state of charge, with the format
+in which the FRAM stores it. [[#balancing]] and [[#charge-stop]] are not implemented.
 
 > [!NOTE]
 > The calibration values from here to [[#left-out]] are provisional. None of them has been
@@ -986,6 +986,10 @@ curve of the simulation, an `R1` of 0.3 mΩ and rests from zero to one hour.
 | Zero, as if the cells had rested | 3.0 % | 5.9 % |
 | The stored value, as if no time had passed | 3.0 % | 5.9 % |
 | Half of the stored value, with the larger `N` | 1.1 % | 1.3 % |
+
+Each start halves `V_slow`, so several starts within the first minute after hard driving add up.
+In a calculation on 2026-12-29, one start just after a steady 100 A gave an error of at most 1.1 %,
+and three starts in a row gave 4.1 %. The filter removes such an error during the next drive.
 
 If the FRAM holds no valid copy, `x` comes from the OCV table alone, `V_slow` is zero and
 `P` is 10 % squared, a proposal. The BMS reports the state of charge as unknown until it
