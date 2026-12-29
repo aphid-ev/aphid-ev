@@ -294,6 +294,7 @@ impl From<CurrentLimit> for Milliamperes {
 pub struct Celsius(i8);
 
 impl Celsius {
+    pub const ZERO: Self = Self(0);
     /// The field of a temperature that is not known.
     const UNKNOWN: i8 = i8::MIN;
 

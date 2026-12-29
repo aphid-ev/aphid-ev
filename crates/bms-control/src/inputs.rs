@@ -6,7 +6,7 @@ use can2::{
     AliveCounter, Bms, CellVoltage, Celsius, ContactorCommand, Numbered, StringCharge,
     StringCurrent,
 };
-use ecu_core::Millivolts;
+use ecu_core::{Instant, Millivolts};
 
 /// How many milliseconds of current one step can take. Twice the period of
 /// the step, so that a late step loses no charge.
@@ -52,14 +52,24 @@ pub struct PackVoltages {
     pub output: Option<Millivolts>,
 }
 
+/// The voltages of the cells on one board, all from the same conversion.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct CellReading {
+    /// When the board converted them, on the clock of the step. The values
+    /// arrive up to 77 ms later, and the current may have changed since.
+    pub converted: Instant,
+    /// The cell at the negative end of the module is first.
+    pub voltages: [CellVoltage; CELLS_PER_BOARD],
+}
+
 /// The newest values from one cell board. `None` when no reading has been
 /// completed since the last step, or when any value in it is wrong or not
 /// known, such as after a frame with a wrong CRC.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct BoardReading {
-    /// The cell at the negative end of the module is first.
-    pub cells: Option<[CellVoltage; CELLS_PER_BOARD]>,
+    pub cells: Option<CellReading>,
     pub temperatures: Option<[Celsius; SENSORS_PER_BOARD]>,
 }
 

@@ -6,6 +6,8 @@
 
 use ecu_core::{Bounds, Fraction, OutOfBounds};
 
+use crate::limits::LimitConfig;
+
 /// The gain of the string current. The shunt has a tolerance of 5 %, so a
 /// gain outside these bounds comes from another fault.
 pub const CURRENT_GAIN: Bounds<Fraction> = Bounds {
@@ -25,6 +27,7 @@ pub struct Config {
     pub current_gain: Fraction,
     /// The main contactors have auxiliary contacts, and the BMS checks them.
     pub auxiliary_contacts: bool,
+    pub limits: LimitConfig,
 }
 
 impl Config {
@@ -32,7 +35,7 @@ impl Config {
     /// parameters.
     pub fn check(&self) -> Result<(), OutOfBounds> {
         CURRENT_GAIN.check(self.current_gain)?;
-        Ok(())
+        self.limits.check()
     }
 }
 
@@ -41,6 +44,7 @@ impl Default for Config {
         Self {
             current_gain: CURRENT_GAIN.default,
             auxiliary_contacts: true,
+            limits: LimitConfig::default(),
         }
     }
 }

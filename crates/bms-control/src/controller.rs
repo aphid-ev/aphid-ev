@@ -6,10 +6,11 @@ use crate::config::Config;
 use crate::contactors::{Conditions, ContactorControl};
 use crate::current::CurrentCorrection;
 use crate::inputs::Inputs;
-use crate::measurements::Measurements;
+use crate::limits::CurrentLimits;
+use crate::measurements::{Measured, Measurements};
 use crate::outputs::Outputs;
 use crate::voltages::{LeadState, OutputLead, StackCheck};
-use can2::{Bms, BmsMeasurements, BmsStatus, STRING_CHARGE_PERIOD_MS, StringCharge};
+use can2::{Bms, BmsMeasurements, BmsState, BmsStatus, STRING_CHARGE_PERIOD_MS, StringCharge};
 use ecu_core::filter::Timeout;
 use ecu_core::{Application, Duration, Fraction, Instant, Milliamperes};
 
@@ -82,6 +83,7 @@ pub struct BmsController {
     /// `None` in the rear BMS.
     meter: Option<CurrentMeter>,
     measurements: Measurements,
+    limits: CurrentLimits,
     receiver: ChargeReceiver,
     charge: Option<ChargeUpdate>,
 }
@@ -100,6 +102,7 @@ impl BmsController {
                 Bms::Rear => None,
             },
             measurements: Measurements::new(),
+            limits: CurrentLimits::new(now),
             receiver: ChargeReceiver::new(),
             charge: None,
         }
@@ -133,7 +136,6 @@ impl Application for BmsController {
         let voltages = self
             .output_lead
             .update(now, before.is_closed(), inputs.voltages);
-        self.measurements.update_boards(now, &inputs.boards);
 
         // The front BMS takes its own reading when it sends it, so both
         // controllers estimate from the same numbers.
@@ -150,6 +152,8 @@ impl Application for BmsController {
                 (inputs.received.string_charge, None, None)
             }
         };
+        // After the current, which the readings of the cells are paired with.
+        self.measurements.update_boards(now, &inputs.boards);
         self.charge = reading.and_then(|reading| self.receiver.receive(now, reading));
 
         let conditions = Conditions {
@@ -162,6 +166,13 @@ impl Application for BmsController {
         let contactors = self
             .contactors
             .step(now, inputs.received.contactor_command, conditions);
+
+        // Both limits are zero while the BMS keeps its contactors open.
+        let sample = match self.contactors.state() {
+            BmsState::Following => self.measurements.sample(now),
+            BmsState::Blocked(_) | BmsState::Tripped(_) => Measured::Invalid,
+        };
+        self.limits.step(now, sample, &config.limits);
 
         let contacts = if config.auxiliary_contacts {
             self.contacts.step(now, contactors.into(), inputs.contacts)
@@ -183,7 +194,8 @@ impl Application for BmsController {
                 safe_power: inputs.safe_power,
                 stack_voltage_fault: self.stack.update(now, voltages.stack, cells),
                 contact_mismatch: contacts.mismatch,
-                // The limits are zero until something calculates them.
+                discharge_limit: self.limits.discharge().into(),
+                charge_limit: self.limits.charge().into(),
                 ..BmsStatus::default()
             },
             measurements: BmsMeasurements {
@@ -204,12 +216,13 @@ mod tests {
     use crate::auxiliary::MainContacts;
     use crate::current::RawCurrent;
     use crate::inputs::{
-        BOARDS, BoardReading, CELLS_PER_BOARD, PackVoltages, Received, SENSORS_PER_BOARD,
+        BOARDS, BoardReading, CELLS_PER_BOARD, CellReading, PackVoltages, Received,
+        SENSORS_PER_BOARD,
     };
-    use crate::measurements::{Freshness, Measured};
+    use crate::measurements::Freshness;
     use can2::{
-        AliveCounter, BlockReason, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors,
-        Numbered, RearContactors, StringCurrent,
+        AliveCounter, BlockReason, CellVoltage, Celsius, ContactorCommand, Contactors,
+        CurrentLimit, Numbered, RearContactors, StringCurrent,
     };
     use ecu_core::Millivolts;
 
@@ -230,7 +243,10 @@ mod tests {
     fn inputs(contactors: Contactors, milliamperes: i32) -> Inputs {
         let mut inputs = Inputs {
             boards: [BoardReading {
-                cells: Some([CellVoltage::from_millivolts(3_700).unwrap(); CELLS_PER_BOARD]),
+                cells: Some(CellReading {
+                    converted: Instant::ZERO,
+                    voltages: [CellVoltage::from_millivolts(3_700).unwrap(); CELLS_PER_BOARD],
+                }),
                 temperatures: Some([Celsius::from_degrees(20).unwrap(); SENSORS_PER_BOARD]),
             }; BOARDS],
             voltages: PackVoltages {
@@ -259,11 +275,14 @@ mod tests {
     }
 
     /// Steps `bms` at `now`, with the alive counter that a command sent every
-    /// 10 ms has then.
+    /// 10 ms has then, and cells that were converted one step before.
     fn step(bms: &mut BmsController, now: Instant, mut inputs: Inputs, config: &Config) -> Outputs {
         if let Some(command) = &mut inputs.received.contactor_command {
             let count = now.as_millis() / 10;
             command.counter = AliveCounter::new(count as u8);
+        }
+        for cells in inputs.boards.iter_mut().filter_map(|b| b.cells.as_mut()) {
+            cells.converted = now - Duration::from_millis(10);
         }
         bms.step(now, &inputs, config)
     }
@@ -487,11 +506,22 @@ mod tests {
             step(&mut front, now, inputs, &config).status
         };
         assert_eq!(status(10, before), blocked);
-        assert_eq!(status(20, open), following);
+        // Both limits rise from zero, by 0.5 A in each step.
+        let limit = |deciamperes| CurrentLimit::from_deciamperes(deciamperes).unwrap();
+        assert_eq!(
+            status(20, open),
+            BmsStatus {
+                discharge_limit: limit(5),
+                charge_limit: limit(5),
+                ..following
+            }
+        );
         assert_eq!(
             status(30, inputs(CLOSED, 0)),
             BmsStatus {
                 contactors: CLOSED,
+                discharge_limit: limit(10),
+                charge_limit: limit(10),
                 ..following
             }
         );
@@ -614,6 +644,52 @@ mod tests {
         let outputs = step(&mut front, Instant::from_millis(20), missing, &config);
 
         assert_eq!(outputs.measurements.current, None);
+    }
+
+    /// The commands stop, so that both block while they carry current.
+    #[test]
+    fn a_block_sets_both_limits_to_zero_at_once() {
+        let mut bus = Bus::new();
+        bus.close_after(50, 0);
+        bus.run(1_000, inputs(CLOSED, 50_000), true);
+        let limits = |bus: &Bus| {
+            bus.outputs.map(|outputs| {
+                let status = outputs.status;
+                [status.discharge_limit, status.charge_limit].map(CurrentLimit::as_deciamperes)
+            })
+        };
+        assert_eq!(limits(&bus), [[2_500, 1_000]; 2]);
+
+        let mut lost = inputs(CLOSED, 50_000);
+        lost.received.contactor_command = None;
+        bus.run(9, lost, true);
+        assert_eq!(limits(&bus), [[2_500, 1_000]; 2]);
+        bus.run(1, lost, true);
+        for outputs in bus.outputs {
+            let blocked = BmsState::Blocked(BlockReason::CommandLost);
+            assert_eq!(outputs.status.state, blocked);
+        }
+        assert_eq!(limits(&bus), [[0, 0]; 2]);
+    }
+
+    /// One missed reading of the cells changes nothing, and from 250 ms the
+    /// limits fall.
+    #[test]
+    fn stale_cells_lower_the_limits() {
+        let mut bus = Bus::new();
+        bus.close_after(50, 0);
+        bus.run(1_000, inputs(CLOSED, 0), true);
+        let silent = Inputs {
+            boards: Inputs::default().boards,
+            ..inputs(CLOSED, 0)
+        };
+        for (steps, expected) in [(24, 2_500), (1, 2_450), (24, 1_250), (1, 0)] {
+            bus.run(steps, silent, true);
+            for outputs in bus.outputs {
+                let limit = outputs.status.discharge_limit;
+                assert_eq!(limit.as_deciamperes(), expected);
+            }
+        }
     }
 
     /// The next close is refused, also after a reset with the stored fault.

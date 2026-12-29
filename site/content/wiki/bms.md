@@ -785,9 +785,9 @@ The library `crates/bms-control` has the charge counter, the
 [[#current-calibration|correction of the current]] and the
 [[#freshness|age of the measurements]]. It also starts blocked and follows the contactor
 command, see [[contactors#bms-rules]], but it does not trip yet. It checks the
-[[contactors#measurements|pack voltages]] and the [[contactors#aux-contacts|auxiliary contacts]].
-Nothing else in this section,
-[[#current-limits]], [[#balancing]] or [[#charge-stop]] is implemented yet.
+[[contactors#measurements|pack voltages]] and the [[contactors#aux-contacts|auxiliary contacts]],
+and it calculates the [[#current-limits|current limits]].
+Nothing else in this section, [[#balancing]] or [[#charge-stop]] is implemented yet.
 
 > [!NOTE]
 > The calibration values from here to [[#left-out]] are provisional. None of them has been
@@ -1083,8 +1083,18 @@ BMS reads the cells every 100 ms, and one reading takes 77 ms, see [[#isospi]].
 A simulation combined the old voltage with the latest current. With `R` at two thirds of
 the real value and no limit on the rate of change, the limit swung between 3 A and
 218 A, where the correct limit was 93 A. The current from the same moment gave 93 A
-without swings. The BMS therefore calculates the voltage limit once
-for each new reading of the cells.
+without swings. The BMS therefore keeps the currents of the last 160 ms, and pairs each
+new reading of the cells with the current from the moment of the conversion:
+
+- Every cell board has its own pair, because their values can arrive in different steps.
+  The lowest limit of the six boards counts.
+- The rear BMS gets the current one step of 10 ms after the front BMS measured it, and
+  subtracts that time.
+- A reading without a current from its moment, within 20 ms, gives no new pair. The old one
+  gets [[#freshness|stale]] like any other value.
+
+The [[firmware#battery-sim|simulated battery]] tests this with a resistance between half of `R`
+and `R`. The current then settles at the limit and does not swing.
 
 ## Changes of the limits
 
@@ -1143,9 +1153,23 @@ filter waits for the next reading, which has the whole charge.
 
 ## Parameters
 
-The fixed maxima, the temperatures, 3.20 V, 4.10 V, 3.10 V, 4.13 V and the table of `R` are
-BMS parameters. The BMS refuses a voltage outside the open request limits. All of them can
-only be written in the [[parameters#safe-state|safe state]].
+All of these are BMS parameters, and can only be written in the
+[[parameters#safe-state|safe state]]. The BMS refuses a value outside the bounds. They
+keep the voltages and the temperatures inside the open request limits.
+
+| Parameter | Start value | Bounds |
+| --- | --- | --- |
+| Fixed maximum, discharge | 250 A | 0 to 250 A |
+| Fixed maximum, charge | 100 A | 0 to 100 A |
+| Temperatures for discharge | See the table above | -20 to 55 °C, rising |
+| Temperatures for charge | See the table above | 0 to 45 °C, rising |
+| Voltage limit, discharge | 3.20 V | 3.00 to 3.50 V |
+| Fast fall, discharge | 3.10 V | 3.00 V to the voltage limit |
+| Voltage limit, charge | 4.10 V | 3.80 to 4.15 V |
+| Fast fall, charge | 4.13 V | The voltage limit to 4.15 V |
+| `R` at each of the five temperatures | See the table above | 0.5 to 20 mΩ |
+
+The rates of 500 A/s and 50 A/s are constants in the firmware.
 
 # Balancing {#balancing}
 

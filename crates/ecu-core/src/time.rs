@@ -42,6 +42,15 @@ impl Add<Duration> for Instant {
     }
 }
 
+/// The time `duration` before this instant, wrapping like the clock does.
+impl Sub<Duration> for Instant {
+    type Output = Self;
+
+    fn sub(self, duration: Duration) -> Self {
+        Self(self.0.wrapping_sub(duration.0))
+    }
+}
+
 /// The time from `earlier` to this instant, correct across the wrap of the
 /// clock. Only meaningful when `earlier` is at most 49.7 days back: an
 /// `earlier` that is in fact later reads as a gap of almost 49.7 days.
@@ -124,6 +133,16 @@ mod tests {
             almost + Duration::from_millis(100),
             Instant::from_millis(89)
         );
+    }
+
+    #[test]
+    fn subtracting_a_duration_undoes_adding_it() {
+        for start in [0, 5, u32::MAX] {
+            let start = Instant::from_millis(start);
+            let duration = Duration::from_millis(10);
+            assert_eq!(start + duration - duration, start);
+            assert_eq!(start - (start - duration), duration);
+        }
     }
 
     #[test]

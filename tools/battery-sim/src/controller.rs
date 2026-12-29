@@ -4,7 +4,8 @@
 use bms_control::charge::ChargeUpdate;
 use bms_control::current::RawCurrent;
 use bms_control::inputs::{
-    BOARDS, BoardReading, CELLS_PER_BOARD, MAX_CURRENTS, PackVoltages, SENSORS_PER_BOARD,
+    BOARDS, BoardReading, CELLS_PER_BOARD, CellReading, MAX_CURRENTS, PackVoltages,
+    SENSORS_PER_BOARD,
 };
 use bms_control::voltages::LeadState;
 use bms_control::{BmsController, Config, Inputs, Outputs};
@@ -148,8 +149,15 @@ impl Controller {
         }
     }
 
-    /// Converts every cell of `pack` while `current` flows.
-    fn convert(&mut self, pack: &Pack, current: f64, errors: &Errors) -> [BoardReading; BOARDS] {
+    /// Converts every cell of `pack` while `current` flows. The application
+    /// gets the time `converted` with the voltages.
+    fn convert(
+        &mut self,
+        converted: Instant,
+        pack: &Pack,
+        current: f64,
+        errors: &Errors,
+    ) -> [BoardReading; BOARDS] {
         let (boards, _) = pack.cells().as_chunks::<CELLS_PER_BOARD>();
         let mut readings = [BoardReading::default(); BOARDS];
         for (reading, cells) in readings.iter_mut().zip(boards) {
@@ -171,7 +179,10 @@ impl Controller {
             });
             if !self.lost_random.chance(errors.lost_readings) {
                 *reading = BoardReading {
-                    cells: Some(voltages),
+                    cells: Some(CellReading {
+                        converted,
+                        voltages,
+                    }),
                     temperatures: Some(sensors),
                 };
             }
@@ -218,7 +229,7 @@ impl Controller {
             .as_millis()
             .is_multiple_of(CELL_PERIOD.as_millis())
         {
-            running.reading = Some((now, self.convert(pack, current, errors)));
+            running.reading = Some((now, self.convert(running.clock(now), pack, current, errors)));
         }
 
         running.step(now, voltages, config);

@@ -4,24 +4,25 @@ use bms_control::auxiliary::MainContacts;
 use bms_control::config::CURRENT_GAIN;
 use bms_control::contactors::MAX_CLOSING_DIFFERENCE;
 use bms_control::current::RawCurrent;
-use bms_control::inputs::{BoardReading, MAX_CURRENTS, PackVoltages, Received};
+use bms_control::inputs::{BoardReading, CellReading, MAX_CURRENTS, PackVoltages, Received};
+use bms_control::limits::LimitConfig;
 use bms_control::voltages::LeadState;
 use bms_control::{BmsController, Config, Inputs, Outputs};
 use can2::{
-    AliveCounter, Bms, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors, Numbered,
-    RearContactors, StringCharge, StringCurrent,
+    AliveCounter, Bms, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors, CurrentLimit,
+    Numbered, RearContactors, StringCharge, StringCurrent,
 };
 use ecu_core::{Application, Fraction, Instant, Milliamperes, Millivolts};
 use proptest::prelude::*;
 
 fn board() -> impl Strategy<Value = BoardReading> {
     // A group with an unknown value is not a reading.
-    let cells = any::<[u16; 8]>().prop_map(|cells| {
+    let cells = (any::<u32>(), any::<[u16; 8]>()).prop_map(|(converted, cells)| {
         let cells = cells.map(CellVoltage::from_millivolts);
-        cells
-            .iter()
-            .all(Option::is_some)
-            .then(|| cells.map(Option::unwrap_or_default))
+        cells.iter().all(Option::is_some).then(|| CellReading {
+            converted: Instant::from_millis(converted),
+            voltages: cells.map(Option::unwrap_or_default),
+        })
     });
     let temperatures = any::<[i8; 2]>().prop_map(|sensors| {
         let sensors = sensors.map(Celsius::from_degrees);
@@ -104,9 +105,19 @@ fn contactor_command() -> impl Strategy<Value = Option<Numbered<ContactorCommand
 fn config() -> impl Strategy<Value = Config> {
     let bounds =
         CURRENT_GAIN.min.as_hundredths_of_percent()..=CURRENT_GAIN.max.as_hundredths_of_percent();
-    (bounds, any::<bool>()).prop_map(|(gain, auxiliary_contacts)| Config {
-        current_gain: Fraction::from_hundredths_of_percent(gain),
-        auxiliary_contacts,
+    let maxima = (0..=250_000i32, 0..=100_000i32);
+    (bounds, any::<bool>(), maxima).prop_map(|(gain, auxiliary_contacts, (discharge, charge))| {
+        let config = Config {
+            current_gain: Fraction::from_hundredths_of_percent(gain),
+            auxiliary_contacts,
+            limits: LimitConfig {
+                discharge_maximum: Milliamperes::new(discharge),
+                charge_maximum: Milliamperes::new(charge),
+                ..LimitConfig::default()
+            },
+        };
+        assert_eq!(config.check(), Ok(()));
+        config
     })
 }
 
@@ -160,11 +171,20 @@ fn inputs() -> impl Strategy<Value = Inputs> {
 
 /// What holds after every step. `before` has the contactors from the step
 /// before.
-fn check(bms: Bms, before: Contactors, inputs: &Inputs, outputs: &Outputs) {
+fn check(bms: Bms, before: Contactors, inputs: &Inputs, outputs: &Outputs, config: &Config) {
     assert_eq!(outputs.contactors, outputs.status.contactors);
     if outputs.status.state != BmsState::Following {
         assert!(outputs.contactors.is_open());
+        assert_eq!(outputs.status.discharge_limit, CurrentLimit::ZERO);
+        assert_eq!(outputs.status.charge_limit, CurrentLimit::ZERO);
     }
+    let LimitConfig {
+        discharge_maximum,
+        charge_maximum,
+        ..
+    } = config.limits;
+    assert!(outputs.status.discharge_limit <= discharge_maximum.into());
+    assert!(outputs.status.charge_limit <= charge_maximum.into());
     if !outputs.status.safe_power {
         assert!(outputs.contactors.is_open());
     }
@@ -199,7 +219,7 @@ proptest! {
         for (now, inputs) in steps {
             let now = Instant::from_millis(now);
             let outputs = controller.step(now, &inputs, &config);
-            check(bms, before, &inputs, &outputs);
+            check(bms, before, &inputs, &outputs, &config);
             before = outputs.contactors;
             controller.measurements().freshness(now);
         }
@@ -227,7 +247,10 @@ proptest! {
             }
             if measured {
                 inputs.boards = [BoardReading {
-                    cells: Some([CellVoltage::default(); 8]),
+                    cells: Some(CellReading {
+                        converted: Instant::from_millis(wake.wrapping_add(step * 10)),
+                        voltages: [CellVoltage::from_millivolts(3_700).unwrap(); 8],
+                    }),
                     temperatures: Some([Celsius::default(); 2]),
                 }; 6];
                 inputs.currents[0] = Some(RawCurrent::default());
@@ -238,7 +261,7 @@ proptest! {
             }
             let now = Instant::from_millis(wake.wrapping_add(step * 10));
             let outputs = controller.step(now, &inputs, &config);
-            check(bms, before, &inputs, &outputs);
+            check(bms, before, &inputs, &outputs, &config);
             before = outputs.contactors;
         }
     }

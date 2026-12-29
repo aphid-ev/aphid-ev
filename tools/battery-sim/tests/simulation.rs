@@ -123,10 +123,10 @@ fn a_charge_ends_at_4_10_volts() {
         ..Scenario::default()
     });
     simulation.run(60);
-    assert_eq!(simulation.current(), -12.0);
+    assert!((simulation.current() + 12.0).abs() < 1e-6);
     simulation.run(2 * 3_600);
 
-    assert_eq!(simulation.current(), 0.0);
+    assert!(simulation.current().abs() < 1e-6);
     let highest = BOTH.map(|bms| simulation.pack(bms).voltage_range(0.0).1);
     let highest = highest[0].max(highest[1]);
     assert!((4.08..4.10).contains(&highest), "{highest} V");

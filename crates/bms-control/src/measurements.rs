@@ -17,6 +17,16 @@ pub const STALE: Duration = Duration::from_millis(250);
 /// measurement.
 pub const INVALID: Duration = Duration::from_millis(500);
 
+/// How long the current is on its way to the rear BMS. The front BMS sends
+/// it in the step that measured it, and it is there in the next one.
+const CURRENT_DELAY: Duration = Duration::from_millis(10);
+/// How far from a conversion the current may have been measured. Two steps,
+/// so that a late step or one lost message does not lose the reading.
+const CURRENT_TOLERANCE: Duration = Duration::from_millis(20);
+/// How many currents are kept. At 10 ms each they reach back 160 ms, and a
+/// reading of the cells takes 77 ms.
+const CURRENTS: usize = 16;
+
 /// How far a value can be trusted, from its age. A later variant is worse,
 /// so the largest of several is the state of them all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -45,6 +55,68 @@ impl<T> Measured<T> {
             Self::Invalid => Freshness::Invalid,
         }
     }
+}
+
+/// The string current of the last steps, each with the end of the time that
+/// it was measured in. The newest is first.
+#[derive(Debug, Clone)]
+struct CurrentHistory([Option<(Instant, Milliamperes)>; CURRENTS]);
+
+impl CurrentHistory {
+    const fn new() -> Self {
+        Self([None; CURRENTS])
+    }
+
+    fn push(&mut self, measured: Instant, current: Milliamperes) {
+        self.0.rotate_right(1);
+        if let Some(first) = self.0.first_mut() {
+            *first = Some((measured, current));
+        }
+    }
+
+    /// The current that was measured while or just after `moment`.
+    fn at(&self, moment: Instant) -> Option<Milliamperes> {
+        self.0
+            .iter()
+            .flatten()
+            // One from before the moment gives an age of days.
+            .map(|(measured, current)| (*measured - moment, *current))
+            .filter(|(after, _)| *after < CURRENT_TOLERANCE)
+            .min_by_key(|(after, _)| *after)
+            .map(|(_, current)| current)
+    }
+}
+
+/// The lowest and the highest cell of one board, with the string current
+/// from the moment of their conversion. They are kept together because a
+/// voltage and a current from different moments make the current limit
+/// swing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CellSample {
+    pub lowest: CellVoltage,
+    pub highest: CellVoltage,
+    /// Positive out of the battery.
+    pub current: Milliamperes,
+}
+
+impl CellSample {
+    fn new(voltages: [CellVoltage; CELLS_PER_BOARD], current: Milliamperes) -> Self {
+        let [first, ..] = voltages;
+        Self {
+            lowest: voltages.into_iter().fold(first, Ord::min),
+            highest: voltages.into_iter().fold(first, Ord::max),
+            current,
+        }
+    }
+}
+
+/// What the current limits are calculated from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PackSample {
+    /// The newest one of each board. They can be from different moments.
+    pub boards: [CellSample; BOARDS],
+    pub coldest: Celsius,
+    pub warmest: Celsius,
 }
 
 /// The last valid value of one measurement and when it arrived.
@@ -80,9 +152,11 @@ pub struct Measurements {
     /// The cells and the sensors of a board have their own ages, so that a
     /// broken sensor does not hide the cell voltages.
     cells: [Latest<[CellVoltage; CELLS_PER_BOARD]>; BOARDS],
+    samples: [Latest<CellSample>; BOARDS],
     temperatures: [Latest<[Celsius; SENSORS_PER_BOARD]>; BOARDS],
     /// Positive out of the battery.
     current: Latest<Milliamperes>,
+    history: CurrentHistory,
     /// Of the last message with the current. Only the rear BMS has one.
     counter: Option<AliveCounter>,
 }
@@ -91,25 +165,40 @@ impl Measurements {
     pub const fn new() -> Self {
         Self {
             cells: [Latest::new(); BOARDS],
+            samples: [Latest::new(); BOARDS],
             temperatures: [Latest::new(); BOARDS],
             current: Latest::new(),
+            history: CurrentHistory::new(),
             counter: None,
         }
     }
 
-    /// Takes what the cell boards have sent since the last step.
+    /// Takes what the cell boards have sent since the last step. A reading
+    /// without a current from its moment gives no new sample for the current
+    /// limits, but its voltages count.
     pub fn update_boards(&mut self, now: Instant, readings: &[BoardReading; BOARDS]) {
         for (cells, reading) in self.cells.iter_mut().zip(readings) {
-            cells.update(now, reading.cells);
+            cells.update(now, reading.cells.map(|cells| cells.voltages));
+        }
+        for (sample, reading) in self.samples.iter_mut().zip(readings) {
+            let new = reading.cells.and_then(|cells| {
+                let current = self.history.at(cells.converted)?;
+                Some(CellSample::new(cells.voltages, current))
+            });
+            sample.update(now, new);
         }
         for (temperatures, reading) in self.temperatures.iter_mut().zip(readings) {
             temperatures.update(now, reading.temperatures);
         }
     }
 
-    /// Takes the corrected current of the front BMS's own shunt.
+    /// Takes the corrected current of the front BMS's own shunt, which is
+    /// the mean since the last step.
     pub fn update_current(&mut self, now: Instant, current: Option<Milliamperes>) {
         self.current.update(now, current);
+        if let Some(current) = current {
+            self.history.push(now, current);
+        }
     }
 
     /// Takes the current that the front BMS sent. A message with the alive
@@ -118,7 +207,11 @@ impl Measurements {
     pub fn receive_current(&mut self, now: Instant, received: Numbered<Option<StringCurrent>>) {
         let before = self.counter.replace(received.counter);
         if before != Some(received.counter) {
-            self.current.update(now, received.message.map(Into::into));
+            let current = received.message.map(Into::into);
+            self.current.update(now, current);
+            if let Some(current) = current {
+                self.history.push(now - CURRENT_DELAY, current);
+            }
         }
     }
 
@@ -150,6 +243,43 @@ impl Measurements {
         self.current.get(now)
     }
 
+    /// What the current limits need. It is as old as the oldest measurement,
+    /// and not valid while any of them is stale.
+    pub fn sample(&self, now: Instant) -> Measured<PackSample> {
+        let mut boards = [CellSample::default(); BOARDS];
+        let mut state = self.freshness(now);
+        for (board, sample) in boards.iter_mut().zip(self.samples) {
+            let sample = sample.get(now);
+            state = state.max(sample.freshness());
+            if let Measured::Valid(value) | Measured::Stale(value) = sample {
+                *board = value;
+            }
+        }
+        let sensors = || {
+            self.temperatures(now)
+                .into_iter()
+                .filter_map(|board| match board {
+                    Measured::Valid(sensors) | Measured::Stale(sensors) => Some(sensors),
+                    Measured::Invalid => None,
+                })
+                .flatten()
+        };
+
+        match (state, sensors().min(), sensors().max()) {
+            (Freshness::Valid, Some(coldest), Some(warmest)) => Measured::Valid(PackSample {
+                boards,
+                coldest,
+                warmest,
+            }),
+            (Freshness::Stale, Some(coldest), Some(warmest)) => Measured::Stale(PackSample {
+                boards,
+                coldest,
+                warmest,
+            }),
+            _ => Measured::Invalid,
+        }
+    }
+
     /// The state of all measurements together, which is that of the oldest.
     pub fn freshness(&self, now: Instant) -> Freshness {
         let cells = self.cells(now).map(|cells| cells.freshness());
@@ -171,6 +301,7 @@ impl Default for Measurements {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::inputs::CellReading;
 
     const CURRENT: Milliamperes = Milliamperes::new(42_000);
 
@@ -188,7 +319,10 @@ mod tests {
 
     fn board() -> BoardReading {
         BoardReading {
-            cells: Some([volts(3_700); CELLS_PER_BOARD]),
+            cells: Some(CellReading {
+                converted: ms(0),
+                voltages: [volts(3_700); CELLS_PER_BOARD],
+            }),
             temperatures: Some([celsius(20); SENSORS_PER_BOARD]),
         }
     }
@@ -255,6 +389,7 @@ mod tests {
                 },
             ] {
                 assert_eq!(measurements.freshness(now), Freshness::Invalid);
+                assert_eq!(measurements.sample(now), Measured::Invalid);
                 let mut readings = [BoardReading::default(); BOARDS];
                 readings[index] = reading;
                 measurements.update_boards(now, &readings);
@@ -376,8 +511,8 @@ mod tests {
     #[test]
     fn the_sum_of_the_cells_needs_every_cell_valid() {
         let reading = BoardReading {
-            cells: Some([CellVoltage::from_millivolts(3_700).unwrap(); CELLS_PER_BOARD]),
             temperatures: None,
+            ..board()
         };
         let mut last_missing = [reading; BOARDS];
         last_missing[BOARDS - 1] = BoardReading::default();
@@ -392,5 +527,93 @@ mod tests {
         // The last board is stale, and the others are not.
         measurements.update_boards(Instant::from_millis(249), &last_missing);
         assert_eq!(measurements.cell_sum(Instant::from_millis(250)), None);
+    }
+
+    /// One board that converted at `converted`, with a cell of its own.
+    fn reading(converted: u32, millivolts: u16) -> [BoardReading; BOARDS] {
+        let mut voltages = [volts(3_700); CELLS_PER_BOARD];
+        voltages[3] = volts(millivolts);
+        let cells = CellReading {
+            converted: ms(converted),
+            voltages,
+        };
+        [BoardReading {
+            cells: Some(cells),
+            ..board()
+        }; BOARDS]
+    }
+
+    fn valid(measurements: &Measurements, now: u32) -> PackSample {
+        match measurements.sample(ms(now)) {
+            Measured::Valid(sample) => sample,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// The current rises by 1 A in every step, and a reading takes 77 ms.
+    #[test]
+    fn a_sample_has_the_current_from_the_moment_of_the_conversion() {
+        let mut front = Measurements::new();
+        let mut rear = Measurements::new();
+        for step in 1..=20 {
+            let now = ms(step * 10);
+            front.update_current(now, Some(Milliamperes::new(step as i32 * 1_000)));
+            // The rear BMS has it one step later.
+            let sent = sent(step as i16 * 10, step as u8);
+            rear.receive_current(now + Duration::from_millis(10), sent);
+        }
+        for (converted, amperes) in [(100, 10), (101, 11), (110, 11), (123, 13)] {
+            for measurements in [&mut front, &mut rear] {
+                measurements.update_boards(ms(210), &reading(converted, 3_500));
+                let sample = valid(measurements, 210);
+                assert_eq!(
+                    sample.boards,
+                    [CellSample {
+                        lowest: volts(3_500),
+                        highest: volts(3_700),
+                        current: Milliamperes::new(amperes * 1_000),
+                    }; BOARDS],
+                    "{converted} ms"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_reading_without_a_current_from_its_moment_gives_no_sample() {
+        let mut measurements = Measurements::new();
+        measurements.update_current(ms(100), Some(CURRENT));
+        measurements.update_boards(ms(170), &reading(95, 3_600));
+        let before = valid(&measurements, 170);
+
+        // The one at 110 ms is lost, and the next is close enough.
+        measurements.update_current(ms(120), Some(Milliamperes::ZERO));
+        measurements.update_boards(ms(180), &reading(101, 3_500));
+        assert_ne!(valid(&measurements, 180), before);
+        let before = valid(&measurements, 180);
+
+        // No current from 121 to 200 ms, and one in the future.
+        for (now, converted) in [(200, 121), (200, 160), (200, 300)] {
+            measurements.update_current(ms(200), Some(CURRENT));
+            measurements.update_boards(ms(now), &reading(converted, 3_400));
+            assert_eq!(valid(&measurements, now), before, "{converted} ms");
+        }
+        // The voltages are known, but too old together with a current.
+        assert_eq!(measurements.freshness(ms(440)), Freshness::Valid);
+        assert_eq!(measurements.sample(ms(440)).freshness(), Freshness::Stale);
+    }
+
+    #[test]
+    fn a_sample_has_the_coldest_and_the_warmest_sensor() {
+        let mut measurements = measured(ms(0));
+        let mut readings = [board(); BOARDS];
+        readings[1].temperatures = Some([celsius(-3), celsius(21)]);
+        readings[4].temperatures = Some([celsius(20), celsius(38)]);
+        measurements.update_current(ms(0), Some(CURRENT));
+        measurements.update_boards(ms(0), &readings);
+
+        let sample = valid(&measurements, 0);
+        assert_eq!(sample.coldest, celsius(-3));
+        assert_eq!(sample.warmest, celsius(38));
     }
 }

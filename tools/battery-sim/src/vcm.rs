@@ -1,17 +1,18 @@
 //! The part of the VCM that the BMS controllers need: it closes the
-//! contactors and keeps them closed.
+//! contactors, keeps them closed and keeps the car within the current limits.
 //!
 //! This is not `vcm-control`, and not a test of it. It leaves out the checks
 //! for welded contactors, and starts again by itself after a BMS has opened
 //! its contactors, where the car waits for the next key cycle.
 
 use can2::{
-    Bms, BmsMeasurements, BmsState, BmsStatus, ContactorCommand, Contactors, Feed, Message,
-    Numbered, RearContactors,
+    Bms, BmsMeasurements, BmsState, BmsStatus, ContactorCommand, Contactors, CurrentLimit, Feed,
+    Message, Numbered, RearContactors,
 };
 use ecu_core::{Duration, Instant, Millivolts};
 
 use crate::bus::{Bus, Sender};
+use crate::load::Limits;
 
 /// How long a BMS may be silent.
 const TIMEOUT: Duration = Duration::from_millis(100);
@@ -80,6 +81,19 @@ impl Vcm {
     /// Whether the sequence is complete, so that the car can take current.
     pub fn is_closed(&self) -> bool {
         self.step == Step::Closed
+    }
+
+    /// The lower limits of the two packs. Zero when one has not reported.
+    pub fn limits(&self, now: Instant) -> Limits {
+        let lower = |limit: fn(&BmsStatus) -> CurrentLimit| {
+            let [front, rear] = [&self.front, &self.rear]
+                .map(|feed| feed.latest(now).map_or(CurrentLimit::ZERO, limit));
+            f64::from(front.min(rear).as_deciamperes()) / 10.0
+        };
+        Limits {
+            discharge: lower(|status| status.discharge_limit),
+            charge: lower(|status| status.charge_limit),
+        }
     }
 
     pub fn receive(&mut self, now: Instant, received: Numbered<Message>) {
