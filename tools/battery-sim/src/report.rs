@@ -17,6 +17,8 @@ pub struct PackReport {
     pub cells: (f64, f64),
     /// The true temperature of the coldest and the warmest cell in °C.
     pub temperature: (f64, f64),
+    /// The string current that the BMS sends in A.
+    pub measured_current: Option<f64>,
     /// What the BMS sends.
     pub status: BmsStatus,
 }
@@ -24,19 +26,25 @@ pub struct PackReport {
 impl PackReport {
     fn new(simulation: &Simulation, bms: Bms) -> Self {
         let pack = simulation.pack(bms);
+        let outputs = simulation.controller(bms).outputs();
         Self {
             charge: pack.charge_range(),
             cells: pack.voltage_range(simulation.current()),
             temperature: pack.temperature_range(),
-            status: simulation.controller(bms).outputs().status,
+            measured_current: outputs
+                .measurements
+                .current
+                .map(|current| f64::from(current.as_deciamperes()) / 10.0),
+            status: outputs.status,
         }
     }
 
     /// The names of the columns, without the name of the pack.
-    const COLUMNS: [&str; 10] = [
+    const COLUMNS: [&str; 11] = [
         "charge_low",
         "charge_high",
         "charge_reported",
+        "current_measured_a",
         "discharge_limit_a",
         "charge_limit_a",
         "cell_low_v",
@@ -55,6 +63,10 @@ impl fmt::Display for PackReport {
         if let Some(charge) = self.status.state_of_charge {
             let hundredths = Fraction::from(charge).as_hundredths_of_percent();
             write!(f, "{:.3}", f64::from(hundredths) / 10_000.0)?;
+        }
+        write!(f, ",")?;
+        if let Some(current) = self.measured_current {
+            write!(f, "{current:.1}")?;
         }
         write!(
             f,
@@ -81,21 +93,15 @@ pub struct Report {
     pub seconds: f64,
     /// The true string current in A, positive out of the battery.
     pub current: f64,
-    /// The current that the front BMS sends in A.
-    pub measured_current: Option<f64>,
     pub front: PackReport,
     pub rear: PackReport,
 }
 
 impl Report {
     pub fn new(simulation: &Simulation) -> Self {
-        let measured = simulation.controller(Bms::Front).outputs().measurements;
         Self {
             seconds: simulation.seconds(),
             current: simulation.current(),
-            measured_current: measured
-                .current
-                .map(|current| f64::from(current.as_deciamperes()) / 10.0),
             front: PackReport::new(simulation, Bms::Front),
             rear: PackReport::new(simulation, Bms::Rear),
         }
@@ -106,7 +112,7 @@ impl Report {
         let packs = ["front", "rear"]
             .into_iter()
             .flat_map(|pack| PackReport::COLUMNS.map(|column| format!("{pack}_{column}")));
-        ["time_s", "current_a", "current_measured_a"]
+        ["time_s", "current_a"]
             .into_iter()
             .map(String::from)
             .chain(packs)
@@ -117,10 +123,10 @@ impl Report {
 
 impl fmt::Display for Report {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:.0},{:.2},", self.seconds, self.current)?;
-        if let Some(current) = self.measured_current {
-            write!(f, "{current:.1}")?;
-        }
-        write!(f, ",{},{}", self.front, self.rear)
+        write!(
+            f,
+            "{:.0},{:.2},{},{}",
+            self.seconds, self.current, self.front, self.rear
+        )
     }
 }

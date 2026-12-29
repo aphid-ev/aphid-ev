@@ -100,49 +100,6 @@ fn a_command_without_a_target_does_not_balance() {
 }
 
 #[test]
-fn string_charge_has_these_bytes() {
-    assert_bytes(
-        Message::StringCharge(StringCharge::from_milliampere_seconds(-1_234_567)),
-        0x131,
-        10,
-        [0xff, 0xed, 0x29, 0x79, 0, 0, 0x0a, 0xca],
-    );
-    // The lowest sum is a value like any other, and not an unknown one.
-    assert_bytes(
-        Message::StringCharge(StringCharge::from_milliampere_seconds(i32::MIN)),
-        0x131,
-        11,
-        [0x80, 0, 0, 0, 0, 0, 0x0b, 0x71],
-    );
-}
-
-#[test]
-fn only_the_front_bms_sends_the_string_charge() {
-    let message = Message::StringCharge(StringCharge::default());
-
-    assert_eq!(message.sender(), NodeId::FRONT_BMS);
-    assert!(!message.keeps_awake());
-    for id in [0x130, 0x132] {
-        assert_eq!(
-            Message::decode(id, &sealed(id, [0; 7])),
-            Err(Error::UnknownFrame)
-        );
-    }
-}
-
-#[test]
-fn the_charge_between_two_sums_is_right_across_the_wrap() {
-    for start in [0, -5, i32::MAX - 10, i32::MIN + 10] {
-        for charge in [0, 1, -1, 468_000_000, -468_000_000, i32::MAX, i32::MIN] {
-            let earlier = StringCharge::from_milliampere_seconds(start);
-            let later = StringCharge::from_milliampere_seconds(start.wrapping_add(charge));
-
-            assert_eq!(later.milliampere_seconds_since(earlier), charge);
-        }
-    }
-}
-
-#[test]
 fn each_contactor_has_its_own_bit() {
     let open = ContactorCommand::default();
     assert_eq!(open.to_bytes(), [0; 6]);

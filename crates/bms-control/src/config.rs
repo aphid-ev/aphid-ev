@@ -17,13 +17,14 @@ pub const CURRENT_GAIN: Bounds<Fraction> = Bounds {
     default: Fraction::ONE,
 };
 
-/// The parameters of a BMS controller. Both packs have the same ones.
+/// The parameters of a BMS controller. Both packs have the same ones, with
+/// their own values.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Config {
     /// What the current from the shunt is multiplied by, see
-    /// [`CurrentCorrection`](crate::current::CurrentCorrection). The rear
-    /// BMS does not use it.
+    /// [`CurrentCorrection`](crate::current::CurrentCorrection). Each shunt
+    /// has its own.
     pub current_gain: Fraction,
     /// The main contactors have auxiliary contacts, and the BMS checks them.
     pub auxiliary_contacts: bool,

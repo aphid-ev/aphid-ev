@@ -1,7 +1,7 @@
 // Current shunt
 // A shunt in the traction current path with a Kelvin sense pair to the
-// BMS. The packs are in series, so the one shunt in the front pack
-// measures the whole string.
+// BMS. Each pack has one, so that its BMS needs no measurement from the
+// other pack.
 
 component Shunt {
     part:        "BSS-L100-001";

@@ -35,10 +35,10 @@ candidate part is described under
 
 # Rear battery
 
-The rear battery contains positive and negative main contactors but no MSD
-or precharge hardware. Its enclosure therefore contains only the six cell
-modules, BMS electronics, main contactors, and their associated
-connections.
+The rear battery contains positive and negative main contactors and a current
+shunt, but no MSD or precharge hardware. Its enclosure therefore contains only the
+six cell modules, BMS electronics, main contactors, the shunt, and their
+associated connections.
 
 # Wiring
 
@@ -50,7 +50,7 @@ signals of the BMS controller.
 
 ![Signal schematic of the front battery: the BMS controller with the contactor coils, the isoSPI chain and the interlock through the MSD](/static/generated/wiring/front_battery_signals.svg#inline "Front battery, signals")
 
-![High-voltage schematic of the rear battery: six cell modules, the main contactors and the BMS controller](/static/generated/wiring/rear_battery.svg#inline "Rear battery, high voltage")
+![High-voltage schematic of the rear battery: six cell modules, the main contactors, the current shunt and the BMS controller](/static/generated/wiring/rear_battery.svg#inline "Rear battery, high voltage")
 
 ![Signal schematic of the rear battery: the BMS controller with the contactor coils and the isoSPI chain](/static/generated/wiring/rear_battery_signals.svg#inline "Rear battery, signals")
 
@@ -58,10 +58,12 @@ signals of the BMS controller.
 
 # Current shunt
 
-One shunt measures the current of the whole string. It sits in the front
-battery on the negative leg, between the last cell module and the negative
-contactor, with its sense pair on the front pack's
-[[bms#measurement|BMS controller]].
+Each battery has its own shunt. It sits on the negative leg, between the last cell
+module and the negative contactor, with its sense pair on the
+[[bms#measurement|BMS controller]] of the same battery. The batteries are in series,
+so one shunt would be enough to measure the current. With two, each BMS protects its
+cells without a measurement over CAN2, and the two boards are the same. At 250 A each
+shunt takes 6 W.
 
 - Shunt resistor: Isabellenhütte **BSS-L100-001**, 100 µΩ. Its measured resistance is in
   the data matrix code on the part, and the BMS corrects with it, see

@@ -32,16 +32,16 @@ Master firmware that measures every cell, enforces the pack limits, drives its c
 - One firmware runs on both masters; front or rear is a parameter or node ID from M1.
 - The state of charge, the current limits and the balancing follow "State of charge", "Current limits" and "Balancing" on the `bms` wiki page. The user decided on 2026-12-28:
   - Each BMS runs its own Kalman filter for its cells. The VCM takes the lower state of charge and the lower limits.
-  - The front BMS samples the current at about 1 kHz and sends a wrapping `i32` sum of it on CAN2. Both filters use that sum and run at a slower rate.
+  - The BMS samples the current at about 1 kHz and counts the charge. The filter uses that sum and runs at a slower rate.
   - The estimator may use `f32`. Protection and limits stay in integers.
   - The BMS stores the state of charge and its uncertainty in the FRAM and blends in the cell voltages at start.
   - The VCM leads the balancing while the charge cable is connected. A BMS does not stay awake to balance.
   - The open request on the string current has a margin of 10 % plus 5 A.
 - The wiki pages were extended on 2026-12-29, after a review by the user. The user decided then:
   - The charge voltage is not sent to the BMS. A charge to less than 4.10 V stops when the highest cell reaches the voltage. This can be improved later if it is needed.
-  - The string charge has no counter for the starts of the front BMS.
   - `R` has higher values for cold cells until a module has been measured.
   - Balancing runs for at most 10 hours after a charge. The 12 V load is measured in the finished car, in `pcez.47`.
+- Each pack has its own shunt, and each BMS uses only its own measurements. The user decided this on 2026-12-29, because the current over CAN2 made the firmware more complex and a second shunt costs little. It replaced the string charge message. See `2h7v.z7`.
 - The VCM runs the whole contactor sequence, precharge included. The user confirmed this on 2026-12-29. The front BMS only refuses to close its pack when it has not been precharged.
 - A BMS starts blocked after every wake and reset, as under "BMS rules" on the `contactors` wiki page.
 - The figures marked as proposals on the `bms` page are start values. The user accepted them on 2026-12-28. The measurement in `2h7v.gd` and the cell datasheet confirm or replace them.

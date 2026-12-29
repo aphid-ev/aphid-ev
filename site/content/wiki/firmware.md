@@ -160,11 +160,11 @@ the [[bms#balancing|balancing]] follow when those are implemented.
   that acts at once and two parts that build up over 15 s and 300 s. The filter of the
   BMS has only one such part, so it is not tested against its own model. The
   resistance rises in the cold, and the losses warm the cell.
-- **Measurements.** The front BMS gets a current every millisecond. Each BMS gets its
+- **Measurements.** Each BMS gets a current from its own shunt every millisecond, and its
   cells every 100 ms, 77 ms after the conversion.
 - **CAN2.** The units exchange encoded frames, which arrive in the next step of 10 ms.
-- **Errors.** A run can have an offset, a gain error and noise on the current, the
-  cell voltages and the temperatures. It can lose messages and readings of the cell boards.
+- **Errors.** A run can have an offset, a gain error and noise on the current of each shunt,
+  the cell voltages and the temperatures. It can lose messages and readings of the cell boards.
   For a set time the bus or a cell board can be silent, or a BMS can be without supply.
 - **The car.** The current follows a profile: driving with regeneration, charging at
   12 A, a constant current or rest. It stays within the limits that the BMS controllers

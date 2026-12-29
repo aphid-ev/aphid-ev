@@ -17,7 +17,7 @@ use crate::vcm::Vcm;
 /// The step of the applications, and of the simulation.
 const STEP: Duration = Duration::from_millis(10);
 const STEPS_PER_SECOND: u32 = 100;
-/// The currents that the front BMS measures in one step.
+/// The currents that each BMS measures in one step.
 const CURRENTS_PER_STEP: u32 = 10;
 
 /// The precharge resistor in Ω.
@@ -255,7 +255,9 @@ impl Simulation {
             if precharging {
                 self.link += current * 1.0e-3 / LINK_CAPACITANCE;
             }
-            self.controllers[0].measure_current(index as usize, current, &self.scenario.errors);
+            for controller in &mut self.controllers {
+                controller.measure_current(index as usize, current, &self.scenario.errors);
+            }
             sum += current;
         }
         if front.is_closed() && rear.is_closed() {

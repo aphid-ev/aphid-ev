@@ -2,10 +2,7 @@
 
 use crate::auxiliary::MainContacts;
 use crate::current::RawCurrent;
-use can2::{
-    AliveCounter, Bms, CellVoltage, Celsius, ContactorCommand, Numbered, StringCharge,
-    StringCurrent,
-};
+use can2::{AliveCounter, CellVoltage, Celsius, ContactorCommand, Numbered};
 use ecu_core::{Instant, Millivolts};
 
 /// How many milliseconds of current one step can take. Twice the period of
@@ -24,7 +21,7 @@ pub const SENSORS_PER_BOARD: usize = 2;
 pub struct Inputs {
     /// The mean string current of each millisecond since the last step,
     /// oldest first. `None` for a millisecond without a valid measurement and after
-    /// the newest one. The rear BMS has no shunt, so it has only `None`.
+    /// the newest one.
     pub currents: [Option<RawCurrent>; MAX_CURRENTS],
     /// What each cell board has sent since the last step. The board at the
     /// pack negative is first.
@@ -79,10 +76,6 @@ pub struct BoardReading {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Received {
     pub contactor_command: Option<Numbered<ContactorCommand>>,
-    pub string_charge: Option<StringCharge>,
-    /// The string current that the front BMS measured. The alive counter
-    /// tells a new message from a repeated one.
-    pub string_current: Option<Numbered<Option<StringCurrent>>>,
 }
 
 impl Received {
@@ -90,18 +83,8 @@ impl Received {
     /// same kind replaces the older one. Messages the application does not
     /// use are dropped.
     pub fn receive_can2(&mut self, message: can2::Message, counter: AliveCounter) {
-        match message {
-            can2::Message::ContactorCommand(message) => {
-                self.contactor_command = Some(Numbered { message, counter });
-            }
-            can2::Message::StringCharge(charge) => self.string_charge = Some(charge),
-            can2::Message::BmsMeasurements(Bms::Front, measurements) => {
-                self.string_current = Some(Numbered {
-                    message: measurements.current,
-                    counter,
-                });
-            }
-            _ => {}
+        if let can2::Message::ContactorCommand(message) = message {
+            self.contactor_command = Some(Numbered { message, counter });
         }
     }
 }
@@ -109,20 +92,7 @@ impl Received {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_newest_string_charge_wins() {
-        let mut received = Received::default();
-        for sum in [100, 200] {
-            let charge = StringCharge::from_milliampere_seconds(sum);
-            received.receive_can2(can2::Message::StringCharge(charge), AliveCounter::default());
-        }
-
-        assert_eq!(
-            received.string_charge,
-            Some(StringCharge::from_milliampere_seconds(200))
-        );
-    }
+    use can2::Bms;
 
     #[test]
     fn the_newest_contactor_command_wins_with_its_counter() {
@@ -146,37 +116,12 @@ mod tests {
     }
 
     #[test]
-    fn the_string_current_keeps_its_counter() {
-        let mut received = Received::default();
-        let current = StringCurrent::from_deciamperes(-120);
-        let counter = AliveCounter::new(9);
-        received.receive_can2(
-            can2::Message::BmsMeasurements(
-                Bms::Front,
-                can2::BmsMeasurements {
-                    current,
-                    ..can2::BmsMeasurements::default()
-                },
-            ),
-            counter,
-        );
-
-        assert_eq!(
-            received.string_current,
-            Some(Numbered {
-                message: current,
-                counter
-            })
-        );
-    }
-
-    #[test]
     fn other_messages_are_dropped() {
         let mut received = Received::default();
         for message in [
             can2::Message::BmsStatus(Bms::Rear, can2::BmsStatus::default()),
-            // Only the front BMS has a shunt.
-            can2::Message::BmsMeasurements(Bms::Rear, can2::BmsMeasurements::default()),
+            // Each BMS uses only what it measures itself.
+            can2::Message::BmsMeasurements(Bms::Front, can2::BmsMeasurements::default()),
         ] {
             received.receive_can2(message, AliveCounter::default());
         }

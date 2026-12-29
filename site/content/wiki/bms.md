@@ -124,10 +124,10 @@ complete, and the VCM takes that decision from them; see
 [[contactors#closing]]. A voltage on the output terminals while only one
 contactor of the pack is closed shows that the other one has welded.
 
-Both packs measure the two voltages. The current shunt is in the front pack,
-so only the front BMS uses its current input. The packs are in
-series, so that one shunt measures the current of the whole string, and the
-front BMS reports it on CAN2.
+Each BMS measures the two voltages and the string current of its own pack. The
+packs are in series, so both measure the same current, each with its own
+[[#shunt|shunt]] and its own error. A BMS uses no measurement from the other pack,
+and reports its current on CAN2.
 
 The precharge contactor is in the front pack, on the front BMS's third
 output. Every board has the third output, and the rear BMS leaves it
@@ -142,7 +142,7 @@ below have the circuits and their values. The parts are listed under [[#parts]].
 flowchart TB
     subgraph HV["Pack voltage"]
         HVC["Pack voltage plug<br/>OUT+, OUT-, STACK+, STACK-"]
-        SHC["Shunt plug<br/>front pack only"]
+        SHC["Shunt plug"]
         ISC["isoSPI plug<br/>to cell module 1"]
         DIVO["V_out divider"]
         DIVS["V_stack divider"]
@@ -207,8 +207,7 @@ at 3.3 V.
 
 The BMS controller measures the current and both voltages itself, on the
 high-voltage side of its board. Isolated amplifiers send the signals to the
-ADC of the microcontroller on the 12 V side. The rear board is built without
-the current channel.
+ADC of the microcontroller on the 12 V side. Both boards have all three channels.
 
 | Channel | Part | Input |
 | --- | --- | --- |
@@ -319,10 +318,10 @@ I = gain * (reading - offset)
 | --- | --- | --- |
 | Main source | The amplifier, up to 0.5 A | The shunt, ±5 % |
 | Found by | The BMS, every time the contactors are open | The measured resistance in the code on the shunt |
-| Kept in | RAM | A parameter of the front BMS |
+| Kept in | RAM | A parameter of each BMS |
 
-The front BMS corrects the current before anything uses it. The charge counter, the
-current on CAN2, the current limits and the trips therefore all have the same value.
+Each BMS corrects its current before anything uses it. Its charge counter, its current on
+CAN2, its current limits and its trips therefore all have the same value.
 
 The manufacturer measures each shunt and prints the result in a data matrix code on it, to
 ±0.1 % (4 σ). The gain comes from that value:
@@ -347,8 +346,10 @@ reading by 0.4 %. The 1 kΩ in front of the 1 MΩ at each ADC pin lowers it by 0
 
 The trip at 350 A then acts between 345 A and 355 A, and the 250 A limit lies between 246 A
 and 254 A. With the gain left at 1.00, the shunt alone gives 333 to 368 A and 238 to 263 A.
+The currents of the two packs can differ by up to twice the sum, or 3 %. The VCM uses the
+lower limits of the two, and the current of the front BMS where it needs one value.
 
-A reference meter checks the result once, before the first drive:
+A reference meter checks the result of each pack once, before the first drive:
 
 1. Let the BMS measure the offset with the contactors open.
 2. Pass a steady current through the shunt and measure it with a reference meter in the
@@ -797,7 +798,7 @@ Nothing else in this section, [[#balancing]] or [[#charge-stop]] is implemented 
 
 ## Charge counter {#charge-counter}
 
-The front BMS is the only one with a shunt, so it counts the charge for both packs.
+Each BMS counts the charge out of its own pack.
 
 - It takes a current value every millisecond. Each value is the mean of many ADC
   samples spread over that millisecond. One step of the ADC is about 0.35 A, and
@@ -810,26 +811,18 @@ The front BMS is the only one with a shunt, so it counts the charge for both pac
   when the measurement has been lost for 500 ms, so at 250 A this is at most 0.03 % of
   the pack.
 
-The front BMS sends the counter on CAN2 in whole mA·s, as a signed 32-bit number that is
-positive out of the battery. It starts from zero when the board starts, and it wraps. Only the
-difference between two readings has a meaning, and that is correct up to 596 Ah in
-either direction. A pack holds about 130 Ah.
-
-A lost message loses no charge, because the next one has the sum. If the front BMS
-restarts, the counter jumps. A receiver rejects a difference larger than 640 A could
-have caused in the time between the readings. It then starts from the new reading and
-increases the uncertainty of its estimate. A smaller jump can pass, and is worth at
-most 0.14 % of the pack over one second.
+The counter is positive out of the battery and starts from zero when the board starts. Only
+the difference between two values has a meaning. The 64 bits last for 450 years at 640 A.
+The counter is not sent on CAN2.
 
 Only the state of charge uses the counter. The limits and trips under
-[[safety#cell-protection]] use the string current that the front BMS sends every 10 ms.
+[[safety#cell-protection]] use the mean string current of each step of 10 ms.
 
 ## The filter {#soc-filter}
 
 Each cell has its own filter with two numbers, the state of charge `x` and the
 variance `P`, which says how uncertain `x` is. Both BMS controllers run the same code
-once a second. The front BMS reads its own counter, and the rear BMS the one from
-CAN2.
+once a second, and each reads its own counter.
 
 The filter has a simple model of the cell. The terminal voltage is the open-circuit
 voltage (OCV) minus the drop over two resistances:
@@ -917,11 +910,8 @@ N = s_V^2 + (r_N * I_rms)^2
 - **N.** It grows with the square of the current, because an error in `R0` matters more at
   a high current. The voltage model uses the mean of the current, but `N` uses the RMS
   value. A second with 100 A out and 100 A in has a mean of zero, while its voltages are
-  still uncertain. Both BMS controllers calculate the RMS value from the string current
-  that is sent every 10 ms.
-- **After a gap.** When the receiver rejects a reading of the charge counter, `x` keeps its
-  value and `P` grows by `(250 A * gap / capacity)^2`. `gap` is the time between the
-  readings in seconds.
+  still uncertain. The BMS calculates the RMS value from the mean string current of each
+  step of 10 ms.
 
 ## Tuning {#soc-tuning}
 
@@ -1088,8 +1078,6 @@ new reading of the cells with the current from the moment of the conversion:
 
 - Every cell board has its own pair, because their values can arrive in different steps.
   The lowest limit of the six boards counts.
-- The rear BMS gets the current one step of 10 ms after the front BMS measured it, and
-  subtracts that time.
 - A reading without a current from its moment, within 20 ms, gives no new pair. The old one
   gets [[#freshness|stale]] like any other value.
 
@@ -1130,8 +1118,8 @@ first.
 
 The limits need the voltage of every cell, every temperature and the string current. The
 BMS counts the time since the last valid value of each of them. Each cell board has one time
-for its cells and one for its temperature sensors, see [[#isospi]]. The rear BMS counts it
-for the current in the CAN2 message of the front BMS. The oldest value decides:
+for its cells and one for its temperature sensors, see [[#isospi]]. The oldest value
+decides:
 
 | Age of the oldest value | The limits |
 | --- | --- |
@@ -1145,11 +1133,7 @@ again at 50 A/s.
 
 The BMS never calculates a voltage limit from a stale voltage or current. A value that a
 check has found to be wrong, such as a frame with a wrong CRC or a channel that is
-[[#measurement|unknown]], does not reset the time. Neither does a CAN2 message with the
-alive counter of the one before it.
-
-An old reading of the [[#charge-counter|charge counter]] does not change the limits. The
-filter waits for the next reading, which has the whole charge.
+[[#measurement|unknown]], does not reset the time.
 
 ## Parameters
 
@@ -1336,8 +1320,8 @@ check without them, and the protection of the cells does not need them.
 - An estimate of the state of health.
 - Separate current limits for long and short loads.
 - Parts on the board that only improve the state of charge.
-- A counter of the starts of the front BMS in the string charge message. It would find the
-  jumps of the [[#charge-counter|charge counter]] that the check against 640 A lets through.
+- A comparison of the currents of the two packs. It would find a wrong gain while the car
+  drives, but the check with the reference meter does that before the first drive.
 - A constant-voltage phase at a charge voltage below 4.10 V. The BMS would need that voltage
   in the contactor command, see [[#charge-stop]].
 
@@ -1479,7 +1463,7 @@ index. Check all of it again before ordering.
 | --- | --- | --- | --- | --- |
 | MCU | ST STM32G491RET6 | LQFP64 | 1 | 278 |
 | Voltage amplifier | TI AMC3330DWER | SOIC-16 wide | 2 | 4,092 |
-| Current amplifier, front pack only | TI AMC3302QDWERQ1, or AMC3302DWER | SOIC-16 wide | 1 | 116, and none |
+| Current amplifier | TI AMC3302QDWERQ1, or AMC3302DWER | SOIC-16 wide | 1 | 116, and none |
 | Divider, 1 MΩ, 0.1 %, 25 ppm/°C | Viking AR06BTC1004A | 1206 | 10 | 4,126 |
 | Divider, 20 kΩ, 0.1 %, 25 ppm/°C | Yageo RT0805BRD0720KL | 0805 | 2 | 89,066 |
 | Resistor in the negative leads, 100 kΩ | Vishay CRCW2512100KFKEG | 2512 | 4 | 41 |
@@ -1513,6 +1497,9 @@ index. Check all of it again before ordering.
 - The connectors are under [[#connectors]].
 
 # Current shunt {#shunt}
+
+Each pack has one, on the negative leg between the last cell module and the negative
+contactor.
 
 - Shunt resistor: Isabellenhütte **BSS-L100-001**, 100 µΩ, see [[#current-calibration]]
 - Isolated amplifier: **AMC3302-Q1**, see [[bms#measurement]]

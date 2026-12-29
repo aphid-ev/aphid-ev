@@ -2,7 +2,7 @@
 //! every time.
 
 use crate::voltages::LeadState;
-use can2::{BmsMeasurements, BmsStatus, Contactors, StringCharge};
+use can2::{BmsMeasurements, BmsStatus, Contactors};
 
 /// Every output of a BMS controller. `Default` has every contactor open and
 /// a status that is blocked.
@@ -21,6 +21,4 @@ pub struct Outputs {
     /// To keep in the FRAM. The binary writes it when it differs from what is
     /// there. `None` when the FRAM had no valid copy, and nothing is written.
     pub output_lead: Option<LeadState>,
-    /// To send on CAN2 in this step. Always `None` from the rear BMS.
-    pub string_charge: Option<StringCharge>,
 }

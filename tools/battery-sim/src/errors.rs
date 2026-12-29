@@ -52,8 +52,9 @@ pub struct TimedFault {
 /// Every error in a run. None by default.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Errors {
-    /// Of the shunt and its amplifier, in A for each millisecond.
-    pub current: ChannelError,
+    /// Of the shunt in the front and the rear pack with its amplifier, in A
+    /// for each millisecond.
+    pub currents: [ChannelError; 2],
     /// In V.
     pub cells: ChannelError,
     /// In °C.
@@ -78,6 +79,15 @@ impl Errors {
 
     pub fn is_down(&self, seconds: f64, bms: Bms) -> bool {
         self.is_active(seconds, Fault::Down(bms))
+    }
+
+    /// Of the shunt that `bms` measures with.
+    pub fn current(&self, bms: Bms) -> &ChannelError {
+        let [front, rear] = &self.currents;
+        match bms {
+            Bms::Front => front,
+            Bms::Rear => rear,
+        }
     }
 
     /// Which cell boards of `bms` answer.
