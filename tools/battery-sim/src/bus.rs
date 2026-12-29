@@ -68,22 +68,29 @@ impl Bus {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use can2::{Bms, BmsStatus, StringCharge};
+    use can2::{Bms, BmsMeasurements, BmsStatus, StringCurrent};
 
     #[test]
     fn a_message_arrives_once_with_a_counter_for_its_kind() {
         let mut bus = Bus::new(Random::new(1, 0));
         let mut sender = Sender::default();
-        let charge = Message::StringCharge(StringCharge::from_milliampere_seconds(-7));
+        let measurements = Message::BmsMeasurements(
+            Bms::Front,
+            BmsMeasurements {
+                current: StringCurrent::from_deciamperes(-7),
+                ..BmsMeasurements::default()
+            },
+        );
         let status = Message::BmsStatus(Bms::Front, BmsStatus::default());
-        for message in [charge, status, charge] {
+        for message in [measurements, status, measurements] {
             sender.send(&mut bus, message);
         }
 
-        let expected = [(charge, 1), (status, 1), (charge, 2)].map(|(message, count)| Numbered {
-            message,
-            counter: AliveCounter::new(count),
-        });
+        let expected =
+            [(measurements, 1), (status, 1), (measurements, 2)].map(|(message, count)| Numbered {
+                message,
+                counter: AliveCounter::new(count),
+            });
         assert_eq!(bus.deliver(0.0), expected);
         assert_eq!(bus.deliver(0.0), []);
     }

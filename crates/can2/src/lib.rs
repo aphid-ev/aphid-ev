@@ -11,7 +11,6 @@
 //! | 0x100 | [`ContactorCommand`] | VCM |
 //! | 0x110 + node | [`BmsStatus`] | Each BMS |
 //! | 0x120 + node | [`BmsMeasurements`] | Each BMS |
-//! | 0x131 | [`StringCharge`] | Front BMS |
 //! | 0x200 + node | [`CellExtremes`] | Each BMS |
 //! | 0x300 + node | [`CellValues`] | Each BMS |
 //! | 0x600 | [`VehicleStatus`] | VCM |
@@ -39,8 +38,8 @@ mod quantity;
 
 pub use bms::{
     BlockReason, Bms, BmsMeasurements, BmsState, BmsStatus, CellExtremes, CellValues,
-    ContactorCommand, Contactors, Group, OpenReason, RearContactors, StringCharge,
-    TemperatureGroup, TripReason, VoltageGroup,
+    ContactorCommand, Contactors, Group, OpenReason, RearContactors, TemperatureGroup, TripReason,
+    VoltageGroup,
 };
 pub use boot_protocol::NodeId;
 pub use feed::{Feed, Numbered};
@@ -58,9 +57,6 @@ pub const BMS_STATUS_BASE_ID: u16 = 0x110;
 /// [`BmsMeasurements`], `BMS_MEASUREMENTS_BASE_ID + node`, every
 /// [`BMS_MEASUREMENTS_PERIOD_MS`].
 pub const BMS_MEASUREMENTS_BASE_ID: u16 = 0x120;
-/// [`StringCharge`], every [`STRING_CHARGE_PERIOD_MS`]. Only the front BMS
-/// has a shunt, so it is the only sender. The low four bits are its node ID.
-pub const STRING_CHARGE_ID: u16 = 0x130 + NodeId::FRONT_BMS.get() as u16;
 /// [`CellExtremes`], `CELL_EXTREMES_BASE_ID + node`, every
 /// [`CELL_EXTREMES_PERIOD_MS`].
 pub const CELL_EXTREMES_BASE_ID: u16 = 0x200;
@@ -75,7 +71,6 @@ pub const ENERGY_STATUS_ID: u16 = 0x610;
 pub const CONTACTOR_COMMAND_PERIOD_MS: u32 = 10;
 pub const BMS_STATUS_PERIOD_MS: u32 = 10;
 pub const BMS_MEASUREMENTS_PERIOD_MS: u32 = 10;
-pub const STRING_CHARGE_PERIOD_MS: u32 = 100;
 pub const CELL_EXTREMES_PERIOD_MS: u32 = 100;
 pub const CELL_VALUES_PERIOD_MS: u32 = 20;
 pub const VEHICLE_STATUS_PERIOD_MS: u32 = 50;
@@ -275,7 +270,6 @@ enum Kind {
     ContactorCommand,
     BmsStatus(Bms),
     BmsMeasurements(Bms),
-    StringCharge,
     CellExtremes(Bms),
     CellValues(Bms),
     VehicleStatus,
@@ -286,7 +280,6 @@ impl Kind {
     const fn id(self) -> u16 {
         let (base, bms) = match self {
             Self::ContactorCommand => return CONTACTOR_COMMAND_ID,
-            Self::StringCharge => return STRING_CHARGE_ID,
             Self::VehicleStatus => return VEHICLE_STATUS_ID,
             Self::EnergyStatus => return ENERGY_STATUS_ID,
             Self::BmsStatus(bms) => (BMS_STATUS_BASE_ID, bms),
@@ -304,7 +297,6 @@ impl TryFrom<u16> for Kind {
     fn try_from(id: u16) -> Result<Self, Error> {
         let kind = match id {
             CONTACTOR_COMMAND_ID => return Ok(Self::ContactorCommand),
-            STRING_CHARGE_ID => return Ok(Self::StringCharge),
             VEHICLE_STATUS_ID => return Ok(Self::VehicleStatus),
             ENERGY_STATUS_ID => return Ok(Self::EnergyStatus),
             id => match id & !0x0f {
@@ -327,7 +319,6 @@ pub enum Message {
     ContactorCommand(ContactorCommand),
     BmsStatus(Bms, BmsStatus),
     BmsMeasurements(Bms, BmsMeasurements),
-    StringCharge(StringCharge),
     CellExtremes(Bms, CellExtremes),
     CellValues(Bms, CellValues),
     VehicleStatus(VehicleStatus),
@@ -340,7 +331,6 @@ impl Message {
             Self::ContactorCommand(_) => Kind::ContactorCommand,
             Self::BmsStatus(bms, _) => Kind::BmsStatus(*bms),
             Self::BmsMeasurements(bms, _) => Kind::BmsMeasurements(*bms),
-            Self::StringCharge(_) => Kind::StringCharge,
             Self::CellExtremes(bms, _) => Kind::CellExtremes(*bms),
             Self::CellValues(bms, _) => Kind::CellValues(*bms),
             Self::VehicleStatus(_) => Kind::VehicleStatus,
@@ -356,7 +346,6 @@ impl Message {
     pub const fn sender(&self) -> NodeId {
         match self.kind() {
             Kind::ContactorCommand | Kind::VehicleStatus | Kind::EnergyStatus => NodeId::VCM,
-            Kind::StringCharge => NodeId::FRONT_BMS,
             Kind::BmsStatus(bms)
             | Kind::BmsMeasurements(bms)
             | Kind::CellExtremes(bms)
@@ -377,7 +366,6 @@ impl Message {
             Self::ContactorCommand(command) => command.to_bytes(),
             Self::BmsStatus(_, status) => status.to_bytes(),
             Self::BmsMeasurements(_, measurements) => measurements.to_bytes(),
-            Self::StringCharge(charge) => charge.to_bytes(),
             Self::CellExtremes(_, extremes) => extremes.to_bytes(),
             Self::CellValues(_, values) => values.to_bytes(),
             Self::VehicleStatus(status) => status.to_bytes(),
@@ -403,7 +391,6 @@ impl Message {
             Kind::ContactorCommand => Self::ContactorCommand(Content::from_bytes(content)?),
             Kind::BmsStatus(bms) => Self::BmsStatus(bms, Content::from_bytes(content)?),
             Kind::BmsMeasurements(bms) => Self::BmsMeasurements(bms, Content::from_bytes(content)?),
-            Kind::StringCharge => Self::StringCharge(Content::from_bytes(content)?),
             Kind::CellExtremes(bms) => Self::CellExtremes(bms, Content::from_bytes(content)?),
             Kind::CellValues(bms) => Self::CellValues(bms, Content::from_bytes(content)?),
             Kind::VehicleStatus => Self::VehicleStatus(Content::from_bytes(content)?),

@@ -10,7 +10,7 @@ use bms_control::voltages::LeadState;
 use bms_control::{BmsController, Config, Inputs, Outputs};
 use can2::{
     AliveCounter, Bms, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors, CurrentLimit,
-    Numbered, RearContactors, StringCharge, StringCurrent,
+    Numbered, RearContactors,
 };
 use ecu_core::{Application, Fraction, Instant, Milliamperes, Millivolts};
 use proptest::prelude::*;
@@ -38,14 +38,6 @@ fn board() -> impl Strategy<Value = BoardReading> {
             temperatures: temperatures.filter(|_| has_temperatures),
         },
     )
-}
-
-fn string_current() -> impl Strategy<Value = Option<Numbered<Option<StringCurrent>>>> {
-    let numbered = (any::<i16>(), any::<u8>()).prop_map(|(current, count)| Numbered {
-        message: StringCurrent::from_deciamperes(current),
-        counter: AliveCounter::new(count),
-    });
-    proptest::option::of(numbered)
 }
 
 /// Any voltages, and often two that are close to each other.
@@ -129,7 +121,6 @@ fn inputs() -> impl Strategy<Value = Inputs> {
         any::<i32>().prop_map(Some),
     ];
     let currents = proptest::collection::vec(current, MAX_CURRENTS);
-    let string_charge = proptest::option::of(any::<i32>());
 
     let boards = proptest::array::uniform6(board());
     (
@@ -137,28 +128,15 @@ fn inputs() -> impl Strategy<Value = Inputs> {
         (any::<bool>(), voltages(), contacts()),
         boards,
         contactor_command(),
-        string_charge,
-        string_current(),
     )
         .prop_map(
-            |(
-                currents,
-                (safe_power, voltages, contacts),
-                boards,
-                contactor_command,
-                string_charge,
-                string_current,
-            )| {
+            |(currents, (safe_power, voltages, contacts), boards, contactor_command)| {
                 let mut inputs = Inputs {
                     voltages,
                     contacts,
                     safe_power,
                     boards,
-                    received: Received {
-                        contactor_command,
-                        string_charge: string_charge.map(StringCharge::from_milliampere_seconds),
-                        string_current,
-                    },
+                    received: Received { contactor_command },
                     ..Inputs::default()
                 };
                 for (slot, current) in inputs.currents.iter_mut().zip(currents) {
@@ -254,10 +232,6 @@ proptest! {
                     temperatures: Some([Celsius::default(); 2]),
                 }; 6];
                 inputs.currents[0] = Some(RawCurrent::default());
-                inputs.received.string_current = Some(Numbered {
-                    message: Some(StringCurrent::ZERO),
-                    counter: AliveCounter::new(step as u8),
-                });
             }
             let now = Instant::from_millis(wake.wrapping_add(step * 10));
             let outputs = controller.step(now, &inputs, &config);

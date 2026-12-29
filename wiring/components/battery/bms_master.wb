@@ -29,8 +29,7 @@ component BmsMaster {
         pub port stack_p "STACK+" pin 4;
     }
 
-    // Sense pair of the shunt, also at pack voltage. The shunt is in the
-    // front pack, so the rear board has no current channel fitted.
+    // Sense pair of the shunt in the pack, also at pack voltage.
     connector shunt "Phoenix GMSTB 7.62 2p" {
         pub port shunt_n "SHUNT-" pin 1;
         pub port shunt_p "SHUNT+" pin 2;

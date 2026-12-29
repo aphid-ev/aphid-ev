@@ -76,7 +76,6 @@ fn both_controllers_count_the_charge_of_a_drive() {
     for bms in BOTH {
         let error = counting_error(&simulation, bms);
         assert!(error.abs() < 1e-4, "{bms:?}: {error}");
-        assert_eq!(simulation.controller(bms).gaps(), 0);
         assert_eq!(freshness(&simulation, bms), Freshness::Valid);
     }
 }
@@ -87,10 +86,10 @@ fn a_run_repeats_exactly_and_another_seed_differs() {
         let mut simulation = Simulation::new(Scenario {
             seed,
             errors: Errors {
-                current: ChannelError {
+                currents: [ChannelError {
                     noise: 2.0,
                     ..ChannelError::default()
-                },
+                }; 2],
                 cells: ChannelError {
                     noise: 0.002,
                     ..ChannelError::default()
@@ -133,28 +132,37 @@ fn a_charge_ends_at_4_10_volts() {
     assert!(counting_error(&simulation, Bms::Rear).abs() < 1e-4);
 }
 
-/// The front BMS measures the offset before the contactors close. The gain
-/// stays, because the parameter is not set.
+/// The BMS measures the offset before the contactors close. The gain stays,
+/// because the parameter is not set. The error of one shunt does not reach
+/// the other BMS.
 #[test]
 fn the_errors_of_the_shunt_reach_the_counter() {
     for (offset, gain, expected) in [(0.5, 0.0, 0.0), (0.0, 0.05, 0.05), (-0.5, -0.05, -0.05)] {
-        let mut simulation = with_errors(Errors {
-            current: ChannelError {
-                offset,
-                gain,
-                noise: 0.0,
-            },
-            ..Errors::default()
-        });
-        simulation.run(600);
+        let wrong = ChannelError {
+            offset,
+            gain,
+            noise: 0.0,
+        };
+        for (bms, currents) in [
+            (Bms::Front, [wrong, ChannelError::default()]),
+            (Bms::Rear, [ChannelError::default(), wrong]),
+        ] {
+            let mut simulation = with_errors(Errors {
+                currents,
+                ..Errors::default()
+            });
+            simulation.run(600);
 
-        for bms in BOTH {
-            let error = counting_error(&simulation, bms);
-            assert!((error - expected).abs() < 1e-3, "{bms:?}: {error}");
+            for other in BOTH {
+                let expected = if other == bms { expected } else { 0.0 };
+                let error = counting_error(&simulation, other);
+                assert!((error - expected).abs() < 1e-3, "{other:?}: {error}");
+            }
         }
     }
 }
 
+/// Nothing that a BMS counts comes over the bus.
 #[test]
 fn lost_messages_lose_no_charge() {
     let mut simulation = with_errors(Errors {
@@ -164,9 +172,10 @@ fn lost_messages_lose_no_charge() {
     simulation.run(601);
 
     assert!(simulation.is_connected());
-    // The last reading may be missing.
-    let error = counting_error(&simulation, Bms::Rear);
-    assert!(error.abs() < 5e-3, "{error}");
+    for bms in BOTH {
+        let error = counting_error(&simulation, bms);
+        assert!(error.abs() < 1e-3, "{bms:?}: {error}");
+    }
 }
 
 #[test]
@@ -223,10 +232,14 @@ fn a_bms_that_restarts_opens_the_string_and_closes_again() {
 
         simulation.run(10);
         assert!(simulation.is_connected(), "{bms:?}");
-        // Only the counter of the front BMS starts over, and the rear one
-        // sees that.
-        let gaps = simulation.controller(Bms::Rear).gaps();
-        assert_eq!(gaps, u32::from(bms == Bms::Front), "{bms:?}");
+        // The other one has counted on.
+        let other = if bms == Bms::Front {
+            Bms::Rear
+        } else {
+            Bms::Front
+        };
+        let error = counting_error(&simulation, other);
+        assert!(error.abs() < 1e-3, "{other:?}: {error}");
     }
 }
 

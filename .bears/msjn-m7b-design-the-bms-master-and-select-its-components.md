@@ -34,7 +34,7 @@ Made by the user on 2026-12-22:
 - The cell monitoring is built around the ST L9963.
 - The master has the L9963T, which is also the interface for the bench test of the cell module board in `u7ek`.
 - The design and its approval do not wait for the cell module board or its bench test.
-- The current and the two voltages are measured with an AMC3302-Q1 and two AMC3330-Q1. One PCB for both packs, and the rear one has no current channel.
+- The current and the two voltages are measured with an AMC3302-Q1 and two AMC3330-Q1. Both packs have the same board. Until 2026-12-29 the rear one was to have no current channel, see `2h7v.z7`.
 - No fuses on STACK+, STACK-, OUT+ and OUT-. Resistors at the connector limit the current, and the leads are short and double-insulated. This replaced the SMD fuses on 2026-12-23, because a fuse on the board does not protect the leads.
 - The board is conformal coated under a cover, not potted. The battery case is aluminium with a gasket.
 - One isoSPI chain, not a ring. A broken wire makes the BMS request a controlled open after 500 ms.

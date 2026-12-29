@@ -136,7 +136,7 @@ datasheet.
 | Cell temperature while charging | outside 0 °C to 45 °C | above 65 °C |
 | Cell temperature while discharging | outside −20 °C to 55 °C | above 65 °C |
 | String current | more than 10 % plus 5 A above the reported limit for 1 s | above 350 A for 100 ms |
-| Measurement lost: isoSPI chain, shunt, or the front BMS current on the rear BMS | for 500 ms | |
+| Measurement lost: isoSPI chain or shunt | for 500 ms | |
 
 - **Margin of 5 A.** The charge limit is zero in a full pack. Without a fixed
   margin, an error of the current sensor or a little regeneration would then open
@@ -148,8 +148,8 @@ datasheet.
 - **Trip.** The BMS opens its outputs at once and reports the reason. It
   stays tripped until the VCM sends a fault clear with every output open.
 - **Broken shunt lead.** It drives the current reading to its limit, the same as
-  a short circuit. The front BMS therefore trips after 100 ms, as for a current
-  above 350 A. The 500 ms for a lost shunt measurement apply when the BMS can
+  a short circuit. The BMS of that pack therefore trips after 100 ms, as for a
+  current above 350 A. The 500 ms for a lost shunt measurement apply when the BMS can
   tell that the reading is not valid, see [[bms#measurement]].
 
 The open requests and the trips do not depend on the

@@ -173,8 +173,7 @@ pub enum OpenReason {
     TemperatureHigh = 3,
     TemperatureLow = 4,
     CurrentHigh = 5,
-    /// The isoSPI chain, the shunt, or the front BMS's current on the rear
-    /// BMS.
+    /// The isoSPI chain or the shunt.
     MeasurementLost = 6,
     /// A reason that this version does not know.
     Other = 15,
@@ -384,7 +383,8 @@ pub struct BmsMeasurements {
     pub stack: Option<PackVoltage>,
     /// Across the terminals of the pack, outside the contactors.
     pub output: Option<PackVoltage>,
-    /// Always `None` from the rear BMS, which has no shunt.
+    /// From the shunt in the pack. The packs are in series, so the two
+    /// controllers measure the same current, each with its own error.
     pub current: Option<StringCurrent>,
 }
 
@@ -403,51 +403,6 @@ impl Content for BmsMeasurements {
             output: PackVoltage::decode([c, d]),
             current: StringCurrent::decode([e, f]),
         })
-    }
-}
-
-/// The charge that has left the battery, as a sum that the front BMS counts
-/// from its start, in mA·s. Positive out of the battery, negative into it, as
-/// [`StringCurrent`]. Both BMS controllers use it to estimate the state of
-/// charge.
-///
-/// The sum wraps, so only the difference between two of them has a meaning.
-/// Every value is valid, and there is no mark for an unknown one.
-///
-/// | Byte | Content |
-/// | --- | --- |
-/// | 0 to 3 | The sum, signed, 1 mA·s per bit |
-/// | 4 to 5 | Reserved |
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct StringCharge(i32);
-
-impl StringCharge {
-    pub const fn from_milliampere_seconds(sum: i32) -> Self {
-        Self(sum)
-    }
-
-    pub const fn as_milliampere_seconds(self) -> i32 {
-        self.0
-    }
-
-    /// The charge out of the battery since `earlier`, negative for charge
-    /// into it. Right across the wrap, as long as less than 2³¹ mA·s, or
-    /// 596 Ah, has flowed between the two.
-    pub const fn milliampere_seconds_since(self, earlier: Self) -> i32 {
-        self.0.wrapping_sub(earlier.0)
-    }
-}
-
-impl Content for StringCharge {
-    fn to_bytes(self) -> [u8; 6] {
-        let [a, b, c, d] = self.0.to_be_bytes();
-
-        [a, b, c, d, 0, 0]
-    }
-
-    fn from_bytes([a, b, c, d, ..]: [u8; 6]) -> Result<Self, Error> {
-        Ok(Self(i32::from_be_bytes([a, b, c, d])))
     }
 }
 

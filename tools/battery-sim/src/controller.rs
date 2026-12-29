@@ -1,7 +1,6 @@
 //! One BMS controller: the application of `bms-control`, and the board
 //! around it with the timing of its measurements.
 
-use bms_control::charge::ChargeUpdate;
 use bms_control::current::RawCurrent;
 use bms_control::inputs::{
     BOARDS, BoardReading, CELLS_PER_BOARD, CellReading, MAX_CURRENTS, PackVoltages,
@@ -62,8 +61,8 @@ pub struct Controller {
     running: Option<Running>,
     /// What the FRAM holds.
     output_lead: Option<LeadState>,
-    counted: f64,
-    gaps: u32,
+    /// What the counter had when the supply was last lost, in A·s.
+    counted_before: f64,
     current_random: Random,
     cell_random: Random,
     temperature_random: Random,
@@ -85,8 +84,7 @@ impl Controller {
             bms,
             running: None,
             output_lead: Some(LeadState::Intact),
-            counted: 0.0,
-            gaps: 0,
+            counted_before: 0.0,
             current_random: stream(0),
             cell_random: stream(1),
             temperature_random: stream(2),
@@ -113,23 +111,16 @@ impl Controller {
     /// The charge out of the battery in A·s that the application has
     /// counted, over all its restarts.
     pub fn counted(&self) -> f64 {
-        self.counted
-    }
-
-    /// How many times the application did not know the charge.
-    pub fn gaps(&self) -> u32 {
-        self.gaps
+        self.counted_before + self.running.as_ref().map_or(0.0, Running::counted)
     }
 
     /// Measures the string `current` of the millisecond with this `index`
-    /// in the step. Only the front BMS has a shunt.
+    /// in the step with the shunt in its pack.
     pub fn measure_current(&mut self, index: usize, current: f64, errors: &Errors) {
         const { assert!(MAX_CURRENTS >= 10) };
-        if self.bms == Bms::Front
-            && let Some(running) = &mut self.running
-        {
+        if let Some(running) = &mut self.running {
             let read = errors
-                .current
+                .current(self.bms)
                 .measure(current, &mut self.current_random)
                 .clamp(-CLIPPING, CLIPPING);
             running.inputs.currents[index] = Some(RawCurrent::new(Milliamperes::new(
@@ -202,6 +193,7 @@ impl Controller {
             errors,
         } = *surroundings;
         if errors.is_down(seconds, self.bms) {
+            self.counted_before = self.counted();
             self.running = None;
             return;
         }
@@ -234,14 +226,6 @@ impl Controller {
 
         running.step(now, voltages, config);
         self.output_lead = running.outputs.output_lead;
-        match running.application.charge() {
-            Some(ChargeUpdate::Counted {
-                milliampere_seconds,
-                ..
-            }) => self.counted += f64::from(milliampere_seconds) / 1_000.0,
-            Some(ChargeUpdate::Gap { .. }) => self.gaps += 1,
-            None => {}
-        }
         running.send(self.bms, bus);
         self.running = Some(running);
     }
@@ -257,6 +241,11 @@ impl Running {
             outputs: Outputs::default(),
             sender: Sender::default(),
         }
+    }
+
+    /// The charge in A·s since the start.
+    fn counted(&self) -> f64 {
+        self.application.charge().as_microampere_seconds() as f64 / 1.0e6
     }
 
     /// The time since the start, which is what the application gets.
@@ -282,14 +271,10 @@ impl Running {
         let Outputs {
             status,
             measurements,
-            string_charge,
             ..
         } = self.outputs;
         self.sender.send(bus, Message::BmsStatus(bms, status));
         self.sender
             .send(bus, Message::BmsMeasurements(bms, measurements));
-        if let Some(charge) = string_charge {
-            self.sender.send(bus, Message::StringCharge(charge));
-        }
     }
 }

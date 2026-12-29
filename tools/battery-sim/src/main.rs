@@ -80,11 +80,11 @@ impl From<&Args> for Scenario {
             charge: args.start / 100.0,
             temperature: args.temperature,
             errors: Errors {
-                current: ChannelError {
+                currents: [ChannelError {
                     offset: args.current_offset,
                     gain: args.current_gain / 100.0,
                     noise: args.current_noise,
-                },
+                }; 2],
                 cells: ChannelError {
                     offset: args.cell_offset / 1_000.0,
                     noise: args.cell_noise / 1_000.0,

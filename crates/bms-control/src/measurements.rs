@@ -7,7 +7,7 @@
 use core::ops::Add;
 
 use crate::inputs::{BOARDS, BoardReading, CELLS_PER_BOARD, SENSORS_PER_BOARD};
-use can2::{AliveCounter, CellVoltage, Celsius, Numbered, StringCurrent};
+use can2::{CellVoltage, Celsius};
 use ecu_core::{Duration, Instant, Milliamperes, Millivolts};
 
 /// The age from which a value is stale. The cells are read every 100 ms, so
@@ -17,11 +17,8 @@ pub const STALE: Duration = Duration::from_millis(250);
 /// measurement.
 pub const INVALID: Duration = Duration::from_millis(500);
 
-/// How long the current is on its way to the rear BMS. The front BMS sends
-/// it in the step that measured it, and it is there in the next one.
-const CURRENT_DELAY: Duration = Duration::from_millis(10);
 /// How far from a conversion the current may have been measured. Two steps,
-/// so that a late step or one lost message does not lose the reading.
+/// so that one step without a valid current does not lose the reading.
 const CURRENT_TOLERANCE: Duration = Duration::from_millis(20);
 /// How many currents are kept. At 10 ms each they reach back 160 ms, and a
 /// reading of the cells takes 77 ms.
@@ -157,8 +154,6 @@ pub struct Measurements {
     /// Positive out of the battery.
     current: Latest<Milliamperes>,
     history: CurrentHistory,
-    /// Of the last message with the current. Only the rear BMS has one.
-    counter: Option<AliveCounter>,
 }
 
 impl Measurements {
@@ -169,7 +164,6 @@ impl Measurements {
             temperatures: [Latest::new(); BOARDS],
             current: Latest::new(),
             history: CurrentHistory::new(),
-            counter: None,
         }
     }
 
@@ -192,26 +186,12 @@ impl Measurements {
         }
     }
 
-    /// Takes the corrected current of the front BMS's own shunt, which is
-    /// the mean since the last step.
+    /// Takes the corrected current from the shunt, which is the mean since
+    /// the last step.
     pub fn update_current(&mut self, now: Instant, current: Option<Milliamperes>) {
         self.current.update(now, current);
         if let Some(current) = current {
             self.history.push(now, current);
-        }
-    }
-
-    /// Takes the current that the front BMS sent. A message with the alive
-    /// counter of the one before it is old content, and one with an unknown
-    /// current has no value.
-    pub fn receive_current(&mut self, now: Instant, received: Numbered<Option<StringCurrent>>) {
-        let before = self.counter.replace(received.counter);
-        if before != Some(received.counter) {
-            let current = received.message.map(Into::into);
-            self.current.update(now, current);
-            if let Some(current) = current {
-                self.history.push(now - CURRENT_DELAY, current);
-            }
         }
     }
 
@@ -335,13 +315,6 @@ mod tests {
         measurements
     }
 
-    fn sent(deciamperes: i16, count: u8) -> Numbered<Option<StringCurrent>> {
-        Numbered {
-            message: StringCurrent::from_deciamperes(deciamperes),
-            counter: AliveCounter::new(count),
-        }
-    }
-
     #[test]
     fn the_age_decides_at_these_borders() {
         let measurements = measured(ms(1_000));
@@ -461,41 +434,14 @@ mod tests {
     }
 
     #[test]
-    fn the_rear_bms_loses_a_current_that_stops_arriving() {
-        let mut measurements = Measurements::new();
-        measurements.receive_current(ms(0), sent(-120, 0));
-
-        let current = Milliamperes::new(-12_000);
-        assert_eq!(measurements.current(ms(249)), Measured::Valid(current));
-        assert_eq!(measurements.current(ms(250)), Measured::Stale(current));
-        assert_eq!(measurements.current(ms(500)), Measured::Invalid);
-    }
-
-    /// A front BMS that hangs can still send, with content that does not change.
-    #[test]
-    fn a_repeated_counter_is_not_a_new_current() {
-        let mut measurements = Measurements::new();
-        for now in (0..=500).step_by(10) {
-            measurements.receive_current(ms(now), sent(120, 7));
+    fn a_current_that_is_not_measured_keeps_its_age() {
+        let mut measurements = measured(ms(0));
+        for now in (10..=500).step_by(10) {
+            measurements.update_current(ms(now), None);
         }
 
-        assert_eq!(measurements.current(ms(500)), Measured::Invalid);
-        measurements.receive_current(ms(510), sent(130, 8));
-        assert_eq!(
-            measurements.current(ms(510)),
-            Measured::Valid(Milliamperes::new(13_000))
-        );
-    }
-
-    #[test]
-    fn an_unknown_current_does_not_reset_the_age() {
-        let mut measurements = Measurements::new();
-        measurements.receive_current(ms(0), sent(120, 0));
-        for count in 1..=50 {
-            let now = ms(u32::from(count) * 10);
-            measurements.receive_current(now, sent(i16::MIN, count));
-        }
-
+        assert_eq!(measurements.current(ms(249)), Measured::Valid(CURRENT));
+        assert_eq!(measurements.current(ms(250)), Measured::Stale(CURRENT));
         assert_eq!(measurements.current(ms(500)), Measured::Invalid);
     }
 
@@ -553,29 +499,23 @@ mod tests {
     /// The current rises by 1 A in every step, and a reading takes 77 ms.
     #[test]
     fn a_sample_has_the_current_from_the_moment_of_the_conversion() {
-        let mut front = Measurements::new();
-        let mut rear = Measurements::new();
+        let mut measurements = Measurements::new();
         for step in 1..=20 {
-            let now = ms(step * 10);
-            front.update_current(now, Some(Milliamperes::new(step as i32 * 1_000)));
-            // The rear BMS has it one step later.
-            let sent = sent(step as i16 * 10, step as u8);
-            rear.receive_current(now + Duration::from_millis(10), sent);
+            let current = Milliamperes::new(step as i32 * 1_000);
+            measurements.update_current(ms(step * 10), Some(current));
         }
         for (converted, amperes) in [(100, 10), (101, 11), (110, 11), (123, 13)] {
-            for measurements in [&mut front, &mut rear] {
-                measurements.update_boards(ms(210), &reading(converted, 3_500));
-                let sample = valid(measurements, 210);
-                assert_eq!(
-                    sample.boards,
-                    [CellSample {
-                        lowest: volts(3_500),
-                        highest: volts(3_700),
-                        current: Milliamperes::new(amperes * 1_000),
-                    }; BOARDS],
-                    "{converted} ms"
-                );
-            }
+            measurements.update_boards(ms(200), &reading(converted, 3_500));
+            let sample = valid(&measurements, 200);
+            assert_eq!(
+                sample.boards,
+                [CellSample {
+                    lowest: volts(3_500),
+                    highest: volts(3_700),
+                    current: Milliamperes::new(amperes * 1_000),
+                }; BOARDS],
+                "{converted} ms"
+            );
         }
     }
 

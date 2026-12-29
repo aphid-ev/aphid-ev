@@ -98,8 +98,7 @@ BMS reports a negative `V_out` as 0 V, not as unknown. No check on this page
 needs the negative value: a pack can only be reversed while the `V_out` of
 the other pack is about 200 V, and that pack then fails the weld check.
 
-The front BMS also measures the string current on the shunt. The rear BMS
-has no shunt and takes the current from the front BMS's CAN2 message.
+Each BMS also measures the string current on the [[bms#shunt|shunt]] in its pack.
 
 The [[inverter]] reports the DC-link voltage `V_link` on CAN1. Once the
 contactors are closed, `V_link` equals `V_out` of the front pack plus `V_out`
@@ -162,8 +161,7 @@ page sets what they carry and how often.
 | --- | --- | --- | --- |
 | Contactor command | VCM, one frame for both BMS | 10 ms | One bit per contactor: negative and positive of each pack, and precharge of the front pack. A fault clear bit. The cell voltage to balance to, see [[bms#balancing]]. |
 | Status | Each BMS | 10 ms | State with the reason for a block or a trip, output states, safe power seen, stack voltage fault, auxiliary contact mismatch, open request with its reason, allowed charge and discharge current, state of charge. |
-| Measurements | Each BMS | 10 ms | `V_stack`, `V_out`, and the string current from the front BMS. |
-| String charge | Front BMS | 100 ms | The sum of the string current over time, see [[bms#charge-counter]]. |
+| Measurements | Each BMS | 10 ms | `V_stack`, `V_out` and the string current. |
 | Cell extremes | Each BMS | 100 ms | Lowest and highest cell voltage and temperature. |
 | Cell values | Each BMS | 20 ms | Two cell voltages or four temperatures. All 48 cells and 12 sensors take 540 ms. |
 
@@ -214,8 +212,7 @@ After that the BMS follows the contactor command, with five exceptions:
      earlier one does not count, because the VCM may have started to close since
      then.
    - It has valid values of every cell voltage, every temperature and the
-     string current, and none of them is [[bms#freshness|stale]]. The rear BMS
-     needs the string current from the front BMS.
+     string current, and none of them is [[bms#freshness|stale]].
 
    This keeps a contactor from closing without precharge when the bus, safe
    power or the BMS itself comes back.
