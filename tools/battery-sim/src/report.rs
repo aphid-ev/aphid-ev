@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use bms_control::state_of_charge::{CellEstimate, ChargeEstimate};
 use can2::{Bms, BmsState, BmsStatus};
 use ecu_core::{Fraction, Milliamperes};
 
@@ -13,6 +14,8 @@ pub struct PackReport {
     /// The true state of charge of the lowest and the highest cell, from 0
     /// to 1.
     pub charge: (f64, f64),
+    /// What the filter of the BMS has for its lowest cell.
+    pub estimate: Option<CellEstimate>,
     /// The true voltage of the lowest and the highest cell in V.
     pub cells: (f64, f64),
     /// The true temperature of the coldest and the warmest cell in °C.
@@ -29,6 +32,11 @@ impl PackReport {
         let outputs = simulation.controller(bms).outputs();
         Self {
             charge: pack.charge_range(),
+            estimate: simulation
+                .controller(bms)
+                .application(simulation.now())
+                .and_then(|(application, _)| application.estimate())
+                .map(ChargeEstimate::lowest),
             cells: pack.voltage_range(simulation.current()),
             temperature: pack.temperature_range(),
             measured_current: outputs
@@ -40,9 +48,11 @@ impl PackReport {
     }
 
     /// The names of the columns, without the name of the pack.
-    const COLUMNS: [&str; 11] = [
+    const COLUMNS: [&str; 13] = [
         "charge_low",
         "charge_high",
+        "charge_estimated",
+        "charge_variance",
         "charge_reported",
         "current_measured_a",
         "discharge_limit_a",
@@ -60,6 +70,10 @@ impl fmt::Display for PackReport {
         let amperes = |limit| f64::from(Milliamperes::from(limit).get()) / 1_000.0;
         write!(f, "{:.5},{:.5},", self.charge.0, self.charge.1)?;
         // Empty while the BMS does not know it.
+        match self.estimate {
+            Some(cell) => write!(f, "{:.5},{:.3e},", cell.charge(), cell.variance())?,
+            None => write!(f, ",,")?,
+        }
         if let Some(charge) = self.status.state_of_charge {
             let hundredths = Fraction::from(charge).as_hundredths_of_percent();
             write!(f, "{:.3}", f64::from(hundredths) / 10_000.0)?;

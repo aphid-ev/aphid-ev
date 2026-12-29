@@ -4,8 +4,9 @@
 use bms_control::current::RawCurrent;
 use bms_control::inputs::{
     BOARDS, BoardReading, CELLS_PER_BOARD, CellReading, MAX_CURRENTS, PackVoltages,
-    SENSORS_PER_BOARD,
+    SENSORS_PER_BOARD, Stored,
 };
+use bms_control::state_of_charge::ChargeEstimate;
 use bms_control::voltages::LeadState;
 use bms_control::{BmsController, Config, Inputs, Outputs};
 use can2::{Bms, CellVoltage, Celsius, Message, Numbered};
@@ -60,7 +61,7 @@ pub struct Controller {
     /// `None` without a supply.
     running: Option<Running>,
     /// What the FRAM holds.
-    output_lead: Option<LeadState>,
+    stored: Stored,
     /// What the counter had when the supply was last lost, in A·s.
     counted_before: f64,
     current_random: Random,
@@ -70,9 +71,9 @@ pub struct Controller {
 }
 
 impl Controller {
-    /// The controller of `bms` without a supply. It starts in the first step
-    /// where it has one.
-    pub fn new(bms: Bms, seed: u64) -> Self {
+    /// The controller of `bms` without a supply, with `charge` in its FRAM.
+    /// It starts in the first step where it has a supply.
+    pub fn new(bms: Bms, seed: u64, charge: Option<ChargeEstimate>) -> Self {
         let stream = |number: u64| {
             let unit = match bms {
                 Bms::Front => 10,
@@ -83,7 +84,10 @@ impl Controller {
         Self {
             bms,
             running: None,
-            output_lead: Some(LeadState::Intact),
+            stored: Stored {
+                output_lead: Some(LeadState::Intact),
+                charge,
+            },
             counted_before: 0.0,
             current_random: stream(0),
             cell_random: stream(1),
@@ -206,7 +210,7 @@ impl Controller {
         let mut running = self
             .running
             .take()
-            .unwrap_or_else(|| Running::new(now, self.bms, self.output_lead));
+            .unwrap_or_else(|| Running::new(now, self.bms, self.stored));
 
         if let Some((_, boards)) = running
             .reading
@@ -230,16 +234,23 @@ impl Controller {
         }
 
         running.step(now, voltages, config);
-        self.output_lead = running.outputs.output_lead;
+        self.stored = Stored {
+            output_lead: running.outputs.output_lead,
+            charge: running
+                .application
+                .estimate()
+                .copied()
+                .or(self.stored.charge),
+        };
         running.send(self.bms, bus);
         self.running = Some(running);
     }
 }
 
 impl Running {
-    fn new(now: Instant, bms: Bms, output_lead: Option<LeadState>) -> Self {
+    fn new(now: Instant, bms: Bms, stored: Stored) -> Self {
         Self {
-            application: BmsController::new(Instant::ZERO, bms, output_lead),
+            application: BmsController::new(Instant::ZERO, bms, stored),
             started: now,
             inputs: Inputs::default(),
             reading: None,

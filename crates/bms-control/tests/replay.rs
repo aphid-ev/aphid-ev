@@ -4,8 +4,9 @@
 use bms_control::auxiliary::MainContacts;
 use bms_control::charge::ChargeCounter;
 use bms_control::current::RawCurrent;
-use bms_control::inputs::{BOARDS, BoardReading, CellReading, PackVoltages};
+use bms_control::inputs::{BOARDS, BoardReading, CellReading, PackVoltages, Stored};
 use bms_control::measurements::Freshness;
+use bms_control::state_of_charge::ChargeEstimate;
 use bms_control::voltages::LeadState;
 use bms_control::{BmsController, Config, Inputs, Outputs};
 use can2::{
@@ -61,16 +62,26 @@ fn drive() -> Vec<(Instant, Inputs)> {
         .collect()
 }
 
-type Step = (Outputs, ChargeCounter, Freshness);
+const STORED: Stored = Stored {
+    output_lead: Some(LeadState::Intact),
+    charge: None,
+};
+
+type Step = (Outputs, ChargeCounter, Freshness, Option<ChargeEstimate>);
 
 fn run(bms: Bms, config: &Config, drive: &[(Instant, Inputs)]) -> Vec<Step> {
-    let mut controller = BmsController::new(Instant::ZERO, bms, Some(LeadState::Intact));
+    let mut controller = BmsController::new(Instant::ZERO, bms, STORED);
     drive
         .iter()
         .map(|(now, inputs)| {
             let outputs = controller.step(*now, inputs, config);
             let freshness = controller.measurements().freshness(*now);
-            (outputs, controller.charge(), freshness)
+            (
+                outputs,
+                controller.charge(),
+                freshness,
+                controller.estimate().copied(),
+            )
         })
         .collect()
 }
@@ -91,8 +102,9 @@ fn a_recorded_drive_replays_the_same() {
     for bms in [Bms::Front, Bms::Rear] {
         let results = run(bms, &recorded.0, &recorded.1);
         assert_eq!(run(bms, &replayed.0, &replayed.1), results);
-        let (_, charge, _) = results.last().unwrap();
+        let (_, charge, _, estimate) = results.last().unwrap();
         assert!(charge.as_microampere_seconds() > 0);
+        assert!(estimate.is_some());
         assert!(
             results
                 .iter()
@@ -101,7 +113,7 @@ fn a_recorded_drive_replays_the_same() {
         assert!(
             results
                 .iter()
-                .all(|(_, _, freshness)| *freshness == Freshness::Valid)
+                .all(|(_, _, freshness, _)| *freshness == Freshness::Valid)
         );
         assert!(
             results

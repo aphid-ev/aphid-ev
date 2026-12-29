@@ -6,7 +6,7 @@
 
 use core::ops::Add;
 
-use crate::inputs::{BOARDS, BoardReading, CELLS_PER_BOARD, SENSORS_PER_BOARD};
+use crate::inputs::{BOARDS, BoardReading, CELLS_PER_BOARD, PerCell, SENSORS_PER_BOARD};
 use can2::{CellVoltage, Celsius};
 use ecu_core::{Duration, Instant, Milliamperes, Millivolts};
 
@@ -229,16 +229,27 @@ impl Measurements {
         Measured::range(self.cells(now))
     }
 
+    /// The voltage of every cell. `None` unless all of them are valid.
+    pub fn every_cell(&self, now: Instant) -> Option<PerCell<CellVoltage>> {
+        let mut voltages = PerCell::default();
+        for (voltages, board) in voltages.iter_mut().zip(self.cells(now)) {
+            match board {
+                Measured::Valid(cells) => *voltages = cells,
+                Measured::Stale(_) | Measured::Invalid => return None,
+            }
+        }
+        Some(voltages)
+    }
+
     /// The sum of every cell voltage. `None` unless all of them are valid.
     pub fn cell_sum(&self, now: Instant) -> Option<Millivolts> {
-        self.cells(now)
-            .into_iter()
-            .try_fold(Millivolts::ZERO, |sum, board| match board {
-                Measured::Valid(cells) => {
-                    Some(cells.into_iter().map(Millivolts::from).fold(sum, Add::add))
-                }
-                Measured::Stale(_) | Measured::Invalid => None,
-            })
+        self.every_cell(now).map(|cells| {
+            cells
+                .into_iter()
+                .flatten()
+                .map(Millivolts::from)
+                .fold(Millivolts::ZERO, Add::add)
+        })
     }
 
     /// The temperatures on each board, in the same order.

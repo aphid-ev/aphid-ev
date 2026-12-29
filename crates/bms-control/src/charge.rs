@@ -31,6 +31,15 @@ impl ChargeCounter {
     pub const fn as_microampere_seconds(self) -> i64 {
         self.microampere_seconds
     }
+
+    /// The charge in A·s that has left the battery since the counter was
+    /// `before`.
+    pub fn ampere_seconds_since(self, before: Self) -> f32 {
+        let difference = self
+            .microampere_seconds
+            .saturating_sub(before.microampere_seconds);
+        difference as f32 / 1_000_000.0
+    }
 }
 
 #[cfg(test)]
