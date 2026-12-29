@@ -168,9 +168,14 @@ page sets what they carry and how often.
 The status and the measurements together are the fast status on this page.
 The VCM needs both, so a BMS that stops sending either of them is lost. The
 VCM uses the cell extremes for [[bms#balancing|balancing]] and for the
-[[bms#charge-stop|end of a charge]]. When those of either pack are older than
-**500 ms**, a proposal, the VCM requests no charge current and sends no balancing
+[[bms#charge-stop|end of a charge]]. When those of either pack are unknown or older
+than **500 ms**, a proposal, the VCM requests no charge current and sends no balancing
 target. Nothing acts on the cell values. They are there to log and show.
+
+A BMS sends a cell value as unknown when it is [[bms#freshness|stale]]. The voltages in the
+cell extremes are unknown while any cell of the pack is, because the missing cell may be the
+lowest or the highest. The temperatures follow the same rule on their own, so a broken sensor
+does not hide the voltages.
 
 A BMS marks a voltage or a current that it cannot measure as unknown. The
 VCM must never take an unknown voltage for 0 V, because `V_out` near 0 V is

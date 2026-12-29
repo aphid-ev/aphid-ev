@@ -6,8 +6,8 @@
 //! the car waits for the next key cycle.
 
 use can2::{
-    Bms, BmsMeasurements, BmsState, BmsStatus, CellVoltage, ContactorCommand, Contactors,
-    CurrentLimit, Feed, Message, Numbered, RearContactors,
+    Bms, BmsMeasurements, BmsState, BmsStatus, CellExtremes, CellVoltage, ContactorCommand,
+    Contactors, CurrentLimit, Feed, Message, Numbered, RearContactors,
 };
 use ecu_core::{Duration, Instant, Millivolts};
 
@@ -16,6 +16,8 @@ use crate::load::Limits;
 
 /// How long a BMS may be silent.
 const TIMEOUT: Duration = Duration::from_millis(100);
+/// How old the cell extremes may be.
+const EXTREMES_TIMEOUT: Duration = Duration::from_millis(500);
 /// How long the contactors are open before a close. The front BMS measures
 /// the offset of the current in this time.
 const OPEN_TIME: Duration = Duration::from_millis(500);
@@ -66,6 +68,8 @@ pub struct Vcm {
     since: Instant,
     front: Feed<BmsStatus>,
     rear: Feed<BmsStatus>,
+    /// Of the front and the rear pack.
+    extremes: [Feed<CellExtremes>; 2],
     /// Those of the front pack.
     measurements: BmsMeasurements,
     /// Since when a BMS has made an open request.
@@ -80,6 +84,7 @@ impl Vcm {
             since: now,
             front: Feed::new(now, None, TIMEOUT),
             rear: Feed::new(now, None, TIMEOUT),
+            extremes: [Feed::new(now, None, EXTREMES_TIMEOUT); 2],
             measurements: BmsMeasurements::default(),
             requested: None,
             sender: Sender::default(),
@@ -111,6 +116,14 @@ impl Vcm {
                 let feed = match bms {
                     Bms::Front => &mut self.front,
                     Bms::Rear => &mut self.rear,
+                };
+                feed.receive(now, Numbered { message, counter });
+            }
+            Message::CellExtremes(bms, message) => {
+                let [front, rear] = &mut self.extremes;
+                let feed = match bms {
+                    Bms::Front => front,
+                    Bms::Rear => rear,
                 };
                 feed.receive(now, Numbered { message, counter });
             }
@@ -149,9 +162,19 @@ impl Vcm {
             || now - since >= UNLOAD_TIME
     }
 
-    /// Runs one step at `now` and sends the command, with the voltage to
-    /// balance the cells to.
-    pub fn step(&mut self, now: Instant, balance_to: Option<CellVoltage>, bus: &mut Bus) {
+    /// The lowest cell of both packs, which is the target of the balancing.
+    /// `None` while it is not known.
+    fn lowest_cell(&self, now: Instant) -> Option<CellVoltage> {
+        let [front, rear] = self
+            .extremes
+            .each_ref()
+            .map(|feed| feed.latest(now)?.min_voltage);
+        Some(front?.min(rear?))
+    }
+
+    /// Runs one step at `now` and sends the command. The cells are balanced
+    /// while the charge `cable` is connected.
+    pub fn step(&mut self, now: Instant, cable: bool, bus: &mut Bus) {
         let following = [&self.front, &self.rear].into_iter().all(|feed| {
             feed.latest(now)
                 .is_some_and(|status| status.state == BmsState::Following)
@@ -173,7 +196,7 @@ impl Vcm {
         }
 
         let command = ContactorCommand {
-            balance_to,
+            balance_to: self.lowest_cell(now).filter(|_| cable),
             ..self.step.command()
         };
         self.sender.send(bus, Message::ContactorCommand(command));

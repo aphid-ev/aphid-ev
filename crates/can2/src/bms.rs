@@ -448,6 +448,7 @@ impl Content for CellExtremes {
 
 /// A group of cells or sensors that share a message, from 0 up to `COUNT`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Group<const COUNT: u8>(u8);
 
 /// Two of the 48 cells of a pack: group 0 has cells 0 and 1. Cell 0 is the
@@ -483,6 +484,7 @@ impl<const COUNT: u8> Group<COUNT> {
 /// | 1 to 4 | Two voltages or four temperatures, as in [`CellExtremes`] |
 /// | 5 | Reserved |
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum CellValues {
     Voltages(VoltageGroup, [Option<CellVoltage>; 2]),
     Temperatures(TemperatureGroup, [Option<Celsius>; 4]),

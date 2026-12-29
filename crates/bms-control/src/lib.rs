@@ -29,6 +29,7 @@
 
 pub mod auxiliary;
 pub mod balancing;
+pub mod cell_messages;
 pub mod charge;
 pub mod config;
 pub mod contactors;

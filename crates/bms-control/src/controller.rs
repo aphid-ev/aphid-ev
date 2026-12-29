@@ -2,6 +2,7 @@
 
 use crate::auxiliary::{ContactCheck, ContactReport};
 use crate::balancing::Balancer;
+use crate::cell_messages::CellMessages;
 use crate::charge::ChargeCounter;
 use crate::config::Config;
 use crate::contactors::{Conditions, ContactorControl};
@@ -77,6 +78,7 @@ pub struct BmsController {
     limits: CurrentLimits,
     charge: ChargeEstimator,
     balancer: Balancer,
+    messages: CellMessages,
 }
 
 impl BmsController {
@@ -94,6 +96,7 @@ impl BmsController {
             limits: CurrentLimits::new(now),
             charge: ChargeEstimator::new(now, stored.charge),
             balancer: Balancer::new(),
+            messages: CellMessages::new(now),
         }
     }
 
@@ -193,6 +196,7 @@ impl Application for BmsController {
             &config.balancing,
         );
         let cells = self.measurements.cell_sum(now);
+        let due = self.messages.step(now, &self.measurements);
 
         Outputs {
             contactors,
@@ -214,6 +218,8 @@ impl Application for BmsController {
                 output: voltages.output.map(Into::into),
                 current: current.map(Into::into),
             },
+            cell_extremes: due.extremes,
+            cell_values: due.values,
             balancing,
             read_contacts: contacts.read,
             output_lead: self.output_lead.state(),

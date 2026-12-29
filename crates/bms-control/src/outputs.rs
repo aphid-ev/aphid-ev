@@ -3,7 +3,7 @@
 
 use crate::inputs::PerCell;
 use crate::voltages::LeadState;
-use can2::{BmsMeasurements, BmsStatus, Contactors};
+use can2::{BmsMeasurements, BmsStatus, CellExtremes, CellValues, Contactors};
 
 /// Every output of a BMS controller. `Default` has every contactor open and
 /// a status that is blocked.
@@ -16,6 +16,10 @@ pub struct Outputs {
     pub status: BmsStatus,
     /// To send on CAN2 in every step.
     pub measurements: BmsMeasurements,
+    /// To send on CAN2 in this step, if there is one.
+    pub cell_extremes: Option<CellExtremes>,
+    /// To send on CAN2 in this step, if there is one.
+    pub cell_values: Option<CellValues>,
     /// The cells to discharge through their balancing resistors. This does not
     /// keep the BMS awake. The VCM does, for as long as it wants balancing.
     pub balancing: PerCell<bool>,

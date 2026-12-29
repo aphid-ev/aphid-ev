@@ -287,10 +287,18 @@ impl Running {
         let Outputs {
             status,
             measurements,
+            cell_extremes,
+            cell_values,
             ..
         } = self.outputs;
         self.sender.send(bus, Message::BmsStatus(bms, status));
         self.sender
             .send(bus, Message::BmsMeasurements(bms, measurements));
+        if let Some(extremes) = cell_extremes {
+            self.sender.send(bus, Message::CellExtremes(bms, extremes));
+        }
+        if let Some(values) = cell_values {
+            self.sender.send(bus, Message::CellValues(bms, values));
+        }
     }
 }
