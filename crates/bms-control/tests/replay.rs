@@ -5,6 +5,7 @@ use bms_control::charge::ChargeUpdate;
 use bms_control::current::RawCurrent;
 use bms_control::inputs::{BOARDS, BoardReading, PackVoltages};
 use bms_control::measurements::Freshness;
+use bms_control::voltages::LeadState;
 use bms_control::{BmsController, Config, Inputs, Outputs};
 use can2::{
     AliveCounter, Bms, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors, Numbered,
@@ -62,7 +63,7 @@ fn drive() -> Vec<(Instant, Inputs)> {
 type Step = (Outputs, Option<ChargeUpdate>, Freshness);
 
 fn run(bms: Bms, config: &Config, drive: &[(Instant, Inputs)]) -> Vec<Step> {
-    let mut controller = BmsController::new(Instant::ZERO, bms);
+    let mut controller = BmsController::new(Instant::ZERO, bms, Some(LeadState::Intact));
     drive
         .iter()
         .map(|(now, inputs)| {

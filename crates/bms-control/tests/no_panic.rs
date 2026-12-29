@@ -4,6 +4,7 @@ use bms_control::config::CURRENT_GAIN;
 use bms_control::contactors::MAX_CLOSING_DIFFERENCE;
 use bms_control::current::RawCurrent;
 use bms_control::inputs::{BoardReading, MAX_CURRENTS, PackVoltages, Received};
+use bms_control::voltages::LeadState;
 use bms_control::{BmsController, Config, Inputs, Outputs};
 use can2::{
     AliveCounter, Bms, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors, Numbered,
@@ -57,6 +58,14 @@ fn voltages() -> impl Strategy<Value = PackVoltages> {
         stack: stack.map(Millivolts::new),
         output: output.map(Millivolts::new),
     })
+}
+
+fn lead() -> impl Strategy<Value = Option<LeadState>> {
+    prop_oneof![
+        Just(None),
+        Just(Some(LeadState::Broken)),
+        Just(Some(LeadState::Intact)),
+    ]
 }
 
 /// Often every output open, so that the BMS is released now and then.
@@ -150,6 +159,9 @@ fn check(bms: Bms, before: Contactors, inputs: &Inputs, outputs: &Outputs) {
     if !outputs.status.safe_power {
         assert!(outputs.contactors.is_open());
     }
+    if outputs.output_lead != Some(LeadState::Intact) {
+        assert_eq!(outputs.measurements.output, None);
+    }
     if bms == Bms::Rear {
         assert!(!outputs.contactors.precharge);
     } else if outputs.contactors.is_closed() && !before.is_closed() {
@@ -168,11 +180,12 @@ proptest! {
     #[test]
     fn step_does_not_panic(
         bms in bms(),
+        lead in lead(),
         config in config(),
         wake in any::<u32>(),
         steps in proptest::collection::vec((any::<u32>(), inputs()), 1..50),
     ) {
-        let mut controller = BmsController::new(Instant::from_millis(wake), bms);
+        let mut controller = BmsController::new(Instant::from_millis(wake), bms, lead);
         let mut before = Contactors::OPEN;
         for (now, inputs) in steps {
             let now = Instant::from_millis(now);
@@ -190,13 +203,14 @@ proptest! {
     #[test]
     fn step_does_not_panic_at_its_period(
         bms in bms(),
+        lead in lead(),
         config in config(),
         wake in (u32::MAX - 1_000)..=u32::MAX,
         open in any::<bool>(),
         measured in any::<bool>(),
         inputs in proptest::collection::vec(inputs(), 1..100),
     ) {
-        let mut controller = BmsController::new(Instant::from_millis(wake), bms);
+        let mut controller = BmsController::new(Instant::from_millis(wake), bms, lead);
         let mut before = Contactors::OPEN;
         for (step, mut inputs) in (0u32..).zip(inputs) {
             if open {

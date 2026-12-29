@@ -9,7 +9,8 @@
 //!
 //! So far it follows the contactor commands, corrects the string current,
 //! counts the charge out of the battery and tracks the age of every
-//! measurement. It does not yet open the contactors on a cell or current
+//! measurement. It also checks the pack voltages.
+//! It does not yet open the contactors on a cell or current
 //! limit.
 
 // Tests link the standard test harness, so std is only excluded otherwise.
@@ -33,6 +34,7 @@ pub mod current;
 pub mod inputs;
 pub mod measurements;
 pub mod outputs;
+pub mod voltages;
 
 pub use config::Config;
 pub use controller::BmsController;

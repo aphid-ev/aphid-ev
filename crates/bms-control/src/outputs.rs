@@ -1,7 +1,8 @@
 //! What the BMS application sets each step. The binary applies all of it
 //! every time.
 
-use can2::{BmsStatus, Contactors, StringCharge};
+use crate::voltages::LeadState;
+use can2::{BmsMeasurements, BmsStatus, Contactors, StringCharge};
 
 /// Every output of a BMS controller. `Default` has every contactor open and
 /// a status that is blocked.
@@ -12,6 +13,11 @@ pub struct Outputs {
     pub contactors: Contactors,
     /// To send on CAN2 in every step.
     pub status: BmsStatus,
+    /// To send on CAN2 in every step.
+    pub measurements: BmsMeasurements,
+    /// To keep in the FRAM. The binary writes it when it differs from what is
+    /// there. `None` when the FRAM had no valid copy, and nothing is written.
+    pub output_lead: Option<LeadState>,
     /// To send on CAN2 in this step. Always `None` from the rear BMS.
     pub string_charge: Option<StringCharge>,
 }

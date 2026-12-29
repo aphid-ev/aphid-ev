@@ -16,6 +16,8 @@ const CLOSED: Contactors = Contactors {
     precharge: false,
 };
 
+const INTACT: Option<LeadState> = Some(LeadState::Intact);
+
 const fn raw(milliamperes: i32) -> RawCurrent {
     RawCurrent::new(Milliamperes::new(milliamperes))
 }
@@ -81,8 +83,8 @@ impl Bus {
         Self {
             now: Instant::ZERO,
             config: Config::default(),
-            front: BmsController::new(Instant::ZERO, Bms::Front),
-            rear: BmsController::new(Instant::ZERO, Bms::Rear),
+            front: BmsController::new(Instant::ZERO, Bms::Front, INTACT),
+            rear: BmsController::new(Instant::ZERO, Bms::Rear, INTACT),
             outputs: [Outputs::default(); 2],
             counted: [0; 2],
             gaps: [0; 2],
@@ -109,7 +111,7 @@ impl Bus {
                 received: Received {
                     string_charge: sent.string_charge.filter(|_| delivered),
                     string_current: Some(Numbered {
-                        message: Some(StringCurrent::ZERO),
+                        message: sent.measurements.current,
                         counter: AliveCounter::new(count as u8),
                     }),
                     ..front.received
@@ -204,7 +206,7 @@ fn a_restart_of_the_front_bms_is_a_gap_in_the_rear_one() {
     let mut bus = Bus::new();
     bus.close_after(10, 0);
     bus.run(1_000, inputs(CLOSED, 200_000), true);
-    bus.front = BmsController::new(bus.now, Bms::Front);
+    bus.front = BmsController::new(bus.now, Bms::Front, INTACT);
     bus.close_after(10, 0);
     assert_eq!(bus.gaps, [0, 1]);
 
@@ -222,7 +224,7 @@ fn a_front_bms_that_resets_while_driving_closes_nothing() {
     bus.close_after(50, 0);
     bus.run(100, inputs(CLOSED, 100_000), true);
 
-    bus.front = BmsController::new(bus.now, Bms::Front);
+    bus.front = BmsController::new(bus.now, Bms::Front, INTACT);
     for _ in 0..200 {
         bus.run(1, inputs(CLOSED, 0), true);
         let [front, rear] = bus.outputs;
@@ -244,7 +246,7 @@ fn a_front_bms_that_resets_while_driving_closes_nothing() {
 /// The first command and the first answer of the cell boards release it.
 #[test]
 fn the_status_says_what_the_bms_does() {
-    let mut front = BmsController::new(Instant::ZERO, Bms::Front);
+    let mut front = BmsController::new(Instant::ZERO, Bms::Front, INTACT);
     let config = Config::default();
     let open = inputs(Contactors::OPEN, 0);
     let before = Inputs {
@@ -254,12 +256,14 @@ fn the_status_says_what_the_bms_does() {
     };
     let blocked = BmsStatus {
         state: BmsState::Blocked(BlockReason::Started),
+        stack_voltage_fault: true,
         contact_mismatch: true,
         ..BmsStatus::default()
     };
     let following = BmsStatus {
         state: BmsState::Following,
         safe_power: true,
+        stack_voltage_fault: false,
         ..blocked
     };
 
@@ -298,10 +302,131 @@ fn a_front_bms_blocks_on_a_close_without_precharge() {
     assert_eq!(rear.contactors, CLOSED);
 }
 
+#[test]
+fn the_front_bms_sends_the_corrected_current_and_both_the_voltages() {
+    let mut bus = Bus::new();
+    bus.config.current_gain = Fraction::from_percent(105);
+    bus.close_after(50, 0);
+    bus.run(1, inputs(CLOSED, 100_000), true);
+
+    let voltage = Some(Millivolts::new(177_600).into());
+    let [front, rear] = bus.outputs.map(|outputs| outputs.measurements);
+    let expected = BmsMeasurements {
+        stack: voltage,
+        output: voltage,
+        current: StringCurrent::from_deciamperes(1_050),
+    };
+    assert_eq!(front, expected);
+    assert_eq!(
+        rear,
+        BmsMeasurements {
+            current: None,
+            ..expected
+        }
+    );
+    assert_eq!(
+        bus.rear.measurements().current(bus.now),
+        Measured::Valid(Milliamperes::new(105_000))
+    );
+}
+
+/// An old current would look new to the rear BMS.
+#[test]
+fn a_current_that_was_not_measured_is_sent_as_unknown() {
+    let mut front = BmsController::new(Instant::ZERO, Bms::Front, INTACT);
+    let config = Config::default();
+    let measured = inputs(Contactors::OPEN, 0);
+    step(&mut front, Instant::from_millis(10), measured, &config);
+    let missing = Inputs {
+        currents: Inputs::default().currents,
+        ..measured
+    };
+    let outputs = step(&mut front, Instant::from_millis(20), missing, &config);
+
+    assert_eq!(outputs.measurements.current, None);
+}
+
+/// The next close is refused, also after a reset with the stored fault.
+#[test]
+fn a_broken_output_lead_is_stored_and_refuses_the_next_close() {
+    let mut bus = Bus::new();
+    bus.close_after(50, 0);
+    let broken = |contactors| Inputs {
+        voltages: PackVoltages {
+            output: Some(Millivolts::ZERO),
+            ..inputs(contactors, 0).voltages
+        },
+        ..inputs(contactors, 0)
+    };
+    bus.run(15, broken(CLOSED), true);
+    assert_eq!(bus.outputs[0].output_lead, INTACT);
+    bus.run(1, broken(CLOSED), true);
+
+    let [front, _] = bus.outputs;
+    assert_eq!(front.output_lead, Some(LeadState::Broken));
+    assert_eq!(front.measurements.output, None);
+    // The VCM opens the contactors, not the BMS.
+    assert_eq!(front.contactors, CLOSED);
+
+    bus.front = BmsController::new(bus.now, Bms::Front, front.output_lead);
+    bus.run(10, inputs(Contactors::OPEN, 0), true);
+    assert_eq!(bus.outputs[0].measurements.output, None);
+    bus.run(1, inputs(CLOSED, 0), true);
+    assert_eq!(
+        bus.outputs[0].status.state,
+        BmsState::Blocked(BlockReason::NotPrecharged)
+    );
+}
+
+/// The contactors release without safe power, and the output falls.
+#[test]
+fn a_lost_safe_power_is_not_a_broken_lead() {
+    let mut bus = Bus::new();
+    bus.close_after(50, 0);
+    bus.run(50, inputs(CLOSED, 0), true);
+    let released = Inputs {
+        safe_power: false,
+        voltages: PackVoltages {
+            output: Some(Millivolts::ZERO),
+            ..inputs(CLOSED, 0).voltages
+        },
+        ..inputs(CLOSED, 0)
+    };
+    bus.run(100, released, true);
+
+    for outputs in bus.outputs {
+        assert_eq!(outputs.output_lead, INTACT);
+    }
+}
+
+#[test]
+fn a_stack_voltage_that_differs_from_the_cells_is_a_fault() {
+    let mut bus = Bus::new();
+    let wrong = Inputs {
+        voltages: PackVoltages {
+            stack: Some(Millivolts::new(170_000)),
+            ..inputs(Contactors::OPEN, 0).voltages
+        },
+        ..inputs(Contactors::OPEN, 0)
+    };
+    for (inputs, steps, expected) in [
+        (wrong, 10, true),
+        (inputs(Contactors::OPEN, 0), 1, false),
+        (wrong, 100, false),
+        (wrong, 1, true),
+    ] {
+        bus.run(steps, inputs, true);
+        let faults = bus
+            .outputs
+            .map(|outputs| outputs.status.stack_voltage_fault);
+        assert_eq!(faults, [expected; 2]);
+    }
+}
+
 /// From the frames on the bus, where one has a wrong CRC.
 #[test]
 fn a_command_with_a_wrong_crc_does_not_release_the_block() {
-    let mut front = BmsController::new(Instant::ZERO, Bms::Front);
+    let mut front = BmsController::new(Instant::ZERO, Bms::Front, INTACT);
     let command = can2::Message::ContactorCommand(ContactorCommand::default());
     let frame = command.encode(AliveCounter::new(1));
     let mut wrong = frame;
@@ -338,7 +463,7 @@ fn a_millisecond_without_a_measurement_adds_nothing() {
 fn a_late_step_takes_every_current() {
     let mut late = inputs(CLOSED, 100_000);
     late.currents.fill(Some(raw(100_000)));
-    let mut front = BmsController::new(Instant::ZERO, Bms::Front);
+    let mut front = BmsController::new(Instant::ZERO, Bms::Front, INTACT);
     let closed = inputs(CLOSED, 0);
     let [_, _, first, second, third] = [
         (0, inputs(Contactors::OPEN, 0)),
@@ -360,7 +485,7 @@ fn a_late_step_takes_every_current() {
 
 #[test]
 fn the_front_bms_sends_at_the_period() {
-    let mut front = BmsController::new(Instant::ZERO, Bms::Front);
+    let mut front = BmsController::new(Instant::ZERO, Bms::Front, INTACT);
     let sent: Vec<u32> = (1..=50)
         .map(|step| step * 10)
         .filter(|millis| {
@@ -381,7 +506,7 @@ fn the_front_bms_sends_at_the_period() {
 /// Another node cannot replace the front BMS's own measurement.
 #[test]
 fn the_front_bms_ignores_a_received_reading() {
-    let mut front = BmsController::new(Instant::ZERO, Bms::Front);
+    let mut front = BmsController::new(Instant::ZERO, Bms::Front, INTACT);
     let mut inputs = inputs(CLOSED, 0);
     inputs.received.string_charge = Some(StringCharge::from_milliampere_seconds(77));
     front.step(Instant::from_millis(10), &inputs, &Config::default());
@@ -392,7 +517,7 @@ fn the_front_bms_ignores_a_received_reading() {
 /// The rear BMS has no shunt, so currents in its inputs mean nothing.
 #[test]
 fn the_rear_bms_sends_nothing() {
-    let mut rear = BmsController::new(Instant::ZERO, Bms::Rear);
+    let mut rear = BmsController::new(Instant::ZERO, Bms::Rear, INTACT);
     for step in 1..=50 {
         let outputs = rear.step(
             Instant::from_millis(step * 10),
@@ -427,7 +552,7 @@ fn the_front_bms_measures_the_corrected_mean_current() {
     let config = Config {
         current_gain: Fraction::from_percent(105),
     };
-    let mut front = BmsController::new(Instant::ZERO, Bms::Front);
+    let mut front = BmsController::new(Instant::ZERO, Bms::Front, INTACT);
     for count in 0..30 {
         let now = Instant::from_millis(count * 10);
         step(&mut front, now, inputs(Contactors::OPEN, 400), &config);
@@ -446,7 +571,7 @@ fn the_front_bms_measures_the_corrected_mean_current() {
 
 #[test]
 fn the_front_bms_loses_the_current_without_a_measurement() {
-    let mut front = BmsController::new(Instant::ZERO, Bms::Front);
+    let mut front = BmsController::new(Instant::ZERO, Bms::Front, INTACT);
     front.step(Instant::ZERO, &inputs(CLOSED, 50_000), &Config::default());
     for step in 1..=50 {
         let now = Instant::from_millis(step * 10);
@@ -467,7 +592,7 @@ fn the_front_bms_loses_the_current_without_a_measurement() {
 
 #[test]
 fn the_rear_bms_is_valid_with_every_board_and_the_received_current() {
-    let mut rear = BmsController::new(Instant::ZERO, Bms::Rear);
+    let mut rear = BmsController::new(Instant::ZERO, Bms::Rear, INTACT);
     let now = Instant::from_millis(10);
     let mut inputs = Inputs {
         // It has no shunt, so these mean nothing.

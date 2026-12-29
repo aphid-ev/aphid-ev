@@ -784,7 +784,9 @@ The [[vcm]] shows the lower of the two packs.
 The library `crates/bms-control` has the charge counter, the
 [[#current-calibration|correction of the current]] and the
 [[#freshness|age of the measurements]]. It also starts blocked and follows the contactor
-command, see [[contactors#bms-rules]], but it does not trip yet. Nothing else in this section,
+command, see [[contactors#bms-rules]], but it does not trip yet. It checks the
+[[contactors#measurements|pack voltages]].
+Nothing else in this section,
 [[#current-limits]], [[#balancing]] or [[#charge-stop]] is implemented yet.
 
 > [!NOTE]

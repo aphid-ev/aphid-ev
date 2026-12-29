@@ -4,9 +4,11 @@
 //! for a lost measurement depend on these ages. The `bms` wiki page has the
 //! rules under "Age of the measurements".
 
+use core::ops::Add;
+
 use crate::inputs::{BOARDS, BoardReading, CELLS_PER_BOARD, SENSORS_PER_BOARD};
 use can2::{AliveCounter, CellVoltage, Celsius, Numbered, StringCurrent};
-use ecu_core::{Duration, Instant, Milliamperes};
+use ecu_core::{Duration, Instant, Milliamperes, Millivolts};
 
 /// The age from which a value is stale. The cells are read every 100 ms, so
 /// one missed reading gives 200 ms and changes nothing.
@@ -124,6 +126,18 @@ impl Measurements {
     /// negative first.
     pub fn cells(&self, now: Instant) -> [Measured<[CellVoltage; CELLS_PER_BOARD]>; BOARDS] {
         self.cells.map(|cells| cells.get(now))
+    }
+
+    /// The sum of every cell voltage. `None` unless all of them are valid.
+    pub fn cell_sum(&self, now: Instant) -> Option<Millivolts> {
+        self.cells(now)
+            .into_iter()
+            .try_fold(Millivolts::ZERO, |sum, board| match board {
+                Measured::Valid(cells) => {
+                    Some(cells.into_iter().map(Millivolts::from).fold(sum, Add::add))
+                }
+                Measured::Stale(_) | Measured::Invalid => None,
+            })
     }
 
     /// The temperatures on each board, in the same order.
