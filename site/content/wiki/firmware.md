@@ -143,12 +143,39 @@ check in CI.
 - Property tests check rules that hold for any input: no safe power while
   the interlock loop is open, no accelerating torque while a brake switch
   is closed, zero torque outside the drive state, and no panic.
-- A simulated battery runs two `bms-control` applications, one for each pack. It knows the
-  true state of charge of every cell, so the tests check the
-  [[bms#soc|estimate]], the [[bms#current-limits|current limits]] and the
-  [[bms#balancing|balancing]] against it. The same tool replays data recorded on the bench
-  or on CAN2. This is planned.
+- A simulated battery runs two `bms-control` applications, one for each pack, see
+  [[#battery-sim]].
 - Every wire format has a test with the expected bytes written out.
+
+## Simulated battery {#battery-sim}
+
+`tools/battery-sim` runs the applications of both BMS controllers on a simulated
+battery. It knows the true state of every cell, so the tests can check the
+[[bms#soc|state of charge]], the [[bms#current-limits|current limits]] and the
+[[bms#balancing|balancing]] against it when those are implemented.
+
+- **Cells.** Each pack has 48 cell pairs in series, with a random spread of capacity,
+  resistance and starting charge. A cell has an open-circuit voltage, a resistance
+  that acts at once and two parts that build up over 15 s and 300 s. The filter of the
+  BMS has only one such part, so it is not tested against its own model. The
+  resistance rises in the cold, and the losses warm the cell.
+- **Measurements.** The front BMS gets a current every millisecond. Each BMS gets its
+  cells every 100 ms, 77 ms after the conversion.
+- **CAN2.** The units exchange encoded frames, which arrive in the next step of 10 ms.
+- **Errors.** A run can have an offset, a gain error and noise on the current, the
+  cell voltages and the temperatures. It can lose messages and readings of the cell boards.
+  For a set time the bus or a cell board can be silent, or a BMS can be without supply.
+- **The car.** The current follows a profile: driving with regeneration, charging at
+  12 A or rest. A simplified VCM closes the contactors with a precharge. It does not
+  replace a test of `vcm-control`.
+
+The same seed gives the same run. No value of the cell model has been measured. They are
+typical for NMC cells, and the resistance is chosen to fit the table under
+[[bms#voltage-limit]].
+
+`just bms sim` runs one profile and writes the true and the reported values to a CSV file,
+one line per second. `just bms sim --help` lists the options. Until `bms-control`
+calculates them, the reported state of charge is empty and the limits are zero.
 
 # VCM serial link {#link}
 

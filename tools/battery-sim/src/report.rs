@@ -1,0 +1,126 @@
+//! The true and the reported state of the battery, as a line of a CSV file.
+
+use std::fmt;
+
+use can2::{Bms, BmsState, BmsStatus};
+use ecu_core::{Fraction, Milliamperes};
+
+use crate::simulation::Simulation;
+
+/// One pack at one time.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PackReport {
+    /// The true state of charge of the lowest and the highest cell, from 0
+    /// to 1.
+    pub charge: (f64, f64),
+    /// The true voltage of the lowest and the highest cell in V.
+    pub cells: (f64, f64),
+    /// The true temperature of the coldest and the warmest cell in °C.
+    pub temperature: (f64, f64),
+    /// What the BMS sends.
+    pub status: BmsStatus,
+}
+
+impl PackReport {
+    fn new(simulation: &Simulation, bms: Bms) -> Self {
+        let pack = simulation.pack(bms);
+        Self {
+            charge: pack.charge_range(),
+            cells: pack.voltage_range(simulation.current()),
+            temperature: pack.temperature_range(),
+            status: simulation.controller(bms).outputs().status,
+        }
+    }
+
+    /// The names of the columns, without the name of the pack.
+    const COLUMNS: [&str; 10] = [
+        "charge_low",
+        "charge_high",
+        "charge_reported",
+        "discharge_limit_a",
+        "charge_limit_a",
+        "cell_low_v",
+        "cell_high_v",
+        "temperature_low_c",
+        "temperature_high_c",
+        "state",
+    ];
+}
+
+impl fmt::Display for PackReport {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let amperes = |limit| f64::from(Milliamperes::from(limit).get()) / 1_000.0;
+        write!(f, "{:.5},{:.5},", self.charge.0, self.charge.1)?;
+        // Empty while the BMS does not know it.
+        if let Some(charge) = self.status.state_of_charge {
+            let hundredths = Fraction::from(charge).as_hundredths_of_percent();
+            write!(f, "{:.3}", f64::from(hundredths) / 10_000.0)?;
+        }
+        write!(
+            f,
+            ",{:.1},{:.1},{:.4},{:.4},{:.1},{:.1},{}",
+            amperes(self.status.discharge_limit),
+            amperes(self.status.charge_limit),
+            self.cells.0,
+            self.cells.1,
+            self.temperature.0,
+            self.temperature.1,
+            match self.status.state {
+                BmsState::Following => "following",
+                BmsState::Blocked(_) => "blocked",
+                BmsState::Tripped(_) => "tripped",
+            }
+        )
+    }
+}
+
+/// The whole battery at one time.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Report {
+    /// Since the start of the run.
+    pub seconds: f64,
+    /// The true string current in A, positive out of the battery.
+    pub current: f64,
+    /// The current that the front BMS sends in A.
+    pub measured_current: Option<f64>,
+    pub front: PackReport,
+    pub rear: PackReport,
+}
+
+impl Report {
+    pub fn new(simulation: &Simulation) -> Self {
+        let measured = simulation.controller(Bms::Front).outputs().measurements;
+        Self {
+            seconds: simulation.seconds(),
+            current: simulation.current(),
+            measured_current: measured
+                .current
+                .map(|current| f64::from(current.as_deciamperes()) / 10.0),
+            front: PackReport::new(simulation, Bms::Front),
+            rear: PackReport::new(simulation, Bms::Rear),
+        }
+    }
+
+    /// The first line of the CSV file.
+    pub fn header() -> String {
+        let packs = ["front", "rear"]
+            .into_iter()
+            .flat_map(|pack| PackReport::COLUMNS.map(|column| format!("{pack}_{column}")));
+        ["time_s", "current_a", "current_measured_a"]
+            .into_iter()
+            .map(String::from)
+            .chain(packs)
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+}
+
+impl fmt::Display for Report {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:.0},{:.2},", self.seconds, self.current)?;
+        if let Some(current) = self.measured_current {
+            write!(f, "{current:.1}")?;
+        }
+        write!(f, ",{},{}", self.front, self.rear)
+    }
+}

@@ -1,0 +1,14 @@
+[package]
+name = "battery-sim"
+version = "0.1.0"
+description = "Simulates the battery and runs the application of both BMS controllers on it"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+bms-control = { path = "../../crates/bms-control" }
+can2 = { path = "../../crates/can2" }
+clap = { version = "4.6.9", features = ["derive"] }
+ecu-core = { path = "../../crates/ecu-core" }
+fastrand = "2.5.0"
