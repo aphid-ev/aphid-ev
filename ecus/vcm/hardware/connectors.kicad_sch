@@ -954,6 +954,18 @@
 		(color 0 0 0 0)
 		(uuid "6e5f7575-c7b1-4f6e-b3ca-0baf7178dde9")
 	)
+	(no_connect
+		(at 144.78 100.33)
+		(uuid "2a1c7256-6cf8-444e-a560-d9e9a2e265c3")
+	)
+	(no_connect
+		(at 132.08 100.33)
+		(uuid "4f700653-223e-4bf3-99c7-f3e61288ae30")
+	)
+	(no_connect
+		(at 132.08 49.53)
+		(uuid "a567e05b-6b59-40a4-98fa-2add54656c6b")
+	)
 	(wire
 		(pts
 			(xy 127 95.25) (xy 132.08 95.25)
@@ -1116,16 +1128,6 @@
 	)
 	(wire
 		(pts
-			(xy 127 100.33) (xy 132.08 100.33)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "5e4ac130-f1c1-465f-bab2-3bc44cea9603")
-	)
-	(wire
-		(pts
 			(xy 144.78 97.79) (xy 149.86 97.79)
 		)
 		(stroke
@@ -1203,16 +1205,6 @@
 			(type default)
 		)
 		(uuid "99a86517-7a27-4f0c-9bbe-2556a8ecf56b")
-	)
-	(wire
-		(pts
-			(xy 144.78 100.33) (xy 149.86 100.33)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "a44f99c9-d4d7-46a1-a62a-378a86daeb05")
 	)
 	(wire
 		(pts
@@ -1316,16 +1308,6 @@
 	)
 	(wire
 		(pts
-			(xy 129.54 49.53) (xy 132.08 49.53)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "e39e8a46-f528-4b59-8f36-bdb8e42bccaa")
-	)
-	(wire
-		(pts
 			(xy 129.54 54.61) (xy 132.08 54.61)
 		)
 		(stroke
@@ -1416,17 +1398,6 @@
 		)
 		(uuid "04c15683-5318-45ba-af02-dac6e9e810ac")
 	)
-	(hierarchical_label "IO2"
-		(shape bidirectional)
-		(at 149.86 49.53 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "1cd2a545-685e-4f02-a7dc-33bf7d8b500a")
-	)
 	(hierarchical_label "B+"
 		(shape output)
 		(at 149.86 113.03 0)
@@ -1460,17 +1431,6 @@
 		)
 		(uuid "2ef6bef0-6d0e-47b7-8b87-4264e78c05dc")
 	)
-	(hierarchical_label "IO4"
-		(shape bidirectional)
-		(at 149.86 100.33 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "335f249b-4e93-4042-86d2-fc6ca35c9cdb")
-	)
 	(hierarchical_label "CAN2_LOW"
 		(shape bidirectional)
 		(at 149.86 69.85 0)
@@ -1493,16 +1453,16 @@
 		)
 		(uuid "4ac5e455-00be-4d52-9f69-7c854112b3af")
 	)
-	(hierarchical_label "IO3"
-		(shape bidirectional)
-		(at 127 100.33 180)
+	(hierarchical_label "ACCEL_HOME"
+		(shape output)
+		(at 149.86 62.23 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right)
+			(justify left)
 		)
-		(uuid "52f8fda6-c505-4ee0-a9eb-7de8fd0c91cb")
+		(uuid "505c3cae-7aa0-48c9-a8c1-e8c781c3fa9e")
 	)
 	(hierarchical_label "BRAKE1"
 		(shape output)
@@ -1715,7 +1675,7 @@
 	)
 	(hierarchical_label "CRANK"
 		(shape output)
-		(at 149.86 62.23 0)
+		(at 149.86 49.53 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -1745,17 +1705,6 @@
 			(justify left)
 		)
 		(uuid "d4c5bdd2-e9cd-4fcb-bfcd-92d43f6870a6")
-	)
-	(hierarchical_label "IO1"
-		(shape bidirectional)
-		(at 129.54 49.53 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "d8008f61-7d96-4424-819d-94643a2a5360")
 	)
 	(hierarchical_label "EV_CTRL"
 		(shape input)
@@ -1802,7 +1751,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "00e4b79e-839d-483a-a9db-b53ce307d8b9")
-		(property "Reference" "#PWR0203"
+		(property "Reference" "#PWR03"
 			(at 147.32 121.92 0)
 			(hide yes)
 			(show_name no)
@@ -1862,7 +1811,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/ad52b18e-06fb-41b6-9fa9-858fb103ce03"
-					(reference "#PWR0203")
+					(reference "#PWR03")
 					(unit 1)
 				)
 			)
@@ -1880,7 +1829,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "1ff15678-6ad0-435c-b126-2a4df602dc73")
-		(property "Reference" "#PWR0201"
+		(property "Reference" "#PWR01"
 			(at 129.54 121.92 0)
 			(hide yes)
 			(show_name no)
@@ -1940,7 +1889,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/ad52b18e-06fb-41b6-9fa9-858fb103ce03"
-					(reference "#PWR0201")
+					(reference "#PWR01")
 					(unit 1)
 				)
 			)
@@ -1958,7 +1907,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "2e05d6bd-3dc9-496b-b81c-30e2e21fe74e")
-		(property "Reference" "J201"
+		(property "Reference" "J1"
 			(at 138.43 41.91 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2134,7 +2083,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/ad52b18e-06fb-41b6-9fa9-858fb103ce03"
-					(reference "J201")
+					(reference "J1")
 					(unit 1)
 				)
 			)
@@ -2152,7 +2101,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "a96a3df1-89df-48f1-9b2a-44cce23fdaf6")
-		(property "Reference" "#PWR0202"
+		(property "Reference" "#PWR02"
 			(at 147.32 81.28 0)
 			(hide yes)
 			(show_name no)
@@ -2212,7 +2161,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/ad52b18e-06fb-41b6-9fa9-858fb103ce03"
-					(reference "#PWR0202")
+					(reference "#PWR02")
 					(unit 1)
 				)
 			)
@@ -2230,7 +2179,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "ad54ec14-6579-45b5-8c12-08c780b2625b")
-		(property "Reference" "J201"
+		(property "Reference" "J1"
 			(at 138.43 82.55 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2406,7 +2355,7 @@
 		(instances
 			(project "aphid-vehicle-controller"
 				(path "/1bdad060-e59b-443f-afdb-9aa678a43546/ad52b18e-06fb-41b6-9fa9-858fb103ce03"
-					(reference "J201")
+					(reference "J1")
 					(unit 2)
 				)
 			)

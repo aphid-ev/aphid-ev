@@ -1,10 +1,10 @@
 ---
 id: ybgz.6v
 title: Change the ACCEL 5V divider to 0.5 so a short to the battery reads above 5.5 V
-status: open
+status: done
 priority: P1
 created: "2026-12-21T14:30:29.331387Z"
-updated: "2026-12-21T14:30:29.331387Z"
+updated: "2026-12-29T22:40:40.383474199Z"
 tags:
   - manual
   - vcm

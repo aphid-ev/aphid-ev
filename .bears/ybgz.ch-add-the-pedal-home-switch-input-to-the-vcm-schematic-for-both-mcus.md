@@ -1,10 +1,10 @@
 ---
 id: ybgz.ch
 title: Add the pedal home switch input to the VCM schematic for both MCUs
-status: open
+status: done
 priority: P1
 created: "2026-12-26T13:59:15.505651724Z"
-updated: "2026-12-26T14:10:08.672520279Z"
+updated: "2026-12-29T22:40:40.371283315Z"
 tags:
   - manual
   - vcm

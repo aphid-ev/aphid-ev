@@ -25,7 +25,7 @@ The layout was started in commit 9deae55 on 2026-12-21. The header, both MCUs, t
 ## Steps
 - `aphid-vehicle-controller.kicad_pcb` is for the Cinch ModICE ME-MX enclosure, 581-01-30-075, and the 40-position header, 581-01-40-011.
 - Take the outline, the header footprint and the keep-out areas from sheet 2 of Cinch drawing 581 01 40 011: a board of 85.1 mm by 107.75 mm, 1.57 mm thick, with 40 holes of 1.27 mm on a 3.5 mm pitch in two rows 4.0 mm apart.
-- Mount components on the top side only, apart from the two debug headers. A trial import on 2026-12-20 showed that everything fits the outline, but tightly, so the board is planned as 6 layers. The parts have shrunk from 2,460 mm² of courtyard to about 1,870 mm² since then, so check whether 4 layers are enough before routing. See the layer plan below.
+- Mount components on the top side only, apart from the two debug headers. A trial import on 2026-12-20 showed that everything fits the outline, but tightly, so the board is planned as 6 layers. The parts have shrunk from 2,460 mm² of courtyard to about 1,950 mm² since then, so check whether 4 layers are enough before routing. See the layer plan below.
 - Route to the shared rules in `aphid-vehicle-controller.kicad_dru`, a symlink to `ecus/jlcpcb-6layer.kicad_dru`. Change the shared file, not Board Setup.
 - Keep the monitor MCU's regulator, clock and CAN transceiver apart from the main MCU's, so one fault on the board cannot take out both.
 - Size the copper from the two B+ pins to the high-side switches, and from the four GND pins, for the 10 A feed.
