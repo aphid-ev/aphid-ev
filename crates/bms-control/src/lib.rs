@@ -7,8 +7,10 @@
 //! gathered, and applies the outputs it returns. The `firmware` wiki page
 //! describes the structure, and the `bms` page the behaviour.
 //!
-//! So far it corrects the string current, counts the charge out of the
-//! battery and tracks the age of every measurement.
+//! So far it follows the contactor commands, corrects the string current,
+//! counts the charge out of the battery and tracks the age of every
+//! measurement. It does not yet open the contactors on a cell or current
+//! limit.
 
 // Tests link the standard test harness, so std is only excluded otherwise.
 #![cfg_attr(not(test), no_std)]
@@ -25,6 +27,7 @@
 
 pub mod charge;
 pub mod config;
+pub mod contactors;
 mod controller;
 pub mod current;
 pub mod inputs;

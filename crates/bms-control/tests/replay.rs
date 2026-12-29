@@ -7,7 +7,8 @@ use bms_control::inputs::{BOARDS, BoardReading};
 use bms_control::measurements::Freshness;
 use bms_control::{BmsController, Config, Inputs, Outputs};
 use can2::{
-    AliveCounter, Bms, CellVoltage, Celsius, Contactors, Numbered, StringCharge, StringCurrent,
+    AliveCounter, Bms, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors, Numbered,
+    RearContactors, StringCharge, StringCurrent,
 };
 use ecu_core::{Application, Fraction, Instant, Milliamperes};
 
@@ -19,11 +20,22 @@ fn drive() -> Vec<(Instant, Inputs)> {
         .map(|step| {
             let mut inputs = Inputs::default();
             let closed = step >= 50;
-            inputs.contactors = Contactors {
-                negative: closed,
-                positive: closed,
-                precharge: false,
-            };
+            inputs.safe_power = closed;
+            inputs.received.contactor_command = Some(Numbered {
+                message: ContactorCommand {
+                    front: Contactors {
+                        negative: closed,
+                        positive: closed,
+                        precharge: false,
+                    },
+                    rear: RearContactors {
+                        negative: closed,
+                        positive: closed,
+                    },
+                    ..ContactorCommand::default()
+                },
+                counter: AliveCounter::new(step as u8),
+            });
             let current = if closed { 300 + step * 1_000 } else { 300 };
             inputs.currents[..10].fill(Some(RawCurrent::new(Milliamperes::new(current))));
             inputs.received.string_current = Some(Numbered {
@@ -77,6 +89,11 @@ fn a_recorded_drive_replays_the_same() {
             results
                 .iter()
                 .all(|(_, _, freshness)| *freshness == Freshness::Valid)
+        );
+        assert!(
+            results
+                .iter()
+                .all(|(outputs, ..)| outputs.status.state == BmsState::Following)
         );
     }
 }
