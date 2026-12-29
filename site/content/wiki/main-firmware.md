@@ -15,8 +15,9 @@ starts up. Its behaviour will be in `crates/vcm-control`, built as
 # Modules
 
 The application is one [[firmware#step|step function]] made of these
-parts. The step function, the heartbeats, the contactors and the fault table exist. The
-other parts are planned.
+parts. The step function, the heartbeats, the contactors, the fault table, the pedal
+position and the accelerator and brake checks exist. Nothing uses the pedal position yet. The other parts
+are planned.
 
 | Part | Does | Specified under |
 | --- | --- | --- |
@@ -35,14 +36,26 @@ Charging adds these parts, which are planned too:
 - The current request to the OBC and the end of the charge, see [[bms#charge-stop]].
 - The balancing target, and the checks that end the balancing, see [[bms#balancing-end]].
 
-# Pedal calibration
+# Pedal calibration {#pedal-calibration}
 
 The rest and full positions of the pedal are parameters of the main
-application. The monitor has no parameters and takes the pedal as released
-below a fixed level; see [[Monitor firmware#fixed-limits]]. The main
-application refuses a calibration whose rest position is above that level.
+application, as shares of the sensor supply on ACCEL 1. The monitor has no
+parameters and takes the pedal as released below a fixed level; see
+[[Monitor firmware#fixed-limits]]. The main application refuses a calibration whose rest position is above that level.
 A host test checks that no accepted calibration and torque map makes the
 monitor trip.
+
+The position is zero at rest and one at full, in proportion between them. It is
+calculated from ACCEL 1 and from the supply minus ACCEL 2, and the lower of the
+two counts. The main application then never sees more pedal than the monitor
+sees on ACCEL 1.
+
+There is no position while the signals or the supply are outside the limits
+under [[Monitor firmware#faults]], from the first such reading. After 100 ms it
+is a fault, and the main application makes a
+[[safety#fault-reactions|controlled open]]. The monitor also cuts safe power
+after 100 ms, so for now the contactors open before the current has fallen. The
+monitor is planned to wait for the main application to reach zero torque.
 
 # Torque {#torque}
 
@@ -226,6 +239,8 @@ the [[Monitor firmware#torque|monitor]].
 | Time over which the deceleration is measured | 0.3 s | 0.1 to 1 s |
 | Fan on and off | 55 and 45 °C | 30 to 70 °C, off below on |
 | Time before the brake switches disagree | 1 s | 0.2 to 5 s |
+| Pedal at rest, share of the supply on ACCEL 1 | 13.6 %, from the planned [[accelerator#angles|mount]] | 5 to 20 % |
+| Pedal at full, share of the supply on ACCEL 1 | 82.8 %, from the planned mount | 50 to 95 % |
 
 These rules are not parameters, because they protect against unintended torque: no driving torque
 with a brake switch closed, no torque outside drive, and zero torque without a valid pedal signal,

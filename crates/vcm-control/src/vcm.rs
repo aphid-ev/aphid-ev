@@ -2,12 +2,13 @@
 
 use crate::config::Config;
 use crate::contactors::{Conditions, ContactorSequence, Pack, State, WAKE_TIMEOUT};
+use crate::driver::{AcceleratorCheck, BrakeCheck};
 use crate::fault::{Fault, Faults, Reaction};
 use crate::inputs::{Inputs, InverterStatus, Received, ReceivedBms};
 use crate::outputs::Outputs;
 use can2::{BmsMeasurements, BmsStatus, Feed};
 use ecu_core::{Application, Debounce, Duration, Heartbeat, HeartbeatStatus, Instant};
-use vcm_common::link::{self, Accelerator, Link, MainState, MainToMonitor, MonitorToMain};
+use vcm_common::link::{self, Link, MainState, MainToMonitor, MonitorToMain};
 
 /// How long a unit on CAN may be silent: each BMS and the inverter. The
 /// monitor has [`link::LINK_TIMEOUT`].
@@ -72,6 +73,10 @@ pub struct Vcm {
     front_bms: BmsLink,
     rear_bms: BmsLink,
     key: Debounce,
+    accelerator: AcceleratorCheck,
+    brake: BrakeCheck,
+    /// The last step switched the EV relay on.
+    ev_relay: bool,
     contactors: ContactorSequence,
     torque_counter: u8,
 }
@@ -89,6 +94,9 @@ impl Vcm {
             front_bms: BmsLink::new(now),
             rear_bms: BmsLink::new(now),
             key: Debounce::new(false, Duration::ZERO, KEY_OFF_DELAY),
+            accelerator: AcceleratorCheck::new(),
+            brake: BrakeCheck::new(),
+            ev_relay: false,
             contactors: ContactorSequence::new(now),
             torque_counter: 0,
         }
@@ -155,8 +163,9 @@ impl Application for Vcm {
 
     /// Runs one step at `now`, every 10 ms. `config` has passed
     /// [`Config::check`].
-    fn step(&mut self, now: Instant, inputs: &Inputs, _config: &Config) -> Outputs {
+    fn step(&mut self, now: Instant, inputs: &Inputs, config: &Config) -> Outputs {
         self.receive(now, &inputs.received);
+        let accelerator = inputs.analog.accelerator();
         let conditions = Conditions {
             close_requested: self.key.update(now, inputs.switches.ign),
             front: self.front_bms.pack(now),
@@ -164,6 +173,19 @@ impl Application for Vcm {
             link: self.inverter.latest(now).map(|status| status.dc_link),
         };
         self.faults.latch(self.active_faults(now, inputs));
+        self.faults.raise_if(
+            Fault::Accelerator,
+            self.accelerator.update(now, &accelerator),
+        );
+        self.faults.raise_if(
+            Fault::BrakeSwitches,
+            self.brake.update(
+                now,
+                &inputs.switches,
+                self.ev_relay,
+                config.brake_disagreement_time,
+            ),
+        );
         self.faults.latch(self.contactors.check(now, &conditions));
         let contactors = self
             .contactors
@@ -175,16 +197,13 @@ impl Application for Vcm {
                 header: self.monitor.send(),
                 state: MainState::Off,
                 safe_power_request: contactors.needs_safe_power(),
-                accelerator: Accelerator {
-                    signal1: inputs.analog.accel1,
-                    signal2: inputs.analog.accel2,
-                    supply: inputs.analog.accel_supply,
-                },
+                accelerator,
             },
             ..Outputs::default()
         };
         outputs.ev_can.torque_request.counter = self.torque_counter;
         self.torque_counter = (self.torque_counter + 1) & 0x03;
+        self.ev_relay = outputs.pins.ev_ctrl;
         outputs
     }
 }
@@ -196,7 +215,7 @@ mod tests {
     use can2::{AliveCounter, BmsState, Numbered, PackVoltage, StringCurrent};
     use core::ops::Deref;
     use ecu_core::Millivolts;
-    use vcm_common::link::{Header, MonitorToMain, Sequence};
+    use vcm_common::link::{Accelerator, Header, MonitorToMain, Sequence};
 
     const fn ms(millis: u32) -> Instant {
         Instant::from_millis(millis)
@@ -290,10 +309,14 @@ mod tests {
         }
     }
 
-    /// Inputs with the interlock closed and every unit reporting.
+    /// Inputs with the interlock closed, the pedal released and every unit
+    /// reporting.
     fn healthy() -> Inputs {
         let mut inputs = Inputs::default();
         inputs.switches.interlock = true;
+        inputs.analog.accel1 = Millivolts::new(408);
+        inputs.analog.accel2 = Millivolts::new(2_592);
+        inputs.analog.accel_supply = Millivolts::new(3_000);
         inputs.received = Received {
             inverter_status: Some(InverterStatus::default()),
             front_bms: reporting(),
@@ -544,6 +567,66 @@ mod tests {
         vcm.run(5_110, 5_110, without_inverter);
         assert_eq!(vcm.faults(), Faults::only(Fault::InverterLost));
         assert_eq!(vcm.reaction(), Some(Reaction::ControlledOpen));
+    }
+
+    /// A car with `fault` latched before the first close.
+    fn with_latched(fault: Fault) -> Bench {
+        let mut vcm = Bench::new(ms(0));
+        vcm.vcm.faults.raise(fault);
+        vcm
+    }
+
+    #[test]
+    fn a_brake_switch_fault_does_not_refuse_a_close() {
+        // One step, in which each BMS sees the safe power that was requested.
+        let step = |vcm: &mut Bench, now: u32, ign: bool| {
+            let mut inputs = healthy();
+            inputs.switches.ign = ign;
+            let safe_power = vcm.to_monitor.is_some_and(|sent| sent.safe_power_request);
+            for bms in [
+                &mut inputs.received.front_bms,
+                &mut inputs.received.rear_bms,
+            ] {
+                if let Some(status) = &mut bms.status {
+                    status.message.safe_power = safe_power;
+                }
+            }
+            vcm.step(ms(now), &inputs);
+        };
+        // The time at which a close starts, within a second.
+        let close = |vcm: &mut Bench, from: u32| {
+            (from..from + 1_000).step_by(10).find(|&now| {
+                step(vcm, now, true);
+                vcm.contactor_state() == State::Enabling
+            })
+        };
+
+        let mut vcm = with_latched(Fault::BrakeSwitches);
+        let closing = close(&mut vcm, 0).unwrap();
+        // It is still latched after an open, and the next close starts.
+        for now in (closing + 10..=closing + 2_000).step_by(10) {
+            step(&mut vcm, now, false);
+        }
+        assert_eq!(vcm.faults(), Faults::only(Fault::BrakeSwitches));
+        assert_eq!(vcm.contactor_state(), State::Open);
+        assert!(close(&mut vcm, closing + 2_010).is_some());
+
+        let mut vcm = with_latched(Fault::AuxiliaryContactOpen);
+        assert_eq!(close(&mut vcm, 0), None);
+        assert_eq!(vcm.contactor_state(), State::Fault);
+    }
+
+    /// The EV relay is not driven yet, so brake switch 2 has no feed.
+    #[test]
+    fn the_brake_switches_are_not_compared_with_the_ev_relay_off() {
+        let mut vcm = Bench::new(ms(0));
+        vcm.run(0, 5_000, |_| {
+            let mut inputs = healthy();
+            inputs.switches.brake1 = true;
+            inputs
+        });
+
+        assert!(vcm.faults().is_empty());
     }
 
     #[test]

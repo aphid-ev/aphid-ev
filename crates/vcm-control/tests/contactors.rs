@@ -91,6 +91,8 @@ struct Car {
     vcm: Vcm,
     key: bool,
     interlock: bool,
+    /// The wire of ACCEL 1 is open.
+    accelerator_open: bool,
     packs: [Pack; 2],
     /// The voltage of the DC link in mV.
     link: u32,
@@ -126,6 +128,7 @@ impl Car {
             vcm: Vcm::new(Instant::ZERO),
             key: true,
             interlock: true,
+            accelerator_open: false,
             packs: Default::default(),
             link: 0,
             link_decay: 90,
@@ -255,6 +258,10 @@ impl Car {
         let mut inputs = Inputs::default();
         inputs.switches.ign = self.key;
         inputs.switches.interlock = self.interlock;
+        // A released pedal at the ADC pins.
+        inputs.analog.accel1 = Millivolts::new(if self.accelerator_open { 0 } else { 408 });
+        inputs.analog.accel2 = Millivolts::new(2_592);
+        inputs.analog.accel_supply = Millivolts::new(3_000);
         inputs.received.front_bms = self.received(FRONT);
         inputs.received.rear_bms = self.received(REAR);
         if !self.inverter_silent {
@@ -779,6 +786,28 @@ fn an_open_request_reduces_the_current_first() {
     assert!(car.is_open());
     // The BMS trips 1.5 s after its request.
     car.assert_no_close(Fault::BmsOpenRequest);
+}
+
+/// The simulated monitor does not cut safe power for it.
+#[test]
+fn a_faulty_accelerator_reduces_the_current_first() {
+    let mut car = Car::closed();
+    car.current = 500;
+    car.accelerator_open = true;
+    car.run(100);
+    assert!(car.vcm.faults().is_empty());
+    car.step();
+    assert_eq!(car.vcm.faults(), Faults::only(Fault::Accelerator));
+    assert_eq!(car.vcm.contactor_state(), State::Unloading);
+    assert!(!car.is_open());
+
+    car.run(500);
+    assert_eq!(car.vcm.contactor_state(), State::Unloading);
+    car.current = 0;
+    car.run_to(|state| state == State::Fault);
+    // It stays latched when the wire makes contact again.
+    car.accelerator_open = false;
+    car.assert_no_close(Fault::Accelerator);
 }
 
 #[test]
