@@ -204,8 +204,8 @@ blank. The ECU reports the fault until the values are saved again.
 
 ## Other stored values {#stored-values}
 
-The FRAM of a BMS also holds values that are not parameters. `bms-control` has the format of the
-state of charge. The format of the broken lead is not written yet, and no firmware uses either.
+The FRAM of a BMS also holds values that are not parameters. `bms-control` has their formats, but
+no firmware uses them yet.
 
 | Value | Bytes in the FRAM | Written | When it is missing or damaged |
 | --- | --- | --- | --- |
@@ -216,8 +216,15 @@ state of charge. The format of the broken lead is not written yet, and no firmwa
 Each value has its own place, which stays the same in every version of the firmware. The
 parameter commands do not read or write the last two.
 
-The state of charge uses the same format as the parameters, with two copies of 640 bytes. A loss of
-power during a write then leaves a valid copy. ID 1 is `V_slow` in volts. IDs 2 and 3 are the state
+Both use the same format as the parameters, so a loss of power during a write leaves the copy
+before it.
+
+The broken lead has two copies of 32 bytes. ID 1 is 1 for an intact lead and 2 for a broken one. A
+blank FRAM, as on a new board, stands for an intact lead. The BMS writes nothing until it finds a
+fault, so a loss of power during that first write leaves a damaged FRAM and an unknown `V_out`.
+In an FRAM of only zeros, a write that stops within its first three bytes changes nothing.
+
+The state of charge has two copies of 640 bytes. ID 1 is `V_slow` in volts. IDs 2 and 3 are the state
 of charge and the variance of the first cell at the pack negative, both from 0 to 1. The other 47
 cells follow in order. The value of each is the bits of an `f32`. A copy with a missing value, a
 state of charge or a variance outside 0 to 1, or a value that is not a number counts as damaged.

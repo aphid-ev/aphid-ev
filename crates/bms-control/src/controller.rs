@@ -221,6 +221,7 @@ mod tests {
     };
     use crate::measurements::Freshness;
     use crate::state_of_charge::CellEstimate;
+    use crate::storage::{LeadStore, tests::Memory};
     use crate::voltages::LeadState;
     use can2::{
         AliveCounter, BlockReason, CellVoltage, Celsius, ContactorCommand, Contactors,
@@ -827,11 +828,15 @@ mod tests {
         // The VCM opens the contactors, not the BMS.
         assert_eq!(front.contactors, CLOSED);
 
+        let mut memory = Memory::filled(0);
+        LeadStore::new()
+            .save(&mut memory, front.output_lead)
+            .unwrap();
         bus.front = BmsController::new(
             bus.now,
             Bms::Front,
             Stored {
-                output_lead: front.output_lead,
+                output_lead: LeadStore::new().load(&mut memory),
                 ..INTACT
             },
         );

@@ -8,11 +8,12 @@ use core::ops::Range;
 
 use embedded_storage::Storage;
 use parameters::{
-    Access, Parameter, ParameterId, Persistence, Store, StoreError, Table, Value, Values,
+    Access, Loaded, Parameter, ParameterId, Persistence, Store, StoreError, Table, Value, Values,
 };
 
 use crate::inputs::{BOARDS, CELLS_PER_BOARD};
 use crate::state_of_charge::{CellEstimate, ChargeEstimate};
+use crate::voltages::LeadState;
 
 /// The size of the FM25V02A in bytes.
 pub const CAPACITY: u32 = 32_768;
@@ -25,29 +26,97 @@ pub const CHARGE: Range<u32> = 2_112..3_392;
 const _: () = {
     assert!(PARAMETERS.end <= OUTPUT_LEAD.start);
     assert!(OUTPUT_LEAD.end <= CHARGE.start);
-    assert!(CHARGE.end - CHARGE.start == 2 * ChargeStore::COPY as u32);
     assert!(CHARGE.end <= CAPACITY);
 };
 
-/// The state of charge in the FRAM. It holds two copies and writes over the
-/// older one, so a power loss during a write leaves the one before it.
-#[derive(Debug)]
-pub struct ChargeStore {
-    store: Store<{ Self::COPY }>,
-    /// What the memory holds, if that is known.
-    stored: Option<ChargeEstimate>,
+/// A value with its own place in the FRAM, stored as `N` numbers of 32 bits.
+pub trait Record<const N: usize>: Copy + PartialEq {
+    const PLACE: Range<u32>;
+    /// The format of a copy. The table is never on the bus. Every default is
+    /// a number that `decode` refuses, so a number that is missing in the
+    /// copy counts as a wrong one.
+    const TABLE: &'static Table<N>;
+    /// What a new FRAM stands for.
+    const BLANK: Option<Self>;
+
+    fn encode(self) -> Values<N>;
+
+    /// `None` when a number is not possible.
+    fn decode(values: &Values<N>) -> Option<Self>;
 }
 
-impl ChargeStore {
-    const COPY: usize = 640;
-    /// `V_slow`, and the charge and the variance of each cell.
-    const VALUES: usize = 1 + 2 * BOARDS * CELLS_PER_BOARD;
-    /// The format of a copy. The table is never on the bus. Each value is the
-    /// bits of an `f32`, and the default is not a number, so a value that is
-    /// missing in the copy is refused like a wrong one.
-    const TABLE: &'static Table<{ Self::VALUES }> = &Table::new(Self::rows());
+/// A [`Record`] in the FRAM. It holds two copies of `COPY` bytes and writes
+/// over the older one, so a power loss during a write leaves the one before
+/// it.
+#[derive(Debug)]
+pub struct RecordStore<T, const N: usize, const COPY: usize> {
+    store: Store<COPY>,
+    /// What the memory holds, if that is known.
+    stored: Option<T>,
+}
 
-    const fn rows() -> [Parameter; Self::VALUES] {
+/// The state of charge, which changes once a second.
+pub type ChargeStore = RecordStore<ChargeEstimate, CHARGE_NUMBERS, 640>;
+/// Whether the lead that measures the output voltage is broken.
+pub type LeadStore = RecordStore<LeadState, 1, 32>;
+
+impl<T: Record<N>, const N: usize, const COPY: usize> RecordStore<T, N, COPY> {
+    pub const fn new() -> Self {
+        const {
+            assert!(
+                T::PLACE.end - T::PLACE.start == 2 * COPY as u32,
+                "the two copies do not fill their place"
+            );
+        }
+        Self {
+            store: Store::new(T::PLACE.start),
+            stored: None,
+        }
+    }
+
+    /// The value from before the sleep or the loss of power. `None` when the
+    /// memory does not answer, when no copy is valid, and when a number in it
+    /// is not possible.
+    pub fn load<M: Storage>(&mut self, memory: &mut M) -> Option<T> {
+        let (values, loaded) = self.store.load(memory, T::TABLE);
+        self.stored = match loaded {
+            Loaded::Saved { .. } => T::decode(&values),
+            Loaded::Blank => T::BLANK,
+            Loaded::Damaged | Loaded::Unavailable => None,
+        };
+        self.stored
+    }
+
+    /// Stores `value` if it has changed. Call it after every step. After an
+    /// error the next call tries again. A value that is not known is not
+    /// stored.
+    pub fn save<M: Storage>(
+        &mut self,
+        memory: &mut M,
+        value: Option<T>,
+    ) -> Result<(), StoreError<M::Error>> {
+        let Some(value) = value.filter(|value| Some(*value) != self.stored) else {
+            return Ok(());
+        };
+        // The write may fail halfway.
+        self.stored = None;
+        self.store.save(memory, &value.encode())?;
+        self.stored = Some(value);
+        Ok(())
+    }
+}
+
+impl<T: Record<N>, const N: usize, const COPY: usize> Default for RecordStore<T, N, COPY> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// `V_slow`, and the charge and the variance of each cell.
+const CHARGE_NUMBERS: usize = 1 + 2 * BOARDS * CELLS_PER_BOARD;
+
+impl ChargeEstimate {
+    const fn rows() -> [Parameter; CHARGE_NUMBERS] {
         const fn row(id: u16) -> Parameter {
             Parameter {
                 id: ParameterId::new(id),
@@ -63,7 +132,7 @@ impl ChargeStore {
             }
         }
 
-        let mut rows = [row(0); Self::VALUES];
+        let mut rows = [row(0); CHARGE_NUMBERS];
         let mut rest = rows.as_mut_slice();
         let mut id = 0;
         while let [first, tail @ ..] = rest {
@@ -74,56 +143,29 @@ impl ChargeStore {
         rows
     }
 
-    pub const fn new() -> Self {
-        Self {
-            store: Store::new(CHARGE.start),
-            stored: None,
-        }
-    }
-
-    /// The estimate from before the sleep or the loss of power. `None` when
-    /// the memory is blank or does not answer, when no copy is valid, and
-    /// when a value is not possible. The filter then starts from the cell
-    /// voltages.
-    pub fn load<M: Storage>(&mut self, memory: &mut M) -> Option<ChargeEstimate> {
-        // Without a valid copy every value has its default, which is refused.
-        let (values, _) = self.store.load(memory, Self::TABLE);
-        self.stored = Self::decode(&values);
-        self.stored
-    }
-
-    /// Stores `estimate` if it has changed, which is once a second. Call it
-    /// with [`BmsController::estimate`](crate::BmsController::estimate) after
-    /// every step. After an error the next call tries again.
-    pub fn save<M: Storage>(
-        &mut self,
-        memory: &mut M,
-        estimate: Option<&ChargeEstimate>,
-    ) -> Result<(), StoreError<M::Error>> {
-        let Some(estimate) = estimate.filter(|estimate| Some(**estimate) != self.stored) else {
-            return Ok(());
-        };
-        // The write may fail halfway.
-        self.stored = None;
-        let cells = estimate.cells().iter().flatten();
-        let numbers = cells.flat_map(|cell| [cell.charge(), cell.variance()]);
-        self.store.save(
-            memory,
-            &Self::encode(once(estimate.slow_voltage()).chain(numbers)),
-        )?;
-        self.stored = Some(*estimate);
-        Ok(())
-    }
-
-    fn encode(numbers: impl Iterator<Item = f32>) -> Values<{ Self::VALUES }> {
+    fn values(numbers: impl Iterator<Item = f32>) -> Values<CHARGE_NUMBERS> {
         let mut values = Values::defaults(Self::TABLE);
         for (row, number) in Self::TABLE.parameters().iter().zip(numbers) {
             values.set_checked(row.id, Value::U32(number.to_bits()));
         }
         values
     }
+}
 
-    fn decode(values: &Values<{ Self::VALUES }>) -> Option<ChargeEstimate> {
+/// Each number is the bits of an `f32`. Without a valid copy the filter
+/// starts from the cell voltages.
+impl Record<CHARGE_NUMBERS> for ChargeEstimate {
+    const PLACE: Range<u32> = CHARGE;
+    const TABLE: &'static Table<CHARGE_NUMBERS> = &Table::new(Self::rows());
+    const BLANK: Option<Self> = None;
+
+    fn encode(self) -> Values<CHARGE_NUMBERS> {
+        let cells = self.cells().iter().flatten();
+        let numbers = cells.flat_map(|cell| [cell.charge(), cell.variance()]);
+        Self::values(once(self.slow_voltage()).chain(numbers))
+    }
+
+    fn decode(values: &Values<CHARGE_NUMBERS>) -> Option<Self> {
         let mut numbers = values
             .iter()
             .map(|(_, value)| f32::from_bits(value.to_bits()));
@@ -132,31 +174,72 @@ impl ChargeStore {
         for cell in cells.iter_mut().flatten() {
             *cell = CellEstimate::new(numbers.next()?, numbers.next()?)?;
         }
-        ChargeEstimate::new(cells, slow)
+        Self::new(cells, slow)
     }
 }
 
-impl Default for ChargeStore {
-    fn default() -> Self {
-        Self::new()
+impl LeadState {
+    const ID: ParameterId = ParameterId::new(1);
+    const INTACT: u32 = 1;
+    const BROKEN: u32 = 2;
+}
+
+/// Safety-relevant: a broken lead that is forgotten reads 0 V, which passes
+/// the check for a welded contactor.
+///
+/// A new FRAM stands for an intact lead. The first write is then the one of a
+/// fault, and a power loss during it leaves a damaged memory and not a blank
+/// one.
+impl Record<1> for LeadState {
+    const PLACE: Range<u32> = OUTPUT_LEAD;
+    const TABLE: &'static Table<1> = &Table::new([Parameter {
+        id: Self::ID,
+        name: "",
+        unit: "",
+        range: parameters::Range::U32 {
+            default: 0,
+            min: 0,
+            max: Self::BROKEN,
+        },
+        access: Access::Always,
+        persistence: Persistence::Saved,
+    }]);
+    const BLANK: Option<Self> = Some(Self::Intact);
+
+    fn encode(self) -> Values<1> {
+        let number = match self {
+            Self::Intact => Self::INTACT,
+            Self::Broken => Self::BROKEN,
+        };
+        let mut values = Values::defaults(Self::TABLE);
+        values.set_checked(Self::ID, Value::U32(number));
+        values
+    }
+
+    fn decode(values: &Values<1>) -> Option<Self> {
+        match values.get(Self::ID)? {
+            Value::U32(Self::INTACT) => Some(Self::Intact),
+            Value::U32(Self::BROKEN) => Some(Self::Broken),
+            _ => None,
+        }
     }
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use embedded_storage::ReadStorage;
 
-    const COPY: usize = ChargeStore::COPY;
+    const COPY: usize = 640;
     /// The bytes of a copy that are used.
-    const USED: usize = 4 + 2 + 6 * ChargeStore::VALUES + 4;
+    const USED: usize = 4 + 2 + 6 * CHARGE_NUMBERS + 4;
 
     #[derive(Debug, PartialEq, Eq)]
-    struct MemoryError;
+    pub(crate) struct MemoryError;
 
     /// An FRAM that can lose its power during a write.
     #[derive(Clone)]
-    struct Memory {
+    pub(crate) struct Memory {
         bytes: Vec<u8>,
         /// Bytes that can still be written.
         power: usize,
@@ -164,7 +247,7 @@ mod tests {
     }
 
     impl Memory {
-        fn filled(byte: u8) -> Self {
+        pub(crate) fn filled(byte: u8) -> Self {
             Self {
                 bytes: vec![byte; CAPACITY as usize],
                 power: usize::MAX,
@@ -176,8 +259,8 @@ mod tests {
         fn with(first: &ChargeEstimate, second: &ChargeEstimate) -> Self {
             let mut memory = Self::filled(0);
             let mut store = ChargeStore::new();
-            store.save(&mut memory, Some(first)).unwrap();
-            store.save(&mut memory, Some(second)).unwrap();
+            store.save(&mut memory, Some(*first)).unwrap();
+            store.save(&mut memory, Some(*second)).unwrap();
             memory
         }
 
@@ -235,7 +318,7 @@ mod tests {
         let mut memory = Memory::filled(0xff);
         let mut store = ChargeStore::new();
         for charge in [0.0, 0.1, 0.5, 0.953] {
-            store.save(&mut memory, Some(&estimate(charge))).unwrap();
+            store.save(&mut memory, Some(estimate(charge))).unwrap();
             assert_eq!(memory.load(), Some(estimate(charge)));
         }
     }
@@ -277,13 +360,13 @@ mod tests {
             let mut store = ChargeStore::new();
             store.load(&mut memory);
             memory.power = power;
-            let _ = store.save(&mut memory, Some(&next));
+            let _ = store.save(&mut memory, Some(next));
             memory.power = usize::MAX;
 
             let expected = if power < USED { last } else { next };
             assert_eq!(memory.load(), Some(expected), "after {power} bytes");
             // The next call stores it, also when the write was cut off.
-            store.save(&mut memory, Some(&next)).unwrap();
+            store.save(&mut memory, Some(next)).unwrap();
             assert_eq!(memory.load(), Some(next), "after {power} bytes");
         }
     }
@@ -296,10 +379,10 @@ mod tests {
         let loaded = store.load(&mut memory);
 
         store.save(&mut memory, None).unwrap();
-        store.save(&mut memory, loaded.as_ref()).unwrap();
+        store.save(&mut memory, loaded).unwrap();
         assert_eq!(memory.writes, 0);
         for _ in 0..100 {
-            store.save(&mut memory, Some(&estimate(0.6))).unwrap();
+            store.save(&mut memory, Some(estimate(0.6))).unwrap();
         }
         assert_eq!(memory.writes, 1);
     }
@@ -308,10 +391,10 @@ mod tests {
     #[test]
     fn an_impossible_value_counts_as_damaged() {
         // A valid number for `V_slow`, a state of charge and a variance.
-        let mut numbers = [0.5; ChargeStore::VALUES];
+        let mut numbers = [0.5; CHARGE_NUMBERS];
         let load = |numbers: &[f32]| {
             let mut memory = Memory::filled(0);
-            let values = ChargeStore::encode(numbers.iter().copied());
+            let values = ChargeEstimate::values(numbers.iter().copied());
             let store = Store::<COPY>::new(CHARGE.start);
             store.save(&mut memory, &values).unwrap();
             memory.load()
@@ -332,6 +415,104 @@ mod tests {
                 }
             }
             numbers[index] = 0.5;
+        }
+    }
+
+    const LEAD_USED: usize = 4 + 2 + 6 + 4;
+
+    impl Memory {
+        fn lead(&mut self) -> Option<LeadState> {
+            LeadStore::new().load(self)
+        }
+    }
+
+    #[test]
+    fn a_broken_lead_is_remembered_until_it_is_cleared() {
+        let mut memory = Memory::filled(0xff);
+        for state in [LeadState::Broken, LeadState::Intact, LeadState::Broken] {
+            LeadStore::new().save(&mut memory, Some(state)).unwrap();
+            assert_eq!(memory.lead(), Some(state));
+        }
+        // It writes only in its own place.
+        memory.bytes[OUTPUT_LEAD.start as usize..OUTPUT_LEAD.end as usize].fill(0xff);
+        assert!(memory.bytes.iter().all(|byte| *byte == 0xff));
+    }
+
+    #[test]
+    fn a_new_memory_has_an_intact_lead_and_is_not_written() {
+        for byte in [0x00, 0xff] {
+            let mut memory = Memory::filled(byte);
+            let mut store = LeadStore::new();
+            let loaded = store.load(&mut memory);
+            assert_eq!(loaded, Some(LeadState::Intact));
+            store.save(&mut memory, loaded).unwrap();
+            assert_eq!(memory.writes, 0);
+        }
+    }
+
+    #[test]
+    fn a_lead_without_a_valid_copy_is_unknown_and_not_written() {
+        let mut damaged = Memory::filled(0x5a);
+        let mut silent = Memory::filled(0);
+        silent.power = 0;
+        for memory in [&mut damaged, &mut silent] {
+            let mut store = LeadStore::new();
+            assert_eq!(store.load(memory), None);
+            memory.power = usize::MAX;
+            store.save(memory, None).unwrap();
+            assert_eq!(memory.writes, 0);
+            // A fault that is found later is stored.
+            store.save(memory, Some(LeadState::Broken)).unwrap();
+            assert_eq!(memory.lead(), Some(LeadState::Broken));
+        }
+    }
+
+    /// The first fault on a new board. A blank memory stands for an intact
+    /// lead, so it must not stay blank. A copy begins with three bytes of
+    /// zero, and before the fourth nothing has changed in a memory of zeros.
+    #[test]
+    fn a_power_loss_during_the_first_fault_gives_an_unknown_lead() {
+        for (blank, unchanged) in [(0x00, 3), (0xff, 0)] {
+            for power in 0..=LEAD_USED {
+                let mut memory = Memory::filled(blank);
+                let mut store = LeadStore::new();
+                store.load(&mut memory);
+                memory.power = power;
+                let _ = store.save(&mut memory, Some(LeadState::Broken));
+                memory.power = usize::MAX;
+
+                let expected = match power {
+                    LEAD_USED => Some(LeadState::Broken),
+                    _ if power <= unchanged => Some(LeadState::Intact),
+                    _ => None,
+                };
+                assert_eq!(memory.lead(), expected, "{blank}, {power} bytes");
+            }
+        }
+    }
+
+    /// After a repair, when both copies have been written.
+    #[test]
+    fn a_power_loss_during_a_later_fault_leaves_the_state_before_it() {
+        for power in 0..=LEAD_USED {
+            let mut memory = Memory::filled(0);
+            let mut store = LeadStore::new();
+            for state in [LeadState::Broken, LeadState::Intact] {
+                store.save(&mut memory, Some(state)).unwrap();
+            }
+            memory.power = power;
+            let _ = store.save(&mut memory, Some(LeadState::Broken));
+            memory.power = usize::MAX;
+
+            let expected = if power < LEAD_USED {
+                LeadState::Intact
+            } else {
+                LeadState::Broken
+            };
+            assert_eq!(memory.lead(), Some(expected), "after {power} bytes");
+            // The BMS still knows it when it has not restarted.
+            store.save(&mut memory, Some(LeadState::Broken)).unwrap();
+            assert_eq!(memory.lead(), Some(LeadState::Broken));
         }
     }
 }

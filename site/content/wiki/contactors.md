@@ -121,7 +121,7 @@ pack is closed, so it checks then and remembers the result:
 - A key cycle and the fault clear bit do not clear the stored fault. Only the
   service tool does, after the repair. The message for it is not defined yet.
 - When the FRAM does not answer or holds only damaged copies, the BMS reports
-  `V_out` as unknown.
+  `V_out` as unknown. A blank FRAM, as on a new board, counts as an intact lead.
 
 A contactor that drops out while the pack is closed looks the same to the BMS
 and is stored too.
