@@ -102,6 +102,7 @@ service tool clears it.
 | BMS fast status lost for 100 ms | VCM main | Immediate open on both packs. |
 | A BMS not reporting, or still blocked, 500 ms after wake | VCM main | No close. |
 | A BMS blocked while closed, such as after a reset | VCM main | Immediate open on both packs. The BMS does not close again by itself, see [[contactors#bms-rules]]. |
+| Front pack commanded closed without precharge, see [[contactors#bms-rules]] | Front BMS | It opens its outputs and blocks. The VCM main commands every output open on both packs. |
 | Safe power lost while closed | BMS | Each BMS switches its outputs off and blocks. The VCM main commands every output open. |
 | Safe power present before the monitor enabled it, or still present 100 ms after release | VCM main | No close. |
 | Welded contactor, by the voltages or by an auxiliary contact, see [[contactors#aux-contacts]] | VCM main | No close. The driver is warned. |

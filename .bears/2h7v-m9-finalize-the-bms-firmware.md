@@ -16,10 +16,10 @@ depends_on:
 ---
 
 ## Goal
-Master firmware that measures every cell, enforces the pack limits, controls its contactor (and precharge on the front BMS) and reports to the VCM.
+Master firmware that measures every cell, enforces the pack limits, drives its contactors as the VCM commands and reports to the VCM.
 
 ## Scope
-- Behaviour in a `crates/` BMS library with host tests: cell and temperature limits, state of charge, the current-limit calculation, balancing decisions, and the front BMS's precharge sequence.
+- Behaviour in a `crates/` BMS library with host tests: cell and temperature limits, state of charge, the current-limit calculation, balancing decisions, and the rules for when the contactors follow the VCM.
 - `ecus/bms/firmware`: isoSPI driver for the slave front ends, shunt ADC, contactor drivers and CAN2 messages from M1. Creating it also stops `just bms ci-firmware` falling back to the host workspace.
 - Linked behind the bootloader from M3.
 
@@ -42,15 +42,16 @@ Master firmware that measures every cell, enforces the pack limits, controls its
   - The string charge has no counter for the starts of the front BMS.
   - `R` has higher values for cold cells until a module has been measured.
   - Balancing runs for at most 10 hours after a charge. The 12 V load is measured in the finished car, in `pcez.47`.
+- The VCM runs the whole contactor sequence, precharge included. The user confirmed this on 2026-12-29. The front BMS only refuses to close its pack when it has not been precharged.
 - A BMS starts blocked after every wake and reset, as under "BMS rules" on the `contactors` wiki page.
 - The figures marked as proposals on the `bms` page are start values. The user accepted them on 2026-12-28. The measurement in `2h7v.gd` and the cell datasheet confirm or replace them.
 - All of this code runs on the host on simulated data and on recorded data, locally and as tests in CI. The user asked for this on 2026-12-28. The simulation is `2h7v.nc`.
 
 ## Safety
-Every limit, the precharge timing and the contactor fault reactions follow M1. Each is covered by a host test.
+Every limit and the contactor fault reactions follow M1. Each is covered by a host test.
 
 ## Acceptance
 - [ ] `just bms ci-firmware` and `just host ci` pass.
 
 ## Verified on hardware
-On one module, then one pack with current limited: limits trip and open the contactor at the specified values, and precharge completes or aborts as specified.
+On one module, then one pack with current limited: limits trip and open the contactor at the specified values, and the front BMS refuses to close without precharge.
