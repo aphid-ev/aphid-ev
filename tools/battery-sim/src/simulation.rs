@@ -3,7 +3,7 @@
 use bms_control::Config;
 use bms_control::inputs::{BOARDS, CELLS_PER_BOARD, PackVoltages};
 use bms_control::state_of_charge::{CellEstimate, ChargeEstimate};
-use can2::{Bms, CellVoltage};
+use can2::Bms;
 use ecu_core::{Duration, Instant, Millivolts};
 
 use crate::bus::Bus;
@@ -263,7 +263,7 @@ impl Simulation {
         }
 
         self.vcm
-            .step(self.now, self.balancing_target(), &mut self.bus);
+            .step(self.now, self.load.is_charging(), &mut self.bus);
         let voltages = self.voltages();
         for ((controller, pack), voltages) in
             self.controllers.iter_mut().zip(&self.packs).zip(voltages)
@@ -282,22 +282,6 @@ impl Simulation {
         for (pack, controller) in self.packs.iter_mut().zip(&self.controllers) {
             pack.balance(controller.outputs().balancing);
         }
-    }
-
-    /// The lowest cell voltage that the BMS controllers have measured, while
-    /// the charge cable is connected. The controllers do not send it yet, so
-    /// the VCM gets it without a message.
-    fn balancing_target(&self) -> Option<CellVoltage> {
-        if !self.load.is_charging() {
-            return None;
-        }
-        let lowest = |controller: &Controller| {
-            let (application, now) = controller.application(self.now)?;
-            let (lowest, _) = application.measurements().voltage_range(now)?;
-            Some(lowest)
-        };
-        let [front, rear] = self.controllers.each_ref().map(lowest);
-        Some(front?.min(rear?))
     }
 
     /// Lets the current of one step flow through the string.

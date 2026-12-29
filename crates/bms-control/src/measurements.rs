@@ -7,7 +7,7 @@
 use core::ops::Add;
 
 use crate::inputs::{BOARDS, BoardReading, CELLS_PER_BOARD, PerCell, SENSORS_PER_BOARD};
-use can2::{CellVoltage, Celsius};
+use can2::{CellExtremes, CellVoltage, Celsius, TemperatureGroup, VoltageGroup};
 use ecu_core::{Duration, Instant, Milliamperes, Millivolts};
 
 /// The age from which a value is stale. The cells are read every 100 ms, so
@@ -53,6 +53,14 @@ impl<T> Measured<T> {
         }
     }
 
+    /// The value, unless it is stale.
+    pub fn valid(self) -> Option<T> {
+        match self {
+            Self::Valid(value) => Some(value),
+            Self::Stale(_) | Self::Invalid => None,
+        }
+    }
+
     /// The last value, also when it is stale.
     pub fn last(self) -> Option<T> {
         match self {
@@ -74,6 +82,32 @@ impl<T: Copy + Ord, const COUNT: usize> Measured<[T; COUNT]> {
                 let (low, high) = range.unwrap_or((value, value));
                 Some((low.min(value), high.max(value)))
             })
+    }
+}
+
+impl<T: Copy + Default, const COUNT: usize> Measured<[T; COUNT]> {
+    /// The values on all `boards`. `None` unless every board is valid.
+    fn every(boards: [Self; BOARDS]) -> Option<[[T; COUNT]; BOARDS]> {
+        let mut every = [[T::default(); COUNT]; BOARDS];
+        for (values, board) in every.iter_mut().zip(boards) {
+            *values = board.valid()?;
+        }
+        Some(every)
+    }
+
+    /// `WANTED` values from number `first` of all `boards` in a row. `None`
+    /// for one that is not valid.
+    fn part<const WANTED: usize>(boards: [Self; BOARDS], first: usize) -> [Option<T>; WANTED] {
+        let values = boards.into_iter().flat_map(|board| {
+            board
+                .valid()
+                .map_or([None; COUNT], |values| values.map(Some))
+        });
+        let mut part = [None; WANTED];
+        for (slot, value) in part.iter_mut().zip(values.skip(first)) {
+            *slot = value;
+        }
+        part
     }
 }
 
@@ -231,14 +265,7 @@ impl Measurements {
 
     /// The voltage of every cell. `None` unless all of them are valid.
     pub fn every_cell(&self, now: Instant) -> Option<PerCell<CellVoltage>> {
-        let mut voltages = PerCell::default();
-        for (voltages, board) in voltages.iter_mut().zip(self.cells(now)) {
-            match board {
-                Measured::Valid(cells) => *voltages = cells,
-                Measured::Stale(_) | Measured::Invalid => return None,
-            }
-        }
-        Some(voltages)
+        Measured::every(self.cells(now))
     }
 
     /// The sum of every cell voltage. `None` unless all of them are valid.
@@ -260,6 +287,34 @@ impl Measurements {
     /// The lowest and the highest temperature, also when they are stale.
     pub fn temperature_range(&self, now: Instant) -> Option<(Celsius, Celsius)> {
         Measured::range(self.temperatures(now))
+    }
+
+    /// The lowest and the highest cell and temperature, to send on CAN2. The
+    /// voltages are `None` unless every cell is valid, because one that is
+    /// missing may be the lowest or the highest. The same holds for the
+    /// temperatures.
+    pub fn extremes(&self, now: Instant) -> CellExtremes {
+        let voltages = self.every_cell(now);
+        let voltages = voltages.iter().flatten().flatten().copied();
+        let temperatures = Measured::every(self.temperatures(now));
+        let temperatures = temperatures.iter().flatten().flatten().copied();
+        CellExtremes {
+            min_voltage: voltages.clone().min(),
+            max_voltage: voltages.max(),
+            min_temperature: temperatures.clone().min(),
+            max_temperature: temperatures.max(),
+        }
+    }
+
+    /// The voltages of the cells in `group`. `None` for one that is not valid.
+    pub fn voltage_group(&self, now: Instant, group: VoltageGroup) -> [Option<CellVoltage>; 2] {
+        Measured::part(self.cells(now), usize::from(group.get()) * 2)
+    }
+
+    /// The temperatures of the sensors in `group`. `None` for one that is not
+    /// valid.
+    pub fn temperature_group(&self, now: Instant, group: TemperatureGroup) -> [Option<Celsius>; 4] {
+        Measured::part(self.temperatures(now), usize::from(group.get()) * 4)
     }
 
     /// The string current, positive out of the battery.

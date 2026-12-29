@@ -22,7 +22,8 @@ current, counts the [[bms#charge-counter|charge]], tracks the
 [[contactors#measurements|pack voltages]] and the
 [[contactors#aux-contacts|auxiliary contacts]], and makes the
 [[safety#cell-protection|open requests and trips]]. It also estimates the
-[[bms#soc|state of charge]] and [[bms#balancing|balances]] the cells. The VCM binaries only
+[[bms#soc|state of charge]], [[bms#balancing|balances]] the cells and makes all the
+[[contactors#can2|messages of a BMS]]. The VCM binaries only
 start up, and the [[display]] binary shows the dial with
 simulated messages on a development kit.
 
@@ -182,8 +183,7 @@ typical for NMC cells, and the resistance is chosen to fit the table under
 one line per second. `just bms sim --help` lists the options. For each pack the file has the true state of charge of the
 lowest and the highest cell, the estimate and the variance of the filter for its lowest cell,
 the value that the BMS reports, and how many cells it balances. The simulated VCM sends a target
-for the balancing in the charge profile. It gets the lowest cell without a message, because
-`bms-control` does not send the cell extremes yet.
+for the balancing in the charge profile, from the cell extremes that both BMS controllers send.
 
 # VCM serial link {#link}
 
