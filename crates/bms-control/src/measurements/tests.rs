@@ -200,3 +200,24 @@ fn it_works_across_the_wrap_of_the_clock() {
     assert_eq!(measurements.freshness(ms(150)), Freshness::Stale);
     assert_eq!(measurements.freshness(ms(400)), Freshness::Invalid);
 }
+
+#[test]
+fn the_sum_of_the_cells_needs_every_cell_valid() {
+    let reading = BoardReading {
+        cells: Some([CellVoltage::from_millivolts(3_700).unwrap(); CELLS_PER_BOARD]),
+        temperatures: None,
+    };
+    let mut last_missing = [reading; BOARDS];
+    last_missing[BOARDS - 1] = BoardReading::default();
+
+    let mut measurements = Measurements::new();
+    measurements.update_boards(Instant::ZERO, &last_missing);
+    assert_eq!(measurements.cell_sum(Instant::ZERO), None);
+
+    measurements.update_boards(Instant::ZERO, &[reading; BOARDS]);
+    let sum = Some(Millivolts::new(177_600));
+    assert_eq!(measurements.cell_sum(Instant::from_millis(249)), sum);
+    // The last board is stale, and the others are not.
+    measurements.update_boards(Instant::from_millis(249), &last_missing);
+    assert_eq!(measurements.cell_sum(Instant::from_millis(250)), None);
+}

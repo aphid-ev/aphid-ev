@@ -7,7 +7,8 @@ use crate::current::CurrentCorrection;
 use crate::inputs::Inputs;
 use crate::measurements::Measurements;
 use crate::outputs::Outputs;
-use can2::{Bms, BmsStatus, STRING_CHARGE_PERIOD_MS, StringCharge};
+use crate::voltages::{LeadState, OutputLead, StackCheck};
+use can2::{Bms, BmsMeasurements, BmsStatus, STRING_CHARGE_PERIOD_MS, StringCharge};
 use ecu_core::filter::Timeout;
 use ecu_core::{Application, Duration, Fraction, Instant, Milliamperes};
 
@@ -74,6 +75,8 @@ impl CurrentMeter {
 #[derive(Debug, Clone)]
 pub struct BmsController {
     contactors: ContactorControl,
+    output_lead: OutputLead,
+    stack: StackCheck,
     /// `None` in the rear BMS.
     meter: Option<CurrentMeter>,
     measurements: Measurements,
@@ -82,10 +85,13 @@ pub struct BmsController {
 }
 
 impl BmsController {
-    /// The application of `bms` as it wakes at `now`.
-    pub const fn new(now: Instant, bms: Bms) -> Self {
+    /// The application of `bms` as it wakes at `now`. `output_lead` comes
+    /// from the FRAM, and is `None` without a valid copy there.
+    pub const fn new(now: Instant, bms: Bms, output_lead: Option<LeadState>) -> Self {
         Self {
             contactors: ContactorControl::new(now, bms),
+            output_lead: OutputLead::new(output_lead),
+            stack: StackCheck::new(),
             meter: match bms {
                 Bms::Front => Some(CurrentMeter::new(now)),
                 Bms::Rear => None,
@@ -117,23 +123,28 @@ impl Application for BmsController {
     /// [`Config::check`].
     fn step(&mut self, now: Instant, inputs: &Inputs, config: &Config) -> Outputs {
         // As the last step left them, which is how they were while the
-        // currents in the inputs were measured.
-        let open = self.contactors.outputs().is_open();
+        // inputs were measured.
+        let before = self.contactors.outputs();
+        // Without safe power the contactors release, but then this step also
+        // opens the outputs, long before a lead counts as broken.
+        let voltages = self
+            .output_lead
+            .update(now, before.is_closed(), inputs.voltages);
         self.measurements.update_boards(now, &inputs.boards);
 
         // The front BMS takes its own reading when it sends it, so both
         // controllers estimate from the same numbers.
-        let (reading, string_charge) = match &mut self.meter {
+        let (reading, string_charge, current) = match &mut self.meter {
             Some(meter) => {
-                let reading = meter.step(now, inputs, open, config.current_gain);
+                let reading = meter.step(now, inputs, before.is_open(), config.current_gain);
                 self.measurements.update_current(now, reading.current);
-                (reading.charge, reading.charge)
+                (reading.charge, reading.charge, reading.current)
             }
             None => {
                 if let Some(current) = inputs.received.string_current {
                     self.measurements.receive_current(now, current);
                 }
-                (inputs.received.string_charge, None)
+                (inputs.received.string_charge, None, None)
             }
         };
         self.charge = reading.and_then(|reading| self.receiver.receive(now, reading));
@@ -141,7 +152,7 @@ impl Application for BmsController {
         let conditions = Conditions {
             safe_power: inputs.safe_power,
             measurements: self.measurements.freshness(now),
-            voltages: inputs.voltages,
+            voltages,
             // Nothing checks the limits of the cells and the current yet.
             trip: None,
         };
@@ -149,18 +160,27 @@ impl Application for BmsController {
             .contactors
             .step(now, inputs.received.contactor_command, conditions);
 
+        let cells = self.measurements.cell_sum(now);
+
         Outputs {
             contactors,
             status: BmsStatus {
                 state: self.contactors.state(),
                 contactors,
                 safe_power: inputs.safe_power,
+                stack_voltage_fault: self.stack.update(now, voltages.stack, cells),
                 // The BMS reports a mismatch until it has read the contacts
                 // for the first time, and it does not read them yet.
                 contact_mismatch: true,
                 // The limits are zero until something calculates them.
                 ..BmsStatus::default()
             },
+            measurements: BmsMeasurements {
+                stack: voltages.stack.map(Into::into),
+                output: voltages.output.map(Into::into),
+                current: current.map(Into::into),
+            },
+            output_lead: self.output_lead.state(),
             string_charge,
         }
     }

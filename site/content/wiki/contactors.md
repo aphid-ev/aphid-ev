@@ -82,7 +82,11 @@ Each BMS measures two voltages in its pack and reports both on CAN2:
 
 - `V_stack`, across the cell stack, inside the contactors. The BMS checks
   it against the sum of its cell voltages and reports a stack voltage fault
-  when they differ by more than **2 %**.
+  when they have differed by more than **2 %** for **1 s**, a proposal. The BMS reads
+  the cells every 100 ms, so the sum lags behind when the current changes. The fault
+  is also reported from the start until the two have agreed once. An unknown
+  stack voltage, or a cell voltage that is unknown or [[bms#freshness|stale]], counts
+  as a difference.
 - `V_out`, across the pack's two HV terminals, outside both main
   contactors. With either contactor open, the sense divider pulls it to
   about 0 V, unless the rest of the string is closed.
