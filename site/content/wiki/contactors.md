@@ -188,7 +188,7 @@ This includes a reset by the watchdog or by a low supply. It does not store that
 its contactors were closed. Without this rule, a BMS that resets while the car
 drives could close its contactors on the next command, without precharge.
 
-After that the BMS follows the contactor command, with four exceptions:
+After that the BMS follows the contactor command, with five exceptions:
 
 1. **Command lost.** No valid command for 100 ms. The BMS opens all its
    outputs and blocks.
@@ -197,9 +197,14 @@ After that the BMS follows the contactor command, with four exceptions:
    has already released, but switching the low side off keeps the contactor
    from closing again when safe power returns. A command to close without safe
    power blocks the BMS too.
-3. **Cell protection.** The BMS opens its outputs and trips on the limits
+3. **Not precharged.** This rule is only for the front BMS, and is not implemented
+   yet. When a command would leave its negative and positive contactors both
+   closed, it first compares its voltages. If `V_out` differs from `V_stack` by
+   more than **20 V**, a proposal, or if either is unknown, it opens all its outputs
+   and blocks. The check runs only when the pair closes, not while it is closed.
+4. **Cell protection.** The BMS opens its outputs and trips on the limits
    under [[safety#cell-protection]].
-4. **Blocked.** A blocked BMS ignores close bits until both of these hold at the
+5. **Blocked.** A blocked BMS ignores close bits until both of these hold at the
    same time. It then follows the command again.
    - A new valid command arrives with every output of both packs open. An
      earlier one does not count, because the VCM may have started to close since
@@ -210,6 +215,15 @@ After that the BMS follows the contactor command, with four exceptions:
 
    This keeps a contactor from closing without precharge when the bus, safe
    power or the BMS itself comes back.
+
+The check in rule 3 is for a software error in the VCM that closes the front
+positive contactor too early. The inrush current could then weld the contactor.
+The check does not replace the VCM's own. When the circuit outside the pack is
+open, no current flows through the precharge resistor and `V_out` of the front
+pack rises to `V_stack` at once. To the BMS this looks like a complete precharge.
+Only `V_link` from the inverter shows that the DC link has not been charged. This
+is one reason why the VCM runs the sequence. The other is that its steps depend
+on both packs.
 
 A BMS that was blocked while the car was on never closes its contactors in the
 middle of a sequence. The VCM opens both packs and starts again from step 1 of
@@ -229,7 +243,7 @@ do not keep it awake. [[EV-CAN#sleep]] has the rule for every node on CAN2.
 stateDiagram-v2
     [*] --> Sleep
     Sleep --> Blocked: CAN2 traffic
-    Following --> Blocked: Command lost for 100 ms, or safe power lost
+    Following --> Blocked: Command lost for 100 ms, safe power lost, or front pack not precharged
     Blocked --> Sleep: Not kept awake for 5 s
     Blocked --> Following: Command with every output open, measurements valid
     Following --> Tripped: Cell protection limit
