@@ -299,6 +299,9 @@ trip.
   [[safety#cell-protection]].
 - These checks use the reading before the calibration below. A gain then cannot move the
   point where the amplifier clips.
+- SHUNT+ is on the contactor side of the shunt and SHUNT- on the side of the cell modules. The
+  reading is therefore positive for a current out of the battery, as in the firmware and on
+  CAN2.
 - The shunt pair has no fuses. Its two leads are at the same potential within
   millivolts, and every other pack potential on the board is behind resistors, apart
   from the pins of the connector.
@@ -1504,10 +1507,12 @@ ground tap and an NTC:
 
 | Pin | Signal | To the BMS |
 | --- | --- | --- |
-| 3 | R2+ | SHUNT+ |
-| 4 | R2- | SHUNT- |
+| 3 | R2+ | SHUNT- |
+| 4 | R2- | SHUNT+ |
 | 1, 2, 5, 6, 7 | R1, NTC and ground | Open |
 
+- **The pair is crossed on purpose.** The end of the shunt with R2+ faces the cell modules.
+  R2- then goes to SHUNT+, which gives the right sign.
 - **R2 is used and not R1.** The table and the drawing in the datasheet give different numbers
   for pins 5 to 7. They agree on R2. Check with a meter that pins 3 and 4 have a low
   resistance to the two ends of the shunt before the plug is connected to the BMS.
