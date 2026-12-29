@@ -315,30 +315,48 @@ I = gain * (reading - offset)
 | | Offset | Gain |
 | --- | --- | --- |
 | Main source | The amplifier, up to 0.5 A | The shunt, ±5 % |
-| Found by | The BMS, every time the contactors are open | A comparison with a reference meter |
+| Found by | The BMS, every time the contactors are open | The measured resistance in the code on the shunt |
 | Kept in | RAM | A parameter of the front BMS |
 
 The front BMS corrects the current before anything uses it. The charge counter, the
 current on CAN2, the current limits and the trips therefore all have the same value.
 
-Without a calibrated gain, the trip at 350 A acts somewhere between 333 A and 368 A, and
-the 250 A limit lies between 238 A and 263 A. The charge counter has the same error of
-5 %.
+The manufacturer measures each shunt and prints the result in a data matrix code on it, to
+±0.1 % (4 σ). The gain comes from that value:
 
-To calibrate the gain:
+```text
+gain = 1.005 * 100000 / R2
+```
+
+`R2` is the resistance of the sense pair in use, in nΩ at 20 °C. It is digits 37 to 42 of the
+code, see [[#shunt]]. The 1.005 is for two resistances in the channel, and is calculated from
+typical values. The two 10 Ω resistors in front of the 4.9 kΩ input of the amplifier lower the
+reading by 0.4 %. The 1 kΩ in front of the 1 MΩ at each ADC pin lowers it by 0.1 %.
+
+| Error at 350 A with this gain | Worst case |
+| --- | --- |
+| Measured value of the shunt | 0.1 % |
+| Shunt, 50 ppm/°C over 40 °C | 0.2 % |
+| Amplifier gain, 0.2 % and 35 ppm/°C over 40 °C | 0.3 % |
+| ADC reference, 0.14 % and 100 ppm/°C over 20 °C | 0.3 % |
+| ADC, 5.6 LSB of 12 bits | 0.6 % |
+| **Sum** | **1.5 %** |
+
+The trip at 350 A then acts between 345 A and 355 A, and the 250 A limit lies between 246 A
+and 254 A. With the gain left at 1.00, the shunt alone gives 333 to 368 A and 238 to 263 A.
+
+A reference meter checks the result once, before the first drive:
 
 1. Let the BMS measure the offset with the contactors open.
 2. Pass a steady current through the shunt and measure it with a reference meter in the
    same circuit. The current should be as high as is practical. At 12 A, a remaining
    offset of 0.1 A alone gives an error of 0.8 %.
-3. Set the new gain to the old gain times the current of the reference meter, divided by
-   the current that the BMS shows.
-4. Repeat the measurement with the current in the other direction, to check it.
+3. Compare the two, and repeat with the current in the other direction.
+4. A difference above 2 % plus the error of the meter points to a wrong gain or a fault in
+   the channel. Find the cause, and do not hide it by changing the gain.
 
-The gain is 1.00 until then. It has steps of 0.01 %. The BMS accepts 0.90 to 1.10, a
-proposal, and only in the [[parameters#safe-state|safe state]]. The calibration has to be repeated when the shunt
-or the front board is replaced. The resistance of the shunt changes by up to 50 ppm/°C
-(DigiKey's listing of the part), or 0.2 % over 40 °C, which is not corrected.
+The gain has steps of 0.01 %. The BMS accepts 0.90 to 1.10, a proposal, and only in the
+[[parameters#safe-state|safe state]]. It has to be set again when the shunt is replaced.
 
 ## From the amplifiers to the ADC
 
@@ -914,7 +932,7 @@ filter. A real cell gives larger errors.
 
 | Fault put into the simulation | Error after 3 h |
 | --- | --- |
-| Current gain 5 % wrong, the tolerance of the shunt | 2.2 % |
+| Current gain 5 % wrong, the tolerance of the shunt without its measured value | 2.2 % |
 | Capacity 5 % wrong | 2.2 % |
 | Current offset of 0.5 A | 0.7 % |
 | Resistance 50 % too high | 1.0 % |
@@ -1464,7 +1482,40 @@ index. Check all of it again before ordering.
   and debug connector.
 - The connectors are under [[#connectors]].
 
-# Current shunt
+# Current shunt {#shunt}
 
-- Shunt resistor: **BAS-M-R0001-R-5.0**, 100 µΩ ±5 %, see [[bms#current-calibration]]
+- Shunt resistor: Isabellenhütte **BSS-L100-001**, 100 µΩ, see [[#current-calibration]]
 - Isolated amplifier: **AMC3302-Q1**, see [[bms#measurement]]
+
+The figures are from the preliminary datasheet of the BSS, issue 08-October-2026.
+
+| Property | Value |
+| --- | --- |
+| Resistance | 100 µΩ ±5 %, with the measured value on the part to ±0.1 % |
+| Continuous current | 450 A with the terminals at 80 °C |
+| Temperature coefficient | 0 ±50 ppm/°C |
+| Highest temperature | 125 °C, limited by the connector |
+| Size | 84 mm by 20 mm by 3 mm, and 13 mm high with the connector |
+| Holes | Two of 8.3 mm, 60 mm apart |
+| Tightening torque | 15 to 25 Nm |
+
+The sense leads end in a Molex DuraClik connector on the shunt, which has two sense pairs, a
+ground tap and an NTC:
+
+| Pin | Signal | To the BMS |
+| --- | --- | --- |
+| 3 | R2+ | SHUNT+ |
+| 4 | R2- | SHUNT- |
+| 1, 2, 5, 6, 7 | R1, NTC and ground | Open |
+
+- **R2 is used and not R1.** The table and the drawing in the datasheet give different numbers
+  for pins 5 to 7. They agree on R2. Check with a meter that pins 3 and 4 have a low
+  resistance to the two ends of the shunt before the plug is connected to the BMS.
+- **Plug.** Housing 502351-0700 and terminal 560085-0101. The terminal takes 22 to 26 AWG with
+  an insulation of 1.40 mm, so the leads are 0.34 mm². They are at pack voltage and follow the
+  rules under [[#lead-protection]].
+- **Code.** Scan the data matrix code before the shunt is mounted, and write down all of its
+  digits. If the digits for R2 are zero, the part has no measured value for that pair.
+- **NTC.** It is not connected. It is at pack voltage, so it would need an isolated channel of
+  its own. The version BSS-L100-001 has no temperature coefficients in its code either. The
+  temperature moves the reading by 0.2 % at most over 40 °C.
