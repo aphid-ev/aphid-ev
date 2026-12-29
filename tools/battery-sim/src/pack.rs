@@ -55,12 +55,19 @@ pub struct Pack {
 
 impl Pack {
     /// A rested pack, with cells around `charge` that differ by `spread`.
-    pub fn new(charge: f64, temperature: f64, spread: Spread, random: &mut Random) -> Self {
+    /// `resistance` is the mean, as a part of the nominal one.
+    pub fn new(
+        charge: f64,
+        resistance: f64,
+        temperature: f64,
+        spread: Spread,
+        random: &mut Random,
+    ) -> Self {
         let cells = (0..CELLS)
             .map(|_| {
                 Cell::new(
                     1.0 + spread.capacity * random.normal(),
-                    1.0 + spread.resistance * random.normal(),
+                    resistance * (1.0 + spread.resistance * random.normal()),
                     charge + spread.charge * random.normal(),
                     temperature,
                 )
@@ -134,7 +141,7 @@ mod tests {
     use super::*;
 
     fn pack(seed: u64) -> Pack {
-        Pack::new(0.6, 20.0, Spread::default(), &mut Random::new(seed, 0))
+        Pack::new(0.6, 1.0, 20.0, Spread::default(), &mut Random::new(seed, 0))
     }
 
     #[test]
@@ -148,7 +155,7 @@ mod tests {
 
     #[test]
     fn balancing_takes_charge_from_single_cells() {
-        let mut pack = Pack::new(0.9, 20.0, Spread::NONE, &mut Random::new(1, 0));
+        let mut pack = Pack::new(0.9, 1.0, 20.0, Spread::NONE, &mut Random::new(1, 0));
         let mut cells = [false; CELLS];
         cells[5] = true;
         pack.balance(cells);

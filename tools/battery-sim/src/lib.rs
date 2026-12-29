@@ -22,7 +22,7 @@ pub mod vcm;
 
 pub use controller::Controller;
 pub use errors::{ChannelError, Errors, Fault, TimedFault};
-pub use load::Profile;
+pub use load::{Limits, Profile};
 pub use pack::{Pack, Spread};
 pub use report::Report;
 pub use simulation::{Scenario, Simulation};

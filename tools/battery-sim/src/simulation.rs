@@ -34,6 +34,8 @@ pub struct Scenario {
     pub profile: Profile,
     /// The mean state of charge of the cells at the start, from 0 to 1.
     pub charge: f64,
+    /// The mean resistance of the cells, as a part of the nominal one.
+    pub resistance: f64,
     /// Of the cells at the start, and of the air, in °C.
     pub temperature: f64,
     pub spread: Spread,
@@ -48,6 +50,7 @@ impl Default for Scenario {
             seed: 1,
             profile: Profile::Drive,
             charge: 0.8,
+            resistance: 1.0,
             temperature: 20.0,
             spread: Spread::default(),
             errors: Errors::default(),
@@ -81,6 +84,7 @@ impl Simulation {
         let pack = |stream| {
             Pack::new(
                 scenario.charge,
+                scenario.resistance,
                 scenario.temperature,
                 scenario.spread,
                 &mut Random::new(seed, stream),
@@ -152,7 +156,7 @@ impl Simulation {
 
     /// Changes what the car does from now on.
     pub fn set_profile(&mut self, profile: Profile) {
-        self.load = Load::new(profile);
+        self.load.set_profile(profile);
         self.load_start = self.seconds();
     }
 
@@ -233,11 +237,16 @@ impl Simulation {
         let connected = self.is_connected();
         let precharging = rear.is_closed() && front.negative && front.precharge && !front.positive;
         let start = self.seconds() - self.load_start;
+        let limits = self.vcm.limits(self.now);
+        if !connected {
+            self.load.disconnect();
+        }
 
         let mut sum = 0.0;
         for index in 0..CURRENTS_PER_STEP {
             let current = if connected {
-                self.load.current(start + f64::from(index) / 1_000.0)
+                self.load
+                    .follow(start + f64::from(index) / 1_000.0, limits, 1.0e-3)
             } else if precharging {
                 (battery - self.link) / PRECHARGE_RESISTANCE
             } else {

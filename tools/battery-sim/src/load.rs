@@ -7,6 +7,10 @@ pub const CHARGE_END: f64 = 4.10;
 /// The voltage of the lowest cell at which a drive ends.
 pub const DRIVE_END: f64 = 3.00;
 
+/// How fast the inverter and the charger follow a change, as the time
+/// constant in seconds.
+pub const RESPONSE: f64 = 0.05;
+
 /// Two minutes of driving, repeated: seconds, and the current in A with
 /// straight lines between. The mean is 32 A, which empties the battery in
 /// about four hours.
@@ -34,6 +38,9 @@ pub enum Profile {
     Drive,
     /// A constant current from the OBC.
     Charge,
+    /// This current in A, positive out of the battery. More than the limits
+    /// allow gives what they allow.
+    Constant(i32),
     /// Parked with the contactors closed, without any current.
     Rest,
 }
@@ -44,6 +51,7 @@ impl Profile {
         match self {
             Self::Drive => Self::drive(seconds % DRIVE_PERIOD),
             Self::Charge => -CHARGE_CURRENT,
+            Self::Constant(current) => f64::from(current),
             Self::Rest => 0.0,
         }
     }
@@ -61,18 +69,25 @@ impl Profile {
         match self {
             Self::Drive => low <= DRIVE_END,
             Self::Charge => high >= CHARGE_END,
-            Self::Rest => false,
+            Self::Constant(_) | Self::Rest => false,
         }
     }
 }
 
-/// The car as a load. After the end of the profile it takes no current until
-/// it gets another one. It does not follow the current limits of the BMS
-/// yet, because nothing calculates them.
+/// The most current that the car may take and put in, both positive, in A.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Limits {
+    pub discharge: f64,
+    pub charge: f64,
+}
+
+/// The car as a load. After the end of the profile it asks for no current
+/// until it gets another one.
 #[derive(Debug, Clone)]
 pub struct Load {
     profile: Profile,
     ended: bool,
+    current: f64,
 }
 
 impl Load {
@@ -80,16 +95,32 @@ impl Load {
         Self {
             profile,
             ended: false,
+            current: 0.0,
         }
     }
 
-    /// The current at `seconds`.
-    pub fn current(&self, seconds: f64) -> f64 {
-        if self.ended {
+    /// Changes the profile. The current goes on from where it is.
+    pub fn set_profile(&mut self, profile: Profile) {
+        self.profile = profile;
+        self.ended = false;
+    }
+
+    /// The current after `step` seconds, at `seconds` into the profile. It
+    /// follows what the car asks for within `limits`.
+    pub fn follow(&mut self, seconds: f64, limits: Limits, step: f64) -> f64 {
+        let wanted = if self.ended {
             0.0
         } else {
             self.profile.current(seconds)
-        }
+        };
+        let allowed = wanted.clamp(-limits.charge, limits.discharge);
+        self.current += (allowed - self.current) * step / RESPONSE;
+        self.current
+    }
+
+    /// The contactors are open, so no current flows.
+    pub fn disconnect(&mut self) {
+        self.current = 0.0;
     }
 
     /// Takes the voltages of the lowest and the highest cell in the battery.
@@ -101,6 +132,19 @@ impl Load {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const WIDE: Limits = Limits {
+        discharge: 250.0,
+        charge: 100.0,
+    };
+
+    /// The current after a second at the start of the profile.
+    fn settled(load: &mut Load, limits: Limits) -> f64 {
+        for _ in 0..999 {
+            load.follow(0.0, limits, 0.001);
+        }
+        load.follow(0.0, limits, 0.001)
+    }
 
     #[test]
     fn a_drive_accelerates_and_regenerates() {
@@ -125,11 +169,32 @@ mod tests {
     #[test]
     fn a_charge_ends_at_its_voltage_and_does_not_start_again() {
         let mut load = Load::new(Profile::Charge);
-        load.update((4.00, 4.099));
-        assert_eq!(load.current(1.0), -12.0);
-        load.update((4.00, 4.10));
-        assert_eq!(load.current(2.0), 0.0);
-        load.update((3.99, 4.09));
-        assert_eq!(load.current(3.0), 0.0);
+        for (highest, expected) in [(4.099, -12.0), (4.10, 0.0), (4.09, 0.0)] {
+            load.update((4.00, highest));
+            let current = settled(&mut load, WIDE);
+            assert!((current - expected).abs() < 1e-6, "{highest} V: {current}");
+        }
+    }
+
+    #[test]
+    fn the_current_stays_within_the_limits_of_its_direction() {
+        let narrow = Limits {
+            discharge: 30.0,
+            charge: 5.0,
+        };
+        for (wanted, expected) in [(200, 30.0), (20, 20.0), (-50, -5.0), (-3, -3.0)] {
+            let current = settled(&mut Load::new(Profile::Constant(wanted)), narrow);
+            assert!((current - expected).abs() < 1e-6, "{wanted} A: {current}");
+        }
+    }
+
+    #[test]
+    fn the_current_follows_with_a_time_constant_of_50_ms() {
+        let mut load = Load::new(Profile::Constant(100));
+        let current = (0..50).fold(0.0, |_, _| load.follow(0.0, WIDE, 0.001));
+        assert!((62.0..65.0).contains(&current), "{current}");
+
+        load.disconnect();
+        assert_eq!(load.follow(0.0, Limits::default(), 0.001), 0.0);
     }
 }

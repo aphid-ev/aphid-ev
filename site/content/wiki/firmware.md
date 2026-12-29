@@ -17,7 +17,8 @@ Most of this is planned. Today `crates/ecu-core`, `crates/ev-can`,
 `crates/bms-control`, `crates/display-control` and `crates/display-ui` exist.
 `bms-control` so far follows the [[contactors#bms-rules|contactor command]], corrects the
 current, counts the [[bms#charge-counter|charge]], tracks the
-[[bms#freshness|age of the measurements]] and checks the
+[[bms#freshness|age of the measurements]], calculates the
+[[bms#current-limits|current limits]] and checks the
 [[contactors#measurements|pack voltages]] and the
 [[contactors#aux-contacts|auxiliary contacts]]. It does not protect the cells yet. The VCM binaries only
 start up, and the [[display]] binary shows the dial with
@@ -150,9 +151,9 @@ check in CI.
 ## Simulated battery {#battery-sim}
 
 `tools/battery-sim` runs the applications of both BMS controllers on a simulated
-battery. It knows the true state of every cell, so the tests can check the
-[[bms#soc|state of charge]], the [[bms#current-limits|current limits]] and the
-[[bms#balancing|balancing]] against it when those are implemented.
+battery. It knows the true state of every cell, so the tests check the
+[[bms#current-limits|current limits]] against it. Tests of the [[bms#soc|state of charge]] and
+the [[bms#balancing|balancing]] follow when those are implemented.
 
 - **Cells.** Each pack has 48 cell pairs in series, with a random spread of capacity,
   resistance and starting charge. A cell has an open-circuit voltage, a resistance
@@ -166,7 +167,8 @@ battery. It knows the true state of every cell, so the tests can check the
   cell voltages and the temperatures. It can lose messages and readings of the cell boards.
   For a set time the bus or a cell board can be silent, or a BMS can be without supply.
 - **The car.** The current follows a profile: driving with regeneration, charging at
-  12 A or rest. A simplified VCM closes the contactors with a precharge. It does not
+  12 A, a constant current or rest. It stays within the limits that the BMS controllers
+  report, and follows a change with a time constant of 50 ms. A simplified VCM closes the contactors with a precharge. It does not
   replace a test of `vcm-control`.
 
 The same seed gives the same run. No value of the cell model has been measured. They are
@@ -174,8 +176,8 @@ typical for NMC cells, and the resistance is chosen to fit the table under
 [[bms#voltage-limit]].
 
 `just bms sim` runs one profile and writes the true and the reported values to a CSV file,
-one line per second. `just bms sim --help` lists the options. Until `bms-control`
-calculates them, the reported state of charge is empty and the limits are zero.
+one line per second. `just bms sim --help` lists the options. The reported state of charge is
+empty until `bms-control` calculates it.
 
 # VCM serial link {#link}
 

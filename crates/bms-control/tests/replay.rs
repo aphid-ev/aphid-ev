@@ -4,13 +4,13 @@
 use bms_control::auxiliary::MainContacts;
 use bms_control::charge::ChargeUpdate;
 use bms_control::current::RawCurrent;
-use bms_control::inputs::{BOARDS, BoardReading, PackVoltages};
+use bms_control::inputs::{BOARDS, BoardReading, CellReading, PackVoltages};
 use bms_control::measurements::Freshness;
 use bms_control::voltages::LeadState;
 use bms_control::{BmsController, Config, Inputs, Outputs};
 use can2::{
-    AliveCounter, Bms, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors, Numbered,
-    RearContactors, StringCharge, StringCurrent,
+    AliveCounter, Bms, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors, CurrentLimit,
+    Numbered, RearContactors, StringCharge, StringCurrent,
 };
 use ecu_core::{Application, Fraction, Instant, Milliamperes, Millivolts};
 
@@ -54,7 +54,13 @@ fn drive() -> Vec<(Instant, Inputs)> {
             });
             if step % 10 == 0 {
                 inputs.boards = [BoardReading {
-                    cells: Some([CellVoltage::from_millivolts(3_700).unwrap(); 8]),
+                    cells: Some(CellReading {
+                        // One step before, when the rear BMS knows the current too.
+                        converted: Instant::from_millis(
+                            (step.unsigned_abs() * 10).saturating_sub(10),
+                        ),
+                        voltages: [CellVoltage::from_millivolts(3_700).unwrap(); 8],
+                    }),
                     temperatures: Some([Celsius::from_degrees(20).unwrap(); 2]),
                 }; BOARDS];
             }
@@ -84,7 +90,7 @@ fn a_recorded_drive_replays_the_same() {
     let recorded = (
         Config {
             current_gain: Fraction::from_percent(103),
-            auxiliary_contacts: true,
+            ..Config::default()
         },
         drive(),
     );
@@ -96,6 +102,11 @@ fn a_recorded_drive_replays_the_same() {
         let results = run(bms, &recorded.0, &recorded.1);
         assert_eq!(run(bms, &replayed.0, &replayed.1), results);
         assert!(results.iter().any(|(_, charge, _)| charge.is_some()));
+        assert!(
+            results
+                .iter()
+                .any(|(outputs, ..)| outputs.status.discharge_limit > CurrentLimit::ZERO)
+        );
         assert!(
             results
                 .iter()
