@@ -105,6 +105,11 @@ impl Load {
         self.ended = false;
     }
 
+    /// Whether the charge cable is connected, also after the end of the charge.
+    pub fn is_charging(&self) -> bool {
+        self.profile == Profile::Charge
+    }
+
     /// The current after `step` seconds, at `seconds` into the profile. It
     /// follows what the car asks for within `limits`.
     pub fn follow(&mut self, seconds: f64, limits: Limits, step: f64) -> f64 {
@@ -115,6 +120,10 @@ impl Load {
         };
         let allowed = wanted.clamp(-limits.charge, limits.discharge);
         self.current += (allowed - self.current) * step / RESPONSE;
+        // Otherwise it never gets there.
+        if (allowed - self.current).abs() < 1.0e-9 {
+            self.current = allowed;
+        }
         self.current
     }
 

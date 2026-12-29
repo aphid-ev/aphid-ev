@@ -1,6 +1,7 @@
 //! The BMS application's state and its step function.
 
 use crate::auxiliary::{ContactCheck, ContactReport};
+use crate::balancing::Balancer;
 use crate::charge::ChargeCounter;
 use crate::config::Config;
 use crate::contactors::{Conditions, ContactorControl};
@@ -75,6 +76,7 @@ pub struct BmsController {
     protection: Protection,
     limits: CurrentLimits,
     charge: ChargeEstimator,
+    balancer: Balancer,
 }
 
 impl BmsController {
@@ -91,6 +93,7 @@ impl BmsController {
             protection: Protection::new(),
             limits: CurrentLimits::new(now),
             charge: ChargeEstimator::new(now, stored.charge),
+            balancer: Balancer::new(),
         }
     }
 
@@ -135,6 +138,8 @@ impl Application for BmsController {
         // After the current, which the readings of the cells are paired with.
         self.measurements.update_boards(now, &inputs.boards);
 
+        // The cells that were discharged since the last step.
+        self.charge.add_balancing(self.balancer.cells());
         self.charge.step(
             now,
             current,
@@ -181,6 +186,12 @@ impl Application for BmsController {
                 read: false,
             }
         };
+        let balancing = self.balancer.step(
+            now,
+            self.contactors.balance_to(now),
+            &self.measurements,
+            &config.balancing,
+        );
         let cells = self.measurements.cell_sum(now);
 
         Outputs {
@@ -203,6 +214,7 @@ impl Application for BmsController {
                 output: voltages.output.map(Into::into),
                 current: current.map(Into::into),
             },
+            balancing,
             read_contacts: contacts.read,
             output_lead: self.output_lead.state(),
         }
@@ -216,7 +228,7 @@ mod tests {
     use crate::config::CURRENT_GAIN;
     use crate::current::RawCurrent;
     use crate::inputs::{
-        BOARDS, BoardReading, CELLS_PER_BOARD, CellReading, PackVoltages, Received,
+        BOARDS, BoardReading, CELLS_PER_BOARD, CellReading, PackVoltages, PerCell, Received,
         SENSORS_PER_BOARD,
     };
     use crate::measurements::Freshness;
@@ -803,6 +815,69 @@ mod tests {
         for outputs in bus.outputs {
             let tripped = BmsState::Tripped(TripReason::CurrentHigh);
             assert_eq!(outputs.status.state, tripped);
+        }
+    }
+
+    /// The cells are at 3.700 V. Each case ends the balancing in one BMS or in
+    /// both.
+    #[test]
+    fn it_balances_only_while_it_follows_a_command_with_a_target() {
+        let with_target = |mut inputs: Inputs| {
+            if let Some(command) = &mut inputs.received.contactor_command {
+                command.message.balance_to = CellVoltage::from_millivolts(3_690);
+            }
+            inputs
+        };
+        let closed = with_target(inputs(CLOSED, 0));
+        let on = [[true; CELLS_PER_BOARD]; BOARDS];
+        let off = PerCell::default();
+        let balancing = |bus: &Bus| bus.outputs.map(|outputs| outputs.balancing);
+        let silent = Inputs {
+            received: Received::default(),
+            ..closed
+        };
+        let without_power = Inputs {
+            safe_power: false,
+            ..closed
+        };
+
+        for (ending, steps) in [
+            (inputs(CLOSED, 0), 1),
+            (silent, 10),
+            (without_power, 1),
+            // A trip after 100 ms, but the balancing ends with the current.
+            (with_target(inputs(CLOSED, 400_000)), 1),
+        ] {
+            let mut bus = Bus::new();
+            bus.close_after(50, 0);
+            // Without a target first, so that only the rest passes.
+            bus.run(6_000, inputs(CLOSED, 0));
+            assert_eq!(balancing(&bus), [off; 2]);
+            bus.run(1, closed);
+            assert_eq!(balancing(&bus), [on; 2]);
+
+            bus.run(steps - 1, ending);
+            assert_eq!(balancing(&bus), [on; 2]);
+            bus.run(1, ending);
+            assert_eq!(balancing(&bus), [off; 2]);
+        }
+    }
+
+    /// The current has gone, but the trip stays until it is cleared.
+    #[test]
+    fn a_tripped_bms_does_not_balance() {
+        let mut bus = Bus::new();
+        bus.close_after(50, 0);
+        bus.run(20, inputs(CLOSED, 400_000));
+        let mut closed = inputs(CLOSED, 0);
+        if let Some(command) = &mut closed.received.contactor_command {
+            command.message.balance_to = CellVoltage::from_millivolts(3_690);
+        }
+        bus.run(7_000, closed);
+
+        for outputs in bus.outputs {
+            assert!(matches!(outputs.status.state, BmsState::Tripped(_)));
+            assert_eq!(outputs.balancing, PerCell::default());
         }
     }
 

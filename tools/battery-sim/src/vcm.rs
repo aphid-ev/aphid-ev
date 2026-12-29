@@ -6,8 +6,8 @@
 //! the car waits for the next key cycle.
 
 use can2::{
-    Bms, BmsMeasurements, BmsState, BmsStatus, ContactorCommand, Contactors, CurrentLimit, Feed,
-    Message, Numbered, RearContactors,
+    Bms, BmsMeasurements, BmsState, BmsStatus, CellVoltage, ContactorCommand, Contactors,
+    CurrentLimit, Feed, Message, Numbered, RearContactors,
 };
 use ecu_core::{Duration, Instant, Millivolts};
 
@@ -149,8 +149,9 @@ impl Vcm {
             || now - since >= UNLOAD_TIME
     }
 
-    /// Runs one step at `now` and sends the command.
-    pub fn step(&mut self, now: Instant, bus: &mut Bus) {
+    /// Runs one step at `now` and sends the command, with the voltage to
+    /// balance the cells to.
+    pub fn step(&mut self, now: Instant, balance_to: Option<CellVoltage>, bus: &mut Bus) {
         let following = [&self.front, &self.rear].into_iter().all(|feed| {
             feed.latest(now)
                 .is_some_and(|status| status.state == BmsState::Following)
@@ -171,7 +172,10 @@ impl Vcm {
             self.since = now;
         }
 
-        self.sender
-            .send(bus, Message::ContactorCommand(self.step.command()));
+        let command = ContactorCommand {
+            balance_to,
+            ..self.step.command()
+        };
+        self.sender.send(bus, Message::ContactorCommand(command));
     }
 }

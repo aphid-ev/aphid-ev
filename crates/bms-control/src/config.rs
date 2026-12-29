@@ -6,6 +6,7 @@
 
 use ecu_core::{Bounds, Fraction, OutOfBounds};
 
+use crate::balancing::BalancingConfig;
 use crate::limits::LimitConfig;
 use crate::protection::ProtectionConfig;
 use crate::state_of_charge::ChargeConfig;
@@ -33,6 +34,7 @@ pub struct Config {
     pub limits: LimitConfig,
     pub protection: ProtectionConfig,
     pub charge: ChargeConfig,
+    pub balancing: BalancingConfig,
 }
 
 impl Config {
@@ -41,6 +43,7 @@ impl Config {
     pub fn check(&self) -> Result<(), OutOfBounds> {
         CURRENT_GAIN.check(self.current_gain)?;
         self.charge.check()?;
+        self.balancing.check()?;
         self.protection.check()?;
         self.limits.check(&self.protection)
     }
@@ -54,6 +57,7 @@ impl Default for Config {
             limits: LimitConfig::default(),
             protection: ProtectionConfig::default(),
             charge: ChargeConfig::default(),
+            balancing: BalancingConfig::default(),
         }
     }
 }

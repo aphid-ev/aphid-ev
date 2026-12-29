@@ -4,7 +4,10 @@
 //! sequence connects the pack without precharge. The `contactors` wiki page
 //! has the rules and the states under "BMS rules".
 
-use can2::{BlockReason, Bms, BmsState, ContactorCommand, Contactors, Feed, Numbered, TripReason};
+use can2::{
+    BlockReason, Bms, BmsState, CellVoltage, ContactorCommand, Contactors, Feed, Numbered,
+    TripReason,
+};
 use ecu_core::{Duration, Instant, Millivolts};
 
 use crate::inputs::PackVoltages;
@@ -76,6 +79,15 @@ impl ContactorControl {
     /// The outputs as the last step left them.
     pub const fn outputs(&self) -> Contactors {
         self.outputs
+    }
+
+    /// The voltage that the VCM wants the cells at. `None` for no balancing,
+    /// when the command is lost, and while the BMS does not follow it.
+    pub fn balance_to(&self, now: Instant) -> Option<CellVoltage> {
+        match self.state {
+            BmsState::Following => self.commands.latest(now)?.balance_to,
+            BmsState::Blocked(_) | BmsState::Tripped(_) => None,
+        }
     }
 
     /// Runs one step at `now`, with the newest command since the last one.
