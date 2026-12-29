@@ -236,7 +236,8 @@ impl Simulation {
         let battery: f64 = self.packs.iter().map(|p| p.voltage(self.current)).sum();
         let connected = self.is_connected();
         let precharging = rear.is_closed() && front.negative && front.precharge && !front.positive;
-        let start = self.seconds() - self.load_start;
+        let seconds = self.seconds();
+        let start = seconds - self.load_start;
         let limits = self.vcm.limits(self.now);
         if !connected {
             self.load.disconnect();
@@ -256,7 +257,7 @@ impl Simulation {
                 self.link += current * 1.0e-3 / LINK_CAPACITANCE;
             }
             for controller in &mut self.controllers {
-                controller.measure_current(index as usize, current, &self.scenario.errors);
+                controller.measure_current(index as usize, current, seconds, &self.scenario.errors);
             }
             sum += current;
         }
@@ -268,10 +269,10 @@ impl Simulation {
         }
 
         self.current = sum / f64::from(CURRENTS_PER_STEP);
-        let seconds = f64::from(STEP.as_millis()) / 1_000.0;
-        self.delivered += self.current * seconds;
+        let step = f64::from(STEP.as_millis()) / 1_000.0;
+        self.delivered += self.current * step;
         for pack in &mut self.packs {
-            pack.advance(self.current, seconds);
+            pack.advance(self.current, step);
         }
         let [front, rear] = self.packs.each_ref().map(|p| p.voltage_range(self.current));
         self.load.update((front.0.min(rear.0), front.1.max(rear.1)));

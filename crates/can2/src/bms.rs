@@ -227,16 +227,16 @@ impl BlockReason {
     }
 }
 
-/// Why a BMS opened its outputs to protect its cells.
+/// Why a BMS opened its outputs to protect its cells. The other limits of the
+/// cells only make an [`OpenReason`], so that the VCM can reduce the current
+/// first. The codes 1 to 3 are not used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
 pub enum TripReason {
-    CellVoltageHigh = 1,
-    CellVoltageLow = 2,
-    TemperatureHigh = 3,
+    /// A short circuit, or a broken lead of the shunt.
     CurrentHigh = 4,
-    /// The VCM still commanded an output closed 1 s after the open request.
+    /// The VCM still commanded an output closed 1.5 s after the open request.
     OpenRequestIgnored = 5,
     /// A reason that this version does not know.
     Other = 15,
@@ -245,9 +245,6 @@ pub enum TripReason {
 impl TripReason {
     const fn from_code(code: u8) -> Self {
         match code {
-            1 => Self::CellVoltageHigh,
-            2 => Self::CellVoltageLow,
-            3 => Self::TemperatureHigh,
             4 => Self::CurrentHigh,
             5 => Self::OpenRequestIgnored,
             _ => Self::Other,
@@ -687,7 +684,7 @@ mod tests {
             Message::BmsStatus(
                 Bms::Front,
                 BmsStatus {
-                    state: BmsState::Tripped(TripReason::CellVoltageLow),
+                    state: BmsState::Tripped(TripReason::CurrentHigh),
                     contactors: Contactors {
                         negative: false,
                         positive: true,
@@ -704,7 +701,7 @@ mod tests {
             ),
             0x111,
             4,
-            [0x9e, 0x52, 0xbb, 0x80, 0x69, 0x99, 0x04, 0xb5],
+            [0x9e, 0x54, 0xbb, 0x80, 0x69, 0x99, 0x04, 0x62],
         );
     }
 
@@ -736,9 +733,6 @@ mod tests {
             BmsState::Blocked(BlockReason::Started),
             BmsState::Blocked(BlockReason::NotPrecharged),
             BmsState::Blocked(BlockReason::Other),
-            BmsState::Tripped(TripReason::CellVoltageHigh),
-            BmsState::Tripped(TripReason::CellVoltageLow),
-            BmsState::Tripped(TripReason::TemperatureHigh),
             BmsState::Tripped(TripReason::CurrentHigh),
             BmsState::Tripped(TripReason::OpenRequestIgnored),
             BmsState::Tripped(TripReason::Other),
@@ -777,7 +771,7 @@ mod tests {
             status([0x40, 0x0e, 0, 0, 0, 0xff]).unwrap().state,
             BmsState::Blocked(BlockReason::Other)
         );
-        for reason in [0x00, 0x0e] {
+        for reason in [0x00, 0x01, 0x03, 0x0e] {
             assert_eq!(
                 status([0x80, reason, 0, 0, 0, 0xff]).unwrap().state,
                 BmsState::Tripped(TripReason::Other)

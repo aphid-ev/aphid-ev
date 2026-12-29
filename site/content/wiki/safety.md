@@ -125,28 +125,51 @@ limits, see [[bms#current-limits]], and when its measurements get
 within the lower limit of the two packs. The packs are in series, so the
 same current flows through both.
 
-A BMS reacts on two levels. Both are BMS parameters with the defaults
-below. The temperature defaults are to be checked against the cell
-datasheet.
+A value outside the limits below makes an open request, so that the VCM can reduce the
+current before the contactors open. A contactor that opens under load wears, and it can weld.
+The temperature defaults are to be checked against the cell datasheet.
 
-| Condition | Open request | Trip |
-| --- | --- | --- |
-| Highest cell voltage | above 4.15 V | above 4.25 V |
-| Lowest cell voltage | below 3.00 V | below 2.70 V |
-| Cell temperature while charging | outside 0 °C to 45 °C | above 65 °C |
-| Cell temperature while discharging | outside −20 °C to 55 °C | above 65 °C |
-| String current | more than 10 % plus 5 A above the reported limit for 1 s | above 350 A for 100 ms |
-| Measurement lost: isoSPI chain or shunt | for 500 ms | |
+| Condition | Open request |
+| --- | --- |
+| Highest cell voltage | above 4.15 V |
+| Lowest cell voltage | below 3.00 V |
+| Cell temperature while charging | outside 0 °C to 45 °C |
+| Cell temperature while discharging | outside −20 °C to 55 °C |
+| String current | more than 10 % plus 5 A above the reported limit for 1 s |
+| Measurement lost: isoSPI chain or shunt | for 500 ms |
 
+The BMS opens the contactors itself, which is a trip, in two cases:
+
+| Condition | Trip |
+| --- | --- |
+| String current | above 350 A for 100 ms |
+| Open request | an output is still commanded closed after 1.5 s |
+
+- **No delay.** A row without a time acts on the first reading. Cells and temperatures are
+  read every 100 ms.
+- **While charging.** The battery counts as charging when a charge current above **5 A** has
+  flowed for **1 s**, a proposal. A cold car can then drive, although a little regeneration or an
+  error of the current sensor looks like a charge.
 - **Margin of 5 A.** The charge limit is zero in a full pack. Without a fixed
   margin, an error of the current sensor or a little regeneration would then open
   the contactors while driving.
 - **Open request.** The BMS sets the open request with a reason in its fast
-  status, and the VCM does a controlled open. If the VCM still commands an
-  output closed **1 s** after the request, the BMS opens its outputs itself
-  and trips.
+  status, and the VCM does a controlled open. The BMS also sets both current limits to zero
+  at once. The VCM waits for up to 1 s until the current is below 5 A. The other 0.5 s are for
+  the messages, and are a proposal. The request holds with its first reason until the outputs of that BMS are open,
+  because a cell voltage recovers when the current falls. After that it lasts as long as its
+  cause.
+- **Start.** The open request for a lost measurement is also there from the start of the BMS
+  until it has read everything once. The BMS is blocked in that time, see
+  [[contactors#bms-rules]].
 - **Trip.** The BMS opens its outputs at once and reports the reason. It
-  stays tripped until the VCM sends a fault clear with every output open.
+  stays tripped until the VCM sends a fault clear with every output open and the cause has
+  gone.
+- **Current above 350 A.** The VCM cannot reduce the current of a short circuit, so the BMS does
+  not wait for it.
+- **No trip for a voltage or a temperature.** One second more does little to a cell, and its
+  temperature changes over minutes. A single wrong reading then leads to a controlled open,
+  and not to a sudden loss of power.
 - **Broken shunt lead.** It drives the current reading to its limit, the same as
   a short circuit. The BMS of that pack therefore trips after 100 ms, as for a
   current above 350 A. The 500 ms for a lost shunt measurement apply when the BMS can
@@ -154,7 +177,7 @@ datasheet.
 
 The open requests and the trips do not depend on the
 [[bms#soc|state of charge]] or on the [[bms#current-limits|current limits]].
-The BMS compares each measurement with a fixed value from its parameters. The
+The BMS compares each measurement with a fixed value. The
 one exception is the open request for the string current, which checks that the
 VCM keeps to the reported limit. The trip at 350 A does not use the limit. An
 error in the estimate or in the calculation of the limits can therefore not
@@ -165,9 +188,26 @@ The trip at 350 A acts between 345 A and 355 A, by calculation, when the
 [[bms#current-calibration|gain]] is set from the measured value of the shunt. With the
 gain left at 1.00, the ±5 % of the shunt alone moves it to between 333 A and 368 A.
 
-The trip limits are wide enough that they only act when the VCM has failed
-to react. They are the second channel for the cells, since the monitor
-cannot see CAN2.
+The voltages, the temperatures and the current of the trip are BMS parameters, which can only
+be written in the [[parameters#safe-state|safe state]]. A parameter can make the protection act
+earlier than its default, but not later. The bounds are proposals. The BMS also refuses values
+that would make an open request come before its [[bms#current-limits|current limit]] has
+reached zero for a temperature, or before the fast fall for a voltage.
+
+| Parameter | Default | Bounds |
+| --- | --- | --- |
+| Highest cell voltage | 4.15 V | 4.00 to 4.15 V |
+| Lowest cell voltage | 3.00 V | 3.00 to 3.30 V |
+| Lowest temperature, charge | 0 °C | 0 to 10 °C |
+| Highest temperature, charge | 45 °C | 35 to 45 °C |
+| Lowest temperature, discharge | -20 °C | -20 to 0 °C |
+| Highest temperature, discharge | 55 °C | 45 to 55 °C |
+| String current, trip | 350 A | 300 to 350 A |
+
+The times, the 10 % and the 5 A are constants in the firmware.
+
+The trip after 1.5 s only acts when the VCM has failed to react. It is the second channel for
+the cells, since the monitor cannot see CAN2.
 
 # Unintended acceleration or braking
 

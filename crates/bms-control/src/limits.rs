@@ -10,6 +10,7 @@ use can2::Celsius;
 use ecu_core::{Bounds, Duration, Fraction, Instant, Milliamperes, Millivolts, OutOfBounds};
 
 use crate::measurements::{CellSample, Measured, PackSample};
+use crate::protection::{AllowedTemperatures, ProtectionConfig};
 
 /// How fast a reported limit falls, in A/s, which is mA/ms.
 pub const FALL_RATE: u32 = 500;
@@ -32,8 +33,8 @@ pub const CHARGE_MAXIMUM: Bounds<Milliamperes> = Bounds {
     default: Milliamperes::new(100_000),
 };
 
-/// The voltage that a discharge may bring the lowest cell to. The bounds of
-/// the voltages end at the open requests, 3.00 V and 4.15 V.
+/// The voltage that a discharge may bring the lowest cell to.
+/// [`LimitConfig::check`] also keeps the voltages inside the open requests.
 pub const LOWEST_VOLTAGE: Bounds<Millivolts> = Bounds {
     name: "lowest cell voltage",
     min: Millivolts::new(3_000),
@@ -69,7 +70,7 @@ pub const RESISTANCE: Bounds<Microohms> = Bounds {
     default: Microohms::new(1_000),
 };
 
-const fn celsius(degrees: i8) -> Celsius {
+pub(crate) const fn celsius(degrees: i8) -> Celsius {
     match Celsius::from_degrees(degrees) {
         Some(temperature) => temperature,
         None => Celsius::ZERO,
@@ -194,36 +195,25 @@ impl TemperatureRange {
         cold.min(warm)
     }
 
-    /// Checks that the temperatures rise and lie within `bounds`, which are
+    /// Checks that the temperatures rise and lie within `allowed`, which are
     /// those of the open requests.
-    fn check(&self, bounds: &Bounds<Celsius>) -> Result<(), OutOfBounds> {
-        bounds.check(self.zero_low)?;
-        bounds.check(self.zero_high)?;
-        if self.zero_low < self.full_from
+    fn check(
+        &self,
+        parameter: &'static str,
+        allowed: AllowedTemperatures,
+    ) -> Result<(), OutOfBounds> {
+        if allowed.low <= self.zero_low
+            && self.zero_low < self.full_from
             && self.full_from <= self.full_to
             && self.full_to < self.zero_high
+            && self.zero_high <= allowed.high
         {
             Ok(())
         } else {
-            Err(OutOfBounds {
-                parameter: bounds.name,
-            })
+            Err(OutOfBounds { parameter })
         }
     }
 }
-
-const DISCHARGE_TEMPERATURES: Bounds<Celsius> = Bounds {
-    name: "discharge temperatures",
-    min: celsius(-20),
-    max: celsius(55),
-    default: celsius(20),
-};
-const CHARGE_TEMPERATURES: Bounds<Celsius> = Bounds {
-    name: "charge temperatures",
-    min: celsius(0),
-    max: celsius(45),
-    default: celsius(20),
-};
 
 /// The parameters of the current limits.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -246,23 +236,27 @@ pub struct LimitConfig {
 
 impl LimitConfig {
     /// Checks every parameter against its bounds, and the rules between
-    /// them.
-    pub fn check(&self) -> Result<(), OutOfBounds> {
+    /// them. A limit has to act before the open request in `protection`.
+    pub fn check(&self, protection: &ProtectionConfig) -> Result<(), OutOfBounds> {
         DISCHARGE_MAXIMUM.check(self.discharge_maximum)?;
         CHARGE_MAXIMUM.check(self.charge_maximum)?;
-        self.discharge_temperatures.check(&DISCHARGE_TEMPERATURES)?;
-        self.charge_temperatures.check(&CHARGE_TEMPERATURES)?;
+        self.discharge_temperatures
+            .check("discharge temperatures", protection.discharge_temperatures)?;
+        self.charge_temperatures
+            .check("charge temperatures", protection.charge_temperatures)?;
         LOWEST_VOLTAGE.check(self.lowest_voltage)?;
         HIGHEST_VOLTAGE.check(self.highest_voltage)?;
         // The fast falls come after the limits, on the way to the open
         // requests.
         Bounds {
+            min: protection.open_voltage_low,
             max: self.lowest_voltage,
             ..LOW_VOLTAGE
         }
         .check(self.low_voltage)?;
         Bounds {
             min: self.highest_voltage,
+            max: protection.open_voltage_high,
             ..HIGH_VOLTAGE
         }
         .check(self.high_voltage)?;
@@ -710,12 +704,14 @@ mod tests {
 
     #[test]
     fn the_default_parameters_pass_their_check() {
-        assert_eq!(LimitConfig::default().check(), Ok(()));
+        let protection = ProtectionConfig::default();
+        assert_eq!(LimitConfig::default().check(&protection), Ok(()));
     }
 
     #[test]
     fn parameters_outside_the_open_requests_are_refused() {
         type Change = fn(&mut LimitConfig);
+        let protection = ProtectionConfig::default();
         let refused: [Change; 14] = [
             |config| config.discharge_maximum = amperes(251),
             |config| config.discharge_maximum = amperes(-1),
@@ -735,7 +731,7 @@ mod tests {
         for (index, change) in refused.into_iter().enumerate() {
             let mut config = LimitConfig::default();
             change(&mut config);
-            assert!(config.check().is_err(), "{index}");
+            assert!(config.check(&protection).is_err(), "{index}");
         }
 
         let accepted: [Change; 4] = [
@@ -747,7 +743,7 @@ mod tests {
         for (index, change) in accepted.into_iter().enumerate() {
             let mut config = LimitConfig::default();
             change(&mut config);
-            assert_eq!(config.check(), Ok(()), "{index}");
+            assert_eq!(config.check(&protection), Ok(()), "{index}");
         }
     }
 }

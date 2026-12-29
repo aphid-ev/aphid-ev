@@ -128,7 +128,7 @@ fn bms_message() -> impl Strategy<Value = Message> {
             Just(BmsState::Blocked(BlockReason::CommandLost)),
             Just(BmsState::Blocked(BlockReason::Started)),
             Just(BmsState::Blocked(BlockReason::NotPrecharged)),
-            Just(BmsState::Tripped(TripReason::CellVoltageHigh)),
+            Just(BmsState::Tripped(TripReason::CurrentHigh)),
         ],
         proptest::option::of(Just(OpenReason::CurrentHigh)),
         any::<[i32; 2]>(),

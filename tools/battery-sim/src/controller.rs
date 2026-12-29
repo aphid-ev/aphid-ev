@@ -115,14 +115,19 @@ impl Controller {
     }
 
     /// Measures the string `current` of the millisecond with this `index`
-    /// in the step with the shunt in its pack.
-    pub fn measure_current(&mut self, index: usize, current: f64, errors: &Errors) {
+    /// in the step with the shunt in its pack. `seconds` is the time since
+    /// the start of the run.
+    pub fn measure_current(&mut self, index: usize, current: f64, seconds: f64, errors: &Errors) {
         const { assert!(MAX_CURRENTS >= 10) };
         if let Some(running) = &mut self.running {
-            let read = errors
-                .current(self.bms)
-                .measure(current, &mut self.current_random)
-                .clamp(-CLIPPING, CLIPPING);
+            let read = if errors.is_shunt_lead_broken(seconds, self.bms) {
+                CLIPPING
+            } else {
+                errors
+                    .current(self.bms)
+                    .measure(current, &mut self.current_random)
+                    .clamp(-CLIPPING, CLIPPING)
+            };
             running.inputs.currents[index] = Some(RawCurrent::new(Milliamperes::new(
                 (read * 1_000.0).round() as i32,
             )));

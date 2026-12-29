@@ -5,7 +5,7 @@ use battery_sim::{
     ChannelError, Errors, Fault, Profile, Report, Scenario, Simulation, Spread, TimedFault,
 };
 use bms_control::measurements::Freshness;
-use can2::{BlockReason, Bms, BmsState};
+use can2::{BlockReason, Bms, BmsState, OpenReason, TripReason};
 
 const BOTH: [Bms; 2] = [Bms::Front, Bms::Rear];
 
@@ -195,8 +195,9 @@ fn a_silent_bus_opens_the_contactors_until_it_returns() {
     assert!(simulation.is_connected());
 }
 
+/// The VCM opens the string in time, so nothing trips.
 #[test]
-fn a_silent_cell_board_makes_the_measurements_of_its_pack_invalid() {
+fn a_silent_cell_board_opens_the_string_until_it_answers() {
     let mut simulation = with_errors(fault(
         Fault::BoardSilent {
             bms: Bms::Rear,
@@ -210,8 +211,68 @@ fn a_silent_cell_board_makes_the_measurements_of_its_pack_invalid() {
     simulation.run(1);
     assert_eq!(freshness(&simulation, Bms::Rear), Freshness::Invalid);
     assert_eq!(freshness(&simulation, Bms::Front), Freshness::Valid);
+    simulation.run(2);
+    let request = |bms| simulation.controller(bms).outputs().status.open_request;
+    assert_eq!(request(Bms::Rear), Some(OpenReason::MeasurementLost));
+    assert_eq!(request(Bms::Front), None);
+    for bms in BOTH {
+        assert_eq!(state(&simulation, bms), BmsState::Following, "{bms:?}");
+    }
+    assert!(!simulation.is_connected());
+    assert_eq!(simulation.current(), 0.0);
     simulation.run(10);
     assert_eq!(freshness(&simulation, Bms::Rear), Freshness::Valid);
+    assert!(simulation.is_connected());
+}
+
+/// The BMS sets its limits to zero with the open request, and the car follows
+/// them.
+#[test]
+fn an_open_request_opens_the_contactors_without_load() {
+    // At 10 s of the cycle the current is highest.
+    let silent = Fault::BoardSilent {
+        bms: Bms::Front,
+        board: 0,
+    };
+    let mut simulation = with_errors(fault(silent, 129.4, 135.0));
+    simulation.run(129);
+    let mut before = simulation.current();
+    let mut highest = before;
+    let mut waited = 0;
+    while simulation.is_connected() {
+        before = simulation.current();
+        highest = highest.max(before);
+        simulation.step();
+        let status = simulation.controller(Bms::Front).outputs().status;
+        waited += u32::from(status.open_request.is_some());
+        assert_eq!(status.state, BmsState::Following);
+        assert_eq!(state(&simulation, Bms::Rear), BmsState::Following);
+        assert!(waited < 100);
+    }
+
+    assert!(highest > 50.0, "{highest} A");
+    assert!(before.abs() < 5.5, "{before} A");
+    assert!(waited > 5, "{waited} steps");
+}
+
+/// The other BMS sees that the current stops, and has nothing to trip on.
+#[test]
+fn a_broken_shunt_lead_trips_its_own_bms() {
+    for (bms, other) in [(Bms::Front, Bms::Rear), (Bms::Rear, Bms::Front)] {
+        let mut simulation = with_errors(fault(Fault::ShuntLead(bms), 130.0, 131.0));
+        simulation.run(130);
+        for _ in 0..10 {
+            simulation.step();
+            assert_eq!(state(&simulation, bms), BmsState::Following);
+        }
+        simulation.step();
+        let tripped = BmsState::Tripped(TripReason::CurrentHigh);
+        assert_eq!(state(&simulation, bms), tripped);
+        simulation.run(1);
+        assert_eq!(state(&simulation, bms), tripped);
+        assert_eq!(state(&simulation, other), BmsState::Following);
+        assert_eq!(simulation.current(), 0.0);
+    }
 }
 
 #[test]

@@ -36,6 +36,8 @@ pub enum Fault {
     BusSilent,
     /// The cell board with this index, from 0, does not answer.
     BoardSilent { bms: Bms, board: usize },
+    /// A lead of the shunt is broken, so the amplifier clips.
+    ShuntLead(Bms),
     /// The BMS has no supply. It starts again when the fault ends.
     Down(Bms),
 }
@@ -79,6 +81,10 @@ impl Errors {
 
     pub fn is_down(&self, seconds: f64, bms: Bms) -> bool {
         self.is_active(seconds, Fault::Down(bms))
+    }
+
+    pub fn is_shunt_lead_broken(&self, seconds: f64, bms: Bms) -> bool {
+        self.is_active(seconds, Fault::ShuntLead(bms))
     }
 
     /// Of the shunt that `bms` measures with.

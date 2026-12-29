@@ -7,6 +7,7 @@
 use ecu_core::{Bounds, Fraction, OutOfBounds};
 
 use crate::limits::LimitConfig;
+use crate::protection::ProtectionConfig;
 
 /// The gain of the string current. The shunt has a tolerance of 5 %, so a
 /// gain outside these bounds comes from another fault.
@@ -29,6 +30,7 @@ pub struct Config {
     /// The main contactors have auxiliary contacts, and the BMS checks them.
     pub auxiliary_contacts: bool,
     pub limits: LimitConfig,
+    pub protection: ProtectionConfig,
 }
 
 impl Config {
@@ -36,7 +38,8 @@ impl Config {
     /// parameters.
     pub fn check(&self) -> Result<(), OutOfBounds> {
         CURRENT_GAIN.check(self.current_gain)?;
-        self.limits.check()
+        self.protection.check()?;
+        self.limits.check(&self.protection)
     }
 }
 
@@ -46,6 +49,7 @@ impl Default for Config {
             current_gain: CURRENT_GAIN.default,
             auxiliary_contacts: true,
             limits: LimitConfig::default(),
+            protection: ProtectionConfig::default(),
         }
     }
 }
@@ -53,6 +57,8 @@ impl Default for Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::limits::celsius;
+    use ecu_core::Millivolts;
 
     #[test]
     fn the_default_config_passes_its_check() {
@@ -75,6 +81,26 @@ mod tests {
                 ..Config::default()
             };
             assert_eq!(config.check().is_ok(), accepted, "{hundredths}");
+        }
+    }
+
+    /// Otherwise the contactors would open before the current is limited.
+    #[test]
+    fn the_current_limits_stay_inside_the_open_requests() {
+        type Change = fn(&mut ProtectionConfig);
+        let refused: [Change; 6] = [
+            |protection| protection.open_voltage_high = Millivolts::new(4_129),
+            |protection| protection.open_voltage_low = Millivolts::new(3_101),
+            |protection| protection.discharge_temperatures.low = celsius(-17),
+            |protection| protection.discharge_temperatures.high = celsius(52),
+            |protection| protection.charge_temperatures.low = celsius(3),
+            |protection| protection.charge_temperatures.high = celsius(42),
+        ];
+        for (index, change) in refused.into_iter().enumerate() {
+            let mut config = Config::default();
+            change(&mut config.protection);
+            assert_eq!(config.protection.check(), Ok(()), "{index}");
+            assert!(config.check().is_err(), "{index}");
         }
     }
 }

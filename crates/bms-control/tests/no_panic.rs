@@ -6,6 +6,7 @@ use bms_control::contactors::MAX_CLOSING_DIFFERENCE;
 use bms_control::current::RawCurrent;
 use bms_control::inputs::{BoardReading, CellReading, MAX_CURRENTS, PackVoltages, Received};
 use bms_control::limits::LimitConfig;
+use bms_control::protection::{ProtectionConfig, TRIP_CURRENT};
 use bms_control::voltages::LeadState;
 use bms_control::{BmsController, Config, Inputs, Outputs};
 use can2::{
@@ -98,19 +99,26 @@ fn config() -> impl Strategy<Value = Config> {
     let bounds =
         CURRENT_GAIN.min.as_hundredths_of_percent()..=CURRENT_GAIN.max.as_hundredths_of_percent();
     let maxima = (0..=250_000i32, 0..=100_000i32);
-    (bounds, any::<bool>(), maxima).prop_map(|(gain, auxiliary_contacts, (discharge, charge))| {
-        let config = Config {
-            current_gain: Fraction::from_hundredths_of_percent(gain),
-            auxiliary_contacts,
-            limits: LimitConfig {
-                discharge_maximum: Milliamperes::new(discharge),
-                charge_maximum: Milliamperes::new(charge),
-                ..LimitConfig::default()
-            },
-        };
-        assert_eq!(config.check(), Ok(()));
-        config
-    })
+    let trip = TRIP_CURRENT.min.get()..=TRIP_CURRENT.max.get();
+    (bounds, any::<bool>(), maxima, trip).prop_map(
+        |(gain, auxiliary_contacts, (discharge, charge), trip)| {
+            let config = Config {
+                current_gain: Fraction::from_hundredths_of_percent(gain),
+                auxiliary_contacts,
+                limits: LimitConfig {
+                    discharge_maximum: Milliamperes::new(discharge),
+                    charge_maximum: Milliamperes::new(charge),
+                    ..LimitConfig::default()
+                },
+                protection: ProtectionConfig {
+                    trip_current: Milliamperes::new(trip),
+                    ..ProtectionConfig::default()
+                },
+            };
+            assert_eq!(config.check(), Ok(()));
+            config
+        },
+    )
 }
 
 fn inputs() -> impl Strategy<Value = Inputs> {
@@ -153,6 +161,8 @@ fn check(bms: Bms, before: Contactors, inputs: &Inputs, outputs: &Outputs, confi
     assert_eq!(outputs.contactors, outputs.status.contactors);
     if outputs.status.state != BmsState::Following {
         assert!(outputs.contactors.is_open());
+    }
+    if outputs.status.state != BmsState::Following || outputs.status.open_request.is_some() {
         assert_eq!(outputs.status.discharge_limit, CurrentLimit::ZERO);
         assert_eq!(outputs.status.charge_limit, CurrentLimit::ZERO);
     }

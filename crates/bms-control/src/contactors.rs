@@ -27,9 +27,12 @@ pub struct Conditions {
     /// not among them.
     pub measurements: Freshness,
     pub voltages: PackVoltages,
-    /// The limit that a cell or the current is outside of now. `None` once
-    /// the cause has gone.
-    pub trip: Option<TripReason>,
+    /// The current is that of a short circuit. The BMS trips at once, because
+    /// the VCM cannot reduce it.
+    pub short_circuit: bool,
+    /// The VCM has had the time to reduce the current and to open the
+    /// contactors, and the open request is still there.
+    pub open_overdue: bool,
 }
 
 impl Conditions {
@@ -119,27 +122,30 @@ impl ContactorControl {
             .filter(|_| conditions.measurements == Freshness::Valid);
 
         match self.state {
-            BmsState::Following => match (conditions.trip, commanded) {
-                (Some(reason), _) => BmsState::Tripped(reason),
-                (None, None) => BmsState::Blocked(BlockReason::CommandLost),
-                (None, Some(contactors)) if !contactors.is_open() && !conditions.safe_power => {
+            BmsState::Following | BmsState::Blocked(_) if conditions.short_circuit => {
+                BmsState::Tripped(TripReason::CurrentHigh)
+            }
+            BmsState::Following => match commanded {
+                None => BmsState::Blocked(BlockReason::CommandLost),
+                Some(contactors) if !contactors.is_open() && conditions.open_overdue => {
+                    BmsState::Tripped(TripReason::OpenRequestIgnored)
+                }
+                Some(contactors) if !contactors.is_open() && !conditions.safe_power => {
                     BmsState::Blocked(BlockReason::SafePowerLost)
                 }
-                (None, Some(contactors))
+                Some(contactors)
                     if self.connects_front(contactors) && !conditions.is_precharged() =>
                 {
                     BmsState::Blocked(BlockReason::NotPrecharged)
                 }
-                (None, Some(_)) => BmsState::Following,
+                Some(_) => BmsState::Following,
             },
-            BmsState::Blocked(reason) => match conditions.trip {
-                Some(trip) => BmsState::Tripped(trip),
-                None if release.is_some() => BmsState::Following,
-                None => BmsState::Blocked(reason),
-            },
+            BmsState::Blocked(_) if release.is_some() => BmsState::Following,
+            BmsState::Blocked(reason) => BmsState::Blocked(reason),
             // The first reason stays, because it caused what came after it.
             BmsState::Tripped(reason) => {
-                if conditions.trip.is_none() && release.is_some_and(|command| command.fault_clear) {
+                let present = conditions.short_circuit || conditions.open_overdue;
+                if !present && release.is_some_and(|command| command.fault_clear) {
                     BmsState::Following
                 } else {
                     BmsState::Tripped(reason)
@@ -166,7 +172,8 @@ mod tests {
         safe_power: true,
         measurements: Freshness::Valid,
         voltages: voltages(200_000, 195_000),
-        trip: None,
+        short_circuit: false,
+        open_overdue: false,
     };
     const OPEN: ContactorCommand = ContactorCommand {
         front: Contactors::OPEN,
@@ -200,7 +207,17 @@ mod tests {
     const COMMAND_LOST: BmsState = BmsState::Blocked(BlockReason::CommandLost);
     const NOT_PRECHARGED: BmsState = BmsState::Blocked(BlockReason::NotPrecharged);
     const SAFE_POWER_LOST: BmsState = BmsState::Blocked(BlockReason::SafePowerLost);
-    const TOO_HIGH: BmsState = BmsState::Tripped(TripReason::CellVoltageHigh);
+    const TOO_HIGH: BmsState = BmsState::Tripped(TripReason::CurrentHigh);
+    const IGNORED: BmsState = BmsState::Tripped(TripReason::OpenRequestIgnored);
+
+    const SHORT_CIRCUIT: Conditions = Conditions {
+        short_circuit: true,
+        ..VALID
+    };
+    const OVERDUE: Conditions = Conditions {
+        open_overdue: true,
+        ..VALID
+    };
 
     /// Steps one BMS every 10 ms, with a new alive counter for each command.
     struct Bench {
@@ -229,11 +246,7 @@ mod tests {
         fn tripped() -> Self {
             let mut bench = Self::following(Bms::Front);
             bench.step(CLOSE, VALID);
-            let trip = Conditions {
-                trip: Some(TripReason::CellVoltageHigh),
-                ..VALID
-            };
-            assert_eq!(bench.step(CLOSE, trip), TOO_HIGH);
+            assert_eq!(bench.step(CLOSE, SHORT_CIRCUIT), TOO_HIGH);
             bench
         }
 
@@ -450,7 +463,7 @@ mod tests {
         assert_eq!(bench.step(OPEN, without), FOLLOWING);
     }
 
-    /// The open request handles these. The trip limits do not need them.
+    /// The open request handles these.
     #[test]
     fn stale_measurements_do_not_open_the_contactors() {
         let mut bench = Bench::following(Bms::Front);
@@ -480,16 +493,13 @@ mod tests {
     #[test]
     fn a_trip_holds_while_its_cause_is_there_or_not_known() {
         let mut bench = Bench::tripped();
-        let present = Conditions {
-            trip: Some(TripReason::CurrentHigh),
-            ..VALID
-        };
         let stale = Conditions {
             measurements: Freshness::Stale,
             ..VALID
         };
+        assert_eq!(bench.step(CLEAR, SHORT_CIRCUIT), TOO_HIGH);
         // It keeps its first reason.
-        assert_eq!(bench.step(CLEAR, present), TOO_HIGH);
+        assert_eq!(bench.step(CLEAR, OVERDUE), TOO_HIGH);
         assert_eq!(bench.step(CLEAR, stale), TOO_HIGH);
         assert_eq!(bench.step(CLEAR, VALID), FOLLOWING);
     }
@@ -509,13 +519,29 @@ mod tests {
     #[test]
     fn a_blocked_bms_trips_too() {
         let mut bench = Bench::new(Bms::Front);
-        let trip = Conditions {
-            trip: Some(TripReason::CellVoltageHigh),
-            ..VALID
-        };
-        assert_eq!(bench.step(OPEN, trip), TOO_HIGH);
+        // Its outputs are open, so it does what the open request asks for.
+        assert_eq!(bench.step(CLOSE, OVERDUE), STARTED);
+        assert_eq!(bench.step(OPEN, SHORT_CIRCUIT), TOO_HIGH);
         // The way out of a block is not the way out of a trip.
         assert_eq!(bench.step(OPEN, VALID), TOO_HIGH);
+    }
+
+    #[test]
+    fn a_close_command_after_an_overdue_request_trips() {
+        let mut bench = Bench::following(Bms::Front);
+        bench.step(CLOSE, VALID);
+        // The VCM opens the outputs in time.
+        assert_eq!(bench.step(OPEN, OVERDUE), FOLLOWING);
+        // It closes them while the request is still there.
+        assert_eq!(bench.step(CLOSE, OVERDUE), IGNORED);
+        // The cell is still outside its limits.
+        assert_eq!(bench.step(CLEAR, OVERDUE), IGNORED);
+        assert_eq!(bench.step(OPEN, VALID), IGNORED);
+        assert_eq!(bench.step(CLEAR, VALID), FOLLOWING);
+
+        // The command from the last step counts too.
+        bench.step(CLOSE, VALID);
+        assert_eq!(bench.silence(OVERDUE), IGNORED);
     }
 
     #[test]
