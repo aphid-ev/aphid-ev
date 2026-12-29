@@ -9,6 +9,7 @@ use crate::inputs::Inputs;
 use crate::limits::CurrentLimits;
 use crate::measurements::{Measured, Measurements};
 use crate::outputs::Outputs;
+use crate::protection::Protection;
 use crate::voltages::{LeadState, OutputLead, StackCheck};
 use can2::{Bms, BmsMeasurements, BmsState, BmsStatus};
 use ecu_core::{Application, Fraction, Instant, Milliamperes};
@@ -70,6 +71,7 @@ pub struct BmsController {
     stack: StackCheck,
     meter: CurrentMeter,
     measurements: Measurements,
+    protection: Protection,
     limits: CurrentLimits,
 }
 
@@ -84,6 +86,7 @@ impl BmsController {
             stack: StackCheck::new(),
             meter: CurrentMeter::new(),
             measurements: Measurements::new(),
+            protection: Protection::new(),
             limits: CurrentLimits::new(now),
         }
     }
@@ -123,21 +126,30 @@ impl Application for BmsController {
         // After the current, which the readings of the cells are paired with.
         self.measurements.update_boards(now, &inputs.boards);
 
+        // With the limits from the last step, which the VCM has got.
+        let verdict = self.protection.step(
+            now,
+            &self.measurements,
+            &self.limits,
+            before.is_open(),
+            &config.protection,
+        );
         let conditions = Conditions {
             safe_power: inputs.safe_power,
             measurements: self.measurements.freshness(now),
             voltages,
-            // Nothing checks the limits of the cells and the current yet.
-            trip: None,
+            short_circuit: verdict.short_circuit,
+            open_overdue: verdict.overdue,
         };
         let contactors = self
             .contactors
             .step(now, inputs.received.contactor_command, conditions);
 
-        // Both limits are zero while the BMS keeps its contactors open.
-        let sample = match self.contactors.state() {
-            BmsState::Following => self.measurements.sample(now),
-            BmsState::Blocked(_) | BmsState::Tripped(_) => Measured::Invalid,
+        // Both limits are zero while the BMS keeps its contactors open or
+        // wants them open.
+        let sample = match (self.contactors.state(), verdict.open_request) {
+            (BmsState::Following, None) => self.measurements.sample(now),
+            _ => Measured::Invalid,
         };
         self.limits.step(now, sample, &config.limits);
 
@@ -161,6 +173,7 @@ impl Application for BmsController {
                 safe_power: inputs.safe_power,
                 stack_voltage_fault: self.stack.update(now, voltages.stack, cells),
                 contact_mismatch: contacts.mismatch,
+                open_request: verdict.open_request,
                 discharge_limit: self.limits.discharge().into(),
                 charge_limit: self.limits.charge().into(),
                 ..BmsStatus::default()
@@ -180,6 +193,7 @@ impl Application for BmsController {
 mod tests {
     use super::*;
     use crate::auxiliary::MainContacts;
+    use crate::config::CURRENT_GAIN;
     use crate::current::RawCurrent;
     use crate::inputs::{
         BOARDS, BoardReading, CELLS_PER_BOARD, CellReading, PackVoltages, Received,
@@ -188,7 +202,7 @@ mod tests {
     use crate::measurements::Freshness;
     use can2::{
         AliveCounter, BlockReason, CellVoltage, Celsius, ContactorCommand, Contactors,
-        CurrentLimit, Numbered, RearContactors, StringCurrent,
+        CurrentLimit, Numbered, OpenReason, RearContactors, StringCurrent, TripReason,
     };
     use ecu_core::{Duration, Millivolts};
 
@@ -412,12 +426,14 @@ mod tests {
             state: BmsState::Blocked(BlockReason::Started),
             stack_voltage_fault: true,
             contact_mismatch: true,
+            open_request: Some(OpenReason::MeasurementLost),
             ..BmsStatus::default()
         };
         let following = BmsStatus {
             state: BmsState::Following,
             safe_power: true,
             stack_voltage_fault: false,
+            open_request: None,
             ..blocked
         };
 
@@ -603,6 +619,102 @@ mod tests {
         }
     }
 
+    /// The inputs with one cell at `millivolts`.
+    fn with_cell(contactors: Contactors, millivolts: u16) -> Inputs {
+        let mut inputs = inputs(contactors, 0);
+        if let Some(cells) = &mut inputs.boards[4].cells {
+            cells.voltages[3] = CellVoltage::from_millivolts(millivolts).unwrap();
+        }
+        inputs
+    }
+
+    /// Each BMS looks after its own pack.
+    #[test]
+    fn a_trip_opens_the_outputs_in_the_same_step_until_the_fault_clear() {
+        let mut bus = Bus::new();
+        bus.close_after(50, 0);
+        bus.run(1_000, inputs(CLOSED, 0));
+        let short_circuit = [inputs(CLOSED, 0), inputs(CLOSED, 640_000)];
+        bus.run_each(10, short_circuit);
+        assert_eq!(bus.outputs[1].contactors, CLOSED);
+        bus.run_each(1, short_circuit);
+
+        let [front, rear] = bus.outputs;
+        let tripped = BmsState::Tripped(TripReason::CurrentHigh);
+        assert_eq!(front.contactors, CLOSED);
+        assert_eq!(front.status.open_request, None);
+        assert_eq!(rear.contactors, Contactors::OPEN);
+        assert_eq!(rear.status.state, tripped);
+        assert_eq!(rear.status.discharge_limit, CurrentLimit::ZERO);
+        assert_eq!(rear.status.charge_limit, CurrentLimit::ZERO);
+
+        let mut clear = inputs(Contactors::OPEN, 0);
+        bus.run(10, clear);
+        assert_eq!(bus.outputs[1].status.state, tripped);
+        if let Some(command) = &mut clear.received.contactor_command {
+            command.message.fault_clear = true;
+        }
+        bus.run(1, clear);
+        assert_eq!(bus.outputs[1].status.state, BmsState::Following);
+    }
+
+    #[test]
+    fn an_ignored_open_request_trips_after_1500_ms() {
+        let mut bus = Bus::new();
+        bus.close_after(50, 0);
+        bus.run(1_000, inputs(CLOSED, 0));
+        for step in 0..150 {
+            bus.run(1, with_cell(CLOSED, 4_160));
+            for outputs in bus.outputs {
+                let status = outputs.status;
+                assert_eq!(status.open_request, Some(OpenReason::CellVoltageHigh));
+                assert_eq!(status.state, BmsState::Following, "{step}");
+                assert_eq!(status.discharge_limit, CurrentLimit::ZERO);
+                assert_eq!(status.charge_limit, CurrentLimit::ZERO);
+                assert_eq!(outputs.contactors, CLOSED);
+            }
+        }
+        bus.run(1, with_cell(CLOSED, 4_160));
+        for outputs in bus.outputs {
+            let ignored = BmsState::Tripped(TripReason::OpenRequestIgnored);
+            assert_eq!(outputs.status.state, ignored);
+            assert_eq!(outputs.contactors, Contactors::OPEN);
+        }
+    }
+
+    #[test]
+    fn an_open_request_that_the_vcm_follows_does_not_trip() {
+        let mut bus = Bus::new();
+        bus.close_after(50, 0);
+        bus.run(149, with_cell(CLOSED, 4_160));
+        bus.run(200, with_cell(Contactors::OPEN, 4_160));
+        for outputs in bus.outputs {
+            assert_eq!(outputs.status.state, BmsState::Following);
+            let request = Some(OpenReason::CellVoltageHigh);
+            assert_eq!(outputs.status.open_request, request);
+        }
+        bus.run(1, inputs(Contactors::OPEN, 0));
+        assert_eq!(bus.outputs[0].status.open_request, None);
+    }
+
+    /// A broken shunt lead reads the same. With the smallest gain the current
+    /// is still above the limit.
+    #[test]
+    fn a_short_circuit_trips_after_100_ms() {
+        let mut bus = Bus::new();
+        bus.config.current_gain = CURRENT_GAIN.min;
+        assert_eq!(bus.config.check(), Ok(()));
+        bus.close_after(50, 0);
+        bus.run(1_000, inputs(CLOSED, 0));
+        bus.run(10, inputs(CLOSED, 640_000));
+        assert_eq!(bus.outputs.map(|outputs| outputs.contactors), [CLOSED; 2]);
+        bus.run(1, inputs(CLOSED, 640_000));
+        for outputs in bus.outputs {
+            let tripped = BmsState::Tripped(TripReason::CurrentHigh);
+            assert_eq!(outputs.status.state, tripped);
+        }
+    }
+
     /// The next close is refused, also after a reset with the stored fault.
     #[test]
     fn a_broken_output_lead_is_stored_and_refuses_the_next_close() {
@@ -743,6 +855,8 @@ mod tests {
             bus.config.current_gain = Fraction::from_hundredths_of_percent(hundredths);
             assert_eq!(bus.config.check(), Ok(()));
             bus.close_after(50, 0);
+            // The current limit has to rise first.
+            bus.run(200, inputs(CLOSED, 0));
             bus.run(360_000, inputs(CLOSED, 100_007));
 
             assert_eq!(bus.counted(), [expected; 2]);

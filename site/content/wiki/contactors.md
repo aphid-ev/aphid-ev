@@ -204,8 +204,9 @@ After that the BMS follows the contactor command, with five exceptions:
    closed, it first compares its voltages. If `V_out` differs from `V_stack` by
    more than **20 V**, a proposal, or if either is unknown, it opens all its outputs
    and blocks. The check runs only when the pair closes, not while it is closed.
-4. **Cell protection.** The BMS opens its outputs and trips on the limits
-   under [[safety#cell-protection]].
+4. **Cell protection.** The BMS opens its outputs and trips on a current above 350 A for
+   100 ms, and when an output is commanded closed more than 1.5 s after its open request, see
+   [[safety#cell-protection]].
 5. **Blocked.** A blocked BMS ignores close bits until both of these hold at the
    same time. It then follows the command again.
    - A new valid command arrives with every output of both packs open. An
@@ -247,8 +248,8 @@ stateDiagram-v2
     Following --> Blocked: Command lost for 100 ms, safe power lost, or front pack not precharged
     Blocked --> Sleep: Not kept awake for 5 s
     Blocked --> Following: Command with every output open, measurements valid
-    Following --> Tripped: Cell protection limit
-    Blocked --> Tripped: Cell protection limit
+    Following --> Tripped: Current above 350 A, or open request ignored for 1.5 s
+    Blocked --> Tripped: Current above 350 A
     Tripped --> Following: Fault clear with every output open, cause gone
     Tripped --> Sleep: Not kept awake for 5 s
 ```
@@ -298,7 +299,7 @@ starts the application at once, which is
 - Neither BMS is blocked. A BMS starts blocked and needs the first command and its
   first reading of the cells to follow. With the 50 ms for [[bms#pack-id|PACK ID]] and the
   times under [[bms#isospi]] this takes about 150 ms, by calculation. It has to be done
-  within the same 500 ms.
+  within the same 500 ms. The open request for a lost measurement goes away with the block.
 - Neither BMS sees safe power. Safe power present before the monitor has
   enabled it means a stuck high-side switch, which the monitor could not
   cut.

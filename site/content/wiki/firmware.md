@@ -18,9 +18,10 @@ Most of this is planned. Today `crates/ecu-core`, `crates/ev-can`,
 `bms-control` so far follows the [[contactors#bms-rules|contactor command]], corrects the
 current, counts the [[bms#charge-counter|charge]], tracks the
 [[bms#freshness|age of the measurements]], calculates the
-[[bms#current-limits|current limits]] and checks the
+[[bms#current-limits|current limits]], checks the
 [[contactors#measurements|pack voltages]] and the
-[[contactors#aux-contacts|auxiliary contacts]]. It does not protect the cells yet. The VCM binaries only
+[[contactors#aux-contacts|auxiliary contacts]], and makes the
+[[safety#cell-protection|open requests and trips]]. The VCM binaries only
 start up, and the [[display]] binary shows the dial with
 simulated messages on a development kit.
 
@@ -165,10 +166,11 @@ the [[bms#balancing|balancing]] follow when those are implemented.
 - **CAN2.** The units exchange encoded frames, which arrive in the next step of 10 ms.
 - **Errors.** A run can have an offset, a gain error and noise on the current of each shunt,
   the cell voltages and the temperatures. It can lose messages and readings of the cell boards.
-  For a set time the bus or a cell board can be silent, or a BMS can be without supply.
+  For a set time the bus or a cell board can be silent, a shunt lead can be broken, or a BMS can
+  be without supply.
 - **The car.** The current follows a profile: driving with regeneration, charging at
   12 A, a constant current or rest. It stays within the limits that the BMS controllers
-  report, and follows a change with a time constant of 50 ms. A simplified VCM closes the contactors with a precharge. It does not
+  report, and follows a change with a time constant of 50 ms. A simplified VCM closes the contactors with a precharge, and opens them on an open request. It does not
   replace a test of `vcm-control`.
 
 The same seed gives the same run. No value of the cell model has been measured. They are

@@ -296,8 +296,8 @@ trip.
 - The BMS treats a current reading at the limit as above 350 A. It cannot tell a
   broken lead from a short circuit, so both trip after 100 ms, see
   [[safety#cell-protection]].
-- These checks use the reading before the calibration below. A gain then cannot move the
-  point where the amplifier clips.
+- The calibration below changes a reading at the limit by at most 10 % and 1 A. It is then
+  still above 575 A.
 - SHUNT+ is on the contactor side of the shunt and SHUNT- on the side of the cell modules. The
   reading is therefore positive for a current out of the battery, as in the firmware and on
   CAN2.
@@ -415,7 +415,8 @@ made so that a short needs two faults:
 ## Insulation {#insulation}
 
 The basis is IEC 60664-1 with pollution degree 2 and material group III. The
-pack is 408 V when every cell is at its 4.25 V trip limit, and the distances
+pack is 408 V when every cell is at 4.25 V, which is above the 4.15 V of the
+[[safety#cell-protection|open request]], and the distances
 are for 500 V.
 
 | Between | Insulation | Creepage |
@@ -785,7 +786,8 @@ The [[vcm]] shows the lower of the two packs.
 The library `crates/bms-control` has the charge counter, the
 [[#current-calibration|correction of the current]] and the
 [[#freshness|age of the measurements]]. It also starts blocked and follows the contactor
-command, see [[contactors#bms-rules]], but it does not trip yet. It checks the
+command, see [[contactors#bms-rules]], and makes the
+[[safety#cell-protection|open requests and trips]]. It checks the
 [[contactors#measurements|pack voltages]] and the [[contactors#aux-contacts|auxiliary contacts]],
 and it calculates the [[#current-limits|current limits]].
 Nothing else in this section, [[#balancing]] or [[#charge-stop]] is implemented yet.
@@ -1139,18 +1141,19 @@ check has found to be wrong, such as a frame with a wrong CRC or a channel that 
 
 All of these are BMS parameters, and can only be written in the
 [[parameters#safe-state|safe state]]. The BMS refuses a value outside the bounds. They
-keep the voltages and the temperatures inside the open request limits.
+keep the voltages and the temperatures inside those of the
+[[safety#cell-protection|open requests]], which are parameters too.
 
 | Parameter | Start value | Bounds |
 | --- | --- | --- |
 | Fixed maximum, discharge | 250 A | 0 to 250 A |
 | Fixed maximum, charge | 100 A | 0 to 100 A |
-| Temperatures for discharge | See the table above | -20 to 55 °C, rising |
-| Temperatures for charge | See the table above | 0 to 45 °C, rising |
+| Temperatures for discharge | See the table above | Those of the open request, rising |
+| Temperatures for charge | See the table above | Those of the open request, rising |
 | Voltage limit, discharge | 3.20 V | 3.00 to 3.50 V |
-| Fast fall, discharge | 3.10 V | 3.00 V to the voltage limit |
+| Fast fall, discharge | 3.10 V | The open request to the voltage limit |
 | Voltage limit, charge | 4.10 V | 3.80 to 4.15 V |
-| Fast fall, charge | 4.13 V | The voltage limit to 4.15 V |
+| Fast fall, charge | 4.13 V | The voltage limit to the open request |
 | `R` at each of the five temperatures | See the table above | 0.5 to 20 mΩ |
 
 The rates of 500 A/s and 50 A/s are constants in the firmware.
@@ -1191,7 +1194,7 @@ is therefore off whenever the cells are measured:
   the longest wait between the pause and the conversion (DS13636 Rev 12, section 4.12.1).
 - The conversion takes up to 21 ms of every 100 ms, so a cell is discharged for about 80 % of
   the time.
-- The same voltages are used for the balancing, the limits, the trips and the filter.
+- The same voltages are used for the balancing, the limits, the open requests and the filter.
 
 Whether 700 µs is enough with the filters of the cell board has to be checked on the bench.
 The reading of a cell must not change when its balancing is turned on.
@@ -1266,8 +1269,8 @@ happens at the end depends on the voltage:
   ends slightly below the set level.
 - **Above 4.10 V**, the voltage limit in the BMS has to be raised too.
 
-The [[safety#cell-protection|open request]] at 4.15 V and the trip at 4.25 V do not use
-this voltage. They act if the charger does not follow the request.
+The [[safety#cell-protection|open request]] at 4.15 V does not use this voltage. It acts if
+the charger does not follow the request.
 
 ## Complete or not {#charge-complete}
 

@@ -2,8 +2,8 @@
 //! contactors, keeps them closed and keeps the car within the current limits.
 //!
 //! This is not `vcm-control`, and not a test of it. It leaves out the checks
-//! for welded contactors, and starts again by itself after a BMS has opened
-//! its contactors, where the car waits for the next key cycle.
+//! for welded contactors, and never clears a trip. It starts again by itself after an open request or a block, where
+//! the car waits for the next key cycle.
 
 use can2::{
     Bms, BmsMeasurements, BmsState, BmsStatus, ContactorCommand, Contactors, CurrentLimit, Feed,
@@ -21,6 +21,10 @@ const TIMEOUT: Duration = Duration::from_millis(100);
 const OPEN_TIME: Duration = Duration::from_millis(500);
 /// How long each step of the sequence takes.
 const SETTLE: Duration = Duration::from_millis(100);
+/// The current below which the contactors open on an open request, in 0.1 A,
+/// and how long it waits for that.
+const UNLOADED: u16 = 50;
+const UNLOAD_TIME: Duration = Duration::from_secs(1);
 /// The precharge is complete below this difference.
 const PRECHARGED: Millivolts = Millivolts::new(10_000);
 
@@ -62,7 +66,10 @@ pub struct Vcm {
     since: Instant,
     front: Feed<BmsStatus>,
     rear: Feed<BmsStatus>,
-    voltages: BmsMeasurements,
+    /// Those of the front pack.
+    measurements: BmsMeasurements,
+    /// Since when a BMS has made an open request.
+    requested: Option<Instant>,
     sender: Sender,
 }
 
@@ -73,7 +80,8 @@ impl Vcm {
             since: now,
             front: Feed::new(now, None, TIMEOUT),
             rear: Feed::new(now, None, TIMEOUT),
-            voltages: BmsMeasurements::default(),
+            measurements: BmsMeasurements::default(),
+            requested: None,
             sender: Sender::default(),
         }
     }
@@ -106,18 +114,39 @@ impl Vcm {
                 };
                 feed.receive(now, Numbered { message, counter });
             }
-            Message::BmsMeasurements(Bms::Front, measurements) => self.voltages = measurements,
+            Message::BmsMeasurements(Bms::Front, measurements) => {
+                self.measurements = measurements;
+            }
             _ => {}
         }
     }
 
     fn is_precharged(&self) -> bool {
-        match (self.voltages.stack, self.voltages.output) {
+        match (self.measurements.stack, self.measurements.output) {
             (Some(stack), Some(output)) => {
                 Millivolts::from(stack).abs_diff(output.into()) < PRECHARGED
             }
             _ => false,
         }
+    }
+
+    /// Whether the contactors have to open at `now` because of an open
+    /// request. While they are closed, the current falls first.
+    fn follows_request(&mut self, now: Instant) -> bool {
+        let requested = [&self.front, &self.rear].into_iter().any(|feed| {
+            feed.latest(now)
+                .is_some_and(|status| status.open_request.is_some())
+        });
+        if !requested {
+            self.requested = None;
+            return false;
+        }
+        let since = *self.requested.get_or_insert(now);
+        let current = self.measurements.current;
+
+        self.step != Step::Closed
+            || current.is_some_and(|current| current.as_deciamperes().unsigned_abs() < UNLOADED)
+            || now - since >= UNLOAD_TIME
     }
 
     /// Runs one step at `now` and sends the command.
@@ -126,10 +155,11 @@ impl Vcm {
             feed.latest(now)
                 .is_some_and(|status| status.state == BmsState::Following)
         });
+        let open = self.follows_request(now) || !following;
         let elapsed = now - self.since;
 
         let next = match self.step {
-            _ if !following => Step::Open,
+            _ if open => Step::Open,
             Step::Open if elapsed >= OPEN_TIME => Step::Prepare,
             Step::Prepare if elapsed >= SETTLE => Step::Precharge,
             Step::Precharge if elapsed >= SETTLE && self.is_precharged() => Step::Positive,

@@ -52,6 +52,29 @@ impl<T> Measured<T> {
             Self::Invalid => Freshness::Invalid,
         }
     }
+
+    /// The last value, also when it is stale.
+    pub fn last(self) -> Option<T> {
+        match self {
+            Self::Valid(value) | Self::Stale(value) => Some(value),
+            Self::Invalid => None,
+        }
+    }
+}
+
+impl<T: Copy + Ord, const COUNT: usize> Measured<[T; COUNT]> {
+    /// The lowest and the highest value on all `boards`, without those that
+    /// are invalid.
+    fn range(boards: [Self; BOARDS]) -> Option<(T, T)> {
+        boards
+            .into_iter()
+            .filter_map(Self::last)
+            .flatten()
+            .fold(None, |range, value| {
+                let (low, high) = range.unwrap_or((value, value));
+                Some((low.min(value), high.max(value)))
+            })
+    }
 }
 
 /// The string current of the last steps, each with the end of the time that
@@ -201,6 +224,11 @@ impl Measurements {
         self.cells.map(|cells| cells.get(now))
     }
 
+    /// The lowest and the highest cell voltage, also when they are stale.
+    pub fn voltage_range(&self, now: Instant) -> Option<(CellVoltage, CellVoltage)> {
+        Measured::range(self.cells(now))
+    }
+
     /// The sum of every cell voltage. `None` unless all of them are valid.
     pub fn cell_sum(&self, now: Instant) -> Option<Millivolts> {
         self.cells(now)
@@ -218,6 +246,11 @@ impl Measurements {
         self.temperatures.map(|temperatures| temperatures.get(now))
     }
 
+    /// The lowest and the highest temperature, also when they are stale.
+    pub fn temperature_range(&self, now: Instant) -> Option<(Celsius, Celsius)> {
+        Measured::range(self.temperatures(now))
+    }
+
     /// The string current, positive out of the battery.
     pub fn current(&self, now: Instant) -> Measured<Milliamperes> {
         self.current.get(now)
@@ -231,32 +264,23 @@ impl Measurements {
         for (board, sample) in boards.iter_mut().zip(self.samples) {
             let sample = sample.get(now);
             state = state.max(sample.freshness());
-            if let Measured::Valid(value) | Measured::Stale(value) = sample {
+            if let Some(value) = sample.last() {
                 *board = value;
             }
         }
-        let sensors = || {
-            self.temperatures(now)
-                .into_iter()
-                .filter_map(|board| match board {
-                    Measured::Valid(sensors) | Measured::Stale(sensors) => Some(sensors),
-                    Measured::Invalid => None,
-                })
-                .flatten()
+        let Some((coldest, warmest)) = self.temperature_range(now) else {
+            return Measured::Invalid;
+        };
+        let sample = PackSample {
+            boards,
+            coldest,
+            warmest,
         };
 
-        match (state, sensors().min(), sensors().max()) {
-            (Freshness::Valid, Some(coldest), Some(warmest)) => Measured::Valid(PackSample {
-                boards,
-                coldest,
-                warmest,
-            }),
-            (Freshness::Stale, Some(coldest), Some(warmest)) => Measured::Stale(PackSample {
-                boards,
-                coldest,
-                warmest,
-            }),
-            _ => Measured::Invalid,
+        match state {
+            Freshness::Valid => Measured::Valid(sample),
+            Freshness::Stale => Measured::Stale(sample),
+            Freshness::Invalid => Measured::Invalid,
         }
     }
 
