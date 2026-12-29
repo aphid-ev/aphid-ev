@@ -4,11 +4,17 @@
 // measures the whole string.
 
 component Shunt {
-    part:        "BAS-M-R0001-R-5.0";
+    part:        "BSS-L100-001";
     description: "Current shunt";
 
-    pub port a       "A";
-    pub port b       "B";
-    pub port sense_p "SENSE+";
-    pub port sense_n "SENSE-";
+    pub port a "A";
+    pub port b "B";
+
+    // The shunt has two sense pairs, R1 and R2. R2 is used, because the
+    // table and the drawing in the datasheet give the same pins for it. Pins
+    // 1, 2, 5, 6 and 7 are R1, a ground tap and an NTC, and stay open.
+    connector sense "Molex DuraClik 7p" {
+        pub port sense_p "R2+" pin 3;
+        pub port sense_n "R2-" pin 4;
+    }
 }

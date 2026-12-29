@@ -137,10 +137,10 @@ component FrontBattery {
 
     // --- Current sense ---
     // SENSE+ is the shunt's module side, so the reading is positive while
-    // the pack charges.
+    // the pack charges. The terminal at the shunt takes 22 to 26 AWG.
 
-    wire orange 0.5 [bms.shunt_p, shunt.sense_p];
-    wire orange 0.5 [bms.shunt_n, shunt.sense_n];
+    wire orange 0.34 [bms.shunt_p, shunt.sense_p];
+    wire orange 0.34 [bms.shunt_n, shunt.sense_n];
 
     // --- CAN bus ---
     // Same twisted-pair colors as the vehicle bus it joins.

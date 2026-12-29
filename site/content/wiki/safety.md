@@ -160,8 +160,9 @@ error in the estimate or in the calculation of the limits can therefore not
 turn off the protection against a high or low cell voltage, a high or low
 temperature or a short circuit.
 
-The shunt has a tolerance of ±5 %. The trip at 350 A acts between 333 A and
-368 A until the gain has been [[bms#current-calibration|calibrated]].
+The trip at 350 A acts between 345 A and 355 A, by calculation, when the
+[[bms#current-calibration|gain]] is set from the measured value of the shunt. With the
+gain left at 1.00, the ±5 % of the shunt alone moves it to between 333 A and 368 A.
 
 The trip limits are wide enough that they only act when the VCM has failed
 to react. They are the second channel for the cells, since the monitor
