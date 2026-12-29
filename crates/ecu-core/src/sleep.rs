@@ -55,8 +55,8 @@ impl SleepRule {
         self.sleep.restart(now);
     }
 
-    /// The status at `now`. A node that is `busy`, such as a BMS that
-    /// balances its cells, holds off sleep but still stops sending.
+    /// The status at `now`. A node that is `busy` with work that must
+    /// end first holds off sleep but still stops sending.
     pub fn status(&self, now: Instant, busy: bool) -> SleepStatus {
         if !self.quiet.is_expired(now) {
             SleepStatus::Awake

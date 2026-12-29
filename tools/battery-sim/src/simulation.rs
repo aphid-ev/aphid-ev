@@ -3,7 +3,7 @@
 use bms_control::Config;
 use bms_control::inputs::{BOARDS, CELLS_PER_BOARD, PackVoltages};
 use bms_control::state_of_charge::{CellEstimate, ChargeEstimate};
-use can2::Bms;
+use can2::{Bms, CellVoltage};
 use ecu_core::{Duration, Instant, Millivolts};
 
 use crate::bus::Bus;
@@ -33,8 +33,12 @@ pub struct Scenario {
     /// Two runs with the same seed and scenario are the same.
     pub seed: u64,
     pub profile: Profile,
-    /// The mean state of charge of the cells at the start, from 0 to 1.
+    /// The mean state of charge of the cells in the rear pack at the start, from
+    /// 0 to 1. The front pack has the same without a `front_excess`.
     pub charge: f64,
+    /// How much more charge the front pack has than the rear one, from -1 to 1.
+    /// Negative when the rear pack has more.
+    pub front_excess: f64,
     /// The mean resistance of the cells, as a part of the nominal one.
     pub resistance: f64,
     /// Of the cells at the start, and of the air, in °C.
@@ -54,6 +58,7 @@ impl Default for Scenario {
             seed: 1,
             profile: Profile::Drive,
             charge: 0.8,
+            front_excess: 0.0,
             resistance: 1.0,
             temperature: 20.0,
             spread: Spread::default(),
@@ -86,16 +91,16 @@ pub struct Simulation {
 impl Simulation {
     pub fn new(scenario: Scenario) -> Self {
         let seed = scenario.seed;
-        let pack = |stream| {
+        let pack = |stream, excess| {
             Pack::new(
-                scenario.charge,
+                scenario.charge + excess,
                 scenario.resistance,
                 scenario.temperature,
                 scenario.spread,
                 &mut Random::new(seed, stream),
             )
         };
-        let packs = [pack(0), pack(1)];
+        let packs = [pack(0, scenario.front_excess), pack(1, 0.0)];
         let controller = |bms| {
             let stored = scenario
                 .stored_error
@@ -148,11 +153,6 @@ impl Simulation {
         &self.packs[Self::index(bms)]
     }
 
-    /// To turn balancing resistors on. The BMS does not do that yet.
-    pub fn pack_mut(&mut self, bms: Bms) -> &mut Pack {
-        &mut self.packs[Self::index(bms)]
-    }
-
     /// To change an error during the run.
     pub fn errors_mut(&mut self) -> &mut Errors {
         &mut self.scenario.errors
@@ -171,6 +171,31 @@ impl Simulation {
     /// of the battery.
     pub fn delivered(&self) -> f64 {
         self.delivered
+    }
+
+    /// The largest error of the state of charge that a BMS has for any cell,
+    /// from 0 to 1. A BMS without an estimate counts as a whole.
+    pub fn charge_error(&self) -> f64 {
+        let error = |(controller, pack): (&Controller, &Pack)| {
+            let estimate = controller
+                .application(self.now)
+                .and_then(|(application, _)| application.estimate());
+            let Some(estimate) = estimate else {
+                return 1.0;
+            };
+            estimate
+                .cells()
+                .iter()
+                .flatten()
+                .zip(pack.cells())
+                .map(|(estimate, cell)| (f64::from(estimate.charge()) - cell.charge()).abs())
+                .fold(0.0, f64::max)
+        };
+        self.controllers
+            .iter()
+            .zip(&self.packs)
+            .map(error)
+            .fold(0.0, f64::max)
     }
 
     /// Whether the contactors are closed and the car can take current.
@@ -237,7 +262,8 @@ impl Simulation {
             }
         }
 
-        self.vcm.step(self.now, &mut self.bus);
+        self.vcm
+            .step(self.now, self.balancing_target(), &mut self.bus);
         let voltages = self.voltages();
         for ((controller, pack), voltages) in
             self.controllers.iter_mut().zip(&self.packs).zip(voltages)
@@ -253,6 +279,25 @@ impl Simulation {
             };
             controller.step(&surroundings, &mut self.bus);
         }
+        for (pack, controller) in self.packs.iter_mut().zip(&self.controllers) {
+            pack.balance(controller.outputs().balancing);
+        }
+    }
+
+    /// The lowest cell voltage that the BMS controllers have measured, while
+    /// the charge cable is connected. The controllers do not send it yet, so
+    /// the VCM gets it without a message.
+    fn balancing_target(&self) -> Option<CellVoltage> {
+        if !self.load.is_charging() {
+            return None;
+        }
+        let lowest = |controller: &Controller| {
+            let (application, now) = controller.application(self.now)?;
+            let (lowest, _) = application.measurements().voltage_range(now)?;
+            Some(lowest)
+        };
+        let [front, rear] = self.controllers.each_ref().map(lowest);
+        Some(front?.min(rear?))
     }
 
     /// Lets the current of one step flow through the string.

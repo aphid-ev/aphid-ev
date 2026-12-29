@@ -8,6 +8,7 @@
 use can2::{CellVoltage, StateOfCharge};
 use ecu_core::{Bounds, Duration, Fraction, Instant, Milliamperes, Millivolts, OutOfBounds};
 
+use crate::balancing::DUTY;
 use crate::charge::ChargeCounter;
 use crate::inputs::{BOARDS, BoardReading, CELLS_PER_BOARD, PerCell};
 use crate::limits::Microohms;
@@ -90,6 +91,14 @@ pub const FULL_VOLTAGE: Bounds<Millivolts> = Bounds {
     default: Millivolts::new(4_100),
 };
 
+/// The resistor that discharges a cell while it is balanced.
+pub const BALANCING_RESISTANCE: Bounds<Microohms> = Bounds {
+    name: "balancing resistor",
+    min: Microohms::new(20_000_000),
+    max: Microohms::new(200_000_000),
+    default: Microohms::new(39_000_000),
+};
+
 /// A charge in A·s.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -126,6 +135,7 @@ pub struct ChargeConfig {
     pub current_error_time: Duration,
     pub empty_voltage: Millivolts,
     pub full_voltage: Millivolts,
+    pub balancing_resistance: Microohms,
 }
 
 impl ChargeConfig {
@@ -141,6 +151,7 @@ impl ChargeConfig {
         CURRENT_ERROR_TIME.check(self.current_error_time)?;
         EMPTY_VOLTAGE.check(self.empty_voltage)?;
         FULL_VOLTAGE.check(self.full_voltage)?;
+        BALANCING_RESISTANCE.check(self.balancing_resistance)?;
         Ok(())
     }
 
@@ -173,6 +184,7 @@ impl Default for ChargeConfig {
             current_error_time: CURRENT_ERROR_TIME.default,
             empty_voltage: EMPTY_VOLTAGE.default,
             full_voltage: FULL_VOLTAGE.default,
+            balancing_resistance: BALANCING_RESISTANCE.default,
         }
     }
 }
@@ -464,6 +476,9 @@ pub struct ChargeEstimator {
     /// The current and its square.
     current: Sum<2>,
     voltages: [Sum<CELLS_PER_BOARD>; BOARDS],
+    /// One for each step in which the cell was discharged, and zero for the
+    /// others. The mean is the part of the second.
+    balancing: [Sum<CELLS_PER_BOARD>; BOARDS],
 }
 
 impl ChargeEstimator {
@@ -476,11 +491,42 @@ impl ChargeEstimator {
             counted: ChargeCounter::new(),
             current: Sum::EMPTY,
             voltages: [Sum::EMPTY; BOARDS],
+            balancing: [Sum::EMPTY; BOARDS],
         }
     }
 
     pub const fn estimate(&self) -> Option<&ChargeEstimate> {
         self.estimate.as_ref()
+    }
+
+    /// Takes which `cells` were discharged since the last step. Call it before
+    /// [`ChargeEstimator::step`].
+    pub fn add_balancing(&mut self, cells: &PerCell<bool>) {
+        for (sum, cells) in self.balancing.iter_mut().zip(cells) {
+            sum.add(cells.map(|on| f32::from(u8::from(on))));
+        }
+    }
+
+    /// The charge that each cell lost through its resistor in the `elapsed`
+    /// time, with its mean voltage. A board without a reading in a whole
+    /// second is stale, and then nothing is balanced.
+    fn balancing(
+        &self,
+        elapsed: Duration,
+        voltages: &[Option<[f32; CELLS_PER_BOARD]>; BOARDS],
+        config: &ChargeConfig,
+    ) -> PerCell<f32> {
+        let scale = DUTY * elapsed.as_secs_f32() / config.balancing_resistance.as_ohms();
+        let mut lost = PerCell::default();
+        for ((lost, sum), voltages) in lost.iter_mut().zip(&self.balancing).zip(voltages) {
+            let (Some(part), Some(voltages)) = (sum.mean(), voltages) else {
+                continue;
+            };
+            for ((lost, part), voltage) in lost.iter_mut().zip(part).zip(voltages) {
+                *lost = part * voltage * scale;
+            }
+        }
+        lost
     }
 
     /// Takes what the BMS measured since the last call: the mean `current`,
@@ -494,7 +540,7 @@ impl ChargeEstimator {
         measurements: &Measurements,
         config: &ChargeConfig,
     ) {
-        let Some(estimate) = &mut self.estimate else {
+        if self.estimate.is_none() {
             // The BMS is blocked until it has read every cell, so no current
             // flows yet.
             self.estimate = measurements
@@ -502,7 +548,7 @@ impl ChargeEstimator {
                 .map(|cells| ChargeEstimate::start(self.stored, &cells));
             self.begin(now, counter);
             return;
-        };
+        }
 
         if let Some(current) = current.map(Milliamperes::as_amperes) {
             self.current.add([current, current * current]);
@@ -521,6 +567,7 @@ impl ChargeEstimator {
             return;
         }
 
+        let voltages = self.voltages.map(|sum| sum.mean());
         let step = ChargeStep {
             elapsed,
             charge: counter.ampere_seconds_since(self.counted),
@@ -528,11 +575,12 @@ impl ChargeEstimator {
                 .current
                 .mean()
                 .map(|[mean, square]| MeanCurrent { mean, square }),
-            voltages: self.voltages.map(|sum| sum.mean()),
-            // Nothing balances the cells yet.
-            balancing: [[0.0; CELLS_PER_BOARD]; BOARDS],
+            voltages,
+            balancing: self.balancing(elapsed, &voltages, config),
         };
-        estimate.step(&step, config);
+        if let Some(estimate) = &mut self.estimate {
+            estimate.step(&step, config);
+        }
         self.begin(now, counter);
     }
 
@@ -542,6 +590,7 @@ impl ChargeEstimator {
         self.counted = counter;
         self.current = Sum::EMPTY;
         self.voltages = [Sum::EMPTY; BOARDS];
+        self.balancing = [Sum::EMPTY; BOARDS];
     }
 }
 
@@ -869,6 +918,24 @@ mod tests {
         // charge is 0.01, and that of the voltage 0.0625 and 0.2225.
         assert_near(rest, 0.1 * 0.01 / (0.01 + 0.0625), 2e-4);
         assert_near(both, 0.1 * 0.01 / (0.01 + 0.2225), 2e-4);
+    }
+
+    /// One cell is discharged for a quarter of the second. At 10 % an `f32` has
+    /// steps of 7e-9, which are small enough to see that.
+    #[test]
+    fn the_estimate_follows_the_balancing_of_each_cell() {
+        let mut bench = Bench::started(0.1);
+        for step in 0..100 {
+            let mut cells = cells(false);
+            cells[3][1] = step < 25;
+            bench.estimator.add_balancing(&cells);
+            bench.step(Some(0), 3.48);
+        }
+        let estimates = *bench.estimator.estimate().unwrap().cells();
+        let lost = estimates[0][0].charge - estimates[3][1].charge;
+        // 3.48 V over 39 Ω for 79 % of 0.25 s is 0.018 A·s.
+        let expected = 3.48 / 39.0 * 0.79 * 0.25 / 468_000.0;
+        assert_near(lost, expected, 8e-9);
     }
 
     /// The filter goes on, and misses the charge of that time.

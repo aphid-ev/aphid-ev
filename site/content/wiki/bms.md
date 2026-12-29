@@ -790,7 +790,8 @@ command, see [[contactors#bms-rules]], and makes the
 [[safety#cell-protection|open requests and trips]]. It checks the
 [[contactors#measurements|pack voltages]] and the [[contactors#aux-contacts|auxiliary contacts]],
 and it calculates the [[#current-limits|current limits]] and the state of charge, with the format
-in which the FRAM stores it. [[#balancing]] and [[#charge-stop]] are not implemented.
+in which the FRAM stores it. It also decides which cells are [[#balancing|balanced]].
+[[#charge-stop]] is not implemented.
 
 > [!NOTE]
 > The calibration values from here to [[#left-out]] are provisional. None of them has been
@@ -858,8 +859,8 @@ balancing = V / R_bal * t_on
 ```
 
 `t_on` is the time that the balancing of this cell was on during the step, without the
-pauses for the measurements. Ten hours of balancing without this term would give an error
-of 0.6 %.
+pauses for the measurements. Those take 21 % of the time, see [[#balancing-voltage]]. Ten hours of
+balancing without this term would give an error of 0.6 % if no voltage corrected it.
 
 **Correct.** The filter calculates which voltage the model expects at `x` and compares
 it with the measured voltage. `V` and `I` are means over the same second:
@@ -1020,7 +1021,7 @@ The bounds are proposals.
 | `r_N` | 4 mΩ | 0 to 20 mΩ |
 | `s_I` | 0.5 A | 0 to 5 A |
 | `t_I` | 60 s | 1 to 600 s |
-| Balancing resistor `R_bal` | 39 Ω | Not set yet |
+| Balancing resistor `R_bal` | 39 Ω | 20 to 200 Ω |
 | Voltage for 0 % | 3.40 V | 3.00 to 3.60 V |
 | Voltage for 100 % | 4.10 V | 3.90 to 4.20 V |
 
@@ -1197,13 +1198,19 @@ A BMS discharges a cell only while all of these hold:
   waits until the charger has brought the lowest cell up to the floor.
 - The string current has been below 5 A in both directions for 60 s. Two cells that differ
   by 0.2 mΩ then differ by at most 1 mV from the current, and `V_slow` has mostly faded.
-- The cell voltages are not stale, see [[#freshness]].
+- The current and the cell voltages are not stale, see [[#freshness]]. One board that does not
+  answer stops the balancing of the whole pack.
 
 With these conditions, balancing does not run while the car charges at full current. It
 starts when the current falls at the [[#charge-stop|end of the charge]].
 
 Each cell has a hysteresis. The BMS starts to discharge it when it is more than 5 mV above
-the target, and stops when it is less than 2 mV above.
+the target, and stops when it is less than 2 mV above. In between it stays as it was.
+
+The [[firmware#battery-sim|simulated battery]] tests this with a front pack that begins 8 mV above
+the rear one. On 2026-12-29 the balancing ended by itself in the tenth hour, with less than 3 mV
+between the highest and the lowest cell. The error of the state of charge was 0.02 % at most. The
+voltage table of the filter was made to fit the simulated cells for this test.
 
 ## Voltages while balancing {#balancing-voltage}
 
@@ -1258,10 +1265,10 @@ are then checked against it.
 
 | Parameter | ECU | Start value | Bounds |
 | --- | --- | --- | --- |
-| Balancing floor | BMS | 3.60 V | At least the 3.20 V of the voltage limit |
+| Balancing floor | BMS | 3.60 V | 3.20 to 4.10 V. The lower end is the default of the [[#voltage-limit|voltage limit]]. |
 | Start, above the target | BMS | 5 mV | 3 to 20 mV |
 | Stop, above the target | BMS | 2 mV | 0 to 2 mV |
-| Largest string current | BMS | 5 A | 0 to 10 A |
+| Largest string current | BMS | 5 A | 0 to 10 A. Zero turns the balancing off. |
 | Time below that current | BMS | 60 s | 10 to 600 s |
 | Difference that counts as balanced | VCM | 5 mV | 3 to 20 mV |
 | Longest time after the charge | VCM | 10 h | 0 to 24 h |

@@ -1,6 +1,6 @@
 //! One pack of 48 cell pairs in series, with the differences between them.
 
-use bms_control::inputs::{BOARDS, CELLS_PER_BOARD};
+use bms_control::inputs::{BOARDS, CELLS_PER_BOARD, PerCell};
 
 use crate::cell::Cell;
 use crate::random::Random;
@@ -50,7 +50,7 @@ impl Default for Spread {
 pub struct Pack {
     cells: Vec<Cell>,
     /// Whether the balancing resistor of each cell is on.
-    balancing: [bool; CELLS],
+    balancing: PerCell<bool>,
 }
 
 impl Pack {
@@ -75,7 +75,7 @@ impl Pack {
             .collect();
         Self {
             cells,
-            balancing: [false; CELLS],
+            balancing: PerCell::default(),
         }
     }
 
@@ -86,7 +86,7 @@ impl Pack {
 
     /// Turns the balancing resistor of each cell on or off. Their current
     /// stays inside the pack, so the shunt does not see it.
-    pub fn balance(&mut self, cells: [bool; CELLS]) {
+    pub fn balance(&mut self, cells: PerCell<bool>) {
         self.balancing = cells;
     }
 
@@ -118,8 +118,9 @@ impl Pack {
 
     /// Lets `current` flow through the string for `seconds`.
     pub fn advance(&mut self, current: f64, seconds: f64) {
-        for (cell, balancing) in self.cells.iter_mut().zip(self.balancing) {
-            let resistor = if balancing {
+        let balancing = self.balancing.iter().flatten();
+        for (cell, balancing) in self.cells.iter_mut().zip(balancing) {
+            let resistor = if *balancing {
                 cell.voltage(current) / BALANCING_RESISTANCE * BALANCING_DUTY
             } else {
                 0.0
@@ -156,8 +157,8 @@ mod tests {
     #[test]
     fn balancing_takes_charge_from_single_cells() {
         let mut pack = Pack::new(0.9, 1.0, 20.0, Spread::NONE, &mut Random::new(1, 0));
-        let mut cells = [false; CELLS];
-        cells[5] = true;
+        let mut cells = PerCell::default();
+        cells[0][5] = true;
         pack.balance(cells);
         for _ in 0..36_000 {
             pack.advance(0.0, 0.1);

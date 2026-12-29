@@ -12,7 +12,7 @@
 //! measurement. It also checks the pack voltages and the auxiliary contacts,
 //! calculates the current limits, and opens the contactors when a cell or the
 //! current is outside its limits. A filter for each cell estimates the state of
-//! charge.
+//! charge, and the cells are balanced to the voltage that the VCM sends.
 
 // Tests link the standard test harness, so std is only excluded otherwise.
 #![cfg_attr(not(test), no_std)]
@@ -28,6 +28,7 @@
 )]
 
 pub mod auxiliary;
+pub mod balancing;
 pub mod charge;
 pub mod config;
 pub mod contactors;

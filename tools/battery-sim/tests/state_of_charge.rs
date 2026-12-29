@@ -10,24 +10,6 @@ use can2::Bms;
 
 const BOTH: [Bms; 2] = [Bms::Front, Bms::Rear];
 
-/// The largest error of any cell in both packs, from 0 to 1.
-fn error(simulation: &Simulation) -> f64 {
-    BOTH.into_iter()
-        .flat_map(|bms| {
-            let (application, _) = simulation
-                .controller(bms)
-                .application(simulation.now())
-                .unwrap();
-            let estimated = application.estimate().unwrap().cells().iter().flatten();
-            let cells = simulation.pack(bms).cells();
-            estimated
-                .zip(cells)
-                .map(|(estimate, cell)| (f64::from(estimate.charge()) - cell.charge()).abs())
-                .collect::<Vec<_>>()
-        })
-        .fold(0.0, f64::max)
-}
-
 /// Three hours of driving from 90 %, and the error at the end.
 fn drive(scenario: Scenario) -> f64 {
     let mut simulation = Simulation::new(Scenario {
@@ -36,7 +18,7 @@ fn drive(scenario: Scenario) -> f64 {
     });
     simulation.run(3 * 3_600);
     assert!(simulation.is_connected());
-    error(&simulation)
+    simulation.charge_error()
 }
 
 /// The same with cells that are all alike, so that `scenario` has only the
@@ -127,7 +109,7 @@ fn three_hours_with_an_offset_of_the_current() {
         current.offset = 0.5;
     }
     simulation.run(3 * 3_600);
-    assert_below(error(&simulation), 0.04);
+    assert_below(simulation.charge_error(), 0.04);
 }
 
 #[test]
@@ -180,9 +162,9 @@ fn a_restart_in_a_drive_keeps_the_estimate() {
         ..Scenario::default()
     });
     simulation.run(599);
-    assert_below(error(&simulation), 0.03);
+    assert_below(simulation.charge_error(), 0.03);
     simulation.run(5);
-    assert_below(error(&simulation), 0.03);
+    assert_below(simulation.charge_error(), 0.03);
 }
 
 #[test]

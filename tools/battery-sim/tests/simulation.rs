@@ -1,9 +1,6 @@
 //! Both BMS applications on the simulated battery.
 
-use battery_sim::pack::CELLS;
-use battery_sim::{
-    ChannelError, Errors, Fault, Profile, Report, Scenario, Simulation, Spread, TimedFault,
-};
+use battery_sim::{ChannelError, Errors, Fault, Profile, Report, Scenario, Simulation, TimedFault};
 use bms_control::measurements::Freshness;
 use can2::{BlockReason, Bms, BmsState, OpenReason, TripReason};
 
@@ -302,27 +299,6 @@ fn a_bms_that_restarts_opens_the_string_and_closes_again() {
         let error = counting_error(&simulation, other);
         assert!(error.abs() < 1e-3, "{other:?}: {error}");
     }
-}
-
-#[test]
-fn the_shunt_does_not_see_the_balancing() {
-    let mut simulation = Simulation::new(Scenario {
-        profile: Profile::Rest,
-        charge: 0.9,
-        spread: Spread::NONE,
-        ..Scenario::default()
-    });
-    simulation.run(2);
-    let counted = simulation.controller(Bms::Front).counted();
-    let mut cells = [false; CELLS];
-    cells[7] = true;
-    simulation.pack_mut(Bms::Front).balance(cells);
-    simulation.run(3_600);
-
-    let pack = simulation.pack(Bms::Front);
-    let lost = (pack.cells()[8].charge() - pack.cells()[7].charge()) * 130.0;
-    assert!((0.08..0.085).contains(&lost), "{lost} Ah");
-    assert_eq!(simulation.controller(Bms::Front).counted(), counted);
 }
 
 #[test]

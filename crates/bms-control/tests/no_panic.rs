@@ -1,11 +1,12 @@
 //! The step function does not panic, whatever it is given.
 
 use bms_control::auxiliary::MainContacts;
+use bms_control::balancing::BalancingConfig;
 use bms_control::config::CURRENT_GAIN;
 use bms_control::contactors::MAX_CLOSING_DIFFERENCE;
 use bms_control::current::RawCurrent;
 use bms_control::inputs::{
-    BoardReading, CellReading, MAX_CURRENTS, PackVoltages, Received, Stored,
+    BoardReading, CellReading, MAX_CURRENTS, PackVoltages, PerCell, Received, Stored,
 };
 use bms_control::limits::LimitConfig;
 use bms_control::protection::{ProtectionConfig, TRIP_CURRENT};
@@ -84,8 +85,13 @@ fn stored() -> impl Strategy<Value = Stored> {
 /// Often every output open, so that the BMS is released now and then.
 fn contactor_command() -> impl Strategy<Value = Option<Numbered<ContactorCommand>>> {
     let bits = prop_oneof![Just([false; 5]), any::<[bool; 5]>()];
-    let numbered = (bits, any::<bool>(), any::<u8>()).prop_map(
-        |([negative, positive, precharge, rear_negative, rear_positive], fault_clear, count)| {
+    let numbered = (bits, any::<bool>(), any::<u16>(), any::<u8>()).prop_map(
+        |(
+            [negative, positive, precharge, rear_negative, rear_positive],
+            fault_clear,
+            target,
+            count,
+        )| {
             Numbered {
                 message: ContactorCommand {
                     front: Contactors {
@@ -98,7 +104,7 @@ fn contactor_command() -> impl Strategy<Value = Option<Numbered<ContactorCommand
                         positive: rear_positive,
                     },
                     fault_clear,
-                    balance_to: None,
+                    balance_to: CellVoltage::from_millivolts(target),
                 },
                 counter: AliveCounter::new(count),
             }
@@ -127,6 +133,7 @@ fn config() -> impl Strategy<Value = Config> {
                     ..ProtectionConfig::default()
                 },
                 charge: ChargeConfig::default(),
+                balancing: BalancingConfig::default(),
             };
             assert_eq!(config.check(), Ok(()));
             config
@@ -174,6 +181,7 @@ fn check(bms: Bms, before: Contactors, inputs: &Inputs, outputs: &Outputs, confi
     assert_eq!(outputs.contactors, outputs.status.contactors);
     if outputs.status.state != BmsState::Following {
         assert!(outputs.contactors.is_open());
+        assert_eq!(outputs.balancing, PerCell::default());
     }
     if outputs.status.state != BmsState::Following || outputs.status.open_request.is_some() {
         assert_eq!(outputs.status.discharge_limit, CurrentLimit::ZERO);

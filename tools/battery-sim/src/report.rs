@@ -22,6 +22,8 @@ pub struct PackReport {
     pub temperature: (f64, f64),
     /// The string current that the BMS sends in A.
     pub measured_current: Option<f64>,
+    /// How many cells the BMS discharges to balance them.
+    pub balancing: usize,
     /// What the BMS sends.
     pub status: BmsStatus,
 }
@@ -43,12 +45,13 @@ impl PackReport {
                 .measurements
                 .current
                 .map(|current| f64::from(current.as_deciamperes()) / 10.0),
+            balancing: outputs.balancing.iter().flatten().filter(|on| **on).count(),
             status: outputs.status,
         }
     }
 
     /// The names of the columns, without the name of the pack.
-    const COLUMNS: [&str; 13] = [
+    const COLUMNS: [&str; 14] = [
         "charge_low",
         "charge_high",
         "charge_estimated",
@@ -61,6 +64,7 @@ impl PackReport {
         "cell_high_v",
         "temperature_low_c",
         "temperature_high_c",
+        "balancing_cells",
         "state",
     ];
 }
@@ -84,13 +88,14 @@ impl fmt::Display for PackReport {
         }
         write!(
             f,
-            ",{:.1},{:.1},{:.4},{:.4},{:.1},{:.1},{}",
+            ",{:.1},{:.1},{:.4},{:.4},{:.1},{:.1},{},{}",
             amperes(self.status.discharge_limit),
             amperes(self.status.charge_limit),
             self.cells.0,
             self.cells.1,
             self.temperature.0,
             self.temperature.1,
+            self.balancing,
             match self.status.state {
                 BmsState::Following => "following",
                 BmsState::Blocked(_) => "blocked",
