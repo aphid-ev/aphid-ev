@@ -34,12 +34,14 @@ impl<T> Feed<T> {
     }
 
     /// Takes a decoded message that arrived at `now`, unless it repeats the
-    /// one before it.
-    pub fn receive(&mut self, now: Instant, received: Numbered<T>) {
+    /// one before it. Returns whether the message was new.
+    pub fn receive(&mut self, now: Instant, received: Numbered<T>) -> bool {
         let before = self.counter.replace(received.counter);
-        if before != Some(received.counter) {
+        let new = before != Some(received.counter);
+        if new {
             self.heartbeat.receive(now, received.message);
         }
+        new
     }
 
     /// The last new message, while the sender is present at `now`.
@@ -97,9 +99,9 @@ mod tests {
     #[test]
     fn a_repeated_counter_counts_as_missing() {
         let mut feed = Feed::new(ms(0), None, TIMEOUT);
-        feed.receive(ms(0), numbered(1, 3));
+        assert!(feed.receive(ms(0), numbered(1, 3)));
         for now in (10..=100).step_by(10) {
-            feed.receive(ms(now), numbered(2, 3));
+            assert!(!feed.receive(ms(now), numbered(2, 3)));
         }
 
         assert_eq!(feed.latest(ms(99)), Some(&1));

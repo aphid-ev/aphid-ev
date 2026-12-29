@@ -2,7 +2,8 @@
 
 use crate::current::RawCurrent;
 use can2::{
-    AliveCounter, Bms, CellVoltage, Celsius, Contactors, Numbered, StringCharge, StringCurrent,
+    AliveCounter, Bms, CellVoltage, Celsius, ContactorCommand, Numbered, StringCharge,
+    StringCurrent,
 };
 
 /// How many milliseconds of current one step can take. Twice the period of
@@ -26,8 +27,8 @@ pub struct Inputs {
     /// What each cell board has sent since the last step. The board at the
     /// pack negative is first.
     pub boards: [BoardReading; BOARDS],
-    /// The contactor outputs of this BMS as the pins drive them now.
-    pub contactors: Contactors,
+    /// The supply of the contactor coils from the VCM is present.
+    pub safe_power: bool,
     pub received: Received,
 }
 
@@ -47,6 +48,7 @@ pub struct BoardReading {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Received {
+    pub contactor_command: Option<Numbered<ContactorCommand>>,
     pub string_charge: Option<StringCharge>,
     /// The string current that the front BMS measured. The alive counter
     /// tells a new message from a repeated one.
@@ -59,6 +61,9 @@ impl Received {
     /// use are dropped.
     pub fn receive_can2(&mut self, message: can2::Message, counter: AliveCounter) {
         match message {
+            can2::Message::ContactorCommand(message) => {
+                self.contactor_command = Some(Numbered { message, counter });
+            }
             can2::Message::StringCharge(charge) => self.string_charge = Some(charge),
             can2::Message::BmsMeasurements(Bms::Front, measurements) => {
                 self.string_current = Some(Numbered {
@@ -86,6 +91,27 @@ mod tests {
         assert_eq!(
             received.string_charge,
             Some(StringCharge::from_milliampere_seconds(200))
+        );
+    }
+
+    #[test]
+    fn the_newest_contactor_command_wins_with_its_counter() {
+        let close = ContactorCommand {
+            fault_clear: true,
+            ..ContactorCommand::default()
+        };
+        let mut received = Received::default();
+        for (count, message) in [(3, close), (4, ContactorCommand::default())] {
+            let message = can2::Message::ContactorCommand(message);
+            received.receive_can2(message, AliveCounter::new(count));
+        }
+
+        assert_eq!(
+            received.contactor_command,
+            Some(Numbered {
+                message: ContactorCommand::default(),
+                counter: AliveCounter::new(4)
+            })
         );
     }
 
@@ -118,7 +144,7 @@ mod tests {
     fn other_messages_are_dropped() {
         let mut received = Received::default();
         for message in [
-            can2::Message::ContactorCommand(can2::ContactorCommand::default()),
+            can2::Message::BmsStatus(Bms::Rear, can2::BmsStatus::default()),
             // Only the front BMS has a shunt.
             can2::Message::BmsMeasurements(Bms::Rear, can2::BmsMeasurements::default()),
         ] {

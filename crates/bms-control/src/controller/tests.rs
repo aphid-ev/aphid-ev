@@ -2,7 +2,10 @@ use super::*;
 use crate::current::RawCurrent;
 use crate::inputs::{BOARDS, BoardReading, CELLS_PER_BOARD, Received, SENSORS_PER_BOARD};
 use crate::measurements::{Freshness, Measured};
-use can2::{AliveCounter, CellVoltage, Celsius, Numbered, StringCurrent};
+use can2::{
+    AliveCounter, BlockReason, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors,
+    Numbered, RearContactors, StringCurrent,
+};
 
 const CLOSED: Contactors = Contactors {
     negative: true,
@@ -14,14 +17,43 @@ const fn raw(milliamperes: i32) -> RawCurrent {
     RawCurrent::new(Milliamperes::new(milliamperes))
 }
 
-/// Ten milliseconds of a constant current.
+/// Ten milliseconds of a constant current, with safe power, an answer from
+/// every cell board and a command that `contactors` close in both packs.
 fn inputs(contactors: Contactors, milliamperes: i32) -> Inputs {
     let mut inputs = Inputs {
-        contactors,
+        boards: [BoardReading {
+            cells: Some([CellVoltage::from_millivolts(3_700).unwrap(); CELLS_PER_BOARD]),
+            temperatures: Some([Celsius::from_degrees(20).unwrap(); SENSORS_PER_BOARD]),
+        }; BOARDS],
+        safe_power: true,
+        received: Received {
+            contactor_command: Some(Numbered {
+                message: ContactorCommand {
+                    front: contactors,
+                    rear: RearContactors {
+                        negative: contactors.negative,
+                        positive: contactors.positive,
+                    },
+                    ..ContactorCommand::default()
+                },
+                counter: AliveCounter::default(),
+            }),
+            ..Received::default()
+        },
         ..Inputs::default()
     };
     inputs.currents[..10].fill(Some(raw(milliamperes)));
     inputs
+}
+
+/// Steps `bms` at `now`, with the alive counter that a command sent every
+/// 10 ms has then.
+fn step(bms: &mut BmsController, now: Instant, mut inputs: Inputs, config: &Config) -> Outputs {
+    if let Some(command) = &mut inputs.received.contactor_command {
+        let count = now.as_millis() / 10;
+        command.counter = AliveCounter::new(count as u8);
+    }
+    bms.step(now, &inputs, config)
 }
 
 /// Both controllers on one bus, stepped every 10 ms.
@@ -30,6 +62,8 @@ struct Bus {
     config: Config,
     front: BmsController,
     rear: BmsController,
+    /// The last outputs of each.
+    outputs: [Outputs; 2],
     /// The charge that each has counted, and the gaps it has seen.
     counted: [i32; 2],
     gaps: [u32; 2],
@@ -42,31 +76,42 @@ impl Bus {
             config: Config::default(),
             front: BmsController::new(Instant::ZERO, Bms::Front),
             rear: BmsController::new(Instant::ZERO, Bms::Rear),
+            outputs: [Outputs::default(); 2],
             counted: [0; 2],
             gaps: [0; 2],
         }
     }
 
-    /// Runs `steps` steps. `delivered` says whether the messages reach the
-    /// rear BMS.
+    /// Commands every contactor open, and closed in the last of `steps`
+    /// steps. `offset` is the current that the shunt reads meanwhile.
+    fn close_after(&mut self, steps: u32, offset: i32) {
+        self.run(steps - 1, inputs(Contactors::OPEN, offset), true);
+        self.run(1, inputs(CLOSED, offset), true);
+        assert_eq!(self.outputs.map(|outputs| outputs.contactors), [CLOSED; 2]);
+    }
+
+    /// Runs `steps` steps. `delivered` says whether the charge that the
+    /// front BMS sends reaches the rear one.
     fn run(&mut self, steps: u32, front: Inputs, delivered: bool) {
         for _ in 0..steps {
             self.now = self.now + Duration::from_millis(10);
-            let sent = self
-                .front
-                .step(self.now, &front, &self.config)
-                .string_charge;
+            let sent = step(&mut self.front, self.now, front, &self.config);
+            let count = self.now.as_millis() / 10;
             let rear = Inputs {
+                currents: Inputs::default().currents,
                 received: Received {
-                    string_charge: sent.filter(|_| delivered),
-                    ..Received::default()
+                    string_charge: sent.string_charge.filter(|_| delivered),
+                    string_current: Some(Numbered {
+                        message: Some(StringCurrent::ZERO),
+                        counter: AliveCounter::new(count as u8),
+                    }),
+                    ..front.received
                 },
-                ..Inputs::default()
+                ..front
             };
-            assert_eq!(
-                self.rear.step(self.now, &rear, &self.config),
-                Outputs::default()
-            );
+            let received = step(&mut self.rear, self.now, rear, &self.config);
+            assert_eq!(received.string_charge, None);
+            self.outputs = [sent, received];
 
             for (index, bms) in [&self.front, &self.rear].into_iter().enumerate() {
                 match bms.charge() {
@@ -85,7 +130,7 @@ impl Bus {
 #[test]
 fn both_controllers_count_the_same_charge() {
     let mut bus = Bus::new();
-    bus.run(50, inputs(Contactors::default(), 0), true);
+    bus.close_after(50, 0);
     // 80 A out for 10 s, then 30 A in for 5 s.
     bus.run(1_000, inputs(CLOSED, 80_000), true);
     bus.run(500, inputs(CLOSED, -30_000), true);
@@ -97,7 +142,7 @@ fn both_controllers_count_the_same_charge() {
 #[test]
 fn the_offset_is_subtracted() {
     let mut bus = Bus::new();
-    bus.run(50, inputs(Contactors::default(), 500), true);
+    bus.close_after(50, 500);
     bus.run(1_000, inputs(CLOSED, 10_500), true);
 
     assert_eq!(bus.counted, [100_000; 2]);
@@ -106,7 +151,7 @@ fn the_offset_is_subtracted() {
 #[test]
 fn the_counter_stands_still_while_the_contactors_are_open() {
     let mut bus = Bus::new();
-    bus.run(1_000, inputs(Contactors::default(), 700), true);
+    bus.run(1_000, inputs(Contactors::OPEN, 700), true);
     assert_eq!(bus.counted, [0; 2]);
 }
 
@@ -116,19 +161,20 @@ fn any_closed_output_counts() {
     for contactors in [
         Contactors {
             negative: true,
-            ..Contactors::default()
+            ..Contactors::OPEN
         },
         Contactors {
             positive: true,
-            ..Contactors::default()
+            ..Contactors::OPEN
         },
         Contactors {
             precharge: true,
-            ..Contactors::default()
+            ..Contactors::OPEN
         },
     ] {
         let mut bus = Bus::new();
-        bus.run(10, inputs(Contactors::default(), 0), true);
+        bus.run(9, inputs(Contactors::OPEN, 0), true);
+        bus.run(1, inputs(contactors, 0), true);
         bus.run(100, inputs(contactors, 5_000), true);
 
         assert_eq!(bus.counted, [5_000; 2], "{contactors:?}");
@@ -138,7 +184,7 @@ fn any_closed_output_counts() {
 #[test]
 fn a_message_that_is_lost_loses_no_charge() {
     let mut bus = Bus::new();
-    bus.run(10, inputs(CLOSED, 0), true);
+    bus.close_after(10, 0);
     bus.run(100, inputs(CLOSED, 200_000), false);
     bus.run(100, inputs(CLOSED, 200_000), true);
 
@@ -149,10 +195,10 @@ fn a_message_that_is_lost_loses_no_charge() {
 #[test]
 fn a_restart_of_the_front_bms_is_a_gap_in_the_rear_one() {
     let mut bus = Bus::new();
-    bus.run(10, inputs(CLOSED, 0), true);
+    bus.close_after(10, 0);
     bus.run(1_000, inputs(CLOSED, 200_000), true);
     bus.front = BmsController::new(bus.now, Bms::Front);
-    bus.run(10, inputs(CLOSED, 100_000), true);
+    bus.close_after(10, 0);
     assert_eq!(bus.gaps, [0, 1]);
 
     let [_, before] = bus.counted;
@@ -161,12 +207,101 @@ fn a_restart_of_the_front_bms_is_a_gap_in_the_rear_one() {
     assert_eq!(bus.gaps, [0, 1]);
 }
 
+/// The contactors of the front pack stay open, although the VCM still
+/// commands them closed. They close again only from the start of a sequence.
+#[test]
+fn a_front_bms_that_resets_while_driving_closes_nothing() {
+    let mut bus = Bus::new();
+    bus.close_after(50, 0);
+    bus.run(100, inputs(CLOSED, 100_000), true);
+
+    bus.front = BmsController::new(bus.now, Bms::Front);
+    for _ in 0..200 {
+        bus.run(1, inputs(CLOSED, 0), true);
+        let [front, rear] = bus.outputs;
+        assert_eq!(front.contactors, Contactors::OPEN);
+        assert_eq!(front.status.contactors, Contactors::OPEN);
+        assert_eq!(front.status.state, BmsState::Blocked(BlockReason::Started));
+        assert_eq!(rear.contactors, CLOSED);
+    }
+
+    bus.run(1, inputs(Contactors::OPEN, 0), true);
+    for outputs in bus.outputs {
+        assert_eq!(outputs.contactors, Contactors::OPEN);
+        assert_eq!(outputs.status.state, BmsState::Following);
+    }
+    bus.run(1, inputs(CLOSED, 0), true);
+    assert_eq!(bus.outputs[0].contactors, CLOSED);
+}
+
+/// The first command and the first answer of the cell boards release it.
+#[test]
+fn the_status_says_what_the_bms_does() {
+    let mut front = BmsController::new(Instant::ZERO, Bms::Front);
+    let config = Config::default();
+    let open = inputs(Contactors::OPEN, 0);
+    let before = Inputs {
+        safe_power: false,
+        boards: Inputs::default().boards,
+        ..open
+    };
+    let blocked = BmsStatus {
+        state: BmsState::Blocked(BlockReason::Started),
+        contact_mismatch: true,
+        ..BmsStatus::default()
+    };
+    let following = BmsStatus {
+        state: BmsState::Following,
+        safe_power: true,
+        ..blocked
+    };
+
+    let mut status = |millis, inputs| {
+        let now = Instant::from_millis(millis);
+        step(&mut front, now, inputs, &config).status
+    };
+    assert_eq!(status(10, before), blocked);
+    assert_eq!(status(20, open), following);
+    assert_eq!(
+        status(30, inputs(CLOSED, 0)),
+        BmsStatus {
+            contactors: CLOSED,
+            ..following
+        }
+    );
+}
+
+/// From the frames on the bus, where one has a wrong CRC.
+#[test]
+fn a_command_with_a_wrong_crc_does_not_release_the_block() {
+    let mut front = BmsController::new(Instant::ZERO, Bms::Front);
+    let command = can2::Message::ContactorCommand(ContactorCommand::default());
+    let frame = command.encode(AliveCounter::new(1));
+    let mut wrong = frame;
+    wrong[7] ^= 1;
+
+    for (millis, data, expected) in [
+        (10, wrong, BmsState::Blocked(BlockReason::Started)),
+        (20, frame, BmsState::Following),
+    ] {
+        let mut inputs = Inputs {
+            received: Received::default(),
+            ..inputs(Contactors::OPEN, 0)
+        };
+        if let Ok((message, counter)) = can2::Message::decode(can2::CONTACTOR_COMMAND_ID, &data) {
+            inputs.received.receive_can2(message, counter);
+        }
+        let outputs = front.step(Instant::from_millis(millis), &inputs, &Config::default());
+        assert_eq!(outputs.status.state, expected);
+    }
+}
+
 #[test]
 fn a_millisecond_without_a_measurement_adds_nothing() {
     let mut half = inputs(CLOSED, 100_000);
     half.currents[..5].fill(None);
     let mut bus = Bus::new();
-    bus.run(10, inputs(CLOSED, 0), true);
+    bus.close_after(10, 0);
     bus.run(100, half, true);
 
     assert_eq!(bus.counted, [50_000; 2]);
@@ -177,21 +312,23 @@ fn a_late_step_takes_every_current() {
     let mut late = inputs(CLOSED, 100_000);
     late.currents.fill(Some(raw(100_000)));
     let mut front = BmsController::new(Instant::ZERO, Bms::Front);
-    let first = front.step(
-        Instant::from_millis(100),
-        &inputs(CLOSED, 0),
-        &Config::default(),
-    );
-    let second = front.step(Instant::from_millis(200), &late, &Config::default());
+    let closed = inputs(CLOSED, 0);
+    let [_, _, first, second, third] = [
+        (0, inputs(Contactors::OPEN, 0)),
+        (10, closed),
+        (90, closed),
+        (110, late),
+        (210, closed),
+    ]
+    .map(|(millis, inputs)| {
+        let now = Instant::from_millis(millis);
+        step(&mut front, now, inputs, &Config::default())
+    });
 
-    assert_eq!(
-        first.string_charge,
-        Some(StringCharge::from_milliampere_seconds(0))
-    );
-    assert_eq!(
-        second.string_charge,
-        Some(StringCharge::from_milliampere_seconds(2_000))
-    );
+    let expected = Some(StringCharge::from_milliampere_seconds(2_000));
+    assert_eq!(first.string_charge, None);
+    assert_eq!(second.string_charge, expected);
+    assert_eq!(third.string_charge, expected);
 }
 
 #[test]
@@ -235,7 +372,7 @@ fn the_rear_bms_sends_nothing() {
             &inputs(CLOSED, 50_000),
             &Config::default(),
         );
-        assert_eq!(outputs, Outputs::default());
+        assert_eq!(outputs.string_charge, None);
         assert_eq!(rear.charge(), None);
     }
 }
@@ -248,7 +385,7 @@ fn both_controllers_count_with_the_gain() {
         let mut bus = Bus::new();
         bus.config.current_gain = Fraction::from_hundredths_of_percent(hundredths);
         assert_eq!(bus.config.check(), Ok(()));
-        bus.run(50, inputs(Contactors::default(), 0), true);
+        bus.close_after(50, 0);
         bus.run(360_000, inputs(CLOSED, 100_007), true);
 
         assert_eq!(bus.counted, [expected; 2]);
@@ -264,15 +401,15 @@ fn the_front_bms_measures_the_corrected_mean_current() {
         current_gain: Fraction::from_percent(105),
     };
     let mut front = BmsController::new(Instant::ZERO, Bms::Front);
-    for step in 0..30 {
-        let now = Instant::from_millis(step * 10);
-        front.step(now, &inputs(Contactors::default(), 400), &config);
+    for count in 0..30 {
+        let now = Instant::from_millis(count * 10);
+        step(&mut front, now, inputs(Contactors::OPEN, 400), &config);
     }
 
     let mut half = inputs(CLOSED, 100_400);
     half.currents[5..10].fill(Some(raw(200_400)));
     let now = Instant::from_millis(300);
-    front.step(now, &half, &config);
+    step(&mut front, now, half, &config);
 
     assert_eq!(
         front.measurements().current(now),
@@ -307,13 +444,8 @@ fn the_rear_bms_is_valid_with_every_board_and_the_received_current() {
     let now = Instant::from_millis(10);
     let mut inputs = Inputs {
         // It has no shunt, so these mean nothing.
-        currents: inputs(CLOSED, 50_000).currents,
-        ..Inputs::default()
+        ..inputs(CLOSED, 50_000)
     };
-    inputs.boards = [BoardReading {
-        cells: Some([CellVoltage::from_millivolts(3_700).unwrap(); CELLS_PER_BOARD]),
-        temperatures: Some([Celsius::from_degrees(20).unwrap(); SENSORS_PER_BOARD]),
-    }; BOARDS];
     rear.step(now, &inputs, &Config::default());
     assert_eq!(rear.measurements().freshness(now), Freshness::Invalid);
 

@@ -3,9 +3,10 @@
 use bms_control::config::CURRENT_GAIN;
 use bms_control::current::RawCurrent;
 use bms_control::inputs::{BoardReading, MAX_CURRENTS, Received};
-use bms_control::{BmsController, Config, Inputs};
+use bms_control::{BmsController, Config, Inputs, Outputs};
 use can2::{
-    AliveCounter, Bms, CellVoltage, Celsius, Contactors, Numbered, StringCharge, StringCurrent,
+    AliveCounter, Bms, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors, Numbered,
+    RearContactors, StringCharge, StringCurrent,
 };
 use ecu_core::{Application, Fraction, Instant, Milliamperes};
 use proptest::prelude::*;
@@ -43,6 +44,32 @@ fn string_current() -> impl Strategy<Value = Option<Numbered<Option<StringCurren
     proptest::option::of(numbered)
 }
 
+/// Often every output open, so that the BMS is released now and then.
+fn contactor_command() -> impl Strategy<Value = Option<Numbered<ContactorCommand>>> {
+    let bits = prop_oneof![Just([false; 5]), any::<[bool; 5]>()];
+    let numbered = (bits, any::<bool>(), any::<u8>()).prop_map(
+        |([negative, positive, precharge, rear_negative, rear_positive], fault_clear, count)| {
+            Numbered {
+                message: ContactorCommand {
+                    front: Contactors {
+                        negative,
+                        positive,
+                        precharge,
+                    },
+                    rear: RearContactors {
+                        negative: rear_negative,
+                        positive: rear_positive,
+                    },
+                    fault_clear,
+                    balance_to: None,
+                },
+                counter: AliveCounter::new(count),
+            }
+        },
+    );
+    proptest::option::of(numbered)
+}
+
 fn config() -> impl Strategy<Value = Config> {
     let bounds =
         CURRENT_GAIN.min.as_hundredths_of_percent()..=CURRENT_GAIN.max.as_hundredths_of_percent();
@@ -64,21 +91,19 @@ fn inputs() -> impl Strategy<Value = Inputs> {
     let boards = proptest::array::uniform6(board());
     (
         currents,
-        any::<[bool; 3]>(),
+        any::<bool>(),
         boards,
+        contactor_command(),
         string_charge,
         string_current(),
     )
         .prop_map(
-            |(currents, [negative, positive, precharge], boards, string_charge, string_current)| {
+            |(currents, safe_power, boards, contactor_command, string_charge, string_current)| {
                 let mut inputs = Inputs {
-                    contactors: Contactors {
-                        negative,
-                        positive,
-                        precharge,
-                    },
+                    safe_power,
                     boards,
                     received: Received {
+                        contactor_command,
                         string_charge: string_charge.map(StringCharge::from_milliampere_seconds),
                         string_current,
                     },
@@ -90,6 +115,20 @@ fn inputs() -> impl Strategy<Value = Inputs> {
                 inputs
             },
         )
+}
+
+/// What holds after every step.
+fn check(bms: Bms, outputs: &Outputs) {
+    assert_eq!(outputs.contactors, outputs.status.contactors);
+    if outputs.status.state != BmsState::Following {
+        assert!(outputs.contactors.is_open());
+    }
+    if !outputs.status.safe_power {
+        assert!(outputs.contactors.is_open());
+    }
+    if bms == Bms::Rear {
+        assert!(!outputs.contactors.precharge);
+    }
 }
 
 fn bms() -> impl Strategy<Value = Bms> {
@@ -108,29 +147,42 @@ proptest! {
         let mut controller = BmsController::new(Instant::from_millis(wake), bms);
         for (now, inputs) in steps {
             let now = Instant::from_millis(now);
-            controller.step(now, &inputs, &config);
+            check(bms, &controller.step(now, &inputs, &config));
             controller.measurements().freshness(now);
         }
     }
 
-    /// Arbitrary currents at the 10 ms period, across the wrap of the clock.
-    /// The contactors stay open for the whole run, so that the offset is
-    /// measured too.
+    /// Arbitrary inputs at the 10 ms period, across the wrap of the clock.
+    /// In some runs every contactor stays open, so that the offset is
+    /// measured, and in some every measurement is there, so that the BMS
+    /// follows the commands.
     #[test]
     fn step_does_not_panic_at_its_period(
         bms in bms(),
         config in config(),
         wake in (u32::MAX - 1_000)..=u32::MAX,
         open in any::<bool>(),
+        measured in any::<bool>(),
         inputs in proptest::collection::vec(inputs(), 1..100),
     ) {
         let mut controller = BmsController::new(Instant::from_millis(wake), bms);
         for (step, mut inputs) in (0u32..).zip(inputs) {
             if open {
-                inputs.contactors = Contactors::default();
+                inputs.received.contactor_command = None;
+            }
+            if measured {
+                inputs.boards = [BoardReading {
+                    cells: Some([CellVoltage::default(); 8]),
+                    temperatures: Some([Celsius::default(); 2]),
+                }; 6];
+                inputs.currents[0] = Some(RawCurrent::default());
+                inputs.received.string_current = Some(Numbered {
+                    message: Some(StringCurrent::ZERO),
+                    counter: AliveCounter::new(step as u8),
+                });
             }
             let now = Instant::from_millis(wake.wrapping_add(step * 10));
-            controller.step(now, &inputs, &config);
+            check(bms, &controller.step(now, &inputs, &config));
         }
     }
 }

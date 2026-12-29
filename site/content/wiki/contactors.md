@@ -195,13 +195,15 @@ After that the BMS follows the contactor command, with four exceptions:
 2. **Safe power lost.** Safe power drops while an output is on. The BMS
    switches all its outputs off and blocks. A coil without its high side
    has already released, but switching the low side off keeps the contactor
-   from closing again when safe power returns.
+   from closing again when safe power returns. A command to close without safe
+   power blocks the BMS too.
 3. **Cell protection.** The BMS opens its outputs and trips on the limits
    under [[safety#cell-protection]].
-4. **Blocked.** A blocked BMS ignores close bits until both of these hold. It
-   then follows the command again.
-   - It has received a valid command with every output open since it was
-     blocked.
+4. **Blocked.** A blocked BMS ignores close bits until both of these hold at the
+   same time. It then follows the command again.
+   - A new valid command arrives with every output of both packs open. An
+     earlier one does not count, because the VCM may have started to close since
+     then.
    - It has valid values of every cell voltage, every temperature and the
      string current, and none of them is [[bms#freshness|stale]]. The rear BMS
      needs the string current from the front BMS.
@@ -235,6 +237,9 @@ stateDiagram-v2
     Tripped --> Following: Fault clear with every output open, cause gone
     Tripped --> Sleep: Not kept awake for 5 s
 ```
+
+A fault clear needs the same two conditions as the release of a block. Without
+valid measurements the BMS cannot tell that the cause of the trip has gone.
 
 `Following` drives the outputs as commanded. `Blocked` and `Tripped` hold
 every output off. A reset leads to `Blocked` from every state. The start has a

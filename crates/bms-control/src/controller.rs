@@ -2,11 +2,12 @@
 
 use crate::charge::{ChargeCounter, ChargeReceiver, ChargeUpdate};
 use crate::config::Config;
+use crate::contactors::{Conditions, ContactorControl};
 use crate::current::CurrentCorrection;
 use crate::inputs::Inputs;
 use crate::measurements::Measurements;
 use crate::outputs::Outputs;
-use can2::{Bms, Contactors, STRING_CHARGE_PERIOD_MS, StringCharge};
+use can2::{Bms, BmsStatus, STRING_CHARGE_PERIOD_MS, StringCharge};
 use ecu_core::filter::Timeout;
 use ecu_core::{Application, Duration, Fraction, Instant, Milliamperes};
 
@@ -37,12 +38,11 @@ impl CurrentMeter {
         }
     }
 
-    /// Takes the currents since the last step. Every one is corrected here,
-    /// before anything uses it.
-    fn step(&mut self, now: Instant, inputs: &Inputs, gain: Fraction) -> MeterReading {
-        // The two packs are in series, so no current flows when the outputs
-        // of this one are open.
-        let open = inputs.contactors == Contactors::default();
+    /// Takes the currents since the last step. `open` says that every output
+    /// has been open since then. The two packs are in series, so no current
+    /// flows when those of this one are open. Every current is corrected
+    /// here, before anything uses it.
+    fn step(&mut self, now: Instant, inputs: &Inputs, open: bool, gain: Fraction) -> MeterReading {
         let currents = inputs.currents.into_iter().flatten();
 
         self.correction.measure_offset(now, open, currents.clone());
@@ -73,6 +73,7 @@ impl CurrentMeter {
 /// The application of one BMS controller. A new one is made at every wake.
 #[derive(Debug, Clone)]
 pub struct BmsController {
+    contactors: ContactorControl,
     /// `None` in the rear BMS.
     meter: Option<CurrentMeter>,
     measurements: Measurements,
@@ -84,6 +85,7 @@ impl BmsController {
     /// The application of `bms` as it wakes at `now`.
     pub const fn new(now: Instant, bms: Bms) -> Self {
         Self {
+            contactors: ContactorControl::new(now, bms),
             meter: match bms {
                 Bms::Front => Some(CurrentMeter::new(now)),
                 Bms::Rear => None,
@@ -114,13 +116,16 @@ impl Application for BmsController {
     /// Runs one step at `now`, every 10 ms. The `config` has passed
     /// [`Config::check`].
     fn step(&mut self, now: Instant, inputs: &Inputs, config: &Config) -> Outputs {
+        // As the last step left them, which is how they were while the
+        // currents in the inputs were measured.
+        let open = self.contactors.outputs().is_open();
         self.measurements.update_boards(now, &inputs.boards);
 
         // The front BMS takes its own reading when it sends it, so both
         // controllers estimate from the same numbers.
         let (reading, string_charge) = match &mut self.meter {
             Some(meter) => {
-                let reading = meter.step(now, inputs, config.current_gain);
+                let reading = meter.step(now, inputs, open, config.current_gain);
                 self.measurements.update_current(now, reading.current);
                 (reading.charge, reading.charge)
             }
@@ -133,7 +138,30 @@ impl Application for BmsController {
         };
         self.charge = reading.and_then(|reading| self.receiver.receive(now, reading));
 
-        Outputs { string_charge }
+        let conditions = Conditions {
+            safe_power: inputs.safe_power,
+            measurements: self.measurements.freshness(now),
+            // Nothing checks the limits of the cells and the current yet.
+            trip: None,
+        };
+        let contactors = self
+            .contactors
+            .step(now, inputs.received.contactor_command, conditions);
+
+        Outputs {
+            contactors,
+            status: BmsStatus {
+                state: self.contactors.state(),
+                contactors,
+                safe_power: inputs.safe_power,
+                // The BMS reports a mismatch until it has read the contacts
+                // for the first time, and it does not read them yet.
+                contact_mismatch: true,
+                // The limits are zero until something calculates them.
+                ..BmsStatus::default()
+            },
+            string_charge,
+        }
     }
 }
 

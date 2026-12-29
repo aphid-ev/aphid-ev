@@ -49,6 +49,19 @@ pub struct Contactors {
     pub precharge: bool,
 }
 
+impl Contactors {
+    /// Every contactor open.
+    pub const OPEN: Self = Self {
+        negative: false,
+        positive: false,
+        precharge: false,
+    };
+
+    pub fn is_open(&self) -> bool {
+        *self == Self::OPEN
+    }
+}
+
 /// The contactors of the rear pack, true for closed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -96,6 +109,11 @@ impl ContactorCommand {
             Bms::Front => self.front,
             Bms::Rear => self.rear.into(),
         }
+    }
+
+    /// Whether every contactor of both packs is commanded open.
+    pub fn is_open(&self) -> bool {
+        self.front.is_open() && Contactors::from(self.rear).is_open()
     }
 }
 
