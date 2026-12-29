@@ -15,8 +15,8 @@ starts up. Its behaviour will be in `crates/vcm-control`, built as
 # Modules
 
 The application is one [[firmware#step|step function]] made of these
-parts. The step function, the heartbeats and the fault table exist. The other
-parts are planned.
+parts. The step function, the heartbeats, the contactors and the fault table exist. The
+other parts are planned.
 
 | Part | Does | Specified under |
 | --- | --- | --- |

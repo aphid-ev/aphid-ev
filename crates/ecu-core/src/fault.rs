@@ -98,6 +98,13 @@ impl<F: Fault> FaultSet<F> {
         self.unlisted |= raised.unlisted;
     }
 
+    /// The faults in either set.
+    #[must_use]
+    pub fn union(mut self, other: Self) -> Self {
+        self.latch(other);
+        self
+    }
+
     /// Clears the faults in `request` whose cause has gone. A fault that is
     /// in `active`, the faults whose cause is present now, stays set, so a
     /// fault raised and cleared in the same step is not lost.

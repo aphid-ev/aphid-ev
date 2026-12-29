@@ -18,12 +18,19 @@ pub enum Fault {
     FrontBmsLost,
     /// The rear BMS's fast status has been missing for 100 ms.
     RearBmsLost,
-    /// The front BMS has not reported within 500 ms of wake.
+    /// The front BMS has not reported within 500 ms of wake, or is still
+    /// blocked then.
     FrontBmsMissing,
-    /// The rear BMS has not reported within 500 ms of wake.
+    /// The rear BMS has not reported within 500 ms of wake, or is still blocked
+    /// then.
     RearBmsMissing,
-    /// A BMS reports that safe power dropped while its outputs were on.
+    /// A BMS has blocked itself during a close or while closed, such as after a
+    /// reset.
+    BmsBlocked,
+    /// A BMS reports that safe power dropped during a close or while closed.
     SafePowerLost,
+    /// A BMS does not see safe power 100 ms after the request.
+    SafePowerMissing,
     /// Safe power is present before the monitor enabled it, or still
     /// present 100 ms after release.
     SafePowerStuck,
@@ -32,8 +39,14 @@ pub enum Fault {
     WeldedContactor,
     /// Precharge failed three times.
     PrechargeFailed,
-    /// `V_out` is more than 5 V below `V_stack` while closed.
+    /// `V_out` of a closed pack is more than 5 V below `V_stack`, or more than
+    /// 5 V from it when the pack has just closed.
     OutputBelowStack,
+    /// A BMS does not know a pack voltage that a check needs.
+    VoltageUnknown,
+    /// The stack voltage of a pack does not agree with its cells before a
+    /// close.
+    StackVoltage,
     /// `V_link` and the BMS voltages have been more than 20 V apart for 1 s.
     MeasurementDisagreement,
     /// An auxiliary contact reads open while its contactor is closed.
@@ -71,11 +84,15 @@ impl ecu_core::Fault for Fault {
         Self::RearBmsLost,
         Self::FrontBmsMissing,
         Self::RearBmsMissing,
+        Self::BmsBlocked,
         Self::SafePowerLost,
+        Self::SafePowerMissing,
         Self::SafePowerStuck,
         Self::WeldedContactor,
         Self::PrechargeFailed,
         Self::OutputBelowStack,
+        Self::VoltageUnknown,
+        Self::StackVoltage,
         Self::MeasurementDisagreement,
         Self::AuxiliaryContactOpen,
         Self::BmsOpenRequest,
@@ -89,15 +106,19 @@ impl ecu_core::Fault for Fault {
             | Self::MonitorLost
             | Self::FrontBmsLost
             | Self::RearBmsLost
+            | Self::BmsBlocked
             | Self::SafePowerLost
             | Self::PrechargeFailed
             | Self::BmsTrip => Reaction::ImmediateOpen,
-            Self::InverterLost | Self::OutputBelowStack | Self::BmsOpenRequest => {
-                Reaction::ControlledOpen
-            }
+            Self::InverterLost
+            | Self::OutputBelowStack
+            | Self::VoltageUnknown
+            | Self::BmsOpenRequest => Reaction::ControlledOpen,
             Self::FrontBmsMissing
             | Self::RearBmsMissing
+            | Self::SafePowerMissing
             | Self::SafePowerStuck
+            | Self::StackVoltage
             | Self::WeldedContactor => Reaction::NoClose,
             Self::MeasurementDisagreement | Self::AuxiliaryContactOpen => Reaction::Recorded,
         }
@@ -124,11 +145,15 @@ mod tests {
             (Fault::RearBmsLost, Reaction::ImmediateOpen),
             (Fault::FrontBmsMissing, Reaction::NoClose),
             (Fault::RearBmsMissing, Reaction::NoClose),
+            (Fault::BmsBlocked, Reaction::ImmediateOpen),
             (Fault::SafePowerLost, Reaction::ImmediateOpen),
+            (Fault::SafePowerMissing, Reaction::NoClose),
             (Fault::SafePowerStuck, Reaction::NoClose),
             (Fault::WeldedContactor, Reaction::NoClose),
             (Fault::PrechargeFailed, Reaction::ImmediateOpen),
             (Fault::OutputBelowStack, Reaction::ControlledOpen),
+            (Fault::VoltageUnknown, Reaction::ControlledOpen),
+            (Fault::StackVoltage, Reaction::NoClose),
             (Fault::MeasurementDisagreement, Reaction::Recorded),
             (Fault::AuxiliaryContactOpen, Reaction::Recorded),
             (Fault::BmsOpenRequest, Reaction::ControlledOpen),

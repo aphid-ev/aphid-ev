@@ -1,11 +1,12 @@
 //! The main application's state and its step function.
 
 use crate::config::Config;
+use crate::contactors::{Conditions, ContactorSequence, Pack, State, WAKE_TIMEOUT};
 use crate::fault::{Fault, Faults, Reaction};
 use crate::inputs::{Inputs, InverterStatus, Received, ReceivedBms};
 use crate::outputs::Outputs;
-use can2::{BmsMeasurements, BmsStatus};
-use ecu_core::{Application, Duration, Heartbeat, HeartbeatStatus, Instant};
+use can2::{BmsMeasurements, BmsStatus, Feed};
+use ecu_core::{Application, Debounce, Duration, Heartbeat, HeartbeatStatus, Instant};
 use vcm_common::link::{self, Accelerator, Link, MainState, MainToMonitor, MonitorToMain};
 
 /// How long a unit on CAN may be silent: each BMS and the inverter. The
@@ -13,21 +14,25 @@ use vcm_common::link::{self, Accelerator, Link, MainState, MainToMonitor, Monito
 pub const HEARTBEAT_TIMEOUT: Duration = Duration::from_millis(100);
 /// How long each BMS has after wake to send its first status and
 /// measurements.
-pub const BMS_FIRST_STATUS: Duration = Duration::from_millis(500);
+pub const BMS_FIRST_STATUS: Duration = WAKE_TIMEOUT;
+/// How long the key has to be off before the contactors open, so that a worn
+/// key switch does not open them while the car drives.
+pub const KEY_OFF_DELAY: Duration = Duration::from_millis(100);
 
 /// The messages from one BMS. The VCM needs both kinds, so the BMS is lost
-/// when either stops.
+/// when either stops. A message with the alive counter of the one before it
+/// counts as missing.
 #[derive(Debug, Clone)]
 struct BmsLink {
-    status: Heartbeat<BmsStatus>,
-    measurements: Heartbeat<BmsMeasurements>,
+    status: Feed<BmsStatus>,
+    measurements: Feed<BmsMeasurements>,
 }
 
 impl BmsLink {
     const fn new(now: Instant) -> Self {
         Self {
-            status: Heartbeat::new(now, Some(BMS_FIRST_STATUS), HEARTBEAT_TIMEOUT),
-            measurements: Heartbeat::new(now, Some(BMS_FIRST_STATUS), HEARTBEAT_TIMEOUT),
+            status: Feed::new(now, Some(BMS_FIRST_STATUS), HEARTBEAT_TIMEOUT),
+            measurements: Feed::new(now, Some(BMS_FIRST_STATUS), HEARTBEAT_TIMEOUT),
         }
     }
 
@@ -38,6 +43,14 @@ impl BmsLink {
         if let Some(measurements) = received.measurements {
             self.measurements.receive(now, measurements);
         }
+    }
+
+    /// The last messages, while the BMS is present at `now`.
+    fn pack(&self, now: Instant) -> Option<Pack> {
+        Some(Pack {
+            status: *self.status.latest(now)?,
+            measurements: *self.measurements.latest(now)?,
+        })
     }
 
     /// The status of each kind of message.
@@ -58,6 +71,8 @@ pub struct Vcm {
     inverter: Heartbeat<InverterStatus>,
     front_bms: BmsLink,
     rear_bms: BmsLink,
+    key: Debounce,
+    contactors: ContactorSequence,
     torque_counter: u8,
 }
 
@@ -73,6 +88,8 @@ impl Vcm {
             inverter: Heartbeat::new(now, None, HEARTBEAT_TIMEOUT),
             front_bms: BmsLink::new(now),
             rear_bms: BmsLink::new(now),
+            key: Debounce::new(false, Duration::ZERO, KEY_OFF_DELAY),
+            contactors: ContactorSequence::new(now),
             torque_counter: 0,
         }
     }
@@ -85,6 +102,12 @@ impl Vcm {
     /// The most severe reaction among the latched faults.
     pub fn reaction(&self) -> Option<Reaction> {
         self.faults.reaction()
+    }
+
+    /// Where the contactor sequence is. The car may take current only in
+    /// [`State::Closed`].
+    pub fn contactor_state(&self) -> State {
+        self.contactors.state()
     }
 
     fn receive(&mut self, now: Instant, received: &Received) {
@@ -134,14 +157,24 @@ impl Application for Vcm {
     /// [`Config::check`].
     fn step(&mut self, now: Instant, inputs: &Inputs, _config: &Config) -> Outputs {
         self.receive(now, &inputs.received);
-        let active = self.active_faults(now, inputs);
-        self.faults.latch(active);
+        let conditions = Conditions {
+            close_requested: self.key.update(now, inputs.switches.ign),
+            front: self.front_bms.pack(now),
+            rear: self.rear_bms.pack(now),
+            link: self.inverter.latest(now).map(|status| status.dc_link),
+        };
+        self.faults.latch(self.active_faults(now, inputs));
+        self.faults.latch(self.contactors.check(now, &conditions));
+        let contactors = self
+            .contactors
+            .step(now, &conditions, self.faults.reaction());
 
         let mut outputs = Outputs {
+            contactors: contactors.command(),
             monitor: MainToMonitor {
                 header: self.monitor.send(),
                 state: MainState::Off,
-                safe_power_request: false,
+                safe_power_request: contactors.needs_safe_power(),
                 accelerator: Accelerator {
                     signal1: inputs.analog.accel1,
                     signal2: inputs.analog.accel2,
@@ -160,6 +193,7 @@ impl Application for Vcm {
 mod tests {
     use super::*;
     use crate::inputs::InverterStatus;
+    use can2::{AliveCounter, BmsState, Numbered, PackVoltage, StringCurrent};
     use core::ops::Deref;
     use ecu_core::Millivolts;
     use vcm_common::link::{Header, MonitorToMain, Sequence};
@@ -175,6 +209,7 @@ mod tests {
         vcm: Vcm,
         link: Link<MainToMonitor>,
         to_monitor: Option<MainToMonitor>,
+        counter: AliveCounter,
     }
 
     impl Bench {
@@ -183,11 +218,14 @@ mod tests {
                 vcm: Vcm::new(now),
                 link: Link::new(now, None),
                 to_monitor: None,
+                counter: AliveCounter::default(),
             }
         }
 
         fn step(&mut self, now: Instant, inputs: &Inputs) -> Outputs {
             let mut inputs = inputs.clone();
+            self.counter = self.counter.next();
+            set_counters(&mut inputs, self.counter);
             if let Some(from_monitor) = &mut inputs.received.monitor {
                 if let Some(to_monitor) = self.to_monitor {
                     self.link.receive(now, to_monitor);
@@ -215,11 +253,40 @@ mod tests {
         }
     }
 
-    /// Both messages from a BMS.
+    /// Gives every message from the BMS controllers the alive counter.
+    fn set_counters(inputs: &mut Inputs, counter: AliveCounter) {
+        for bms in [
+            &mut inputs.received.front_bms,
+            &mut inputs.received.rear_bms,
+        ] {
+            if let Some(status) = &mut bms.status {
+                status.counter = counter;
+            }
+            if let Some(measurements) = &mut bms.measurements {
+                measurements.counter = counter;
+            }
+        }
+    }
+
+    /// Both messages from a BMS that is ready for a close. The bench sets the
+    /// alive counters.
     fn reporting() -> ReceivedBms {
         ReceivedBms {
-            status: Some(BmsStatus::default()),
-            measurements: Some(BmsMeasurements::default()),
+            status: Some(Numbered {
+                message: BmsStatus {
+                    state: BmsState::Following,
+                    ..BmsStatus::default()
+                },
+                counter: AliveCounter::default(),
+            }),
+            measurements: Some(Numbered {
+                message: BmsMeasurements {
+                    stack: PackVoltage::from_centivolts(18_000),
+                    output: PackVoltage::from_centivolts(0),
+                    current: StringCurrent::from_deciamperes(0),
+                },
+                counter: AliveCounter::default(),
+            }),
         }
     }
 
@@ -311,6 +378,7 @@ mod tests {
         // The monitor still sends, but echoes what it received at 500 ms.
         let frozen = |now: u32| {
             let mut inputs = healthy();
+            set_counters(&mut inputs, AliveCounter::new((now / 10) as u8));
             inputs.received.monitor = Some(MonitorToMain {
                 header: Header {
                     sequence: Sequence::new(u16::try_from(now / 10).unwrap()),
@@ -440,6 +508,23 @@ mod tests {
         }
     }
 
+    /// A BMS whose software hangs may still send its last message.
+    #[test]
+    fn a_bms_that_repeats_its_messages_is_lost() {
+        let mut vcm = Bench::new(ms(0));
+        vcm.run(0, 1_000, |_| healthy());
+        let mut frozen = healthy();
+        frozen.received.monitor = None;
+        set_counters(&mut frozen, vcm.counter);
+        for now in (1_010..=1_090).step_by(10) {
+            vcm.vcm.step(ms(now), &frozen, &Config::default());
+        }
+        assert!(vcm.faults().is_empty());
+        vcm.vcm.step(ms(1_100), &frozen, &Config::default());
+        assert!(vcm.faults().contains(Fault::FrontBmsLost));
+        assert!(vcm.faults().contains(Fault::RearBmsLost));
+    }
+
     #[test]
     fn the_inverter_is_only_tracked_from_its_first_status() {
         let mut vcm = Bench::new(ms(0));
@@ -489,11 +574,11 @@ mod tests {
     }
 
     #[test]
-    fn the_outputs_stay_off() {
+    fn the_outputs_stay_off_at_wake() {
         let mut vcm = Bench::new(ms(0));
         let outputs = vcm.step(ms(0), &healthy());
 
         assert_eq!(outputs.pins, Outputs::default().pins);
-        assert_eq!(outputs.contactors, Outputs::default().contactors);
+        assert!(outputs.contactors.is_open());
     }
 }
