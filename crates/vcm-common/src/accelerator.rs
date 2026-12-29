@@ -83,6 +83,35 @@ impl Accelerator {
             supply: SUPPLY_DIVIDER.at_pin(self.supply),
         }
     }
+
+    /// For readings at the ADC pins, whether a signal is outside its window or
+    /// the two signals do not add up to the supply. Without a supply the
+    /// signals have no meaning, so a supply of 0 V makes them implausible.
+    pub fn signal_implausible(&self) -> bool {
+        let readings = self.at_sensor();
+        let supply = readings.supply;
+        let outside = |signal: Millivolts| {
+            Fraction::of(signal, supply)
+                .is_none_or(|share| share < SIGNAL_MIN || share > SIGNAL_MAX)
+        };
+        let sum = readings.signal1 + readings.signal2;
+
+        outside(readings.signal1)
+            || outside(readings.signal2)
+            || sum.abs_diff(supply) > supply * SUM_TOLERANCE
+    }
+
+    /// For readings at the ADC pins, whether the supply is outside its
+    /// tolerance.
+    pub fn supply_out_of_range(&self) -> bool {
+        self.at_sensor().supply.abs_diff(SUPPLY_NOMINAL) > SUPPLY_NOMINAL * SUPPLY_TOLERANCE
+    }
+
+    /// For readings at the ADC pins, whether both the signals and the supply
+    /// are within their limits.
+    pub fn is_plausible(&self) -> bool {
+        !self.signal_implausible() && !self.supply_out_of_range()
+    }
 }
 
 /// A signal below this share of the supply means an open wire.
@@ -142,6 +171,34 @@ mod tests {
         };
         assert_eq!(sensor.at_pins(), pins);
         assert_eq!(pins.at_sensor(), sensor);
+    }
+
+    #[test]
+    fn the_window_is_a_share_of_the_supply() {
+        // 5 % and 95 % of 5000 mV at the sensor are 150 mV and 2850 mV at
+        // the pin.
+        let at = |signal1: u32| Accelerator {
+            signal1: mv(signal1),
+            signal2: mv(3_000 - signal1),
+            supply: mv(3_000),
+        };
+        assert!(at(149).signal_implausible());
+        assert!(!at(150).signal_implausible());
+        assert!(!at(2_850).signal_implausible());
+        assert!(at(2_851).signal_implausible());
+    }
+
+    #[test]
+    fn the_supply_is_4_5_to_5_5_v() {
+        let at = |supply: u32| Accelerator {
+            supply: mv(supply),
+            ..Accelerator::default()
+        };
+        // At the pin, 0.6 of the voltage at the sensor.
+        assert!(at(2_699).supply_out_of_range());
+        assert!(!at(2_700).supply_out_of_range());
+        assert!(!at(3_300).supply_out_of_range());
+        assert!(at(3_301).supply_out_of_range());
     }
 
     #[test]

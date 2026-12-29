@@ -79,8 +79,8 @@ impl Supervisor {
     fn may_activate(&self, now: Instant, inputs: &Inputs) -> bool {
         inputs.interlock
             && self.torque.is_fresh(now)
-            && !AcceleratorCheck::signal_implausible(&inputs.accelerator)
-            && !AcceleratorCheck::supply_out_of_range(&inputs.accelerator)
+            && !inputs.accelerator.signal_implausible()
+            && !inputs.accelerator.supply_out_of_range()
             && AcceleratorCheck::is_released(&inputs.accelerator)
     }
 }

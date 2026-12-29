@@ -6,10 +6,8 @@
 //! `vcm_common::accelerator`. Each check takes the readings at the ADC
 //! pins and compares them at the sensor.
 
-use ecu_core::{Debounce, Duration, Fraction, Instant, Millivolts};
-use vcm_common::accelerator::{
-    RELEASED, SIGNAL_MAX, SIGNAL_MIN, SUM_TOLERANCE, SUPPLY_NOMINAL, SUPPLY_TOLERANCE,
-};
+use ecu_core::{Debounce, Duration, Instant};
+use vcm_common::accelerator::RELEASED;
 use vcm_common::link::Accelerator;
 
 /// How long a fault condition has to hold before it is a fault.
@@ -44,32 +42,9 @@ impl AcceleratorCheck {
     /// Checks the readings at the ADC pins, taken at `now`.
     pub fn update(&mut self, now: Instant, pins: &Accelerator) -> AcceleratorFaults {
         AcceleratorFaults {
-            signal: self.signal.update(now, Self::signal_implausible(pins)),
-            supply: self.supply.update(now, Self::supply_out_of_range(pins)),
+            signal: self.signal.update(now, pins.signal_implausible()),
+            supply: self.supply.update(now, pins.supply_out_of_range()),
         }
-    }
-
-    /// Whether a signal is outside its window, or the two signals do not add up
-    /// to the supply. Without a supply the signals have no meaning, so a supply
-    /// of 0 V makes them implausible.
-    pub fn signal_implausible(pins: &Accelerator) -> bool {
-        let readings = pins.at_sensor();
-        let supply = readings.supply;
-        let outside = |signal: Millivolts| {
-            Fraction::of(signal, supply)
-                .is_none_or(|share| share < SIGNAL_MIN || share > SIGNAL_MAX)
-        };
-        let sum = readings.signal1 + readings.signal2;
-
-        outside(readings.signal1)
-            || outside(readings.signal2)
-            || sum.abs_diff(supply) > supply * SUM_TOLERANCE
-    }
-
-    /// Whether the supply is outside its tolerance.
-    pub fn supply_out_of_range(pins: &Accelerator) -> bool {
-        let supply = pins.at_sensor().supply;
-        supply.abs_diff(SUPPLY_NOMINAL) > SUPPLY_NOMINAL * SUPPLY_TOLERANCE
     }
 
     /// Whether the pedal is released: ACCEL 1 below its share of the supply.
@@ -88,6 +63,7 @@ impl Default for AcceleratorCheck {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ecu_core::Millivolts;
     use vcm_common::accelerator::ADC_FULL_SCALE;
 
     const fn ms(millis: u32) -> Instant {
@@ -151,7 +127,7 @@ mod tests {
                     NONE,
                     "{position} ‰ at {supply} mV"
                 );
-                assert!(!AcceleratorCheck::signal_implausible(&readings));
+                assert!(!readings.signal_implausible());
             }
         }
     }
@@ -187,21 +163,6 @@ mod tests {
                 supply: true,
             }
         );
-    }
-
-    #[test]
-    fn the_window_is_a_share_of_the_supply() {
-        // 5 % and 95 % of 5000 mV at the sensor are 150 mV and 2850 mV at
-        // the pin.
-        let at = |signal1: u32| Accelerator {
-            signal1: mv(signal1),
-            signal2: mv(3_000 - signal1),
-            supply: mv(3_000),
-        };
-        assert!(AcceleratorCheck::signal_implausible(&at(149)));
-        assert!(!AcceleratorCheck::signal_implausible(&at(150)));
-        assert!(!AcceleratorCheck::signal_implausible(&at(2_850)));
-        assert!(AcceleratorCheck::signal_implausible(&at(2_851)));
     }
 
     #[test]
@@ -259,7 +220,7 @@ mod tests {
             supply: ADC_FULL_SCALE,
             ..pedal(0, 5_500)
         };
-        assert!(!AcceleratorCheck::supply_out_of_range(&pins));
+        assert!(!pins.supply_out_of_range());
     }
 
     #[test]
