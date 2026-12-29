@@ -1,9 +1,18 @@
 use super::*;
 use can2::{AliveCounter, RearContactors};
 
+const fn voltages(stack: u32, output: u32) -> PackVoltages {
+    PackVoltages {
+        stack: Some(Millivolts::new(stack)),
+        output: Some(Millivolts::new(output)),
+    }
+}
+
+/// Everything that a BMS needs to follow and to close, after a precharge.
 const VALID: Conditions = Conditions {
     safe_power: true,
     measurements: Freshness::Valid,
+    voltages: voltages(200_000, 195_000),
     trip: None,
 };
 const OPEN: ContactorCommand = ContactorCommand {
@@ -36,6 +45,7 @@ const CLOSE: ContactorCommand = ContactorCommand {
 const FOLLOWING: BmsState = BmsState::Following;
 const STARTED: BmsState = BmsState::Blocked(BlockReason::Started);
 const COMMAND_LOST: BmsState = BmsState::Blocked(BlockReason::CommandLost);
+const NOT_PRECHARGED: BmsState = BmsState::Blocked(BlockReason::NotPrecharged);
 const SAFE_POWER_LOST: BmsState = BmsState::Blocked(BlockReason::SafePowerLost);
 const TOO_HIGH: BmsState = BmsState::Tripped(TripReason::CellVoltageHigh);
 
@@ -365,4 +375,115 @@ fn the_command_times_out_across_the_wrap_of_the_clock() {
         assert_eq!(bench.silence(VALID), FOLLOWING);
     }
     assert_eq!(bench.silence(VALID), COMMAND_LOST);
+}
+
+/// The commands of a close, from the weld checks to the end of the
+/// precharge, with the voltage at the output of the front pack.
+#[test]
+fn a_front_bms_closes_after_the_precharge() {
+    let front = |negative, positive, precharge| ContactorCommand {
+        front: Contactors {
+            negative,
+            positive,
+            precharge,
+        },
+        ..OPEN
+    };
+    let mut bench = Bench::following(Bms::Front);
+    for (command, output) in [
+        (front(true, false, false), 0),
+        (front(false, true, false), 0),
+        (front(true, false, false), 0),
+        (front(true, false, true), 0),
+        (front(true, false, true), 150_000),
+        (front(true, true, true), 191_000),
+        (front(true, true, false), 199_000),
+    ] {
+        let conditions = Conditions {
+            voltages: voltages(200_000, output),
+            ..VALID
+        };
+        assert_eq!(bench.step(command, conditions), FOLLOWING);
+        assert_eq!(bench.control.outputs(), command.front);
+    }
+}
+
+#[test]
+fn a_front_bms_does_not_close_without_precharge() {
+    let unknown = |stack, output| PackVoltages { stack, output };
+    let known = Some(Millivolts::new(200_000));
+    let one_closed = ContactorCommand {
+        front: Contactors {
+            negative: true,
+            precharge: true,
+            ..Contactors::OPEN
+        },
+        ..OPEN
+    };
+
+    for before in [OPEN, one_closed] {
+        for (voltages, expected) in [
+            (voltages(200_000, 0), NOT_PRECHARGED),
+            (voltages(200_000, 179_999), NOT_PRECHARGED),
+            (voltages(200_000, 180_000), FOLLOWING),
+            (voltages(200_000, 220_000), FOLLOWING),
+            (voltages(200_000, 220_001), NOT_PRECHARGED),
+            (unknown(known, None), NOT_PRECHARGED),
+            (unknown(None, known), NOT_PRECHARGED),
+            (unknown(None, None), NOT_PRECHARGED),
+        ] {
+            let conditions = Conditions { voltages, ..VALID };
+            let mut bench = Bench::following(Bms::Front);
+            bench.step(before, conditions);
+
+            assert_eq!(bench.step(CLOSE, conditions), expected, "{voltages:?}");
+            assert_eq!(bench.control.outputs().is_open(), expected != FOLLOWING);
+        }
+    }
+}
+
+/// A precharge that completes later does not close the pack by itself.
+#[test]
+fn a_block_without_precharge_needs_an_open_command() {
+    let mut bench = Bench::following(Bms::Front);
+    let empty = Conditions {
+        voltages: voltages(200_000, 0),
+        ..VALID
+    };
+    assert_eq!(bench.step(CLOSE, empty), NOT_PRECHARGED);
+    assert_eq!(bench.step(CLOSE, VALID), NOT_PRECHARGED);
+    assert_eq!(bench.step(OPEN, empty), FOLLOWING);
+}
+
+#[test]
+fn a_closed_front_pack_does_not_need_the_voltages() {
+    let mut bench = Bench::following(Bms::Front);
+    bench.step(CLOSE, VALID);
+    for voltages in [voltages(200_000, 0), PackVoltages::default()] {
+        let conditions = Conditions { voltages, ..VALID };
+        assert_eq!(bench.step(CLOSE, conditions), FOLLOWING);
+        assert_eq!(bench.control.outputs(), CLOSE.front);
+    }
+}
+
+/// The front pack is open then, so the output of the rear one reads 0 V.
+#[test]
+fn the_rear_bms_closes_without_precharge() {
+    for voltages in [voltages(200_000, 0), PackVoltages::default()] {
+        let conditions = Conditions { voltages, ..VALID };
+        let mut bench = Bench::following(Bms::Rear);
+        assert_eq!(bench.step(CLOSE, conditions), FOLLOWING);
+        assert!(bench.control.outputs().is_closed());
+    }
+}
+
+#[test]
+fn a_lost_safe_power_comes_before_the_precharge() {
+    let neither = Conditions {
+        safe_power: false,
+        voltages: PackVoltages::default(),
+        ..VALID
+    };
+    let mut bench = Bench::following(Bms::Front);
+    assert_eq!(bench.step(CLOSE, neither), SAFE_POWER_LOST);
 }

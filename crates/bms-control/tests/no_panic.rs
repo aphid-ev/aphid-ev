@@ -1,14 +1,15 @@
 //! The step function does not panic, whatever it is given.
 
 use bms_control::config::CURRENT_GAIN;
+use bms_control::contactors::MAX_CLOSING_DIFFERENCE;
 use bms_control::current::RawCurrent;
-use bms_control::inputs::{BoardReading, MAX_CURRENTS, Received};
+use bms_control::inputs::{BoardReading, MAX_CURRENTS, PackVoltages, Received};
 use bms_control::{BmsController, Config, Inputs, Outputs};
 use can2::{
     AliveCounter, Bms, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors, Numbered,
     RearContactors, StringCharge, StringCurrent,
 };
-use ecu_core::{Application, Fraction, Instant, Milliamperes};
+use ecu_core::{Application, Fraction, Instant, Milliamperes, Millivolts};
 use proptest::prelude::*;
 
 fn board() -> impl Strategy<Value = BoardReading> {
@@ -42,6 +43,20 @@ fn string_current() -> impl Strategy<Value = Option<Numbered<Option<StringCurren
         counter: AliveCounter::new(count),
     });
     proptest::option::of(numbered)
+}
+
+/// Any voltages, and often two that are close to each other.
+fn voltages() -> impl Strategy<Value = PackVoltages> {
+    let any_voltage = || proptest::option::of(any::<u32>());
+    prop_oneof![
+        (any_voltage(), any_voltage()),
+        (170_000..190_000u32, 170_000..190_000u32)
+            .prop_map(|(stack, output)| (Some(stack), Some(output))),
+    ]
+    .prop_map(|(stack, output)| PackVoltages {
+        stack: stack.map(Millivolts::new),
+        output: output.map(Millivolts::new),
+    })
 }
 
 /// Often every output open, so that the BMS is released now and then.
@@ -91,15 +106,23 @@ fn inputs() -> impl Strategy<Value = Inputs> {
     let boards = proptest::array::uniform6(board());
     (
         currents,
-        any::<bool>(),
+        (any::<bool>(), voltages()),
         boards,
         contactor_command(),
         string_charge,
         string_current(),
     )
         .prop_map(
-            |(currents, safe_power, boards, contactor_command, string_charge, string_current)| {
+            |(
+                currents,
+                (safe_power, voltages),
+                boards,
+                contactor_command,
+                string_charge,
+                string_current,
+            )| {
                 let mut inputs = Inputs {
+                    voltages,
                     safe_power,
                     boards,
                     received: Received {
@@ -117,8 +140,9 @@ fn inputs() -> impl Strategy<Value = Inputs> {
         )
 }
 
-/// What holds after every step.
-fn check(bms: Bms, outputs: &Outputs) {
+/// What holds after every step. `before` has the contactors from the step
+/// before.
+fn check(bms: Bms, before: Contactors, inputs: &Inputs, outputs: &Outputs) {
     assert_eq!(outputs.contactors, outputs.status.contactors);
     if outputs.status.state != BmsState::Following {
         assert!(outputs.contactors.is_open());
@@ -128,6 +152,10 @@ fn check(bms: Bms, outputs: &Outputs) {
     }
     if bms == Bms::Rear {
         assert!(!outputs.contactors.precharge);
+    } else if outputs.contactors.is_closed() && !before.is_closed() {
+        let PackVoltages { stack, output } = inputs.voltages;
+        let difference = stack.unwrap().abs_diff(output.unwrap());
+        assert!(difference <= MAX_CLOSING_DIFFERENCE);
     }
 }
 
@@ -145,9 +173,12 @@ proptest! {
         steps in proptest::collection::vec((any::<u32>(), inputs()), 1..50),
     ) {
         let mut controller = BmsController::new(Instant::from_millis(wake), bms);
+        let mut before = Contactors::OPEN;
         for (now, inputs) in steps {
             let now = Instant::from_millis(now);
-            check(bms, &controller.step(now, &inputs, &config));
+            let outputs = controller.step(now, &inputs, &config);
+            check(bms, before, &inputs, &outputs);
+            before = outputs.contactors;
             controller.measurements().freshness(now);
         }
     }
@@ -166,6 +197,7 @@ proptest! {
         inputs in proptest::collection::vec(inputs(), 1..100),
     ) {
         let mut controller = BmsController::new(Instant::from_millis(wake), bms);
+        let mut before = Contactors::OPEN;
         for (step, mut inputs) in (0u32..).zip(inputs) {
             if open {
                 inputs.received.contactor_command = None;
@@ -182,7 +214,9 @@ proptest! {
                 });
             }
             let now = Instant::from_millis(wake.wrapping_add(step * 10));
-            check(bms, &controller.step(now, &inputs, &config));
+            let outputs = controller.step(now, &inputs, &config);
+            check(bms, before, &inputs, &outputs);
+            before = outputs.contactors;
         }
     }
 }

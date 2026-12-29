@@ -141,6 +141,7 @@ impl Application for BmsController {
         let conditions = Conditions {
             safe_power: inputs.safe_power,
             measurements: self.measurements.freshness(now),
+            voltages: inputs.voltages,
             // Nothing checks the limits of the cells and the current yet.
             trip: None,
         };

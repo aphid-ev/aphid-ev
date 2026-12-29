@@ -197,8 +197,7 @@ After that the BMS follows the contactor command, with five exceptions:
    has already released, but switching the low side off keeps the contactor
    from closing again when safe power returns. A command to close without safe
    power blocks the BMS too.
-3. **Not precharged.** This rule is only for the front BMS, and is not implemented
-   yet. When a command would leave its negative and positive contactors both
+3. **Not precharged.** This rule is only for the front BMS. When a command would leave its negative and positive contactors both
    closed, it first compares its voltages. If `V_out` differs from `V_stack` by
    more than **20 V**, a proposal, or if either is unknown, it opens all its outputs
    and blocks. The check runs only when the pair closes, not while it is closed.

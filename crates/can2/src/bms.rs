@@ -60,6 +60,12 @@ impl Contactors {
     pub fn is_open(&self) -> bool {
         *self == Self::OPEN
     }
+
+    /// Whether both main contactors are closed, which connects the pack to
+    /// its terminals.
+    pub const fn is_closed(&self) -> bool {
+        self.negative && self.positive
+    }
 }
 
 /// The contactors of the rear pack, true for closed.
@@ -203,6 +209,9 @@ pub enum BlockReason {
     /// released since. A BMS that resets while the car drives can then not
     /// close its contactors without precharge.
     Started = 3,
+    /// The front BMS was commanded to close its pack while the voltages on
+    /// the two sides of its contactors were apart or not known.
+    NotPrecharged = 4,
     /// A reason that this version does not know.
     Other = 15,
 }
@@ -213,6 +222,7 @@ impl BlockReason {
             1 => Self::CommandLost,
             2 => Self::SafePowerLost,
             3 => Self::Started,
+            4 => Self::NotPrecharged,
             _ => Self::Other,
         }
     }

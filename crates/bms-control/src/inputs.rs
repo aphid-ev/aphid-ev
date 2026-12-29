@@ -5,6 +5,7 @@ use can2::{
     AliveCounter, Bms, CellVoltage, Celsius, ContactorCommand, Numbered, StringCharge,
     StringCurrent,
 };
+use ecu_core::Millivolts;
 
 /// How many milliseconds of current one step can take. Twice the period of
 /// the step, so that a late step loses no charge.
@@ -27,9 +28,22 @@ pub struct Inputs {
     /// What each cell board has sent since the last step. The board at the
     /// pack negative is first.
     pub boards: [BoardReading; BOARDS],
+    pub voltages: PackVoltages,
     /// The supply of the contactor coils from the VCM is present.
     pub safe_power: bool,
     pub received: Received,
+}
+
+/// The voltages on the two sides of the main contactors. `None` for one that
+/// is not known, so that it never passes for 0 V.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct PackVoltages {
+    /// Across the cell stack, inside the contactors.
+    pub stack: Option<Millivolts>,
+    /// Across the terminals of the pack, outside the contactors. 0 V when
+    /// the terminals are reversed.
+    pub output: Option<Millivolts>,
 }
 
 /// The newest values from one cell board. `None` when no reading has been
