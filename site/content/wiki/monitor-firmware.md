@@ -179,6 +179,9 @@ measures the supply through the divider and scales it back to the sensor.
 This fault is triggered when the supply is outside **4.5 V** to **5.5 V**,
 5 V ±10 %, for more than **100 ms**.
 
+A short of the supply to the battery reads as 6.6 V, the full scale of the
+input, and triggers this fault.
+
 ## Faulty torque request {#torque}
 
 The monitor does not know the torque map of the main application. It

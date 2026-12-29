@@ -322,7 +322,7 @@ mod tests {
         fn the_position_is_never_above_that_of_accel_1(
             [signal1, signal2, supply] in prop_oneof![
                 any::<[u32; 3]>(),
-                [0..3_300u32, 0..3_300u32, 2_700..3_301u32],
+                [0..3_300u32, 0..3_300u32, 2_250..2_751u32],
             ],
             rest in 500..=2_000u16,
             full in 5_000..=9_500u16,

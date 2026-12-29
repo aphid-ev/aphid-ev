@@ -62,8 +62,10 @@ impl Divider {
 
 /// The divider of ACCEL 1 and ACCEL 2: 22 kΩ over 33 kΩ, a ratio of 0.6.
 pub const SIGNAL_DIVIDER: Divider = Divider::new(22_000, 33_000);
-/// The divider of the sensor supply: 22 kΩ over 33 kΩ, a ratio of 0.6.
-pub const SUPPLY_DIVIDER: Divider = Divider::new(22_000, 33_000);
+/// The divider of the sensor supply: 33 kΩ over 33 kΩ, a ratio of 0.5. Full
+/// scale is above the supply's upper limit, so a short to the battery reads
+/// as out of range.
+pub const SUPPLY_DIVIDER: Divider = Divider::new(33_000, 33_000);
 
 impl Accelerator {
     /// The readings at the ADC pins scaled back to the sensor.
@@ -147,14 +149,14 @@ mod tests {
     }
 
     #[test]
-    fn the_supply_divider_reads_5_v_as_3_v() {
-        assert_eq!(SUPPLY_DIVIDER.at_pin(mv(5_000)), mv(3_000));
-        assert_eq!(SUPPLY_DIVIDER.at_input(mv(3_000)), mv(5_000));
+    fn the_supply_divider_reads_5_v_as_2_5_v() {
+        assert_eq!(SUPPLY_DIVIDER.at_pin(mv(5_000)), mv(2_500));
+        assert_eq!(SUPPLY_DIVIDER.at_input(mv(2_500)), mv(5_000));
     }
 
     #[test]
-    fn full_scale_of_the_supply_is_5_5_v() {
-        assert_eq!(SUPPLY_DIVIDER.at_input(ADC_FULL_SCALE), mv(5_500));
+    fn full_scale_of_the_supply_is_6_6_v() {
+        assert_eq!(SUPPLY_DIVIDER.at_input(ADC_FULL_SCALE), mv(6_600));
     }
 
     #[test]
@@ -167,7 +169,7 @@ mod tests {
         let pins = Accelerator {
             signal1: mv(300),
             signal2: mv(2_700),
-            supply: mv(3_000),
+            supply: mv(2_500),
         };
         assert_eq!(sensor.at_pins(), pins);
         assert_eq!(pins.at_sensor(), sensor);
@@ -180,7 +182,7 @@ mod tests {
         let at = |signal1: u32| Accelerator {
             signal1: mv(signal1),
             signal2: mv(3_000 - signal1),
-            supply: mv(3_000),
+            supply: mv(2_500),
         };
         assert!(at(149).signal_implausible());
         assert!(!at(150).signal_implausible());
@@ -194,11 +196,11 @@ mod tests {
             supply: mv(supply),
             ..Accelerator::default()
         };
-        // At the pin, 0.6 of the voltage at the sensor.
-        assert!(at(2_699).supply_out_of_range());
-        assert!(!at(2_700).supply_out_of_range());
-        assert!(!at(3_300).supply_out_of_range());
-        assert!(at(3_301).supply_out_of_range());
+        // At the pin, half the voltage at the sensor.
+        assert!(at(2_249).supply_out_of_range());
+        assert!(!at(2_250).supply_out_of_range());
+        assert!(!at(2_750).supply_out_of_range());
+        assert!(at(2_751).supply_out_of_range());
     }
 
     #[test]

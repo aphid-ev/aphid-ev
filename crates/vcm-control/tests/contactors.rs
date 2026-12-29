@@ -261,7 +261,7 @@ impl Car {
         // A released pedal at the ADC pins.
         inputs.analog.accel1 = Millivolts::new(if self.accelerator_open { 0 } else { 408 });
         inputs.analog.accel2 = Millivolts::new(2_592);
-        inputs.analog.accel_supply = Millivolts::new(3_000);
+        inputs.analog.accel_supply = Millivolts::new(2_500);
         inputs.received.front_bms = self.received(FRONT);
         inputs.received.rear_bms = self.received(REAR);
         if !self.inverter_silent {

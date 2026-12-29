@@ -316,7 +316,7 @@ mod tests {
         inputs.switches.interlock = true;
         inputs.analog.accel1 = Millivolts::new(408);
         inputs.analog.accel2 = Millivolts::new(2_592);
-        inputs.analog.accel_supply = Millivolts::new(3_000);
+        inputs.analog.accel_supply = Millivolts::new(2_500);
         inputs.received = Received {
             inverter_status: Some(InverterStatus::default()),
             front_bms: reporting(),
@@ -444,7 +444,7 @@ mod tests {
         let mut inputs = healthy();
         inputs.analog.accel1 = Millivolts::new(600);
         inputs.analog.accel2 = Millivolts::new(2400);
-        inputs.analog.accel_supply = Millivolts::new(3000);
+        inputs.analog.accel_supply = Millivolts::new(2500);
         let outputs = vcm.step(ms(0), &inputs);
 
         assert_eq!(
@@ -452,7 +452,7 @@ mod tests {
             Accelerator {
                 signal1: Millivolts::new(600),
                 signal2: Millivolts::new(2400),
-                supply: Millivolts::new(3000),
+                supply: Millivolts::new(2500),
             }
         );
         assert!(!outputs.monitor.safe_power_request);

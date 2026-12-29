@@ -211,16 +211,16 @@ mod tests {
     }
 
     /// ACCEL 5V shorted to the battery puts the pin on its clamp, and the
-    /// ADC reads full scale. With a supply divider of 0.6, full scale is
-    /// 5.5 V at the sensor, the upper limit itself, so the short is not
-    /// found. A divider with headroom above 5.5 V finds it.
+    /// ADC reads full scale, 6.6 V at the sensor.
     #[test]
-    fn a_supply_shorted_to_the_battery_reads_as_5_5_v() {
+    fn a_supply_shorted_to_the_battery_is_found() {
         let pins = Accelerator {
             supply: ADC_FULL_SCALE,
             ..pedal(0, 5_500)
         };
-        assert!(!pins.supply_out_of_range());
+        let mut check = AcceleratorCheck::new();
+        assert!(!hold(&mut check, 0, 90, &pins).supply);
+        assert!(hold(&mut check, 100, 100, &pins).supply);
     }
 
     #[test]
