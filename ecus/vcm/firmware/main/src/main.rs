@@ -1,4 +1,4 @@
-//! VCM firmware for the main MCU, STM32G491VE.
+//! VCM firmware for the main MCU, STM32G491RE.
 //!
 //! A starting point only: it brings up embassy on the default clocks and
 //! logs a heartbeat. It drives no pins, so it runs on any board revision.
