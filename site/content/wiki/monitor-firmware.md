@@ -184,7 +184,7 @@ This fault is triggered when the supply is outside **4.5 V** to **5.5 V**,
 The monitor does not know the torque map of the main application. It
 checks the torque request on [[EV-CAN]] against limits that hold for any
 map. Accelerating and braking torque are defined under
-[[safety#definitions]]. Below **200 rpm** at the motor, about 3 km/h, the car counts as standing, and
+[[safety#definitions]]. Below **200 rpm** at the motor, about 3 km/h in second gear, the car counts as standing, and
 torque in either direction is accelerating torque.
 
 The pedal is released while ACCEL 1 is below **20 %** of the supply. The

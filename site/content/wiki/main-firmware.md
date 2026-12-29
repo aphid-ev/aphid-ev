@@ -84,14 +84,32 @@ application refuses a calibration and a map that break this rule.
 | Forward | 90 km/h | 100 km/h |
 | Reverse | 15 km/h | 20 km/h |
 
-The speed is the motor speed divided by the ratio in rpm per km/h. The ratio is a parameter. The
-speed limit does not reduce the regeneration.
+The speed limit does not reduce the regeneration.
+
+## Speed of the car {#car-speed}
+
+The VCM calculates the speed from the motor speed:
+
+```
+speed = motor speed / (gear ratio * final drive ratio) * tyre circumference
+```
+
+The three values are parameters, so a change of tyres or of the gear that the gearbox is locked in
+changes one number. The circumference is the distance that the car rolls in one turn of the wheel.
+Measure it with the car on its wheels, because a loaded tyre is smaller than its size says. Compare
+the speed with GPS after each change.
+
+With the defaults the motor turns 75 rpm per km/h. In third gear it is about 46 rpm. A gear ratio
+that is set too high shows a speed that is too low, and the speed limit then acts too late.
+
+Change the maximum torque and the regeneration with the gear. Third gear gives about 40 % less force
+at the wheels for the same motor torque.
 
 ## Regeneration {#regeneration}
 
 - With a brake switch closed the regeneration is 40 Nm, about 1.1 m/s², whatever the position of
   the pedal.
-- The regeneration falls evenly from its full value at 10 km/h to zero at 3 km/h. Below that the
+- The regeneration falls evenly from its full value at 10 km/h to zero at 5 km/h. Below that the
   motor could push the car backwards.
 - The regeneration is zero while the car rolls against the selected direction. It would
   accelerate the car there.
@@ -159,7 +177,7 @@ Brake switch 2 has its feed behind the EV relay, so the two are not compared whi
 Without the brake pedal, the lamps come on when both of these hold:
 
 - The car slows down by more than the limit. The VCM takes the deceleration from the change of the
-  motor speed over 0.3 s, divided by the ratio in rpm per km/h.
+  [[#car-speed|speed]] over 0.3 s.
 - The torque that is requested from the inverter is a regeneration of more than 5 Nm.
 
 The limit is 0.7 m/s². The lamps go off below it, or when the regeneration ends. They come on
@@ -194,10 +212,12 @@ the [[Monitor firmware#torque|monitor]].
 | Regeneration, pedal released | 25 Nm | 0 to 60 Nm |
 | Regeneration, brake applied | 40 Nm | 0 to 60 Nm, at least the one above |
 | Regeneration at full value from | 10 km/h | 5 to 20 km/h |
-| Regeneration is zero below | 3 km/h | 3 to 10 km/h, below the one above, and at least 200 rpm at the motor |
+| Regeneration is zero below | 5 km/h | 3 to 10 km/h, below the one above, and at least 200 rpm at the motor |
 | Speed limit forward, start and end | 90 and 100 km/h | 10 to 120 km/h, start below end |
 | Speed limit in reverse, start and end | 15 and 20 km/h | 5 to 30 km/h, start below end |
-| Motor speed per km/h | 75 rpm, a guess | 50 to 100 rpm |
+| Gear ratio | 2.06 for second gear, not checked | 0.50 to 4.00 |
+| Final drive ratio | 4.375, not checked | 3.000 to 6.000 |
+| Tyre circumference | 2000 mm, not measured | 1500 to 2500 mm |
 | Time constant, growing torque | 170 ms | 50 to 1000 ms |
 | Time constant, falling torque | 50 ms | 10 to 50 ms |
 | Lowest efficiency | 80 % | 50 to 95 % |
