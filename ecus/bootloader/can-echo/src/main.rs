@@ -24,8 +24,9 @@ use embedded_can::{Id, StandardId};
 use panic_halt as _;
 
 // The header the bootloader checks before it starts this image, at the
-// offset memory.x reserves for it.
-boot_protocol::image_header!();
+// offset memory.x reserves for it. No ECU type: this test image only uses CAN,
+// so it may be flashed into any node.
+boot_protocol::image_header!(None);
 
 bind_interrupts!(struct CanIrqs {
     FDCAN1_IT0 => IT0InterruptHandler<FDCAN1>;

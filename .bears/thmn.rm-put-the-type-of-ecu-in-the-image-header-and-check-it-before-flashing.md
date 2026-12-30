@@ -1,15 +1,16 @@
 ---
 id: thmn.rm
 title: Put the type of ECU in the image header and check it before flashing
-status: open
+status: done
 priority: P1
 created: "2026-12-30T11:29:11.856737904Z"
-updated: "2026-12-30T11:29:11.856737904Z"
+updated: "2026-12-30T13:02:14.865345952Z"
 tags:
   - crates
   - bootloader
   - manager
   - safety
+attempts: 1
 ---
 
 ## Summary

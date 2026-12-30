@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use boot_protocol::EcuType;
 use clap::Parser;
 
 /// Seal a linked application ELF for the bootloader.
@@ -42,11 +43,12 @@ fn run(elf_path: &PathBuf, output: &PathBuf) -> Result<(), String> {
 
     let version = sealed.version;
     println!(
-        "{}: version {}.{}.{}, {} bytes at {:#010x}, CRC {:#010x}",
+        "{}: version {}.{}.{}, ECU type {}, {} bytes at {:#010x}, CRC {:#010x}",
         output.display(),
         version.major,
         version.minor,
         version.patch,
+        sealed.ecu.map_or("not given", EcuType::name),
         sealed.image.len(),
         sealed.start,
         sealed.crc,
