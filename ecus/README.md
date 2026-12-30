@@ -8,7 +8,7 @@ One directory per unit, with its KiCad hardware and Rust firmware side by side.
 | [`vcm/`](vcm/) | Vehicle control module, the car's main controller | one board | embassy |
 | [`bms/`](bms/) | Battery management system | master board and one slave board per battery module | embassy, master only |
 | [`display/`](display/) | Driver display, in place of the speedometer | one board | embassy |
-| [`bootloader/`](bootloader/) | Bootloader shared by all ECUs | — | plain Rust, one build per MCU family |
+| [`bootloader/`](bootloader/) | Bootloader shared by all ECUs | — | plain Rust, one build per board |
 
 Each firmware is a standalone cargo workspace: its target and probe-rs runner
 are set in `firmware/.cargo/config.toml`, and it uses the shared crates in

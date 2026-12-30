@@ -2,7 +2,7 @@ use core::num::{NonZeroU8, NonZeroU16};
 
 use crate::pac::{FDCAN, FDCAN1, GPIOB, RCC};
 use crate::ticks::Ticks;
-use boot_protocol::{Error, Frame, Result, SEND_TIMEOUT_MS, Timeout};
+use boot_protocol::{Error, Frame, NodeId, Result, SEND_TIMEOUT_MS, Timeout};
 use fdcan::{
     NormalOperationMode, ReceiveOverrun,
     config::NominalBitTiming,
@@ -18,6 +18,7 @@ struct CanInner {
 
 pub struct Can {
     fdcan: fdcan::FdCan<CanInner, NormalOperationMode>,
+    node: NodeId,
 }
 
 // FDCAN clocked by PLLQ (48 MHz)
@@ -40,7 +41,7 @@ const BTR: NominalBitTiming = NominalBitTiming {
 };
 
 impl Can {
-    pub fn new(fdcan: FDCAN, rcc: &mut RCC, gpiob: &mut GPIOB) -> Self {
+    pub fn new(fdcan: FDCAN, rcc: &mut RCC, gpiob: &mut GPIOB, node: NodeId) -> Self {
         // Enable GPIOB and FDCAN clocks
         rcc.ahb2enr().modify(|_, w| w.gpioben().enabled());
         rcc.apb1enr1().modify(|_, w| w.fdcanen().enabled());
@@ -66,7 +67,12 @@ impl Can {
 
         let fdcan = fdcan.into_normal();
 
-        Self { fdcan }
+        Self { fdcan, node }
+    }
+
+    /// This node's address on the bus.
+    pub fn node(&self) -> NodeId {
+        self.node
     }
 
     /// Puts FDCAN, its message RAM and GPIOB back in their reset state and

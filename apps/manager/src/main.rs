@@ -24,8 +24,9 @@ enum Commands {
     /// update is found without a reset. An image for another type of ECU than
     /// the node is refused.
     Flash {
-        /// The node's ID, 0 to 14.
-        #[arg(short, long, default_value_t = 0, value_parser = clap::value_parser!(u8).range(0..15))]
+        /// The node's ID: 0 for the VCM main MCU, 1 for the front BMS, 2 for
+        /// the rear BMS, 3 for the display and 4 for the VCM monitor.
+        #[arg(short, long, value_parser = clap::value_parser!(u8).range(0..15))]
         node: u8,
         /// How long to wait for the node, in seconds.
         #[arg(long, default_value_t = 30)]

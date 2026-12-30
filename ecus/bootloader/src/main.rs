@@ -2,15 +2,17 @@
 #![no_main]
 
 pub mod app;
+mod board;
 mod can;
 mod crc;
 mod flash;
 mod ticks;
 
 use app::App;
+use board::Board;
 use boot_protocol::{
-    BLOCK_TIMEOUT_MS, Block, Command, Error, Frame, MAX_BLOCK_LEN, NodeId, Timeout,
-    WAKEUP_WINDOW_MS, check_program,
+    BLOCK_TIMEOUT_MS, Block, Command, Error, Frame, MAX_BLOCK_LEN, Timeout, WAKEUP_WINDOW_MS,
+    check_program,
 };
 use can::Can;
 use cortex_m_rt::entry;
@@ -19,12 +21,6 @@ use flash::{Flash, FlashLayout};
 use pac::{PWR, RCC, SCB};
 use panic_halt as _;
 use ticks::Ticks;
-
-#[cfg(all(feature = "stm32g431cx", feature = "stm32g491xe"))]
-compile_error!("select exactly one chip feature: stm32g431cx or stm32g491xe");
-
-#[cfg(not(any(feature = "stm32g431cx", feature = "stm32g491xe")))]
-compile_error!("select a chip feature: stm32g431cx or stm32g491xe");
 
 /// Peripherals for the chip being built for.
 ///
@@ -36,8 +32,6 @@ compile_error!("select a chip feature: stm32g431cx or stm32g491xe");
 pub use stm32g4::stm32g431 as pac;
 #[cfg(feature = "stm32g491xe")]
 pub use stm32g4::stm32g491 as pac;
-
-const NODE_ID: NodeId = NodeId::MASTER;
 
 /// 128K in 2K pages, single bank.
 #[cfg(feature = "stm32g431cx")]
@@ -90,7 +84,8 @@ fn main() -> ! {
 
     let mut ticks = Ticks::new(cp.SYST);
     let mut crc = Crc::new(p.CRC, &mut rcc);
-    let mut can = Can::new(p.FDCAN, &mut rcc, &mut gpiob);
+    let board = Board::new(p.GPIOC, &mut rcc, &mut ticks);
+    let mut can = Can::new(p.FDCAN, &mut rcc, &mut gpiob, board.node);
 
     let mut state = State::Init;
     loop {
@@ -179,7 +174,7 @@ fn respond(can: &mut Can, ticks: &mut Ticks, result: boot_protocol::Result<()>) 
 fn state_init(can: &mut Can, ticks: &mut Ticks, app: &App, crc: &mut Crc) -> State {
     let image = app.validate(crc);
 
-    let wakeup = Frame::wakeup(NODE_ID, &image);
+    let wakeup = Frame::wakeup(can.node(), &image);
     can.send(&wakeup, ticks).ok();
 
     State::Wait {
@@ -194,7 +189,7 @@ fn state_wait(can: &mut Can, ticks: &mut Ticks, valid: bool) -> State {
 
     loop {
         if let Some(frame) = can.receive()
-            && frame.is_catch(NODE_ID)
+            && frame.is_catch(can.node())
         {
             return State::Bootloader;
         };
@@ -212,7 +207,7 @@ fn state_wait(can: &mut Can, ticks: &mut Ticks, valid: bool) -> State {
 fn state_bootloader(can: &mut Can, ticks: &mut Ticks, app: &App) -> State {
     loop {
         if let Some(frame) = can.receive() {
-            match frame.as_command(NODE_ID) {
+            match frame.as_command(can.node()) {
                 Some(Ok(Command::Start)) => return State::Start,
                 Some(Ok(Command::Erase)) => return State::Erase,
                 Some(Ok(Command::Program { offset, len, crc })) => {
@@ -259,7 +254,7 @@ fn state_write(
 
     loop {
         if let Some(frame) = can.receive()
-            && let Some(sub_block) = frame.as_block_data(NODE_ID)
+            && let Some(sub_block) = frame.as_block_data(can.node())
         {
             timeout.restart();
 

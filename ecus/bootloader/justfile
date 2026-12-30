@@ -1,29 +1,30 @@
 # ECU bootloader. A standalone cargo workspace in this directory, built once
-# per MCU family: the family is a cargo feature and decides the target.
+# per board: the board is a cargo feature and decides the chip and the target.
 # ./can-echo is a second workspace: the application used to test flashing
 # over CAN, linked at the application offset.
 
-# Space-separated `feature:target` pairs to build, one per MCU family,
-# for example 'stm32f4:thumbv7em-none-eabihf'.
-families := 'stm32g431cx:thumbv7em-none-eabi stm32g491xe:thumbv7em-none-eabi'
+# Space-separated boards to build, each a cargo feature. .cargo/config.toml
+# has the target, which is the same for all of them.
+boards := 'vcm-main vcm-monitor bms'
 
-# Build the bootloader for one family
-build feature target:
-    cargo build --release --no-default-features --features {{ feature }} --target {{ target }}
+# Every board is built to the same file, so flash one before building the next.
+#
+# Build the bootloader for one board: vcm-main, vcm-monitor or bms
+build board:
+    cargo build --release --features {{ board }}
 
-# Lint the bootloader for one family
-check feature target:
-    cargo clippy --release --no-default-features --features {{ feature }} --target {{ target }} -- -D warnings
+# Lint the bootloader for one board
+check board:
+    cargo clippy --release --features {{ board }} -- -D warnings
 
-# Format check, then lint and build every family
+# Format check, then lint and build every board
 ci-bootloader:
     #!/usr/bin/env bash
     set -euo pipefail
     cargo fmt --all --check
-    for pair in {{ families }}; do
-        feature="${pair%%:*}" target="${pair##*:}"
-        cargo clippy --release --no-default-features --features "$feature" --target "$target" -- -D warnings
-        cargo build --release --no-default-features --features "$feature" --target "$target"
+    for board in {{ boards }}; do
+        cargo clippy --release --features "$board" -- -D warnings
+        cargo build --release --features "$board"
     done
 
 # The linked can-echo ELF. The image tool seals it in place and writes the
@@ -46,12 +47,13 @@ flash-echo: build-echo
     probe-rs reset --chip STM32G431CB
 
 # Needs the bootloader on the chip and the CAN/USB interface on this
-# computer. Reset the board when the tool says so.
+# computer. Reset the board when the tool says so. can-echo is built for the
+# STM32G431, so the node is by default the VCM monitor, 4.
 #
 # Flash the sealed can-echo over CAN with the manager's command line
 [working-directory('../..')]
-flash-echo-can: build-echo
-    cargo run --quiet -p manager -- flash "{{ echo }}.bin"
+flash-echo-can node='4': build-echo
+    cargo run --quiet -p manager -- flash --node {{ node }} "{{ echo }}.bin"
 
 # Format check, lint, build and seal can-echo
 ci-echo: _ci-echo (_seal echo)
@@ -74,7 +76,7 @@ clean:
     cargo clean
     cd can-echo && cargo clean
 
-# The bootloader for every family, and can-echo
+# The bootloader for every board, and can-echo
 ci-firmware: ci-bootloader ci-echo
 
 # Everything CI runs for the bootloader
