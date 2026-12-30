@@ -1,4 +1,5 @@
-//! The pieces every ECU's logic needs: units over integers, time in
+//! The pieces every ECU's logic needs: units over integers, the scaling of
+//! ADC readings, time in
 //! milliseconds, debounce and timeout filters, received values that are
 //! used only while recent, a heartbeat that tracks another unit's messages,
 //! the sleep rule of the nodes on CAN2, the latched fault set, the bounds of
@@ -24,6 +25,7 @@
     )
 )]
 
+pub mod adc;
 pub mod application;
 pub mod bounds;
 pub mod fault;
@@ -35,6 +37,7 @@ pub mod time;
 pub mod units;
 pub mod vital;
 
+pub use adc::AdcReference;
 pub use application::Application;
 pub use bounds::{Bounds, OutOfBounds};
 pub use fault::{Fault, FaultSet};

@@ -32,7 +32,7 @@ simulated messages on a development kit.
 
 | Crate | Used by | Holds |
 | --- | --- | --- |
-| `crates/ecu-core` | Every ECU | Units, time, debounce and timeout filters, the latched fault set, the tasks the watchdog guards, the bounds of a parameter, the rule for sleep on CAN2, see [[EV-CAN#sleep]] |
+| `crates/ecu-core` | Every ECU | Units, the scaling of ADC readings, time, debounce and timeout filters, the latched fault set, the tasks the watchdog guards, the bounds of a parameter, the rule for sleep on CAN2, see [[EV-CAN#sleep]] |
 | `crates/ev-can` | VCM main and monitor | The [[EV-CAN]] messages on CAN1 |
 | `crates/can2` | VCM main, BMS, display, manager | The messages between the DIY ECUs, with their alive counter and CRC, and the check for repeated or missing messages, see [[EV-CAN#can2-messages]] |
 | `crates/parameters` | Every ECU that has parameters, manager | The parameter model, the protocol and the storage format, see [[Parameters]] |
@@ -143,6 +143,27 @@ index a slice with a value that can be out of range.
 
 The binary has no behaviour of its own, so `just <ecu> build` is its only
 check in CI.
+
+## ADC readings {#adc}
+
+An ADC measures relative to its reference pin, VREF+. That is the 3.3 V supply
+of the MCU, which is not exact. The MCU also has an internal reference, VREFINT,
+and a factory reading of it, `VREFINT_CAL`, taken with VREF+ at 3.0 V. The
+binary samples VREFINT together with the inputs, and `AdcReference` in `ecu-core`
+scales every reading:
+
+```
+VREF+ = 3.0 V × VREFINT_CAL / VREFINT
+pin   = VREF+ × reading / 4095
+```
+
+A supply that drifts therefore changes no measured voltage. It is not a fault
+of its own. If VREFINT or the ADC fails, the scaled readings are wrong
+together. An error of more than about 10 % makes the accelerator supply read
+outside 4.5 V to 5.5 V, which is a fault in the [[monitor firmware|monitor]].
+
+The checks that compare the accelerator signals with their supply do not need
+the scaling, because the error is the same in both.
 
 # Tests {#tests}
 
