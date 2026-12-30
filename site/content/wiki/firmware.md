@@ -24,8 +24,9 @@ current, counts the [[bms#charge-counter|charge]], tracks the
 [[safety#cell-protection|open requests and trips]]. It also estimates the
 [[bms#soc|state of charge]], [[bms#balancing|balances]] the cells and makes all the
 [[contactors#can2|messages of a BMS]]. `ecus/common` has the clocks, the CAN
-setup and the step loop. The VCM binaries run their application in that loop,
-but no pins are connected to it yet. The [[display]] binary shows the dial with
+setup and the step loop. Both VCM binaries run their application in that loop.
+The monitor's is connected to its pins, but has not run on a board. The main
+MCU's has no pins connected yet. The [[display]] binary shows the dial with
 simulated messages on a development kit.
 
 # Crates {#crates}
@@ -137,9 +138,11 @@ index a slice with a value that can be out of range.
 - A task that waits for frames also reports while the bus is quiet. A silent
   bus is for the application to react to, not a reason to reset.
 - The watchdog stands still while a debugger halts the core.
-- The other tasks receive: CAN frames, bytes on the serial link and ADC
-  samples. They decode what arrives and pass it to the first task. None of
-  them decides anything.
+- The other tasks receive CAN frames and bytes on the serial link. They
+  decode what arrives and pass it to the first task. None of them decides
+  anything.
+- In the monitor no other task is guarded. If one that receives stops, its
+  messages stop, and the monitor already treats that as a fault.
 
 The binary has no behaviour of its own, so `just <ecu> build` is its only
 check in CI.
@@ -150,7 +153,9 @@ An ADC measures relative to its reference pin, VREF+. That is the 3.3 V supply
 of the MCU, which is not exact. The MCU also has an internal reference, VREFINT,
 and a factory reading of it, `VREFINT_CAL`, taken with VREF+ at 3.0 V. The
 binary samples VREFINT together with the inputs, and `AdcReference` in `ecu-core`
-scales every reading:
+scales every reading. The monitor samples its inputs at the start of each step,
+which takes about 0.1 ms. If an ADC never finishes, the step hangs and the
+watchdog resets the MCU.
 
 ```
 VREF+ = 3.0 V × VREFINT_CAL / VREFINT
@@ -218,8 +223,9 @@ for the balancing in the charge profile, from the cell extremes that both BMS co
 # VCM serial link {#link}
 
 The two MCUs of the VCM exchange [postcard](https://docs.rs/postcard)
-messages over a UART, each framed with COBS and protected by a CRC. Each
-MCU sends its whole state every 10 ms, once per step. There are no
+messages over a UART at 115200 bit/s, each framed with COBS and protected by a
+CRC. Each MCU sends its whole state every 10 ms, once per step. A frame takes at
+most about 3 ms. There are no
 requests and no replies, so a lost frame needs no retry.
 
 | Message | Carries |

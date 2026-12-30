@@ -32,8 +32,8 @@ allow it, as described under [[contactors#roles]].
 The firmware is written in Rust. The binary is in
 [`ecus/vcm/firmware/monitor`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/firmware/monitor), and the
 checks it runs are in [`crates/vcm-supervisor`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-supervisor). So far
-the binary runs the crate without inputs or outputs. The crate has the states
-below and every fault except the faulty direction change.
+it has not run on a board. The crate has the states below and every fault except
+the faulty direction change.
 
 # Fixed limits {#fixed-limits}
 

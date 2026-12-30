@@ -6,8 +6,9 @@
 
 use crate::accelerator::AcceleratorCheck;
 use crate::monitor::{DriveConditions, TorqueMonitor};
-use ecu_core::{Application, Duration, Fresh, Instant};
+use ecu_core::{Application, Duration, Fresh, Instant, Millivolts};
 use ev_can::{InverterStatus, Message, TorqueRequest};
+use vcm_common::high_side::{Channel, Channels, HighSideSense, Load};
 use vcm_common::link::{
     Accelerator, Link, MainToMonitor, MonitorFault, MonitorState, MonitorToMain,
 };
@@ -28,6 +29,9 @@ pub struct Inputs {
     /// The two brake switches, true while closed.
     pub brake1: bool,
     pub brake2: bool,
+    /// The sense pin of high-side chip 2 at the ADC pin, sampled for this
+    /// step with the channel selected that the last step returned.
+    pub high_side_sense: Millivolts,
     /// The newest message from the main MCU since the last step, decoded
     /// and with a good CRC. `None` when none arrived.
     pub main: Option<MainToMonitor>,
@@ -66,6 +70,11 @@ pub struct Outputs {
     /// The reset pin of the main MCU, true to hold it in reset. The monitor
     /// does not use it yet, so it stays released.
     pub main_reset: bool,
+    /// The output of high-side chip 2 to put on its sense pin.
+    pub high_side_select: Channel,
+    /// The load on SAFE PWR, which is output 0 of chip 2. For the service
+    /// tool: the monitor does not react to it.
+    pub safe_power_load: Load,
     /// The message to the main MCU.
     pub main: MonitorToMain,
 }
@@ -81,6 +90,7 @@ pub struct Supervisor {
     accelerator: AcceleratorCheck,
     torque: TorqueMonitor,
     motor_rpm: Fresh<i16>,
+    high_side: HighSideSense,
 }
 
 impl Supervisor {
@@ -92,6 +102,7 @@ impl Supervisor {
             accelerator: AcceleratorCheck::new(),
             torque: TorqueMonitor::new(),
             motor_rpm: Fresh::new(MOTOR_SPEED_TIMEOUT),
+            high_side: HighSideSense::new(now),
         }
     }
 
@@ -177,10 +188,19 @@ impl Application for Supervisor {
         };
 
         let safe_power = self.state == MonitorState::Active;
+        // The main MCU switches the other three outputs of the chip, and
+        // their loads are too small to measure, so they stay unknown.
+        let on = Channels {
+            out0: safe_power,
+            ..Channels::default()
+        };
+        let high_side_select = self.high_side.step(now, on, inputs.high_side_sense);
         Outputs {
             safe_power,
             main_can1_standby: matches!(self.state, MonitorState::Fault(fault) if fault.blames_main()),
             main_reset: false,
+            high_side_select,
+            safe_power_load: self.high_side.loads().out0,
             main: MonitorToMain {
                 header: self.main.send(),
                 state: self.state,
@@ -260,6 +280,7 @@ mod tests {
         /// The counter of the last torque request the main MCU sent.
         counter: u8,
         drive: Drive,
+        high_side_sense: Millivolts,
     }
 
     /// What the torque limits look at, besides the pedal.
@@ -280,6 +301,7 @@ mod tests {
                 from_monitor: None,
                 counter: 0,
                 drive: Drive::default(),
+                high_side_sense: Millivolts::ZERO,
             }
         }
 
@@ -301,6 +323,7 @@ mod tests {
                 main: main.sends.then_some(message),
                 torque_request: self.torque_request(main.torque),
                 motor_rpm: self.drive.motor_rpm,
+                high_side_sense: self.high_side_sense,
             };
             let outputs = self.supervisor.step(ms(now), &inputs, &());
             self.from_monitor = Some(outputs.main);
@@ -850,6 +873,39 @@ mod tests {
     /// arrives, what it requests, the interlock, and the readings at the
     /// pins. Most readings are a healthy pedal, so the monitor gets to
     /// Active often.
+    /// One output of the chip in each step. Only SAFE PWR gets a load.
+    #[test]
+    fn the_load_on_safe_power_is_read_after_the_inrush() {
+        let mut bench = Bench::active();
+        bench.high_side_sense = Millivolts::new(2_500);
+        let outputs = bench.run(110, 290, REQUESTING, true, pedal(0));
+        assert_eq!(outputs.safe_power_load, Load::Unknown);
+
+        let mut selected = vec![];
+        for now in (300..340).step_by(10) {
+            let outputs = bench.step(now, REQUESTING, true, pedal(0));
+            selected.push(outputs.high_side_select);
+        }
+        for channel in [Channel::Out0, Channel::Out1, Channel::Out2, Channel::Out3] {
+            assert!(selected.contains(&channel), "{channel:?}");
+        }
+
+        let outputs = bench.step(340, REQUESTING, true, pedal(0));
+        assert_eq!(outputs.safe_power_load, Load::Overload);
+    }
+
+    #[test]
+    fn an_overload_on_safe_power_is_no_fault() {
+        let mut bench = Bench::active();
+        bench.high_side_sense = Millivolts::new(3_300);
+        let outputs = bench.run(110, 1_000, REQUESTING, true, pedal(0));
+        assert_eq!(outputs.safe_power_load, Load::Overload);
+        assert_eq!(bench.state(), MonitorState::Active);
+
+        let outputs = bench.step(1_010, RELEASING, true, pedal(0));
+        assert_eq!(outputs.safe_power_load, Load::Unknown);
+    }
+
     fn arbitrary_step() -> impl Strategy<Value = (Main, bool, Accelerator)> {
         let torque = prop_oneof![
             3 => Just(Torque::Advancing),

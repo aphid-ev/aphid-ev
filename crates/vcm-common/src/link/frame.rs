@@ -181,6 +181,7 @@ impl<M: Message, const N: usize> Default for Decoder<M, N> {
 mod tests {
     use super::*;
     use crate::link::{Accelerator, Header, MainState, MonitorFault, MonitorState, Sequence};
+    use crate::link::{BAUD_RATE, SEND_PERIOD};
     use ecu_core::Millivolts;
     use proptest::prelude::*;
 
@@ -427,6 +428,16 @@ mod tests {
             let frame = message.encode(&mut out).unwrap();
             let mut decoder = MonitorToMainDecoder::new();
             prop_assert_eq!(decode_all(&mut decoder, frame), [Ok(message)]);
+        }
+    }
+
+    /// Ten bits for each byte. A frame that took most of a period would
+    /// leave no time to send the next one.
+    #[test]
+    fn a_frame_takes_less_than_half_a_period() {
+        for size in [MainToMonitor::FRAME_SIZE, MonitorToMain::FRAME_SIZE] {
+            let micros = size as u32 * 10 * 1_000_000 / BAUD_RATE;
+            assert!(micros < SEND_PERIOD.as_millis() * 1_000 / 2, "{micros} µs");
         }
     }
 }

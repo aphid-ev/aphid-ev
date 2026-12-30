@@ -26,8 +26,9 @@ const SENSE_RATIO: u64 = 1_100;
 const SENSE_RESISTOR: u64 = 560;
 
 /// One of the four outputs of the chip, numbered as in its datasheet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Channel {
+    #[default]
     Out0,
     Out1,
     Out2,
@@ -86,6 +87,7 @@ impl<T> Channels<T> {
 
 /// What the sense pin last said about an output.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Load {
     /// The output is off, has just switched on, or has not been read yet.
     #[default]
