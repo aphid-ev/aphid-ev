@@ -2,34 +2,12 @@
 //! the time of the control cycle, so tests drive time by passing `now`.
 
 use ecu_core::{Debounce, Duration, Instant, MillinewtonMetres};
-use ev_can::Message;
+use ev_can::TorqueRequest;
 use vcm_common::torque::{CEILING, CREEP_ALLOWANCE, LIMIT_DELAY, STANDSTILL_RPM};
 
 /// How long the monitor waits for a torque request whose counter has
 /// advanced, from the `monitor-firmware` wiki page.
 pub const TORQUE_REQUEST_TIMEOUT: Duration = Duration::from_millis(100);
-
-/// A torque request on EV-CAN, read back by the monitor. The CRC has been
-/// checked when the frame was decoded.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct TorqueRequest {
-    /// Positive is forward.
-    pub torque: MillinewtonMetres,
-    /// The frame's sequence counter, 0 to 3.
-    pub counter: u8,
-}
-
-impl TryFrom<Message> for TorqueRequest {
-    /// The message, when it is not a torque request.
-    type Error = Message;
-
-    fn try_from(message: Message) -> Result<Self, Message> {
-        match message {
-            Message::TorqueRequest { torque, counter } => Ok(Self { torque, counter }),
-            other => Err(other),
-        }
-    }
-}
 
 /// What decides how much torque the main application may request.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -383,24 +361,5 @@ mod tests {
         assert!(!monitor.is_fresh(ms(0)));
         assert!(!monitor.is_within_limits(&RELEASED));
         assert!(monitor.is_within_limits(&PRESSED));
-    }
-
-    #[test]
-    fn only_torque_requests_convert() {
-        let message = Message::TorqueRequest {
-            torque: mnm(-5_000),
-            counter: 2,
-        };
-        assert_eq!(
-            TorqueRequest::try_from(message),
-            Ok(TorqueRequest {
-                torque: mnm(-5_000),
-                counter: 2
-            })
-        );
-        assert_eq!(
-            TorqueRequest::try_from(Message::VcmKeepalive2),
-            Err(Message::VcmKeepalive2)
-        );
     }
 }

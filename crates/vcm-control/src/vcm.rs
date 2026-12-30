@@ -4,10 +4,11 @@ use crate::config::Config;
 use crate::contactors::{Conditions, ContactorSequence, Pack, State, WAKE_TIMEOUT};
 use crate::driver::{AcceleratorCheck, BrakeCheck};
 use crate::fault::{Fault, Faults, Reaction};
-use crate::inputs::{Inputs, InverterStatus, Received, ReceivedBms};
+use crate::inputs::{Inputs, Received, ReceivedBms};
 use crate::outputs::Outputs;
 use can2::{BmsMeasurements, BmsStatus, Feed};
 use ecu_core::{Application, Debounce, Duration, Heartbeat, HeartbeatStatus, Instant};
+use ev_can::InverterStatus;
 use vcm_common::link::{self, Link, MainState, MainToMonitor, MonitorToMain};
 
 /// How long a unit on CAN may be silent: each BMS and the inverter. The
@@ -211,7 +212,6 @@ impl Application for Vcm {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::inputs::InverterStatus;
     use can2::{AliveCounter, BmsState, Numbered, PackVoltage, StringCurrent};
     use core::ops::Deref;
     use ecu_core::Millivolts;

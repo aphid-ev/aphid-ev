@@ -9,3 +9,9 @@ repository.workspace = true
 [dependencies]
 ecu-core = { path = "../ecu-core" }
 embedded-can = "0.4.1"
+serde = { version = "1.0.229", features = ["derive"], default-features = false, optional = true }
+
+[features]
+# Serialize and deserialize the messages' content, to record an ECU's inputs
+# and replay them in a test.
+serde = ["dep:serde", "ecu-core/serde"]
