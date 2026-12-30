@@ -56,6 +56,9 @@ Applies to everything under `ecus/`. The bootloader has additional rules in
 - Every part that JLCPCB mounts has its part number in the `JLCPCB` field. A
   part the user mounts is marked "Do not populate". A test point is excluded
   from the BOM and from the position files.
+- `jlcpcb-placement.tsv` has the parts whose footprint at JLCPCB has another
+  rotation or origin than the one in KiCad. `just fab` applies it to every
+  board. It has only parts that were seen in JLCPCB's preview.
 - The pin assignment in the schematic is the reference. When firmware pin
   mappings and the schematic disagree, report it; do not pick one silently.
 - A firmware must state which board revisions it supports. Board revisions

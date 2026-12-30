@@ -56,8 +56,8 @@ the desktop app.
 To order a board from JLCPCB:
 
 1. Build the files with `just fab can-usb` and upload them to JLCPCB. Check
-   the preview, above all the rotation of the ICs. Correct a wrong rotation in
-   the preview.
+   the preview, above all the rotation of the ICs. If a part is placed wrong,
+   add it to `ecus/jlcpcb-placement.tsv` and build the files again.
 2. Push the tag, such as `can-usb-hw-revA`. The hardware release workflow
    creates a draft release with the Gerbers, the BOM, the placement file and
    the schematic.
