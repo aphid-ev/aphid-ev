@@ -26,6 +26,8 @@ mod vcm 'ecus/vcm'
 mod bms 'ecus/bms'
 # Driver display
 mod display 'ecus/display'
+# Library shared by the ECU firmwares
+mod common 'ecus/common'
 # ECU bootloader
 mod bootloader 'ecus/bootloader'
 
@@ -43,10 +45,10 @@ artifacts: hardware-export wiring::render
 docs: artifacts site::build
 
 # Everything CI runs, across all components
-ci: host::ci can-usb::ci vcm::ci bms::ci display::ci bootloader::ci wiring::check site::check-stack docs
+ci: host::ci can-usb::ci vcm::ci bms::ci display::ci common::ci bootloader::ci wiring::check site::check-stack docs
 
 # Remove the cargo target directory of every Rust workspace
-clean: host::clean can-usb::clean vcm::clean bms::clean display::clean bootloader::clean
+clean: host::clean can-usb::clean vcm::clean bms::clean display::clean common::clean bootloader::clean
 
 # Build the files to order a board from JLCPCB into fab/, by board (can-usb, bms-master) or release tag (can-usb-hw-revA)
 fab board:
@@ -70,7 +72,7 @@ changelog component:
     set -euo pipefail
     case "{{ component }}" in
         vcm | bms | display | can-usb)
-            paths=("ecus/{{ component }}/firmware/**" "crates/**")
+            paths=("ecus/{{ component }}/firmware/**" "ecus/common/**" "crates/**")
             tags='^{{ component }}-fw-v[0-9]' ;;
         vcm-hw | display-hw | can-usb-hw)
             unit="{{ trim_end_match(component, '-hw') }}"

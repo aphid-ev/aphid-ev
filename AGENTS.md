@@ -31,6 +31,7 @@ product: there is no series production, EMC test or UL review.
 - `wiring/` — wirebug model of the vehicle's electrical system.
 - `crates/` — shared `no_std` crates (CAN protocol, parameters, bootloader protocol). Members of the host workspace.
 - `ecus/<name>/hardware/` — KiCad projects. `ecus/<name>/firmware/` — a standalone cargo workspace per firmware.
+- `ecus/common/` — setup code shared by the ECU firmwares: clocks, CAN, the step loop and its watchdog.
 - `ecus/bootloader/` — bootloader shared by all ECUs, plain Rust without embassy.
 - `ecus/can-usb/host/` — host-side USB library for the CAN/USB interface (host workspace member).
 - `apps/manager/` — desktop app (egui) for parameters and firmware updates over CAN.
@@ -65,6 +66,7 @@ install tools, restore caches and call `just`.
 | `apps/`, `tools/`, `ecus/can-usb/host/` | `just host ci` |
 | `ecus/<ecu>/firmware/` | `just <ecu> ci-firmware` |
 | `ecus/<ecu>/hardware/` | `just <ecu> ci-hardware` |
+| `ecus/common/` | `just common ci`, then `just <ecu> build` for every firmware that uses it |
 | `ecus/bootloader/` | `just bootloader ci` |
 | `wiring/` | `just wiring check` |
 | `site/` | `just site build`, or `just docs` when the page embeds generated artifacts |

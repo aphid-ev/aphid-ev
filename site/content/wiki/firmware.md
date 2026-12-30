@@ -23,15 +23,16 @@ current, counts the [[bms#charge-counter|charge]], tracks the
 [[contactors#aux-contacts|auxiliary contacts]], and makes the
 [[safety#cell-protection|open requests and trips]]. It also estimates the
 [[bms#soc|state of charge]], [[bms#balancing|balances]] the cells and makes all the
-[[contactors#can2|messages of a BMS]]. The VCM binaries only
-start up, and the [[display]] binary shows the dial with
+[[contactors#can2|messages of a BMS]]. `ecus/common` has the clocks, the CAN
+setup and the step loop. The VCM binaries run their application in that loop,
+but no pins are connected to it yet. The [[display]] binary shows the dial with
 simulated messages on a development kit.
 
 # Crates {#crates}
 
 | Crate | Used by | Holds |
 | --- | --- | --- |
-| `crates/ecu-core` | Every ECU | Units, time, debounce and timeout filters, the latched fault set, the bounds of a parameter, the rule for [[EV-CAN#sleep|sleep on CAN2]] |
+| `crates/ecu-core` | Every ECU | Units, time, debounce and timeout filters, the latched fault set, the tasks the watchdog guards, the bounds of a parameter, the rule for sleep on CAN2, see [[EV-CAN#sleep]] |
 | `crates/ev-can` | VCM main and monitor | The [[EV-CAN]] messages on CAN1 |
 | `crates/can2` | VCM main, BMS, display, manager | The messages between the DIY ECUs, with their alive counter and CRC, and the check for repeated or missing messages, see [[EV-CAN#can2-messages]] |
 | `crates/parameters` | Every ECU that has parameters, manager | The parameter model, the protocol and the storage format, see [[Parameters]] |
@@ -40,9 +41,9 @@ simulated messages on a development kit.
 | `crates/vcm-control` | VCM main | The main application |
 | `crates/vcm-supervisor` | VCM monitor | The monitor application |
 | `crates/bms-control` | BMS | The BMS application |
-| `crates/display-control` | Display | The display application: what to show from the [[EV-CAN#can2-messages|CAN2 messages]], the odometer and its storage, and a demo that makes such messages without a bus |
-| `crates/display-ui` | Display | The graphics of the [[display#graphics|display]] and the code that draws them |
-| `ecus/common` | Every firmware binary | Clock setup, CAN controller setup, the FRAM that stores the [[Parameters]], the step loop and its watchdog |
+| `crates/display-control` | Display | The display application: what to show from the messages on CAN2, the odometer and its storage, and a demo that makes such messages without a bus |
+| `crates/display-ui` | Display | The graphics of the display and the code that draws them, see [[display#graphics]] |
+| `ecus/common` | The binaries of the VCM and the BMS | Clock setup, CAN controller setup, the step loop and its watchdog, and later the FRAM that stores the [[Parameters]] |
 
 Three rules keep the split:
 
@@ -123,11 +124,19 @@ index a slice with a value that can be out of range.
 - One task owns the application state. Every 10 ms it gathers the
   snapshot, calls the step function, applies the outputs and feeds the
   watchdog. The loop is generic over the `Application` trait and is in
-  `ecus/common`, so every ECU uses the same one.
-- Nothing else feeds the watchdog. The loop stops feeding it when another
-  task that must not stop, such as the CAN receiver, no longer reports.
-  Then the MCU resets and the [[bootloader#watchdog|bootloader]] waits for
-  an update.
+  `ecus/common`. The [[display]] and the [[can-usb|CAN/USB interface]] do not
+  use it yet.
+- The watchdog resets the MCU 100 ms after it was last fed. A hung MCU holds
+  its outputs until then. A BMS opens its contactors after the same time
+  without commands.
+- Nothing else feeds the watchdog. A binary can name other tasks that must
+  not stop, such as the CAN receiver, each with the longest time it may be
+  silent. The loop stops feeding the watchdog when one of them no longer
+  reports in time, so the reset comes 100 ms after that.
+  The [[bootloader#watchdog|bootloader]] will then wait for an update.
+- A task that waits for frames also reports while the bus is quiet. A silent
+  bus is for the application to react to, not a reason to reset.
+- The watchdog stands still while a debugger halts the core.
 - The other tasks receive: CAN frames, bytes on the serial link and ADC
   samples. They decode what arrives and pass it to the first task. None of
   them decides anything.

@@ -20,6 +20,12 @@ Applies to everything under `ecus/`. The bootloader has additional rules in
   (state machines, limits, protocol handling) goes in a `crates/` library with
   host tests. If logic is hard to test, move it out of the firmware crate
   first.
+- `common/` is a library for the binaries, with its own workspace. It holds
+  setup code that is identical on every ECU and cannot be tested on the host.
+  Behaviour stays in `crates/`, and pins stay in the `board.rs` of each binary.
+  It selects no chip; `just common check` lints it for one.
+- Only the step loop in `common/` feeds the watchdog. A task that must not stop
+  reports through a `Vital` from `ecu-core`.
 - CAN messages, parameters and the bootloader protocol come from the shared
   crates. Never hard-code an ID or layout in a firmware.
 - Shared crates are relative path dependencies on `crates/<name>`. Keep
