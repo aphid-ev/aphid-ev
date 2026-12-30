@@ -15,7 +15,7 @@ MEMORY
 /* The image header, at a fixed 0x200 from the start of the image
    (boot_protocol::image::HEADER_OFFSET), right after the vector table. The
    bootloader looks for it there and the image tool seals it there.
-   `boot_protocol::image_header!()` in the application fills the section.
+   `boot_protocol::image_header!` in the application fills the section.
 
    The section starts where the vector table ends and fills the space up to
    0x200 with 0xff, the value of erased flash. Left as a gap, the linker
@@ -41,4 +41,4 @@ _stext = ORIGIN(FLASH) + 0x210;
 ASSERT(__image_header == ORIGIN(FLASH) + 0x200,
     "The vector table runs into the image header at 0x200.");
 ASSERT(__eimage_header - __image_header == 16,
-    "The image header is missing: call boot_protocol::image_header!() in the application.");
+    "The image header is missing: call boot_protocol::image_header! in the application.");

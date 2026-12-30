@@ -7,7 +7,7 @@
 //! check as one flashed over CAN.
 
 use boot_protocol::image::{self, HEADER_LEN, HEADER_OFFSET};
-use boot_protocol::{ImageError, SemVer};
+use boot_protocol::{EcuType, ImageError, ImageHeader, SemVer, UnknownEcu};
 use object::elf::PT_LOAD;
 use object::read::elf::{ElfFile32, ProgramHeader};
 
@@ -31,11 +31,13 @@ pub enum Error {
     #[error("the image spans {0} bytes; is a segment linked outside flash?")]
     TooLarge(usize),
     #[error(
-        "no image header at offset {HEADER_OFFSET:#x}: call boot_protocol::image_header!() and place .image_header in memory.x"
+        "no image header at offset {HEADER_OFFSET:#x}: call boot_protocol::image_header! and place .image_header in memory.x"
     )]
     MissingHeader,
     #[error("the image cannot be sealed: {0:?}")]
     Seal(ImageError),
+    #[error("the image header has the unknown ECU type {:#04x}", .0.0)]
+    UnknownEcu(UnknownEcu),
 }
 
 /// One loadable segment: the bytes that go to flash at `address`, found at
@@ -54,6 +56,8 @@ pub struct Sealed {
     pub start: u32,
     pub image: Vec<u8>,
     pub version: SemVer,
+    /// The type of ECU the image is for, `None` when it does not say.
+    pub ecu: Option<EcuType>,
     pub crc: u32,
 }
 
@@ -121,7 +125,8 @@ pub fn seal(elf: &mut [u8]) -> Result<Sealed, Error> {
         error => Error::Seal(error),
     })?;
 
-    let header = &image[HEADER_OFFSET..HEADER_OFFSET + HEADER_LEN];
+    let header = ImageHeader::read(&image).ok_or(Error::MissingHeader)?;
+    let ecu = header.ecu().map_err(Error::UnknownEcu)?;
     let address = start + HEADER_OFFSET as u32;
     let file_offset = segments
         .iter()
@@ -132,15 +137,14 @@ pub fn seal(elf: &mut [u8]) -> Result<Sealed, Error> {
         .map(|segment| segment.file_offset + (address - segment.address) as usize)
         .ok_or(Error::MissingHeader)?;
 
-    let crc =
-        boot_protocol::ImageHeader::from_bytes(header.try_into().expect("sixteen bytes")).crc();
-    elf[file_offset..file_offset + HEADER_LEN].copy_from_slice(header);
+    elf[file_offset..file_offset + HEADER_LEN].copy_from_slice(&header.to_bytes());
 
     Ok(Sealed {
         start,
         image,
         version,
-        crc,
+        ecu,
+        crc: header.crc(),
     })
 }
 

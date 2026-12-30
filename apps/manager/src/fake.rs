@@ -242,11 +242,17 @@ impl FakeNode {
 /// its answers queue up for [`Bus::receive`].
 pub struct FakeBus {
     pub node: FakeNode,
+    sent: usize,
 }
 
 impl FakeBus {
     pub fn new(node: FakeNode) -> Self {
-        Self { node }
+        Self { node, sent: 0 }
+    }
+
+    /// How many frames the programmer has sent.
+    pub fn sent(&self) -> usize {
+        self.sent
     }
 
     /// The programmer opens the interface again: frames the node sent
@@ -258,6 +264,7 @@ impl FakeBus {
 
 impl Bus for FakeBus {
     async fn send(&mut self, frame: &Frame) -> Result<(), BusError> {
+        self.sent += 1;
         self.node.handle(frame);
         Ok(())
     }

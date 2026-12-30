@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use boot_protocol::image::{self, SoftwareCrc32};
 use boot_protocol::{
-    COMMAND_BASE_ID, Command, ERASE_KEY, Error, ImageError, MAX_BLOCK_LEN, NodeId, SUB_BLOCK_LEN,
-    SemVer, SubBlock, checksum,
+    COMMAND_BASE_ID, Command, ERASE_KEY, EcuType, Error, ImageError, ImageHeader, MAX_BLOCK_LEN,
+    NodeId, SUB_BLOCK_LEN, SemVer, SubBlock, UnknownEcu, checksum,
 };
 use tokio::time::{Instant, timeout_at};
 
@@ -32,16 +32,60 @@ const PROBE_KEY: u32 = !ERASE_KEY;
 pub struct Image {
     bytes: Vec<u8>,
     version: SemVer,
+    ecu: Option<EcuType>,
+}
+
+/// Why a file is not an image the programmer will send.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BadImage {
+    /// The bootloader would refuse it.
+    Invalid(ImageError),
+    /// It is for a type of ECU this version of the manager does not know.
+    UnknownEcu(UnknownEcu),
+}
+
+impl From<ImageError> for BadImage {
+    fn from(error: ImageError) -> Self {
+        Self::Invalid(error)
+    }
+}
+
+impl From<UnknownEcu> for BadImage {
+    fn from(error: UnknownEcu) -> Self {
+        Self::UnknownEcu(error)
+    }
 }
 
 impl Image {
     /// Takes the raw image the image tool writes (`can-echo.bin`). Refuses
     /// an image the bootloader would refuse after flashing: unsealed, cut
-    /// short or corrupted.
-    pub fn new(bytes: Vec<u8>) -> Result<Self, ImageError> {
+    /// short or corrupted. Also refuses one with an unknown ECU type, which
+    /// the bootloader would start.
+    pub fn new(bytes: Vec<u8>) -> Result<Self, BadImage> {
         let version = image::validate(&bytes, &mut SoftwareCrc32)?;
+        let ecu = ImageHeader::read(&bytes)
+            .ok_or(ImageError::Missing)?
+            .ecu()?;
 
-        Ok(Self { bytes, version })
+        Ok(Self {
+            bytes,
+            version,
+            ecu,
+        })
+    }
+
+    /// The type of ECU the image is for, `None` when it does not say.
+    pub fn ecu(&self) -> Option<EcuType> {
+        self.ecu
+    }
+
+    /// Refuses a node of another type than the image is for. An image that
+    /// does not say which ECU it is for may go to any node.
+    fn check_node(&self, node: NodeId) -> Result<(), UpdateError> {
+        match self.ecu {
+            Some(image) if node.ecu() != Some(image) => Err(UpdateError::WrongEcu { image, node }),
+            _ => Ok(()),
+        }
     }
 
     pub fn version(&self) -> SemVer {
@@ -119,6 +163,14 @@ pub enum Step {
 
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
+    /// The image is for another type of ECU than the node. Nothing was sent.
+    #[error(
+        "the image is for ECU type {}, but the type of node {} is {}",
+        .image.name(),
+        .node.get(),
+        .node.ecu().map_or("not known", EcuType::name),
+    )]
+    WrongEcu { image: EcuType, node: NodeId },
     #[error(transparent)]
     Bus(#[from] BusError),
     #[error("node {0} did not answer from its bootloader; reset it while the update waits")]
@@ -129,9 +181,10 @@ pub enum UpdateError {
     Refused { command: &'static str, error: Error },
 }
 
-/// Flashes `image` into `node` and starts it. On any error the node is left
-/// in its bootloader, or in its old application if the catch failed, and
-/// running the update again starts over.
+/// Flashes `image` into `node` and starts it. Sends nothing if the image is
+/// for another type of ECU. On any other error the node is left in its
+/// bootloader, or in its old application if the catch failed, and running the
+/// update again starts over.
 pub async fn update<B: Bus>(
     bus: &mut B,
     node: NodeId,
@@ -139,6 +192,8 @@ pub async fn update<B: Bus>(
     timeouts: &Timeouts,
     mut progress: impl FnMut(Step),
 ) -> Result<(), UpdateError> {
+    image.check_node(node)?;
+
     progress(Step::Catching);
     let wakeup = catch(bus, node, timeouts).await?;
     progress(Step::Caught { wakeup });
@@ -281,7 +336,7 @@ async fn receive_until<B: Bus>(bus: &mut B, deadline: Instant) -> Result<Option<
 mod tests {
     use super::*;
     use crate::fake::{FakeBus, FakeNode, NodeState};
-    use boot_protocol::image::{HEADER_OFFSET, ImageHeader, MIN_IMAGE_LEN};
+    use boot_protocol::image::{HEADER_OFFSET, MIN_IMAGE_LEN};
 
     const NODE: NodeId = NodeId::MASTER;
 
@@ -294,9 +349,13 @@ mod tests {
     /// A sealed image of `len` bytes, with a run of erased bytes in the
     /// middle that the programmer can skip.
     fn image(len: usize) -> Image {
+        image_for(NODE.ecu(), len)
+    }
+
+    fn image_for(ecu: Option<EcuType>, len: usize) -> Image {
         let mut bytes: Vec<u8> = (0..len).map(|n| (n * 13 + 1) as u8).collect();
         bytes[HEADER_OFFSET..MIN_IMAGE_LEN]
-            .copy_from_slice(&ImageHeader::unsealed(VERSION).to_bytes());
+            .copy_from_slice(&ImageHeader::unsealed(VERSION, ecu).to_bytes());
         if len > 3 * BLOCK_LEN {
             bytes[BLOCK_LEN..2 * BLOCK_LEN].fill(0xff);
         }
@@ -369,7 +428,7 @@ mod tests {
     fn image_with_version(version: SemVer, len: usize) -> Vec<u8> {
         let mut bytes = vec![0u8; len];
         bytes[HEADER_OFFSET..MIN_IMAGE_LEN]
-            .copy_from_slice(&ImageHeader::unsealed(version).to_bytes());
+            .copy_from_slice(&ImageHeader::unsealed(version, NODE.ecu()).to_bytes());
         image::seal(&mut bytes).unwrap();
         bytes
     }
@@ -459,17 +518,80 @@ mod tests {
     fn refuses_an_unsealed_image() {
         let mut bytes = vec![0u8; 4000];
         bytes[HEADER_OFFSET..MIN_IMAGE_LEN]
-            .copy_from_slice(&ImageHeader::unsealed(VERSION).to_bytes());
+            .copy_from_slice(&ImageHeader::unsealed(VERSION, None).to_bytes());
 
-        assert_eq!(Image::new(bytes).unwrap_err(), ImageError::Length);
+        assert_eq!(
+            Image::new(bytes).unwrap_err(),
+            BadImage::Invalid(ImageError::Length)
+        );
     }
 
     #[test]
     fn refuses_an_image_without_a_header() {
         assert_eq!(
             Image::new(vec![0xff; 4000]).unwrap_err(),
-            ImageError::Missing
+            BadImage::Invalid(ImageError::Missing)
         );
+    }
+
+    #[test]
+    fn refuses_an_image_with_an_unknown_ecu_type() {
+        let mut bytes = image_with_version(VERSION, 4000);
+        bytes[MIN_IMAGE_LEN - 1] = 0xfe;
+        image::seal(&mut bytes).unwrap();
+
+        assert_eq!(
+            Image::new(bytes).unwrap_err(),
+            BadImage::UnknownEcu(UnknownEcu(0xfe))
+        );
+    }
+
+    /// Every image against every address a node can have. An address without
+    /// an ECU takes no typed image either.
+    #[tokio::test(start_paused = true)]
+    async fn sends_nothing_to_another_type_of_ecu() {
+        for (ecu, own) in [
+            (EcuType::VcmMain, &[0][..]),
+            (EcuType::VcmMonitor, &[4]),
+            (EcuType::Bms, &[1, 2]),
+            (EcuType::Display, &[3]),
+        ] {
+            let image = image_for(Some(ecu), 4000);
+
+            for id in 0..15 {
+                let node = NodeId::new(id).unwrap();
+                let mut bus = FakeBus::new(FakeNode::new(node, 120 * 1024, NodeState::Wakeup));
+                let result = update(&mut bus, node, &image, &Timeouts::default(), |_| {}).await;
+
+                if own.contains(&id) {
+                    result.unwrap();
+                    assert_eq!(bus.node.running(), Some(VERSION));
+                } else {
+                    assert!(
+                        matches!(result, Err(UpdateError::WrongEcu { .. })),
+                        "{ecu:?} on node {id}"
+                    );
+                    assert_eq!(bus.sent(), 0);
+                }
+            }
+        }
+    }
+
+    /// Such as `can-echo`, or an image from before the type was added.
+    #[tokio::test(start_paused = true)]
+    async fn an_image_without_an_ecu_type_goes_to_any_node() {
+        let image = image_for(None, 4000);
+
+        for id in 0..15 {
+            let node = NodeId::new(id).unwrap();
+            let mut bus = FakeBus::new(FakeNode::new(node, 120 * 1024, NodeState::Wakeup));
+
+            update(&mut bus, node, &image, &Timeouts::default(), |_| {})
+                .await
+                .unwrap();
+
+            assert_eq!(bus.node.running(), Some(VERSION));
+        }
     }
 
     #[test]

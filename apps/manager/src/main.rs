@@ -2,9 +2,9 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use boot_protocol::{ImageError, NodeId, SemVer};
+use boot_protocol::{EcuType, ImageError, NodeId, SemVer, UnknownEcu};
 use clap::{Parser, Subcommand};
-use manager::update::{self, Image, Step, Timeouts};
+use manager::update::{self, BadImage, Image, Step, Timeouts};
 use manager::usb::UsbBus;
 
 /// Manage the ECUs over CAN through the CAN/USB interface.
@@ -21,7 +21,8 @@ enum Commands {
     ///
     /// Reset or power-cycle the node after starting this: the update waits
     /// for it. A node left in its bootloader by an earlier, interrupted
-    /// update is found without a reset.
+    /// update is found without a reset. An image for another type of ECU than
+    /// the node is refused.
     Flash {
         /// The node's ID, 0 to 14.
         #[arg(short, long, default_value_t = 0, value_parser = clap::value_parser!(u8).range(0..15))]
@@ -52,18 +53,22 @@ async fn main() -> ExitCode {
 async fn flash(node: u8, wait: u64, path: &PathBuf) -> Result<(), String> {
     let node = NodeId::new(node).ok_or("node IDs run from 0 to 14")?;
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let image = Image::new(bytes).map_err(|e| format!("{}: {}", path.display(), image_error(e)))?;
+    let image = Image::new(bytes).map_err(|e| format!("{}: {}", path.display(), bad_image(e)))?;
     let timeouts = Timeouts {
         catch: Duration::from_secs(wait),
         ..Timeouts::default()
     };
 
     println!(
-        "{}: version {}, {} bytes",
+        "{}: version {}, ECU type {}, {} bytes",
         path.display(),
         version(image.version()),
+        image.ecu().map_or("not given", EcuType::name),
         image.len()
     );
+    if image.ecu().is_none() {
+        println!("The image does not say which ECU it is for. Check that it fits the node.");
+    }
 
     let mut bus = UsbBus::open().map_err(|e| e.to_string())?;
 
@@ -94,6 +99,15 @@ fn report(step: Step) {
 
 fn version(version: SemVer) -> String {
     format!("{}.{}.{}", version.major, version.minor, version.patch)
+}
+
+fn bad_image(error: BadImage) -> String {
+    match error {
+        BadImage::Invalid(error) => image_error(error).into(),
+        BadImage::UnknownEcu(UnknownEcu(code)) => {
+            format!("the image is for the unknown ECU type {code:#04x}")
+        }
+    }
 }
 
 fn image_error(error: ImageError) -> &'static str {

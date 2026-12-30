@@ -10,7 +10,7 @@
 //!
 //! All fields are little-endian, as the MCU reads them.
 
-use crate::SemVer;
+use crate::{NodeId, SemVer};
 
 /// Where the header starts, counted from the start of the application
 /// region. The vector table of every supported chip ends before it.
@@ -32,16 +32,79 @@ const CRC_OFFSET: usize = HEADER_OFFSET + 8;
 /// What an unsealed length or CRC field holds: erased flash.
 const UNSEALED: u32 = 0xffff_ffff;
 
+/// What the ECU type field holds when the image does not say which ECU it is
+/// for. Images from before the field existed hold it too.
+const NO_ECU: u8 = 0xff;
+
 /// CRC-32/ISO-HDLC, the common CRC-32 of zlib and Ethernet. The STM32G4 CRC
 /// unit computes it with input and output reversed, so the bootloader does not
 /// need this software implementation.
 const CRC32: crc::Crc<u32, crc::NoTable> =
     crc::Crc::<u32, crc::NoTable>::new(&crc::CRC_32_ISO_HDLC);
 
+/// The type of ECU an application is built for. The discriminants are the
+/// values in the image header.
+///
+/// The VCM main MCU and the BMS are the same chip with the same flash layout,
+/// so nothing else in an image tells them apart.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EcuType {
+    VcmMain = 1,
+    VcmMonitor = 2,
+    /// Both the front and the rear BMS, which run the same firmware.
+    Bms = 3,
+    Display = 4,
+}
+
+impl EcuType {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::VcmMain => "VCM main",
+            Self::VcmMonitor => "VCM monitor",
+            Self::Bms => "BMS",
+            Self::Display => "display",
+        }
+    }
+}
+
+/// An ECU type this version of the crate does not know: a damaged header, or
+/// an image from a later version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnknownEcu(pub u8);
+
+impl TryFrom<u8> for EcuType {
+    type Error = UnknownEcu;
+
+    fn try_from(code: u8) -> Result<Self, UnknownEcu> {
+        Ok(match code {
+            1 => Self::VcmMain,
+            2 => Self::VcmMonitor,
+            3 => Self::Bms,
+            4 => Self::Display,
+            _ => return Err(UnknownEcu(code)),
+        })
+    }
+}
+
+impl NodeId {
+    /// The type of ECU at this address, `None` for an address that no ECU
+    /// has.
+    pub const fn ecu(self) -> Option<EcuType> {
+        match self {
+            Self::VCM => Some(EcuType::VcmMain),
+            Self::FRONT_BMS | Self::REAR_BMS => Some(EcuType::Bms),
+            Self::DISPLAY => Some(EcuType::Display),
+            Self::VCM_MONITOR => Some(EcuType::VcmMonitor),
+            _ => None,
+        }
+    }
+}
+
 /// The application image header.
 ///
-/// `repr(C)` with four-byte fields only, so the layout is the same in the
-/// application's static and in [`ImageHeader::to_bytes`].
+/// `repr(C)` with every word at a multiple of four, so the layout is the same
+/// in the application's static and in [`ImageHeader::to_bytes`].
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ImageHeader {
@@ -50,19 +113,27 @@ pub struct ImageHeader {
     /// image, a multiple of four.
     length: u32,
     crc: u32,
-    /// Major, minor, patch and one reserved byte.
-    version: [u8; 4],
+    /// Major, minor and patch.
+    version: [u8; 3],
+    /// An [`EcuType`] or [`NO_ECU`]. Kept as the raw byte, because the
+    /// bootloader starts an image whatever it holds.
+    ecu: u8,
 }
 
 impl ImageHeader {
     /// The header an application links in, with the length and CRC left for
-    /// the image tool to fill in.
-    pub const fn unsealed(version: SemVer) -> Self {
+    /// the image tool to fill in. `ecu` is `None` for an application that runs
+    /// on any ECU.
+    pub const fn unsealed(version: SemVer, ecu: Option<EcuType>) -> Self {
         Self {
             magic: IMAGE_MAGIC,
             length: UNSEALED,
             crc: UNSEALED,
-            version: [version.major, version.minor, version.patch, 0xff],
+            version: [version.major, version.minor, version.patch],
+            ecu: match ecu {
+                Some(ecu) => ecu as u8,
+                None => NO_ECU,
+            },
         }
     }
 
@@ -74,7 +145,8 @@ impl ImageHeader {
             magic: word(0),
             length: word(4),
             crc: word(8),
-            version: [bytes[12], bytes[13], bytes[14], bytes[15]],
+            version: [bytes[12], bytes[13], bytes[14]],
+            ecu: bytes[15],
         }
     }
 
@@ -83,16 +155,25 @@ impl ImageHeader {
         bytes[0..4].copy_from_slice(&self.magic.to_le_bytes());
         bytes[4..8].copy_from_slice(&self.length.to_le_bytes());
         bytes[8..12].copy_from_slice(&self.crc.to_le_bytes());
-        bytes[12..16].copy_from_slice(&self.version);
+        bytes[12..15].copy_from_slice(&self.version);
+        bytes[15] = self.ecu;
         bytes
     }
 
     pub fn version(&self) -> SemVer {
-        let [major, minor, patch, _] = self.version;
+        let [major, minor, patch] = self.version;
         SemVer {
             major,
             minor,
             patch,
+        }
+    }
+
+    /// The type of ECU the image is for, `None` when it does not say.
+    pub fn ecu(&self) -> Result<Option<EcuType>, UnknownEcu> {
+        match self.ecu {
+            NO_ECU => Ok(None),
+            code => EcuType::try_from(code).map(Some),
         }
     }
 
@@ -104,8 +185,9 @@ impl ImageHeader {
         self.crc
     }
 
-    /// Reads the header out of an image or a whole application region.
-    fn read(image: &[u8]) -> Option<Self> {
+    /// Reads the header out of an image or a whole application region,
+    /// without checking it. `None` if there are too few bytes to hold one.
+    pub fn read(image: &[u8]) -> Option<Self> {
         let bytes = image.get(HEADER_OFFSET..MIN_IMAGE_LEN)?.try_into().ok()?;
         Some(Self::from_bytes(bytes))
     }
@@ -232,19 +314,27 @@ pub const fn parse_version_part(text: &str) -> u8 {
 /// Reserves the image header in an application, with the version from the
 /// application's `Cargo.toml`.
 ///
+/// Takes the type of ECU the application is for, as in
+/// `image_header!(Some(EcuType::Bms))`. An application that is safe on every
+/// ECU says so with `image_header!(None)`. There is no default, so an ECU
+/// firmware cannot leave its type out by mistake.
+///
 /// The application's `memory.x` must place the `.image_header` section at
 /// [`HEADER_OFFSET`] from the start of flash; `ecus/bootloader/can-echo`
 /// shows how. The image tool then seals the linked image.
 #[macro_export]
 macro_rules! image_header {
-    () => {
+    ($ecu:expr) => {
         #[unsafe(link_section = ".image_header")]
         #[used]
-        static IMAGE_HEADER: $crate::ImageHeader = $crate::ImageHeader::unsealed($crate::SemVer {
-            major: $crate::parse_version_part(env!("CARGO_PKG_VERSION_MAJOR")),
-            minor: $crate::parse_version_part(env!("CARGO_PKG_VERSION_MINOR")),
-            patch: $crate::parse_version_part(env!("CARGO_PKG_VERSION_PATCH")),
-        });
+        static IMAGE_HEADER: $crate::ImageHeader = $crate::ImageHeader::unsealed(
+            $crate::SemVer {
+                major: $crate::parse_version_part(env!("CARGO_PKG_VERSION_MAJOR")),
+                minor: $crate::parse_version_part(env!("CARGO_PKG_VERSION_MINOR")),
+                patch: $crate::parse_version_part(env!("CARGO_PKG_VERSION_PATCH")),
+            },
+            $ecu,
+        );
     };
 }
 
@@ -265,7 +355,7 @@ mod tests {
     fn unsealed(len: usize) -> Vec<u8> {
         let mut image: Vec<u8> = (0..len).map(|n| (n * 7 + 3) as u8).collect();
         image[HEADER_OFFSET..MIN_IMAGE_LEN]
-            .copy_from_slice(&ImageHeader::unsealed(VERSION).to_bytes());
+            .copy_from_slice(&ImageHeader::unsealed(VERSION, Some(EcuType::Bms)).to_bytes());
         image
     }
 
@@ -296,14 +386,79 @@ mod tests {
 
     #[test]
     fn header_round_trips() {
-        let header = ImageHeader::unsealed(VERSION);
+        let header = ImageHeader::unsealed(VERSION, Some(EcuType::Bms));
         let bytes = header.to_bytes();
 
         assert_eq!(&bytes[..4], b"AEVI");
         assert_eq!(&bytes[4..12], &[0xff; 8]);
-        assert_eq!(&bytes[12..], &[1, 2, 3, 0xff]);
+        assert_eq!(&bytes[12..], &[1, 2, 3, 3]);
         assert_eq!(ImageHeader::from_bytes(&bytes), header);
         assert_eq!(header.version(), VERSION);
+        assert_eq!(header.ecu(), Ok(Some(EcuType::Bms)));
+    }
+
+    /// The values are in images that are already flashed, so they never
+    /// change.
+    #[test]
+    fn ecu_types_round_trip() {
+        for (ecu, code) in [
+            (EcuType::VcmMain, 1),
+            (EcuType::VcmMonitor, 2),
+            (EcuType::Bms, 3),
+            (EcuType::Display, 4),
+        ] {
+            let header = ImageHeader::unsealed(VERSION, Some(ecu));
+
+            assert_eq!(header.to_bytes()[15], code);
+            assert_eq!(header.ecu(), Ok(Some(ecu)));
+        }
+    }
+
+    /// 0xff is also what the byte held while it was reserved.
+    #[test]
+    fn an_image_may_leave_the_ecu_type_out() {
+        let header = ImageHeader::unsealed(VERSION, None);
+
+        assert_eq!(header.to_bytes()[15], 0xff);
+        assert_eq!(header.ecu(), Ok(None));
+    }
+
+    #[test]
+    fn other_ecu_types_are_unknown() {
+        let mut bytes = ImageHeader::unsealed(VERSION, None).to_bytes();
+
+        for code in [0, 5, 0xfe] {
+            bytes[15] = code;
+            assert_eq!(ImageHeader::from_bytes(&bytes).ecu(), Err(UnknownEcu(code)));
+        }
+    }
+
+    #[test]
+    fn every_ecu_node_has_a_type() {
+        for (node, ecu) in [
+            (NodeId::VCM, EcuType::VcmMain),
+            (NodeId::FRONT_BMS, EcuType::Bms),
+            (NodeId::REAR_BMS, EcuType::Bms),
+            (NodeId::DISPLAY, EcuType::Display),
+            (NodeId::VCM_MONITOR, EcuType::VcmMonitor),
+        ] {
+            assert_eq!(node.ecu(), Some(ecu));
+        }
+
+        for id in 5..16 {
+            assert_eq!(NodeId::new(id).unwrap().ecu(), None);
+        }
+    }
+
+    /// The bootloader does not look at the ECU type, so an image for an ECU
+    /// that was added later still starts.
+    #[test]
+    fn an_unknown_ecu_type_still_validates() {
+        let mut image = unsealed(1024);
+        image[HEADER_OFFSET + 15] = 0xfe;
+        seal(&mut image).unwrap();
+
+        assert_eq!(validate(&region(&image), &mut SoftwareCrc32), Ok(VERSION));
     }
 
     #[test]
@@ -473,16 +628,17 @@ mod tests {
         parse_version_part("256");
     }
 
-    image_header!();
+    image_header!(Some(EcuType::Display));
 
     #[test]
-    fn the_macro_takes_the_crate_version() {
+    fn the_macro_takes_the_crate_version_and_the_ecu_type() {
         let version = IMAGE_HEADER.version();
 
         assert_eq!(version.major.to_string(), env!("CARGO_PKG_VERSION_MAJOR"));
         assert_eq!(version.minor.to_string(), env!("CARGO_PKG_VERSION_MINOR"));
         assert_eq!(version.patch.to_string(), env!("CARGO_PKG_VERSION_PATCH"));
         assert_eq!(IMAGE_HEADER.length(), 0xffff_ffff);
+        assert_eq!(IMAGE_HEADER.ecu(), Ok(Some(EcuType::Display)));
     }
 
     /// A bit-level model of the STM32G4 CRC unit (RM0440, CRC calculation

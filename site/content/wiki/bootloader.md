@@ -64,7 +64,25 @@ before it starts the application. The fields are little-endian.
 | `0x204` | 4 | Length | Bytes from the start of the image to its end, a multiple of 4 |
 | `0x208` | 4 | CRC | CRC-32 over the first `length` bytes of the image, without these 4 |
 | `0x20c` | 3 | Version | Major, minor and patch |
-| `0x20f` | 1 | Reserved | `0xff` |
+| `0x20f` | 1 | ECU type | The ECU the image is for, see below |
+
+The ECU type keeps an image off the wrong board. The VCM main MCU and the
+BMS are the same chip with the same flash layout, so an image for one of
+them passes every other check on the other. The types and the
+[[#node-ids|node IDs]] they belong to:
+
+| ECU type | ECU | Node IDs |
+| --- | --- | --- |
+| 1 | VCM main MCU | 0 |
+| 2 | VCM monitor MCU | 4 |
+| 3 | BMS | 1 and 2 |
+| 4 | Display | 3 |
+| `0xff` | Not given | Any |
+
+The [[#tool|programming tool]] refuses an image of another type than the
+node, or of a type it does not know. The bootloader ignores the field. A
+debug probe can therefore still flash an image into the wrong board.
+`can-echo` gives no type, and so do images from before the field was added.
 
 The CRC is CRC-32/ISO-HDLC, the CRC-32 of zlib. Its check value, the CRC
 of the ASCII string `123456789`, is `0xcbf43926`. The bootloader computes
@@ -79,8 +97,9 @@ An update that stops partway leaves part of the image erased, so its CRC
 does not match. **Erase flash** removes the header with the first page,
 so the image is invalid from the moment an update starts.
 
-The application reserves the header with `boot_protocol::image_header!()`,
-which takes the version from the application's `Cargo.toml`. Its
+The application reserves the header with `boot_protocol::image_header!`,
+which takes the ECU type as its argument and the version from the
+application's `Cargo.toml`. Its
 `memory.x` places the `.image_header` section at `0x200` and fills the
 gap after the vector table with `0xff`. `ecus/bootloader/can-echo` shows
 the setup. After linking, the image tool `tools/boot-image` fills in the
@@ -96,11 +115,12 @@ node ID to a base, so the frames for node 3 at base `0x7f0` use `0x7f3`.
 
 | Node ID | Role |
 | --- | --- |
-| 0 | Bus master, the VCM |
+| 0 | Bus master, the VCM main MCU |
 | 1 | Front BMS |
 | 2 | Rear BMS |
 | 3 | Display |
-| 4 to 14 | Free |
+| 4 | VCM monitor MCU |
+| 5 to 14 | Free |
 | 15 | Programming device |
 
 The programming device never runs a bootloader. Its own catch identifier
@@ -193,7 +213,9 @@ the [[can-usb]]:
 cargo run -p manager -- flash --node 0 can-echo.bin
 ```
 
-It checks the image before it sends anything, waits up to 30 seconds for
+It checks the image and its [[#image-header|ECU type]] before it sends
+anything. An image without a type is accepted for any node, and the tool
+says so in its output. It then waits up to 30 seconds for
 the node, and skips blocks that are all `0xff`. For `can-echo`,
 `just bootloader flash-echo-can` builds, seals and flashes it in one step.
 

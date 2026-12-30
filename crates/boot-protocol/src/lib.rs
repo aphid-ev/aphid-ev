@@ -19,7 +19,7 @@ mod timeout;
 
 pub use block::*;
 pub use frame::*;
-pub use image::{ImageError, ImageHeader, parse_version_part};
+pub use image::{EcuType, ImageError, ImageHeader, UnknownEcu, parse_version_part};
 pub use timeout::*;
 
 /// Sent by a node on startup. Carries no node ID in the identifier.
@@ -133,11 +133,13 @@ pub struct NodeId(u8);
 impl NodeId {
     /// The bus master.
     pub const MASTER: Self = Self(0);
-    /// The VCM, which is the bus master.
+    /// The main MCU of the VCM, which is the bus master.
     pub const VCM: Self = Self::MASTER;
     pub const FRONT_BMS: Self = Self(1);
     pub const REAR_BMS: Self = Self(2);
     pub const DISPLAY: Self = Self(3);
+    /// The second MCU of the VCM.
+    pub const VCM_MONITOR: Self = Self(4);
     /// The programming device. It never runs a bootloader, so its catch and
     /// command identifiers may alias [`WAKEUP_ID`] and [`RESPONSE_ID`].
     pub const PROGRAMMER: Self = Self(15);
@@ -188,10 +190,11 @@ mod tests {
             NodeId::FRONT_BMS,
             NodeId::REAR_BMS,
             NodeId::DISPLAY,
+            NodeId::VCM_MONITOR,
             NodeId::PROGRAMMER,
         ];
 
-        assert_eq!(ids.map(NodeId::get), [0, 1, 2, 3, 15]);
+        assert_eq!(ids.map(NodeId::get), [0, 1, 2, 3, 4, 15]);
     }
 
     /// The identifiers of the nodes that run a bootloader must not overlap
