@@ -6,10 +6,11 @@ use can2::{
     Numbered, OpenReason, PackVoltage, RearContactors, StringCurrent, TripReason,
 };
 use ecu_core::{Application, Instant, Millivolts};
+use ev_can::InverterStatus;
 use proptest::prelude::*;
 use vcm_common::link::{Link, MainToMonitor, MonitorState, MonitorToMain};
 use vcm_control::contactors::State;
-use vcm_control::inputs::{InverterStatus, ReceivedBms};
+use vcm_control::inputs::ReceivedBms;
 use vcm_control::{Config, Fault, Faults, Inputs, Vcm};
 
 /// The voltage of each pack in mV.

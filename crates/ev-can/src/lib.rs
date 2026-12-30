@@ -13,7 +13,7 @@ mod crc;
 
 pub use crc::{crc8, crc8_table, nissan_crc};
 
-use ecu_core::MillinewtonMetres;
+use ecu_core::{MillinewtonMetres, Millivolts};
 
 /// VCM keep-alive. Unverified.
 pub const VCM_KEEPALIVE1_ID: u16 = 0x11a;
@@ -36,29 +36,42 @@ pub enum Error {
     UnknownFrame,
 }
 
+/// The torque request to the inverter, `0x1D4`, sent every 10 ms.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct TorqueRequest {
+    /// Positive is forward. It is sent in steps of 0.25 Nm, up to 512 Nm;
+    /// more is limited to that. The scale is a published figure, unverified.
+    pub torque: MillinewtonMetres,
+    /// Loops 0 to 3, one step for each frame.
+    pub counter: u8,
+}
+
+/// The inverter's status, `0x1DA`. No field has been verified on our inverter.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct InverterStatus {
+    /// The published sources disagree on the bytes and the scale, see the
+    /// `ev-can` wiki page.
+    pub dc_link: Millivolts,
+    pub current: i16,
+    /// The speed of the motor, positive forward. `None` while the inverter
+    /// gives no valid one.
+    pub rpm: Option<i16>,
+    pub error: u8,
+}
+
 /// A decoded EV-CAN message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
     /// `counter` is 0 to 255. Unverified.
-    VcmKeepalive1 { counter: u8 },
-    /// Unverified.
-    VcmKeepalive2,
-    /// `torque` is positive forward. It is sent in steps of 0.25 Nm, up to
-    /// 512 Nm; more is limited to that. The scale is a published figure,
-    /// unverified. `counter` loops 0 to 3.
-    TorqueRequest {
-        torque: MillinewtonMetres,
+    VcmKeepalive1 {
         counter: u8,
     },
-    /// `millivolt` is the DC link voltage. `rpm` is the speed of the motor,
-    /// positive forward, and `None` while the inverter gives no valid one.
-    /// `current`, `rpm` and `error` are unverified.
-    InverterStatus {
-        millivolt: u32,
-        current: i16,
-        rpm: Option<i16>,
-        error: u8,
-    },
+    /// Unverified.
+    VcmKeepalive2,
+    TorqueRequest(TorqueRequest),
+    InverterStatus(InverterStatus),
     /// Raw temperature bytes. Unverified.
     InverterTemperature {
         motor_temperature: u8,
@@ -135,8 +148,8 @@ impl Message {
         match self {
             Self::VcmKeepalive1 { .. } => VCM_KEEPALIVE1_ID,
             Self::VcmKeepalive2 => VCM_KEEPALIVE2_ID,
-            Self::TorqueRequest { .. } => TORQUE_REQUEST_ID,
-            Self::InverterStatus { .. } => INVERTER_STATUS_ID,
+            Self::TorqueRequest(_) => TORQUE_REQUEST_ID,
+            Self::InverterStatus(_) => INVERTER_STATUS_ID,
             Self::InverterTemperature { .. } => INVERTER_TEMPERATURE_ID,
         }
     }
@@ -145,7 +158,7 @@ impl Message {
     /// receives.
     pub fn encode(&self) -> Option<Payload> {
         let (data, len) = match *self {
-            Self::TorqueRequest { torque, counter } => {
+            Self::TorqueRequest(TorqueRequest { torque, counter }) => {
                 let [msb, lsb] = RawTorque::from(torque).to_bytes();
                 (
                     with_crc([0x6e, 0x6e, msb, lsb, (counter & 0x03) << 6, 0x44, 0x01, 0]),
@@ -157,7 +170,7 @@ impl Message {
                 8,
             ),
             Self::VcmKeepalive2 => ([0x00, 0x00, 0x06, 0xc0, 0x00, 0x00, 0x00, 0], 7),
-            Self::InverterStatus { .. } | Self::InverterTemperature { .. } => return None,
+            Self::InverterStatus(_) | Self::InverterTemperature { .. } => return None,
         };
 
         Some(Payload { data, len })
@@ -174,20 +187,22 @@ impl Message {
                     return Err(Error::BadCrc);
                 }
 
-                Ok(Self::TorqueRequest {
+                Ok(Self::TorqueRequest(TorqueRequest {
                     torque: RawTorque::from_bytes([data[2], data[3]]).into(),
                     counter: data[4] >> 6,
-                })
+                }))
             }
             INVERTER_STATUS_ID => {
                 let data: &[u8; 8] = data.try_into().map_err(|_| Error::BadDlc)?;
 
-                Ok(Self::InverterStatus {
-                    millivolt: u16::from_be_bytes([data[0], data[1]]) as u32 * 500,
+                Ok(Self::InverterStatus(InverterStatus {
+                    dc_link: Millivolts::new(
+                        u32::from(u16::from_be_bytes([data[0], data[1]])) * 500,
+                    ),
                     current: i16::from_le_bytes([data[2], data[3]]),
                     rpm: RawSpeed::from_bytes([data[4], data[5]]).rpm(),
                     error: data[6],
-                })
+                }))
             }
             INVERTER_TEMPERATURE_ID => match data {
                 [motor, inverter, ..] => Ok(Self::InverterTemperature {
@@ -233,10 +248,10 @@ mod tests {
     fn torque_request_puts_the_torque_in_the_upper_12_bits() {
         // 100 Nm is 400 steps, 0x190. -10 Nm is -40 steps, 0xfd8.
         for (torque, bytes) in [(100, [0x19, 0x00]), (-10, [0xfd, 0x80]), (0, [0, 0])] {
-            let payload = Message::TorqueRequest {
+            let payload = Message::TorqueRequest(TorqueRequest {
                 torque: MillinewtonMetres::from_newton_metres(torque),
                 counter: 2,
-            }
+            })
             .encode()
             .unwrap();
             let data = payload.as_slice();
@@ -250,12 +265,12 @@ mod tests {
 
     /// The torque that a request for `torque` arrives as.
     fn torque_received(torque: i32) -> i32 {
-        let message = Message::TorqueRequest {
+        let message = Message::TorqueRequest(TorqueRequest {
             torque: MillinewtonMetres::new(torque),
             counter: 0,
-        };
+        });
         match Message::decode(TORQUE_REQUEST_ID, message.encode().unwrap().as_slice()) {
-            Ok(Message::TorqueRequest { torque, .. }) => torque.get(),
+            Ok(Message::TorqueRequest(TorqueRequest { torque, .. })) => torque.get(),
             other => panic!("{other:?}"),
         }
     }
@@ -286,10 +301,10 @@ mod tests {
 
         assert_eq!(
             Message::decode(TORQUE_REQUEST_ID, &data),
-            Ok(Message::TorqueRequest {
+            Ok(Message::TorqueRequest(TorqueRequest {
                 torque: MillinewtonMetres::from_newton_metres(100),
                 counter: 0
-            })
+            }))
         );
     }
 
@@ -311,12 +326,12 @@ mod tests {
             let data = [0, 0, 0, 0, bytes[0], bytes[1], 0, 0];
             assert_eq!(
                 Message::decode(INVERTER_STATUS_ID, &data),
-                Ok(Message::InverterStatus {
-                    millivolt: 0,
+                Ok(Message::InverterStatus(InverterStatus {
+                    dc_link: Millivolts::new(0),
                     current: 0,
                     rpm,
                     error: 0,
-                }),
+                })),
                 "{bytes:02x?}"
             );
         }
@@ -327,7 +342,7 @@ mod tests {
         for torque in [-512_000, -10_250, 0, 250, 511_750] {
             for counter in 0..4 {
                 let torque = MillinewtonMetres::new(torque);
-                let message = Message::TorqueRequest { torque, counter };
+                let message = Message::TorqueRequest(TorqueRequest { torque, counter });
                 let payload = message.encode().unwrap();
 
                 assert_eq!(
@@ -340,27 +355,27 @@ mod tests {
 
     #[test]
     fn torque_request_counter_wraps_at_four() {
-        let wrapped = Message::TorqueRequest {
+        let wrapped = Message::TorqueRequest(TorqueRequest {
             torque: MillinewtonMetres::ZERO,
             counter: 5,
-        };
+        });
         let payload = wrapped.encode().unwrap();
 
         assert_eq!(
             Message::decode(TORQUE_REQUEST_ID, payload.as_slice()),
-            Ok(Message::TorqueRequest {
+            Ok(Message::TorqueRequest(TorqueRequest {
                 torque: MillinewtonMetres::ZERO,
                 counter: 1
-            })
+            }))
         );
     }
 
     #[test]
     fn torque_request_rejects_a_bad_crc() {
-        let payload = Message::TorqueRequest {
+        let payload = Message::TorqueRequest(TorqueRequest {
             torque: MillinewtonMetres::from_newton_metres(100),
             counter: 0,
-        }
+        })
         .encode()
         .unwrap();
         let mut data = *payload.as_slice().first_chunk::<8>().unwrap();
@@ -396,12 +411,12 @@ mod tests {
 
         assert_eq!(
             Message::decode(INVERTER_STATUS_ID, &data),
-            Ok(Message::InverterStatus {
-                millivolt: 360_000,
+            Ok(Message::InverterStatus(InverterStatus {
+                dc_link: Millivolts::new(360_000),
                 current: 0,
                 rpm: Some(0),
                 error: 0,
-            })
+            }))
         );
     }
 

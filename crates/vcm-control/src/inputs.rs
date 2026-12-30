@@ -2,6 +2,7 @@
 
 use can2::{AliveCounter, Bms, BmsMeasurements, BmsStatus, Numbered};
 use ecu_core::Millivolts;
+use ev_can::InverterStatus;
 use vcm_common::link::{Accelerator, MonitorToMain};
 
 /// Everything the main application reads in one step.
@@ -91,37 +92,13 @@ pub struct ReceivedBms {
     pub measurements: Option<Numbered<BmsMeasurements>>,
 }
 
-/// The inverter's status on EV-CAN. Only `dc_link` is verified; see the
-/// `ev-can` crate.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct InverterStatus {
-    pub dc_link: Millivolts,
-    pub current: i16,
-    /// The speed of the motor, positive forward. `None` while the inverter
-    /// gives no valid one.
-    pub rpm: Option<i16>,
-    pub error: u8,
-}
-
 impl Received {
     /// Sorts a decoded EV-CAN message into its slot. A newer message of the
     /// same kind replaces the older one. Messages the application does not
     /// use are dropped.
     pub fn receive_ev_can(&mut self, message: ev_can::Message) {
-        if let ev_can::Message::InverterStatus {
-            millivolt,
-            current,
-            rpm,
-            error,
-        } = message
-        {
-            self.inverter_status = Some(InverterStatus {
-                dc_link: Millivolts::new(millivolt),
-                current,
-                rpm,
-                error,
-            });
+        if let ev_can::Message::InverterStatus(status) = message {
+            self.inverter_status = Some(status);
         }
     }
 
@@ -155,12 +132,12 @@ mod tests {
     #[test]
     fn the_inverter_status_lands_in_its_slot() {
         let mut received = Received::default();
-        received.receive_ev_can(ev_can::Message::InverterStatus {
-            millivolt: 350_000,
+        received.receive_ev_can(ev_can::Message::InverterStatus(InverterStatus {
+            dc_link: Millivolts::new(350_000),
             current: -12,
             rpm: Some(1500),
             error: 0,
-        });
+        }));
 
         assert_eq!(
             received.inverter_status,
@@ -177,12 +154,12 @@ mod tests {
     fn the_newest_inverter_status_wins() {
         let mut received = Received::default();
         for millivolt in [100_000, 200_000] {
-            received.receive_ev_can(ev_can::Message::InverterStatus {
-                millivolt,
+            received.receive_ev_can(ev_can::Message::InverterStatus(InverterStatus {
+                dc_link: Millivolts::new(millivolt),
                 current: 0,
                 rpm: Some(0),
                 error: 0,
-            });
+            }));
         }
 
         assert_eq!(
@@ -194,10 +171,10 @@ mod tests {
     #[test]
     fn other_messages_are_dropped() {
         let mut received = Received::default();
-        received.receive_ev_can(ev_can::Message::TorqueRequest {
+        received.receive_ev_can(ev_can::Message::TorqueRequest(ev_can::TorqueRequest {
             torque: MillinewtonMetres::from_newton_metres(10),
             counter: 1,
-        });
+        }));
         received.receive_ev_can(ev_can::Message::InverterTemperature {
             motor_temperature: 40,
             inverter_temperature: 35,

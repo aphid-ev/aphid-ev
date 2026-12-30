@@ -5,9 +5,10 @@ use can2::{
     OpenReason, PackVoltage, StateOfCharge, StringCurrent, TripReason,
 };
 use ecu_core::{Application, Instant, Milliamperes, Millivolts};
+use ev_can::InverterStatus;
 use proptest::prelude::*;
 use vcm_common::link::{Accelerator, Header, MonitorFault, MonitorState, MonitorToMain, Sequence};
-use vcm_control::inputs::{Analog, InverterStatus, Received, Switches};
+use vcm_control::inputs::{Analog, Received, Switches};
 use vcm_control::{Config, Inputs, Vcm};
 
 fn millivolts() -> impl Strategy<Value = Millivolts> {

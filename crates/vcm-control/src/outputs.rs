@@ -2,7 +2,7 @@
 //! every time.
 
 use can2::ContactorCommand;
-use ecu_core::MillinewtonMetres;
+use ev_can::TorqueRequest;
 use vcm_common::link::MainToMonitor;
 
 /// Every output of the main MCU. `Default` has every pin off, zero torque
@@ -67,29 +67,17 @@ pub struct EvCanFrames {
     pub torque_request: TorqueRequest,
 }
 
-/// The torque request to the inverter, sent every step.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct TorqueRequest {
-    /// Positive is forward.
-    pub torque: MillinewtonMetres,
-    /// Loops 0 to 3, one step per frame.
-    pub counter: u8,
-}
-
 impl EvCanFrames {
     /// The frames as EV-CAN messages, ready to encode.
     pub fn messages(&self) -> [ev_can::Message; 1] {
-        [ev_can::Message::TorqueRequest {
-            torque: self.torque_request.torque,
-            counter: self.torque_request.counter,
-        }]
+        [ev_can::Message::TorqueRequest(self.torque_request)]
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ecu_core::MillinewtonMetres;
 
     #[test]
     fn the_default_is_off_with_zero_torque() {
@@ -131,10 +119,10 @@ mod tests {
 
         assert_eq!(
             frames.messages(),
-            [ev_can::Message::TorqueRequest {
+            [ev_can::Message::TorqueRequest(TorqueRequest {
                 torque: MillinewtonMetres::from_newton_metres(-40),
                 counter: 2
-            }]
+            })]
         );
     }
 }

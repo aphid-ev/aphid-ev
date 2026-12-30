@@ -3,7 +3,8 @@
 
 use can2::{AliveCounter, BmsMeasurements, BmsStatus, Numbered};
 use ecu_core::{Application, Instant, Millivolts};
-use vcm_control::inputs::{InverterStatus, Received, ReceivedBms};
+use ev_can::InverterStatus;
+use vcm_control::inputs::{Received, ReceivedBms};
 use vcm_control::{Config, Inputs, Outputs, Vcm};
 
 /// A short drive: everything healthy, then the interlock opens.

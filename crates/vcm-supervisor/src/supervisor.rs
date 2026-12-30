@@ -5,9 +5,9 @@
 //! which the binary makes at reset, so a key cycle is what clears it.
 
 use crate::accelerator::AcceleratorCheck;
-use crate::monitor::{DriveConditions, TorqueMonitor, TorqueRequest};
+use crate::monitor::{DriveConditions, TorqueMonitor};
 use ecu_core::{Application, Duration, Fresh, Instant};
-use ev_can::Message;
+use ev_can::{InverterStatus, Message, TorqueRequest};
 use vcm_common::link::{
     Accelerator, Link, MainToMonitor, MonitorFault, MonitorState, MonitorToMain,
 };
@@ -45,12 +45,11 @@ impl Inputs {
     /// are dropped, and so is a status without a valid speed.
     pub fn receive_ev_can(&mut self, message: Message) {
         match message {
-            Message::InverterStatus { rpm: Some(rpm), .. } => self.motor_rpm = Some(rpm),
-            other => {
-                if let Ok(request) = TorqueRequest::try_from(other) {
-                    self.torque_request = Some(request);
-                }
+            Message::TorqueRequest(request) => self.torque_request = Some(request),
+            Message::InverterStatus(InverterStatus { rpm: Some(rpm), .. }) => {
+                self.motor_rpm = Some(rpm);
             }
+            _ => {}
         }
     }
 }
@@ -746,18 +745,15 @@ mod tests {
             torque: MillinewtonMetres::from_newton_metres(20),
             counter: 1,
         };
-        let status = |rpm| Message::InverterStatus {
-            millivolt: 0,
-            current: 0,
-            rpm,
-            error: 0,
+        let status = |rpm| {
+            Message::InverterStatus(InverterStatus {
+                rpm,
+                ..InverterStatus::default()
+            })
         };
         let mut inputs = Inputs::default();
         for message in [
-            Message::TorqueRequest {
-                torque: request.torque,
-                counter: request.counter,
-            },
+            Message::TorqueRequest(request),
             status(Some(500)),
             status(Some(-600)),
             status(None),

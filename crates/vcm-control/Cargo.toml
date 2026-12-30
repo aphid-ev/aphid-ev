@@ -22,4 +22,4 @@ vcm-control = { path = ".", features = ["serde"] }
 [features]
 # Serialize and deserialize `Inputs` and `Outputs`, to record a drive and
 # replay it in a test.
-serde = ["dep:serde", "can2/serde", "ecu-core/serde"]
+serde = ["dep:serde", "can2/serde", "ecu-core/serde", "ev-can/serde"]
