@@ -5,6 +5,7 @@
 
 generated := source_directory() / '../site/static/generated/hardware'
 fab := source_directory() / '../fab'
+placement := source_directory() / 'jlcpcb-placement.tsv'
 
 # Run the electrical rules check on every schematic
 erc board='**':
@@ -86,8 +87,27 @@ fab board='': (erc board) (drc board)
     kicad-cli pcb export pos --exclude-dnp --format csv --units mm -o "$tmp/pos.csv" "$pcb" > /dev/null
     missing="$(tail -n +2 "$tmp/parts.tsv" | grep -vP '\tC[0-9]+$' || true)"
     [ -z "$missing" ] || fail $'no valid part number in the JLCPCB field:\n'"$missing"
+    # Correct the parts whose footprint at JLCPCB differs from the one in
+    # KiCad. The position file has Y up. The columns count from the end,
+    # because a value can contain a comma.
+    awk -F '\t' '
+        FILENAME == ARGV[1] { if ($0 !~ /^#/) { rot[$1] = $2; x[$1] = $3; y[$1] = $4 }; next }
+        FILENAME == ARGV[2] { part[$1] = $2; next }
+        FNR == 1 { print "Designator,Val,Package,Mid X,Mid Y,Rotation,Layer"; next }
+        {
+            ref = $1; gsub(/"/, "", ref); p = part[ref]
+            if (p in rot) {
+                if ($NF != "top") { print "error: " ref " is on the bottom, where the correction of " p " is not tested" > "/dev/stderr"; exit 1 }
+                a = $(NF-1) * atan2(0, -1) / 180
+                $(NF-3) = sprintf("%.6f", $(NF-3) + x[p] * cos(a) + y[p] * sin(a))
+                $(NF-2) = sprintf("%.6f", $(NF-2) + x[p] * sin(a) - y[p] * cos(a))
+                $(NF-1) = sprintf("%.6f", ($(NF-1) + rot[p] + 360) % 360)
+            }
+            print
+        }' {{ quote(placement) }} "$tmp/parts.tsv" FS=, OFS=, "$tmp/pos.csv" > "$tmp/placement.csv"
+
     tail -n +2 "$tmp/parts.tsv" | cut -f 1 | sort -u > "$tmp/bom.refs"
-    tail -n +2 "$tmp/pos.csv" | cut -d , -f 1 | tr -d '"' | sort -u > "$tmp/pos.refs"
+    tail -n +2 "$tmp/placement.csv" | cut -d , -f 1 | tr -d '"' | sort -u > "$tmp/pos.refs"
     [ -s "$tmp/bom.refs" ] || fail "the BOM is empty"
     diff --label BOM --label placement -U 0 "$tmp/bom.refs" "$tmp/pos.refs" >&2 \
         || fail "the BOM and the placement file list different parts"
@@ -105,7 +125,7 @@ fab board='': (erc board) (drc board)
     kicad-cli sch export bom --exclude-dnp --ref-range-delimiter '' \
         --fields 'Value,Reference,Footprint,JLCPCB' --group-by 'Value,Footprint,JLCPCB' \
         --labels 'Comment,Designator,Footprint,JLCPCB Part #' -o "$out/$tag-bom.csv" "$sch" > /dev/null
-    { echo 'Designator,Val,Package,Mid X,Mid Y,Rotation,Layer'; tail -n +2 "$tmp/pos.csv"; } > "$out/$tag-placement.csv"
+    cp "$tmp/placement.csv" "$out/$tag-placement.csv"
     kicad-cli sch export pdf -o "$out/$tag-schematic.pdf" "$sch" > /dev/null
     echo "$(wc -l < "$tmp/bom.refs") parts to mount, files in fab/$tag:"
     ls "$out"

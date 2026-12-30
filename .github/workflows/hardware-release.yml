@@ -21,6 +21,7 @@ on:
   pull_request:
     paths:
       - ecus/hardware.just
+      - ecus/jlcpcb-placement.tsv
       - .github/actions/**
       - .github/scripts/**
       - .github/workflows/hardware-release.yml

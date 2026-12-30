@@ -18,7 +18,8 @@ are set in `firmware/.cargo/config.toml`, and it uses the shared crates in
 named `aphid` in each project's library tables.
 
 `firmware.just` and `hardware.just` hold the recipes every unit shares; each
-unit's `justfile` imports the ones it needs.
+unit's `justfile` imports the ones it needs. `jlcpcb-placement.tsv` corrects the
+placement of parts for JLCPCB.
 
 ```sh
 just vcm build     # release firmware

@@ -22,7 +22,7 @@ Approved by the user on 2026-12-30:
 - The boards of the BMS have their own tags: `bms-master-hw-revX` and `bms-slave-hw-revX`.
 - A part marked "Do not populate" is not mounted by JLCPCB.
 - The user pushes the tag, orders from the draft release and publishes it after the order.
-- Part rotations are corrected by hand in JLCPCB's preview for now.
+- Parts that JLCPCB's preview shows wrong are corrected in `ecus/jlcpcb-placement.tsv`, by part number, for all boards. The first six are from the preview of the CAN/USB board.
 
 ## Acceptance
 - [x] `just fab can-usb` writes the Gerbers and drill files in a zip, the BOM, the placement file and the schematic PDF.

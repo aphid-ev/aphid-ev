@@ -1,0 +1,15 @@
+# Placement corrections for JLCPCB, used by `just fab`. JLCPCB places a part by
+# the footprint in its own library, which can have another rotation or origin
+# than the footprint in KiCad. Add a part here when JLCPCB's preview shows it
+# wrong.
+#
+# Rotation is in degrees counter-clockwise. X and Y are in mm in the KiCad
+# footprint at rotation 0, with Y down as in the footprint editor.
+#
+# Part	Rotation	X	Y	Description
+C529355	270	0	0	STM32G431CBT6, LQFP-48
+C132227	270	0	0	TJA1042T/3, SOIC-8
+C404027	180	0	0	TLV75533PDBV, SOT-23-5
+C7519	270	0	0	USBLC6-2SC6, SOT-23-6
+C14486	270	0	0	NUP2105L, SOT-23
+C165948	0	0	-1.46	USB-C receptacle TYPE-C-31-M-12, placed by the centre of its pads
