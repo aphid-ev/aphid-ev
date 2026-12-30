@@ -12,7 +12,7 @@ tags:
 ---
 
 ## Summary
-A new frame in `crates/boot-protocol` that asks a running application to reset, so an update starts without a power cycle. The task that skips the wait after a power-on depends on it, because a power cycle no longer catches a node then.
+A new frame in `crates/boot-protocol` that asks a running application to reset, so an update starts without a power cycle. The task that shortens the wait after a power-on, `thmn.vj`, depends on it. A power cycle then stays as the way to rescue a node that ignores the frame.
 
 ## Component
 `crates/boot-protocol`, `ecus/bootloader/can-echo`, `apps/manager`, the `bootloader` wiki page.

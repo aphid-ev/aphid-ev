@@ -21,9 +21,10 @@ From the manager, the user can read and change the VCM's parameters (pedal calib
 - A VCM page in the manager, using the parameter protocol from M1.
 - Live data from CAN1 and CAN2, fault codes and a bus log you can save.
 - Pedal calibration as a guided procedure.
+- The resolver offset of the inverter, since the motor and the inverter come from different cars.
 
 ## Decisions
-None yet.
+- The manager reads and writes the resolver offset of the inverter through the VCM, which forwards only the inverter's diagnostic frames and only with the contactors open (`6y59.2t`). The user decided this on 2026-12-30.
 
 ## Safety
 Parameters that bound torque or limits are validated in the VCM against fixed bounds, not only in the app. Changing them while driving is refused.

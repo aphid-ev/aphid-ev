@@ -4,9 +4,11 @@ title: Wake a sleeping node before the first request to it
 status: open
 priority: P2
 created: "2026-12-23T15:04:53.668958941Z"
-updated: "2026-12-23T15:04:53.668958941Z"
+updated: "2026-12-30T11:30:29.450941403Z"
 tags:
   - manager
+depends_on:
+  - mtyu.49
 ---
 
 ## Summary

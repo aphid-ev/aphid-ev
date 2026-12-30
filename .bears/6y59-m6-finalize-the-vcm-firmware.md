@@ -28,6 +28,8 @@ Main and monitor firmware that drive the car: torque from the pedal, direction, 
 Charging is M12. Configuration pages are M7.
 
 ## Decisions
+- No version of the serial link may lock the VCM out of an update. The main MCU can be updated without the monitor, and the monitor with only a working main MCU (2026-12-30).
+- The VCM main MCU forwards the inverter's diagnostics and the updates of the monitor between CAN2 and CAN1, and nothing else, only in the service mode with the contactors open (`6y59.2t`). The user decided this on 2026-12-30.
 - The VCM never resets on a request over CAN in ready or active mode (`thmn.89`). The user decided this on 2026-12-22.
 - The structure on the `firmware` wiki page: one step function per MCU, time and inputs as arguments, complete outputs on every step. `vcm-control` and `vcm-supervisor` never depend on each other.
 - The monitor has no parameters and stores nothing in flash. Its limits are constants, specified on the `monitor-firmware` wiki page under "Fixed limits". It does not compare the size of the torque with the pedal position; it checks limits that hold for any torque map.

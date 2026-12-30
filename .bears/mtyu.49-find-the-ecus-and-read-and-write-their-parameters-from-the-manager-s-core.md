@@ -1,0 +1,39 @@
+---
+id: mtyu.49
+title: Find the ECUs and read and write their parameters from the manager's core
+status: open
+priority: P1
+created: "2026-12-30T11:29:11.900077576Z"
+updated: "2026-12-30T11:29:11.900077576Z"
+tags:
+  - manager
+---
+
+## Summary
+The service tool's side of the parameter protocol, and a scan that shows which ECUs are on the bus and which version they run. The protocol and the ECU's side are in `crates/parameters`.
+
+## Component
+`apps/manager`, core library and command line.
+
+## Acceptance criteria
+- [ ] A client sends one request at a time, waits for the answer with the same command and ID, and repeats the request when none comes. It covers every command of the protocol.
+- [ ] The scan gives each node that `boot-protocol` names one of these states: running, with its firmware version, protocol version, fingerprint and unsaved changes; in its bootloader; or no answer.
+- [ ] A node that does not answer a parameter request is probed as in `update.rs`, an **Erase flash** with the wrong key, to find one in its bootloader.
+- [ ] The command line has `scan`, and commands to list, read, write and save parameters. A refusal is printed in words.
+- [ ] The app has one place that gives the parameter table for an ECU type. An ECU without a table can still be scanned.
+- [ ] Host tests against the fake bus, with `parameters::Server` as the fake ECU: a lost answer, each refusal, a parameter that the firmware does not have, and a node in its bootloader.
+
+## Implementation notes
+- `Table<N>` has a length in its type, and no ECU has a table yet. The app needs a view that hides the length, such as a slice of `Parameter`. Test with a table of its own.
+- The VCM monitor has no parameters and is not on CAN2. The scan shows that its version is unknown until the VCM reports it.
+
+## Edge cases
+- Traffic from the ECUs between a request and its answer.
+- An answer to an earlier, repeated request.
+- An ECU with a later protocol version. Show its version and do not write to it.
+
+## Verification
+`just host ci`.
+
+## Not verifiable here
+A real ECU. The bench check of the VCM's parameters covers it.

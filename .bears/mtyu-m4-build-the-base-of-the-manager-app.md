@@ -26,6 +26,9 @@ A desktop app that finds the dongle, shows what is on the bus and which ECUs are
 
 ## Decisions
 - Never open a real interface or write to an ECU unless the user starts it.
+- A release build of the app contains the parameter tables and the sealed firmware images, all from one commit. There is no manifest and no separate bundle file. The user decided this on 2026-12-30.
+- An update is offered and never forced. The app works with older and newer firmware as `mtyu.45` describes (2026-12-30).
+- All units and the app share one major version, and an incompatible CAN2 message gets a new identifier (`mtyu.sy`, 2026-12-30).
 
 ## Safety
 None directly. A firmware update can leave an ECU without an application, so the flow stays resumable and never skips verification.

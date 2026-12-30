@@ -30,6 +30,11 @@ Out of scope: the GUI for updates (M4).
 ## Decisions
 - The protocol is frozen once a bootloader is in an ECU. Extend it compatibly.
 - Bootloaders are flashed with a probe; applications over CAN.
+- The VCM main MCU's bootloader is on CAN2, the bus of the service socket. The monitor is updated through the main MCU (`thmn.9y`, 2026-12-30).
+- After a power-on the bootloader waits 50 ms, and 500 ms in the VCM monitor, so that a power cycle can always rescue a node (`thmn.vj`, 2026-12-30).
+- The image header says which type of ECU the image is for (`thmn.rm`, 2026-12-30).
+- One bootloader, not a small primary that loads a secondary into RAM. The primary would still need the clock, the pins, CAN, the block transfer and the image check, so the parts most likely to lock a node out would stay in it. If a bootloader ever has to be replaced over CAN, an application that carries the new one and writes it can do that. It is not built until it is needed (2026-12-30).
+- The flash pages of the bootloader are not write-protected, so that such an application stays possible (2026-12-30).
 
 ## Safety
 An ECU must stay in the bootloader when its application fails validation, so it can always be reflashed. The bootloader never erases its own region.
