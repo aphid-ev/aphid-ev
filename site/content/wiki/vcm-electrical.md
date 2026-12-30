@@ -401,8 +401,10 @@ ampere.
   to 2.5 to 3.3 V. The ADC pin needs no clamp, and the firmware takes a
   reading above 2.3 V as a fault.
 - An inrush current reads as a fault, so the firmware ignores the sense
-  pin for a short time after it switches an output on.
-- The filter settles in about 1 ms after the select pins change.
+  pin for 200 ms after an output switches on. That time is an estimate until
+  the inrush is measured on the bench.
+- The filter settles in about 1 ms after the select pins change. The firmware
+  reads one channel in each step of 10 ms, so each channel every 40 ms.
 - The ratio varies by 60 % at 50 mA, so a small load cannot be measured.
 
 ### Fault reset
