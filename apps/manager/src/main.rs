@@ -19,9 +19,12 @@ struct Args {
 enum Commands {
     /// Flash a sealed application image into a node through its bootloader.
     ///
-    /// Reset or power-cycle the node after starting this: the update waits
-    /// for it. A node left in its bootloader by an earlier, interrupted
-    /// update is found without a reset. An image for another type of ECU than
+    /// Asks the application of the node to reset into its bootloader. An ECU
+    /// refuses while a reset would be unsafe, so take the car out of ready
+    /// mode first, with the contactors open. An application that does not know
+    /// the request has to be reset by hand, or by switching it off and on,
+    /// while the update waits. A node left in its bootloader by an earlier,
+    /// interrupted update is found without a reset. An image for another type of ECU than
     /// the node is refused.
     Flash {
         /// The node's ID: 0 for the VCM main MCU, 1 for the front BMS, 2 for
@@ -80,7 +83,7 @@ async fn flash(node: u8, wait: u64, path: &PathBuf) -> Result<(), String> {
 
 fn report(step: Step) {
     match step {
-        Step::Catching => println!("Waiting for the node. Reset it now."),
+        Step::Catching => println!("Asking the node to reset. Reset it by hand if it does not."),
         Step::Caught { wakeup: None } => println!("Found the node in its bootloader."),
         Step::Caught {
             wakeup: Some(Ok(old)),

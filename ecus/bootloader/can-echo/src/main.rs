@@ -7,6 +7,10 @@
 //! test frames never ties with the echo in arbitration. Every other frame
 //! goes back unchanged.
 //!
+//! A **Reset request** resets the chip into its bootloader, so the next image
+//! can be flashed without a reset by hand. can-echo runs on any node and does
+//! not know which one it is on, so it takes a request for every node.
+//!
 //! It links at the application offset rather than the start of flash — see
 //! memory.x — so it only runs when started by the bootloader, and only once
 //! the image tool has sealed its header.
@@ -14,6 +18,7 @@
 #![no_std]
 #![no_main]
 
+use cortex_m::peripheral::SCB;
 use embassy_executor::Spawner;
 use embassy_stm32::can::{
     CanConfigurator, Frame, IT0InterruptHandler, IT1InterruptHandler, OperatingMode, filter,
@@ -69,12 +74,24 @@ async fn main(_spawner: Spawner) {
 
     loop {
         if let Ok(envelope) = can.read().await {
+            if is_reset_request(&envelope.frame) {
+                SCB::sys_reset();
+            }
+
             // write returns any frame it evicted from the mailbox to make
             // room. Dropped on purpose here: this image is deliberately
             // minimal and has no logging, and an echo lost under load says
             // nothing about whether the flashing worked.
             let _dropped = can.write(&echo(envelope.frame)).await;
         }
+    }
+}
+
+fn is_reset_request(frame: &Frame) -> bool {
+    match *frame.id() {
+        Id::Standard(id) => boot_protocol::Frame::new(id.as_raw(), frame.data())
+            .is_some_and(|frame| frame.as_reset_request().is_some()),
+        Id::Extended(_) => false,
     }
 }
 

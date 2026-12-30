@@ -1,9 +1,9 @@
 //! CAN protocol between the ECU bootloader and the programming device.
 //!
 //! The specification is the wiki page at <https://bladlus.se/wiki/bootloader/>;
-//! this crate is its single implementation. Bootloaders in the field cannot be
-//! updated over CAN, so extend the protocol compatibly and never change what an
-//! existing frame means.
+//! this crate is its single implementation. A bootloader cannot be updated over
+//! CAN, so once the first one is in an ECU, extend the protocol compatibly and
+//! never change what an existing frame means.
 //!
 //! Everything here is plain data and decoding. The bootloader moves [`Frame`]s
 //! between this crate and its CAN peripheral, writes assembled [`Block`]s to
@@ -33,6 +33,10 @@ pub const RESPONSE_ID: u16 = 0x7ef;
 pub const COMMAND_BASE_ID: u16 = 0x7e0;
 /// Block data, `BLOCK_DATA_BASE_ID + node`.
 pub const BLOCK_DATA_BASE_ID: u16 = 0x7d0;
+
+/// Reset request, `RESET_REQUEST_BASE_ID + node`. For the application and not
+/// for the bootloader, which ignores it.
+pub const RESET_REQUEST_BASE_ID: u16 = 0x7b0;
 
 /// Not a bootloader frame: kept free for bus tests, such as `can-usb ping`
 /// against a node running `can-echo`. It sits just below the bootloader's
@@ -68,6 +72,9 @@ pub const WAKEUP_WINDOW_MS: u32 = 500;
 
 /// Guards **Erase flash**, so a stray frame cannot wipe the application.
 pub const ERASE_KEY: u32 = 0x1234_5678;
+
+/// Guards **Reset request**, so a stray frame cannot reset an ECU: "BOOT".
+pub const RESET_KEY: u32 = u32::from_be_bytes(*b"BOOT");
 
 /// Payload bytes in one **Block data** frame; the first byte is the index.
 pub const SUB_BLOCK_LEN: usize = 7;
@@ -218,9 +225,14 @@ mod tests {
     /// each other or the shared ones.
     #[test]
     fn identifier_ranges_do_not_overlap() {
-        let ranges = [BLOCK_DATA_BASE_ID, COMMAND_BASE_ID, CATCH_BASE_ID];
+        let ranges = [
+            RESET_REQUEST_BASE_ID,
+            BLOCK_DATA_BASE_ID,
+            COMMAND_BASE_ID,
+            CATCH_BASE_ID,
+        ];
         let mut ids: Vec<u16> = ranges.iter().flat_map(|base| *base..base + 15).collect();
-        ids.extend([RESPONSE_ID, WAKEUP_ID]);
+        ids.extend([RESPONSE_ID, WAKEUP_ID, BUS_TEST_ID, BUS_TEST_ECHO_ID]);
         let count = ids.len();
 
         ids.sort_unstable();

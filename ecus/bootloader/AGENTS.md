@@ -12,9 +12,10 @@ In addition to `ecus/AGENTS.md`.
 - The flash layout (bootloader, application, any metadata) is a contract with
   every application firmware's `memory.x` and with the image tool. Changing
   it means changing all of them in the same commit.
-- The update protocol comes from the shared crate in `crates/`. Bootloaders in
-  the field cannot be updated over CAN, so treat the protocol as frozen:
-  extend it compatibly, never change existing behaviour.
+- The update protocol comes from the shared crate in `crates/`. A bootloader
+  cannot be updated over CAN, so the protocol is frozen once the first one is
+  in an ECU: from then on extend it compatibly, never change existing
+  behaviour. No board is built yet (2026-12-30), so until then it may change.
 - A bug here can leave an ECU unrecoverable without a debug probe. Validate
   every image before jumping to it, never erase the bootloader's own region,
   and keep the path from reset to "stay in bootloader" as short as possible.

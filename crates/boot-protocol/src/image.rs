@@ -33,7 +33,7 @@ const CRC_OFFSET: usize = HEADER_OFFSET + 8;
 const UNSEALED: u32 = 0xffff_ffff;
 
 /// What the ECU type field holds when the image does not say which ECU it is
-/// for. Images from before the field existed hold it too.
+/// for.
 const NO_ECU: u8 = 0xff;
 
 /// CRC-32/ISO-HDLC, the common CRC-32 of zlib and Ethernet. The STM32G4 CRC
@@ -414,7 +414,6 @@ mod tests {
         }
     }
 
-    /// 0xff is also what the byte held while it was reserved.
     #[test]
     fn an_image_may_leave_the_ecu_type_out() {
         let header = ImageHeader::unsealed(VERSION, None);

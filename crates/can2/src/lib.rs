@@ -17,7 +17,7 @@
 //! | 0x610 | [`EnergyStatus`] | VCM |
 //!
 //! 0x700 to 0x71f belong to the parameter protocol, in `parameters`.
-//! From 0x7ce the identifiers belong to `boot-protocol`.
+//! 0x7b0 to 0x7be and those from 0x7ce belong to `boot-protocol`.
 //!
 //! Every message is eight bytes and ends the same way:
 //!

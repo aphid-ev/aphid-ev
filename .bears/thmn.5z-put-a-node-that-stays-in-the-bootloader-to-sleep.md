@@ -13,10 +13,10 @@ tags:
 The BMS masters and the display switch their own supply on through the CAN transceiver and stay on until the MCU puts it to sleep; see "Sleep and wake on CAN2" on the `ev-can` wiki page. A node without a valid image stays in the bootloader and would drain the 12 V battery.
 
 ## Acceptance criteria
-- [ ] The bootloader puts the transceiver to sleep when it has had no bootloader command for a set time. Choose the time with the user.
+- [ ] The bootloader puts the transceiver to sleep when it has had no bootloader command for 10 minutes. The user agreed to the time on 2026-12-30.
 - [ ] Traffic on the bus wakes the node into the bootloader again.
-- [ ] A board without a sleeping transceiver, such as the VCM and the CAN/USB interface, behaves as before.
-- [ ] Decide with the user whether the VCM main MCU releases `POWER_HOLD` after the same time. Since `thmn.9y` its bootloader holds the supply on, so a VCM without a valid image drains the 12 V battery with the key off.
+- [ ] A board without a sleeping transceiver, such as the VCM monitor, behaves as before.
+- [ ] The VCM main MCU releases `POWER_HOLD` after the same time. The user agreed on 2026-12-30. Since `thmn.9y` its bootloader holds the supply on, so a VCM without a valid image drains the 12 V battery with the key off.
 
 ## Implementation notes
 - The bootloader is built per board since `thmn.6u`. The pins that drive the transceiver belong in `src/board.rs`.

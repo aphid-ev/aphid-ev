@@ -20,7 +20,8 @@ pub enum NodeState {
     /// Just reset, waiting for **Catch bootloader**.
     Wakeup,
     Bootloader,
-    /// Running an application, which ignores the bootloader's frames.
+    /// Running an application, which ignores the bootloader's frames but
+    /// resets when it is asked to.
     Application,
 }
 
@@ -38,6 +39,7 @@ pub struct FakeNode {
     corrupt_writes: bool,
     fail_writes: bool,
     lost_catches: usize,
+    refuses_reset: bool,
 }
 
 impl FakeNode {
@@ -58,6 +60,7 @@ impl FakeNode {
             corrupt_writes: false,
             fail_writes: false,
             lost_catches: 0,
+            refuses_reset: false,
         };
 
         if state == NodeState::Wakeup {
@@ -114,6 +117,12 @@ impl FakeNode {
         self.lost_catches = count;
     }
 
+    /// Makes the application refuse **Reset request**, like a VCM that is
+    /// ready to drive.
+    pub fn refuse_reset(&mut self) {
+        self.refuses_reset = true;
+    }
+
     pub fn state(&self) -> NodeState {
         self.state
     }
@@ -155,7 +164,12 @@ impl FakeNode {
 
     fn handle(&mut self, frame: &Frame) {
         match self.state {
-            NodeState::Off | NodeState::Application => {}
+            NodeState::Off => {}
+            NodeState::Application => {
+                if frame.as_reset_request() == Some(self.id) && !self.refuses_reset {
+                    self.power_on();
+                }
+            }
             NodeState::Wakeup => {
                 if frame.is_catch(self.id) {
                     match self.lost_catches.checked_sub(1) {

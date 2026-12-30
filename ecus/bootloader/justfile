@@ -47,8 +47,9 @@ flash-echo: build-echo
     probe-rs reset --chip STM32G431CB
 
 # Needs the bootloader on the chip and the CAN/USB interface on this
-# computer. Reset the board when the tool says so. can-echo is built for the
-# STM32G431, so the node is by default the VCM monitor, 4.
+# computer. A board that runs can-echo resets by itself; reset any other one
+# when the tool has started. can-echo is built for the STM32G431, so the node
+# is by default the VCM monitor, 4.
 #
 # Flash the sealed can-echo over CAN with the manager's command line
 [working-directory('../..')]
