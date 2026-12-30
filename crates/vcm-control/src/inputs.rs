@@ -28,10 +28,10 @@ pub struct Switches {
     pub crank: bool,
     pub brake1: bool,
     pub brake2: bool,
-    /// The gear lever's forward pair; D2 is the normally closed switch.
+    /// The gear lever's pair toward D; D2 is the normally closed switch.
     pub d1: bool,
     pub d2: bool,
-    /// The gear lever's reverse pair; R2 is the normally closed switch.
+    /// The gear lever's pair toward R; R2 is the normally closed switch.
     pub r1: bool,
     pub r2: bool,
     pub park_brake: bool,
