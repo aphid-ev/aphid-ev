@@ -326,8 +326,8 @@ pleasant to work with.
 
 Both microcontrollers run the [[bootloader|CAN bootloader]] that the other
 DIY ECUs use, so the firmware is updated over CAN1 without opening the
-enclosure. The bootloader is built for the STM32G431 and for the
-STM32G491. [[VCM electrical#mcu-link]] has the CAN1 pins and the option
+enclosure. Each has its own build of the bootloader, with its
+own [[bootloader#node-ids|node ID]]. [[VCM electrical#mcu-link]] has the CAN1 pins and the option
 bytes that keep an MCU out of ST's ROM bootloader.
 
 ## Monitor application

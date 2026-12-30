@@ -18,7 +18,7 @@ The BMS masters and the display switch their own supply on through the CAN trans
 - [ ] A board without a sleeping transceiver, such as the VCM and the CAN/USB interface, behaves as before.
 
 ## Implementation notes
-- The bootloader is built per MCU family and not per board. It has to find out which pins drive the transceiver, or the hardware has to do the job.
+- The bootloader is built per board since `thmn.6u`. The pins that drive the transceiver belong in `src/board.rs`.
 - Bootloaders in the field cannot be updated over CAN, so this has to be in the first BMS and display boards.
 
 ## Verification

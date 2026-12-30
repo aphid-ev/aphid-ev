@@ -5,9 +5,10 @@ In addition to `ecus/AGENTS.md`.
 - Plain `no_std` Rust. No embassy, no async executor, no allocator, no
   formatting machinery (`core::fmt`, `defmt` in release builds). Size is the
   constraint: check the binary size before and after a change and report it.
-- One source tree, one cargo feature per MCU family. Family-specific code sits
-  behind that feature in its own module; everything else is shared. A change
-  must build for every family: `just bootloader ci`.
+- One source tree, one cargo feature per board, which selects the feature of
+  its chip. Code for one board is in `src/board.rs`, and code for one chip
+  sits behind the chip's feature; everything else is shared. A change must
+  build for every board: `just bootloader ci`.
 - The flash layout (bootloader, application, any metadata) is a contract with
   every application firmware's `memory.x` and with the image tool. Changing
   it means changing all of them in the same commit.
@@ -22,9 +23,11 @@ In addition to `ecus/AGENTS.md`.
 
 ## Things to know
 
-- Exactly one chip feature must be selected. With none or both, `stm32g4`'s
-  own build script fails first with an unhelpful message, so check the
-  feature flag first when a build breaks oddly.
+- Exactly one board feature must be selected. With none, or with boards of
+  both chips, `stm32g4`'s own build script fails first with an unhelpful
+  message, so check the feature flag first when a build breaks oddly.
+- Every board is built to the same file in `target/`, so the last build
+  decides which board's bootloader is there.
 - Adding a chip is a feature, a `FlashLayout` and a `PNB_BITS` in
   `src/flash.rs`. `FlashLayout::new` asserts at compile time that the page
   count fits `PNB`. Take the page size and the `PNB` width from RM0440 or

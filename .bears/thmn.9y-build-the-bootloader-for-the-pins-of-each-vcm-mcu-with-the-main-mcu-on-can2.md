@@ -32,7 +32,7 @@ The monitor drives the standby pin of the main MCU's CAN1 transceiver, and a pul
 - [ ] The wiki no longer says that both MCUs are updated over CAN1.
 
 ## Implementation notes
-- A build per board instead of per MCU family also serves `thmn.6u` and `thmn.5z`, which need to know the board too. Choose one mechanism for all three.
+- `thmn.6u` added a cargo feature per board and `src/board.rs`. The pins of each board belong there.
 - Take the pins from `ecus/vcm/hardware`. The table in `ybgz.qx` was only a suggestion.
 - `Can::new` in `src/can.rs` has FDCAN1, GPIOB and the alternate function fixed. `state_application` resets every peripheral that the bootloader used, so FDCAN2 and the new pins belong there too. A reset of the GPIO port releases `POWER_HOLD`; the capacitor holds the converter for about 90 ms.
 - Bootloaders in the field cannot be updated over CAN, so this has to be in the first VCM.

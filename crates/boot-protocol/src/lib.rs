@@ -150,6 +150,17 @@ impl NodeId {
         if id < 16 { Some(Self(id)) } else { None }
     }
 
+    /// The BMS with this level on PACK ID. The boards are the same, and only
+    /// the wiring tells them apart: the front pack ties PACK ID to ground,
+    /// and the rear pack leaves it open, so that the pin reads high.
+    pub const fn from_pack_id(high: bool) -> Self {
+        if high {
+            Self::REAR_BMS
+        } else {
+            Self::FRONT_BMS
+        }
+    }
+
     pub const fn get(self) -> u8 {
         self.0
     }
@@ -195,6 +206,12 @@ mod tests {
         ];
 
         assert_eq!(ids.map(NodeId::get), [0, 1, 2, 3, 4, 15]);
+    }
+
+    #[test]
+    fn the_front_pack_grounds_pack_id() {
+        assert_eq!(NodeId::from_pack_id(false), NodeId::FRONT_BMS);
+        assert_eq!(NodeId::from_pack_id(true), NodeId::REAR_BMS);
     }
 
     /// The identifiers of the nodes that run a bootloader must not overlap

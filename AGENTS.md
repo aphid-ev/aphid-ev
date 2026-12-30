@@ -50,7 +50,7 @@ recipes, so a change that passes `just <component> ci` locally passes CI.
   `just vcm flash` takes the MCU: `main` or `monitor`.
 - `just <ecu> erc | drc | export` — KiCad checks and schematic export.
 - `just fab <board>` — the files to order a board from JLCPCB, in `fab/`.
-- `just bootloader ci` — build the bootloader for every MCU family.
+- `just bootloader ci` — build the bootloader for every board.
 - `just wiring check | render` and `just site build | serve`.
 - `just docs` — generate all artifacts and build the site.
 

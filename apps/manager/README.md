@@ -7,7 +7,7 @@ simulated bootloader node for the tests.
 
 ```sh
 cargo run -p manager -- --help
-cargo run -p manager -- flash --node 0 <image.bin>
+cargo run -p manager -- flash --node <id> <image.bin>
 just host ci
 ```
 

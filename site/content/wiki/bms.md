@@ -1486,8 +1486,9 @@ This input is a wire to ground in the front pack and open in the rear pack.
 - The diode blocks 12 V. A short to B+ then does not damage the pin or drain the
   battery while the board sleeps, and the pin reads high.
 
-The firmware waits 50 ms after the start before it reads the pin, because the 100 nF
-charges through 100 kΩ. It leaves the internal pull-up and pull-down off.
+The [[bootloader#node-ids|bootloader]] reads the pin for its node ID, and the application for the
+identity of the pack. Each waits 50 ms after the start before it reads the pin, because the 100 nF
+charges through 100 kΩ. Both leave the internal pull-up and pull-down off.
 
 The BMS reads PACK ID once, when it starts, and keeps the value until it sleeps. A
 wire that breaks while the car drives then changes nothing. If the wire is

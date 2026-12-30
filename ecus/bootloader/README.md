@@ -2,13 +2,14 @@
 
 CAN bootloader shared by the ECUs. Plain `no_std` Rust without embassy to keep
 it small: the STM32G4 PAC and the `fdcan` crate, in the first 8 KiB of flash.
-One source tree builds for each chip through a cargo feature; the chips are
-listed in the `justfile`.
+One source tree builds for each board through a cargo feature, which sets the
+node ID and selects the chip. The boards are listed in the `justfile`.
 
-| Feature | Chip | Flash |
-| --- | --- | --- |
-| `stm32g431cx` | STM32G431 | 128 KiB in 2 KiB pages |
-| `stm32g491xe` | STM32G491xE, every 512 KiB package | 512 KiB in 2 KiB pages |
+| Feature | Chip | Flash | Node ID |
+| --- | --- | --- | --- |
+| `vcm-main` | STM32G491xE | 512 KiB in 2 KiB pages | 0 |
+| `vcm-monitor` | STM32G431 | 128 KiB in 2 KiB pages | 4 |
+| `bms` | STM32G491xE | 512 KiB in 2 KiB pages | 1 in the front pack, 2 in the rear |
 
 `can-echo/` is a minimal application for testing a flash over CAN. It links
 at the application offset, `0x08002000`, and echoes every frame it receives,
@@ -18,7 +19,7 @@ raw image next to the ELF as `can-echo.bin`. The bootloader only starts a
 sealed image.
 
 ```sh
-just bootloader build <feature> <target>   # one chip
+just bootloader build <board>              # one board
 just bootloader build-echo                 # the test application, sealed
 just bootloader ci                         # fmt, lint and build all of it
 ```

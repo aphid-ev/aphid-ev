@@ -123,6 +123,20 @@ node ID to a base, so the frames for node 3 at base `0x7f0` use `0x7f3`.
 | 5 to 14 | Free |
 | 15 | Programming device |
 
+Each board has its own build of the bootloader, which sets the ID:
+
+| Build | Node ID |
+| --- | --- |
+| `vcm-main` | 0 |
+| `vcm-monitor` | 4 |
+| `bms` | 1 or 2, from PACK ID |
+
+Both packs have the same BMS board, and [[bms#pack-id|PACK ID]] tells them
+apart. The bootloader waits 50 ms for PACK ID
+to settle before it reads the pin, so its **Wakeup** comes 50 ms later than
+from the other boards. If the wire of PACK ID is broken in the front pack,
+both boards answer as node 2, and an update goes to both of them.
+
 The programming device never runs a bootloader. Its own catch identifier
 `0x7ff` is the wakeup identifier, and its command identifier `0x7ef` is
 the response identifier. That overlap is harmless, and a node with a
@@ -210,7 +224,7 @@ The manager's command line flashes a sealed image into a node through
 the [[can-usb]]:
 
 ```sh
-cargo run -p manager -- flash --node 0 can-echo.bin
+cargo run -p manager -- flash --node 4 can-echo.bin
 ```
 
 It checks the image and its [[#image-header|ECU type]] before it sends
@@ -218,6 +232,8 @@ anything. An image without a type is accepted for any node, and the tool
 says so in its output. It then waits up to 30 seconds for
 the node, and skips blocks that are all `0xff`. For `can-echo`,
 `just bootloader flash-echo-can` builds, seals and flashes it in one step.
+It is built for the STM32G431 and goes to node 4, unless another ID is given
+after the command.
 
 # Frames
 
@@ -375,8 +391,6 @@ block is closed with holes in it, and the CRC check rejects it.
 
 # Current limitations {#limitations}
 
-- Every ECU's bootloader is built with node ID 0, so only one ECU can be
-  on the bus while it is flashed.
 - Only `can-echo` links at the application offset and carries an image
   header. The ECU firmware still links at `0x08000000` and is flashed with
   a debug probe.
