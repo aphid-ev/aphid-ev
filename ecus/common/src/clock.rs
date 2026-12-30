@@ -8,8 +8,9 @@ use embassy_stm32::time::Hertz;
 pub struct Clock;
 
 impl Clock {
-    /// The configuration for `embassy_stm32::init`: 144 MHz system clock and
-    /// 48 MHz for FDCAN, from the 16 MHz crystal of the boards.
+    /// The configuration for `embassy_stm32::init`: 144 MHz for the system
+    /// and the ADCs, which divide it to 36 MHz, and 48 MHz for FDCAN, from the
+    /// 16 MHz crystal of the boards.
     ///
     /// With another crystal the clocks are wrong. The 24 MHz of a Nucleo
     /// board would give 216 MHz, above the 170 MHz the MCU allows.
@@ -31,6 +32,8 @@ impl Clock {
         // The same as in the bootloader and the CAN/USB interface.
         config.rcc.boost = true;
         config.rcc.mux.fdcansel = mux::Fdcansel::PLL1_Q;
+        // After a reset the ADCs have no clock, and their driver panics.
+        config.rcc.mux.adc12sel = mux::Adcsel::SYS;
         config
     }
 
