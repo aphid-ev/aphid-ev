@@ -20,9 +20,10 @@ pub const WATCHDOG_TIMEOUT: Duration = Duration::from_millis(100);
 
 /// The connection between an application and the peripherals of its board.
 ///
-/// The methods are not `async`, so a step never waits for a peripheral. What
+/// The methods are not `async`, so no other task runs during a step. What
 /// takes time, such as receiving a frame, is done by other tasks, which
-/// leave their results for the next step.
+/// leave their results for the next step. A short wait, such as for an ADC, is
+/// fine: the watchdog resets the MCU if it never ends.
 pub trait Io<A: Application> {
     /// The snapshot for the step at `now`.
     fn inputs(&mut self, now: Instant) -> A::Inputs;

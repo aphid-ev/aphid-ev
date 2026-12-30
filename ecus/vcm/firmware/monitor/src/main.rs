@@ -1,51 +1,93 @@
 //! VCM firmware for the monitor MCU, STM32G431CB.
 //!
-//! A starting point only: it runs the application, but no inputs or outputs
-//! are connected to it yet. It drives no pins, so it runs on any board
-//! revision, but the board needs the 16 MHz crystal.
+//! It runs [`Supervisor`] every 10 ms on the board that [`board`] describes.
 //! Behaviour belongs in `vcm-supervisor`, `vcm-common` and `ev-can`; this
-//! binary will wire their logic to the peripherals.
+//! binary only connects their logic to the peripherals.
 
 #![no_std]
 #![no_main]
 
-use defmt::info;
+mod board;
+mod messages;
+
+use board::{Analog, Board, Controls, Switches};
+use defmt::{info, unwrap};
 use ecu_common::{Clock, Io, StepLoop};
 use ecu_core::Instant;
 use embassy_executor::Spawner;
+use messages::{RECEIVED, TO_MAIN};
+use vcm_common::high_side::Load;
+use vcm_common::link::MonitorState;
 use vcm_supervisor::{Inputs, Outputs, Supervisor};
 use {defmt_rtt as _, panic_probe as _};
 
-// Linked so every firmware build checks that the shared crates compile for
-// this target. Drop these once the logic is wired in.
-use {ev_can as _, vcm_common as _};
+/// The pins and messages, as the step loop uses them.
+struct MonitorIo {
+    controls: Controls,
+    switches: Switches,
+    analog: Analog,
+    /// What was last logged.
+    state: MonitorState,
+    overloaded: bool,
+}
 
-/// Stands in for the board until its pins are wired: the application sees
-/// inputs that are all off and no messages, and its outputs go nowhere.
-struct Unwired;
+impl MonitorIo {
+    fn log(&mut self, outputs: &Outputs) {
+        if outputs.main.state != self.state {
+            self.state = outputs.main.state;
+            info!("State: {}", self.state);
+        }
+        let overloaded = outputs.safe_power_load == Load::Overload;
+        if overloaded != self.overloaded {
+            self.overloaded = overloaded;
+            info!("SAFE PWR load: {}", outputs.safe_power_load);
+        }
+    }
+}
 
-impl Io<Supervisor> for Unwired {
+impl Io<Supervisor> for MonitorIo {
     fn inputs(&mut self, _now: Instant) -> Inputs {
-        Inputs::default()
+        let samples = self.analog.sample();
+        Inputs {
+            interlock: self.switches.interlock.is_high(),
+            brake1: self.switches.brake1.is_high(),
+            brake2: self.switches.brake2.is_high(),
+            accelerator: samples.accelerator,
+            high_side_sense: samples.high_side_sense,
+            ..RECEIVED.take()
+        }
     }
 
     fn config(&self) -> &() {
         &()
     }
 
-    fn apply(&mut self, _outputs: Outputs) {}
+    fn apply(&mut self, outputs: Outputs) {
+        self.controls.apply(&outputs);
+        TO_MAIN.signal(outputs.main);
+        self.log(&outputs);
+    }
 }
 
 #[embassy_executor::main]
-async fn main(_spawner: Spawner) {
-    let peripherals = embassy_stm32::init(Clock::config());
+async fn main(spawner: Spawner) {
+    let board = Board::new(embassy_stm32::init(Clock::config()));
 
     info!("VCM monitor MCU started");
 
-    let application = Supervisor::new(Clock::now());
-    let io = Unwired;
-    // No other task has to run yet.
-    StepLoop::new(peripherals.IWDG, application, io, [])
+    spawner.spawn(unwrap!(messages::receive_ev_can(board.ev_can)));
+    spawner.spawn(unwrap!(messages::receive_main(board.from_main)));
+    spawner.spawn(unwrap!(messages::send_main(board.to_main)));
+
+    let io = MonitorIo {
+        controls: board.controls,
+        switches: board.switches,
+        analog: board.analog,
+        state: MonitorState::Init,
+        overloaded: false,
+    };
+    // No other task is guarded, see `messages`.
+    StepLoop::new(board.watchdog, Supervisor::new(Clock::now()), io, [])
         .run()
         .await
 }

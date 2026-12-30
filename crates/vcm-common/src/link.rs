@@ -31,6 +31,10 @@ pub const PROTOCOL_VERSION: u8 = 1;
 /// How often each MCU sends its message: every step.
 pub const SEND_PERIOD: Duration = Duration::from_millis(10);
 
+/// The bit rate of the UART between the two MCUs, 8 data bits, no parity and
+/// one stop bit. The longest frame takes about 3 ms of a [`SEND_PERIOD`].
+pub const BAUD_RATE: u32 = 115_200;
+
 /// How long the other MCU may go without a message that counts before it
 /// is lost; see [`Link`].
 pub const LINK_TIMEOUT: Duration = Duration::from_millis(100);

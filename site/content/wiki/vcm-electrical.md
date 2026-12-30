@@ -418,6 +418,10 @@ The pin is common to the four channels of a chip. A pulse that restarts an
 LED channel also restarts SAFE PWR, so the monitor holds the SAFE PWR input
 low while it pulses the pin.
 
+The monitor holds the pin of chip 2 high and never pulses it. After an overload
+SAFE PWR therefore stays off until the VCM has slept. With the pin low it would
+come back by itself, and the contactors could close again onto the same fault.
+
 ### SAFE PWR
 
 Both MCUs measure the voltage on the SAFE PWR pin. Each has its own divider
