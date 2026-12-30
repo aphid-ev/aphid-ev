@@ -70,14 +70,18 @@ fn analog() -> impl Strategy<Value = Analog> {
 }
 
 fn inverter_status() -> impl Strategy<Value = InverterStatus> {
-    (millivolts(), any::<i16>(), any::<i16>(), any::<u8>()).prop_map(
-        |(dc_link, current, rpm, error)| InverterStatus {
+    (
+        millivolts(),
+        any::<i16>(),
+        any::<Option<i16>>(),
+        any::<u8>(),
+    )
+        .prop_map(|(dc_link, current, rpm, error)| InverterStatus {
             dc_link,
             current,
             rpm,
             error,
-        },
-    )
+        })
 }
 
 fn monitor() -> impl Strategy<Value = MonitorToMain> {

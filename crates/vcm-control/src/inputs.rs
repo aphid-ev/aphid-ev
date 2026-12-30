@@ -98,7 +98,9 @@ pub struct ReceivedBms {
 pub struct InverterStatus {
     pub dc_link: Millivolts,
     pub current: i16,
-    pub rpm: i16,
+    /// The speed of the motor, positive forward. `None` while the inverter
+    /// gives no valid one.
+    pub rpm: Option<i16>,
     pub error: u8,
 }
 
@@ -148,6 +150,7 @@ impl Received {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ecu_core::MillinewtonMetres;
 
     #[test]
     fn the_inverter_status_lands_in_its_slot() {
@@ -155,7 +158,7 @@ mod tests {
         received.receive_ev_can(ev_can::Message::InverterStatus {
             millivolt: 350_000,
             current: -12,
-            rpm: 1500,
+            rpm: Some(1500),
             error: 0,
         });
 
@@ -164,7 +167,7 @@ mod tests {
             Some(InverterStatus {
                 dc_link: Millivolts::new(350_000),
                 current: -12,
-                rpm: 1500,
+                rpm: Some(1500),
                 error: 0,
             })
         );
@@ -177,7 +180,7 @@ mod tests {
             received.receive_ev_can(ev_can::Message::InverterStatus {
                 millivolt,
                 current: 0,
-                rpm: 0,
+                rpm: Some(0),
                 error: 0,
             });
         }
@@ -192,7 +195,7 @@ mod tests {
     fn other_messages_are_dropped() {
         let mut received = Received::default();
         received.receive_ev_can(ev_can::Message::TorqueRequest {
-            torque: 10,
+            torque: MillinewtonMetres::from_newton_metres(10),
             counter: 1,
         });
         received.receive_ev_can(ev_can::Message::InverterTemperature {

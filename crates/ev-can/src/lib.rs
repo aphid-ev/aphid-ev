@@ -13,6 +13,8 @@ mod crc;
 
 pub use crc::{crc8, crc8_table, nissan_crc};
 
+use ecu_core::MillinewtonMetres;
+
 /// VCM keep-alive. Unverified.
 pub const VCM_KEEPALIVE1_ID: u16 = 0x11a;
 /// Torque request, VCM to inverter, 100 Hz.
@@ -41,15 +43,20 @@ pub enum Message {
     VcmKeepalive1 { counter: u8 },
     /// Unverified.
     VcmKeepalive2,
-    /// `torque` is signed, positive to accelerate and negative to
-    /// regenerate. The scale is not known yet. `counter` loops 0 to 3.
-    TorqueRequest { torque: i16, counter: u8 },
-    /// `millivolt` is the DC link voltage. `current`, `rpm` and `error` are
-    /// unverified.
+    /// `torque` is positive forward. It is sent in steps of 0.25 Nm, up to
+    /// 512 Nm; more is limited to that. The scale is a published figure,
+    /// unverified. `counter` loops 0 to 3.
+    TorqueRequest {
+        torque: MillinewtonMetres,
+        counter: u8,
+    },
+    /// `millivolt` is the DC link voltage. `rpm` is the speed of the motor,
+    /// positive forward, and `None` while the inverter gives no valid one.
+    /// `current`, `rpm` and `error` are unverified.
     InverterStatus {
         millivolt: u32,
         current: i16,
-        rpm: i16,
+        rpm: Option<i16>,
         error: u8,
     },
     /// Raw temperature bytes. Unverified.
@@ -57,6 +64,57 @@ pub enum Message {
         motor_temperature: u8,
         inverter_temperature: u8,
     },
+}
+
+/// The torque as `0x1D4` carries it: signed, 12 bits, 0.25 Nm for each step,
+/// in byte 2 and the upper half of byte 3.
+struct RawTorque(i16);
+
+impl RawTorque {
+    const STEP: i32 = 250;
+    const MIN: i32 = -0x800;
+    const MAX: i32 = 0x7ff;
+
+    /// The lower half of byte 3 is left at zero.
+    const fn to_bytes(&self) -> [u8; 2] {
+        (self.0 << 4).to_be_bytes()
+    }
+
+    const fn from_bytes(bytes: [u8; 2]) -> Self {
+        // The shift keeps the sign.
+        Self(i16::from_be_bytes(bytes) >> 4)
+    }
+}
+
+/// Rounds toward zero, and limits the torque to what fits in the message.
+impl From<MillinewtonMetres> for RawTorque {
+    fn from(torque: MillinewtonMetres) -> Self {
+        Self((torque.get() / Self::STEP).clamp(Self::MIN, Self::MAX) as i16)
+    }
+}
+
+impl From<RawTorque> for MillinewtonMetres {
+    fn from(raw: RawTorque) -> Self {
+        Self::new(i32::from(raw.0) * RawTorque::STEP)
+    }
+}
+
+/// The motor speed as `0x1DA` carries it: signed, 15 bits, 1 rpm for each
+/// step, in byte 4 and the upper seven bits of byte 5.
+struct RawSpeed(i16);
+
+impl RawSpeed {
+    /// The inverter sends values beyond this while it starts.
+    const LIMIT: u16 = 16_382;
+
+    const fn from_bytes(bytes: [u8; 2]) -> Self {
+        // The shift keeps the sign.
+        Self(i16::from_be_bytes(bytes) >> 1)
+    }
+
+    fn rpm(&self) -> Option<i16> {
+        (self.0.unsigned_abs() <= Self::LIMIT).then_some(self.0)
+    }
 }
 
 /// The payload of an encoded message.
@@ -88,7 +146,7 @@ impl Message {
     pub fn encode(&self) -> Option<Payload> {
         let (data, len) = match *self {
             Self::TorqueRequest { torque, counter } => {
-                let [msb, lsb] = torque.to_be_bytes();
+                let [msb, lsb] = RawTorque::from(torque).to_bytes();
                 (
                     with_crc([0x6e, 0x6e, msb, lsb, (counter & 0x03) << 6, 0x44, 0x01, 0]),
                     8,
@@ -117,7 +175,7 @@ impl Message {
                 }
 
                 Ok(Self::TorqueRequest {
-                    torque: i16::from_be_bytes([data[2], data[3]]),
+                    torque: RawTorque::from_bytes([data[2], data[3]]).into(),
                     counter: data[4] >> 6,
                 })
             }
@@ -127,7 +185,7 @@ impl Message {
                 Ok(Self::InverterStatus {
                     millivolt: u16::from_be_bytes([data[0], data[1]]) as u32 * 500,
                     current: i16::from_le_bytes([data[2], data[3]]),
-                    rpm: i16::from_le_bytes([data[4], data[5]]),
+                    rpm: RawSpeed::from_bytes([data[4], data[5]]).rpm(),
                     error: data[6],
                 })
             }
@@ -172,25 +230,103 @@ mod tests {
     use super::*;
 
     #[test]
-    fn torque_request_puts_the_msb_in_byte_2() {
-        let payload = Message::TorqueRequest {
-            torque: 0x0123,
-            counter: 2,
-        }
-        .encode()
-        .unwrap();
-        let data = payload.as_slice();
+    fn torque_request_puts_the_torque_in_the_upper_12_bits() {
+        // 100 Nm is 400 steps, 0x190. -10 Nm is -40 steps, 0xfd8.
+        for (torque, bytes) in [(100, [0x19, 0x00]), (-10, [0xfd, 0x80]), (0, [0, 0])] {
+            let payload = Message::TorqueRequest {
+                torque: MillinewtonMetres::from_newton_metres(torque),
+                counter: 2,
+            }
+            .encode()
+            .unwrap();
+            let data = payload.as_slice();
 
-        assert_eq!(data.len(), 8);
-        assert_eq!(data[2..4], [0x01, 0x23]);
-        assert_eq!(data[4], 0x80);
-        assert_eq!(data[7], nissan_crc(&data[..7]));
+            assert_eq!(data.len(), 8);
+            assert_eq!(data[2..4], bytes, "{torque} Nm");
+            assert_eq!(data[4], 0x80);
+            assert_eq!(data[7], nissan_crc(&data[..7]));
+        }
+    }
+
+    /// The torque that a request for `torque` arrives as.
+    fn torque_received(torque: i32) -> i32 {
+        let message = Message::TorqueRequest {
+            torque: MillinewtonMetres::new(torque),
+            counter: 0,
+        };
+        match Message::decode(TORQUE_REQUEST_ID, message.encode().unwrap().as_slice()) {
+            Ok(Message::TorqueRequest { torque, .. }) => torque.get(),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn torque_is_rounded_toward_zero() {
+        assert_eq!(torque_received(249), 0);
+        assert_eq!(torque_received(-249), 0);
+        assert_eq!(torque_received(10_499), 10_250);
+        assert_eq!(torque_received(-10_499), -10_250);
+    }
+
+    /// A torque that does not fit must not wrap to the other direction.
+    #[test]
+    fn torque_is_limited_to_what_the_message_holds() {
+        assert_eq!(torque_received(511_750), 511_750);
+        assert_eq!(torque_received(512_000), 511_750);
+        assert_eq!(torque_received(i32::MAX), 511_750);
+        assert_eq!(torque_received(-512_000), -512_000);
+        assert_eq!(torque_received(i32::MIN), -512_000);
+    }
+
+    /// What the lower half of byte 3 means is not known.
+    #[test]
+    fn the_lower_half_of_byte_3_is_not_torque() {
+        let mut data = [0x6e, 0x6e, 0x19, 0x0f, 0, 0x44, 0x01, 0];
+        data[7] = nissan_crc(&data[..7]);
+
+        assert_eq!(
+            Message::decode(TORQUE_REQUEST_ID, &data),
+            Ok(Message::TorqueRequest {
+                torque: MillinewtonMetres::from_newton_metres(100),
+                counter: 0
+            })
+        );
+    }
+
+    #[test]
+    fn the_speed_is_in_the_upper_15_bits_of_bytes_4_and_5() {
+        for (bytes, rpm) in [
+            ([0x00, 0x00], Some(0)),
+            // 1000 is 0x3e8, and -1000 is 0x7c18 in 15 bits.
+            ([0x07, 0xd0], Some(1_000)),
+            ([0xf8, 0x30], Some(-1_000)),
+            // The last bit is not part of the speed.
+            ([0x07, 0xd1], Some(1_000)),
+            ([0x7f, 0xfc], Some(16_382)),
+            // Seen while the car is turned on.
+            ([0x7f, 0xff], None),
+            ([0x7f, 0xfe], None),
+            ([0x80, 0x00], None),
+        ] {
+            let data = [0, 0, 0, 0, bytes[0], bytes[1], 0, 0];
+            assert_eq!(
+                Message::decode(INVERTER_STATUS_ID, &data),
+                Ok(Message::InverterStatus {
+                    millivolt: 0,
+                    current: 0,
+                    rpm,
+                    error: 0,
+                }),
+                "{bytes:02x?}"
+            );
+        }
     }
 
     #[test]
     fn torque_request_round_trips() {
-        for torque in [i16::MIN, -1000, 0, 1000, i16::MAX] {
+        for torque in [-512_000, -10_250, 0, 250, 511_750] {
             for counter in 0..4 {
+                let torque = MillinewtonMetres::new(torque);
                 let message = Message::TorqueRequest { torque, counter };
                 let payload = message.encode().unwrap();
 
@@ -205,7 +341,7 @@ mod tests {
     #[test]
     fn torque_request_counter_wraps_at_four() {
         let wrapped = Message::TorqueRequest {
-            torque: 0,
+            torque: MillinewtonMetres::ZERO,
             counter: 5,
         };
         let payload = wrapped.encode().unwrap();
@@ -213,7 +349,7 @@ mod tests {
         assert_eq!(
             Message::decode(TORQUE_REQUEST_ID, payload.as_slice()),
             Ok(Message::TorqueRequest {
-                torque: 0,
+                torque: MillinewtonMetres::ZERO,
                 counter: 1
             })
         );
@@ -222,7 +358,7 @@ mod tests {
     #[test]
     fn torque_request_rejects_a_bad_crc() {
         let payload = Message::TorqueRequest {
-            torque: 100,
+            torque: MillinewtonMetres::from_newton_metres(100),
             counter: 0,
         }
         .encode()
@@ -263,7 +399,7 @@ mod tests {
             Ok(Message::InverterStatus {
                 millivolt: 360_000,
                 current: 0,
-                rpm: 0,
+                rpm: Some(0),
                 error: 0,
             })
         );

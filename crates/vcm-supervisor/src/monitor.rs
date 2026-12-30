@@ -1,8 +1,9 @@
 //! Checks the monitor MCU runs on the main MCU's behaviour. Each check takes
 //! the time of the control cycle, so tests drive time by passing `now`.
 
-use ecu_core::{Duration, Instant};
+use ecu_core::{Debounce, Duration, Instant, MillinewtonMetres};
 use ev_can::Message;
+use vcm_common::torque::{CEILING, CREEP_ALLOWANCE, LIMIT_DELAY, STANDSTILL_RPM};
 
 /// How long the monitor waits for a torque request whose counter has
 /// advanced, from the `monitor-firmware` wiki page.
@@ -12,7 +13,8 @@ pub const TORQUE_REQUEST_TIMEOUT: Duration = Duration::from_millis(100);
 /// checked when the frame was decoded.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TorqueRequest {
-    pub torque: i16,
+    /// Positive is forward.
+    pub torque: MillinewtonMetres,
     /// The frame's sequence counter, 0 to 3.
     pub counter: u8,
 }
@@ -29,6 +31,49 @@ impl TryFrom<Message> for TorqueRequest {
     }
 }
 
+/// What decides how much torque the main application may request.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DriveConditions {
+    pub pedal_released: bool,
+    /// Either brake switch is closed, also while they disagree.
+    pub brake_applied: bool,
+    /// The speed of the motor, positive forward. `None` when the inverter
+    /// has not reported a valid one lately.
+    pub motor_rpm: Option<i16>,
+}
+
+impl DriveConditions {
+    /// The size of `torque` if it accelerates the car, and zero if it brakes
+    /// it, as the `safety` wiki page defines them. While the car stands, or
+    /// may be standing because the speed is not known, torque in either
+    /// direction accelerates.
+    pub fn accelerating(&self, torque: MillinewtonMetres) -> u32 {
+        let brakes = self.motor_rpm.is_some_and(|rpm| {
+            rpm.unsigned_abs() >= STANDSTILL_RPM && (rpm > 0) != (torque.get() > 0)
+        });
+        if brakes { 0 } else { torque.unsigned_abs() }
+    }
+}
+
+/// The three limits on the requested torque, each true while it is exceeded.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Exceeded {
+    released: bool,
+    braking: bool,
+    ceiling: bool,
+}
+
+impl Exceeded {
+    fn new(torque: MillinewtonMetres, conditions: &DriveConditions) -> Self {
+        let creeps = conditions.accelerating(torque) <= CREEP_ALLOWANCE.unsigned_abs();
+        Self {
+            released: conditions.pedal_released && !creeps,
+            braking: conditions.brake_applied && !creeps,
+            ceiling: torque.unsigned_abs() > CEILING.unsigned_abs(),
+        }
+    }
+}
+
 /// Watches the main MCU's torque requests on EV-CAN.
 ///
 /// A request counts only when its counter differs from the one before it,
@@ -37,21 +82,32 @@ impl TryFrom<Message> for TorqueRequest {
 /// step. The first request after reset has nothing to compare with and
 /// does not count.
 ///
-/// Incomplete: the limits on the requested torque are added with 6y59.ej.
+/// The limits are checked on every request, whether it counts or not: the
+/// inverter may follow either.
 #[derive(Debug, Clone)]
 pub struct TorqueMonitor {
     /// The counter of the last request received, counted or not.
     counter: Option<u8>,
     /// When a request last counted. `None` until one has.
     counted_at: Option<Instant>,
+    /// The torque of the last request received, zero before the first one.
+    torque: MillinewtonMetres,
+    released: Debounce,
+    braking: Debounce,
+    ceiling: Debounce,
 }
 
 impl TorqueMonitor {
     /// A monitor that has seen no request yet.
     pub const fn new() -> Self {
+        let limit = Debounce::new(false, LIMIT_DELAY, Duration::ZERO);
         Self {
             counter: None,
             counted_at: None,
+            torque: MillinewtonMetres::ZERO,
+            released: limit,
+            braking: limit,
+            ceiling: limit,
         }
     }
 
@@ -65,6 +121,23 @@ impl TorqueMonitor {
             self.counted_at = Some(now);
         }
         self.counter = Some(request.counter);
+        self.torque = request.torque;
+    }
+
+    /// Checks the last request against the limits, once in every step. True
+    /// when one of them has been exceeded for [`LIMIT_DELAY`].
+    pub fn update(&mut self, now: Instant, conditions: &DriveConditions) -> bool {
+        let exceeded = Exceeded::new(self.torque, conditions);
+        // Each limit has its own time, so all of them are updated.
+        let released = self.released.update(now, exceeded.released);
+        let braking = self.braking.update(now, exceeded.braking);
+        let ceiling = self.ceiling.update(now, exceeded.ceiling);
+        released || braking || ceiling
+    }
+
+    /// Whether the last request is within the limits now, without the delay.
+    pub fn is_within_limits(&self, conditions: &DriveConditions) -> bool {
+        Exceeded::new(self.torque, conditions) == Exceeded::default()
     }
 
     /// True while a request has counted within [`TORQUE_REQUEST_TIMEOUT`]
@@ -90,8 +163,45 @@ mod tests {
     }
 
     const fn request(counter: u8) -> TorqueRequest {
-        TorqueRequest { torque: 0, counter }
+        TorqueRequest {
+            torque: MillinewtonMetres::ZERO,
+            counter,
+        }
     }
+
+    const fn mnm(torque: i32) -> MillinewtonMetres {
+        MillinewtonMetres::new(torque)
+    }
+
+    /// How long it takes until `torque` is a fault under `conditions`, or
+    /// `None` when it is not one after a second.
+    fn trips_after(torque: i32, conditions: DriveConditions) -> Option<u32> {
+        let mut monitor = TorqueMonitor::new();
+        monitor.receive(
+            ms(0),
+            TorqueRequest {
+                torque: mnm(torque),
+                counter: 0,
+            },
+        );
+        (0..=1_000)
+            .step_by(10)
+            .find(|now| monitor.update(ms(*now), &conditions))
+    }
+
+    const PRESSED: DriveConditions = DriveConditions {
+        pedal_released: false,
+        brake_applied: false,
+        motor_rpm: Some(3_000),
+    };
+    const RELEASED: DriveConditions = DriveConditions {
+        pedal_released: true,
+        ..PRESSED
+    };
+    const BRAKING: DriveConditions = DriveConditions {
+        brake_applied: true,
+        ..PRESSED
+    };
 
     #[test]
     fn it_starts_without_a_fresh_request() {
@@ -157,15 +267,134 @@ mod tests {
     }
 
     #[test]
+    fn torque_accelerates_in_the_direction_of_the_speed() {
+        let accelerating = |rpm, torque| {
+            DriveConditions {
+                motor_rpm: rpm,
+                ..PRESSED
+            }
+            .accelerating(mnm(torque))
+        };
+
+        assert_eq!(accelerating(Some(3_000), 50_000), 50_000);
+        assert_eq!(accelerating(Some(3_000), -50_000), 0);
+        assert_eq!(accelerating(Some(-1_000), -50_000), 50_000);
+        assert_eq!(accelerating(Some(-1_000), 50_000), 0);
+        assert_eq!(accelerating(Some(i16::MIN), 50_000), 0);
+        assert_eq!(accelerating(Some(i16::MIN), i32::MIN), 1 << 31);
+    }
+
+    /// Below 200 rpm the car counts as standing, and so it does without a
+    /// speed.
+    #[test]
+    fn torque_either_way_accelerates_at_a_standstill() {
+        for rpm in [Some(0), Some(199), Some(-199), None] {
+            let conditions = DriveConditions {
+                motor_rpm: rpm,
+                ..PRESSED
+            };
+            assert_eq!(conditions.accelerating(mnm(50_000)), 50_000, "{rpm:?}");
+            assert_eq!(conditions.accelerating(mnm(-50_000)), 50_000, "{rpm:?}");
+        }
+        for (rpm, torque) in [(200, -50_000), (-200, 50_000)] {
+            let conditions = DriveConditions {
+                motor_rpm: Some(rpm),
+                ..PRESSED
+            };
+            assert_eq!(conditions.accelerating(mnm(torque)), 0, "{rpm} rpm");
+        }
+    }
+
+    #[test]
+    fn accelerating_torque_with_the_pedal_released_or_the_brake_applied() {
+        for conditions in [RELEASED, BRAKING] {
+            assert_eq!(trips_after(10_000, conditions), None);
+            assert_eq!(trips_after(10_250, conditions), Some(200));
+            // Regeneration, as much as the ceiling allows.
+            assert_eq!(trips_after(-210_000, conditions), None);
+
+            let reversing = DriveConditions {
+                motor_rpm: Some(-1_000),
+                ..conditions
+            };
+            assert_eq!(trips_after(-10_000, reversing), None);
+            assert_eq!(trips_after(-10_250, reversing), Some(200));
+            assert_eq!(trips_after(210_000, reversing), None);
+
+            for rpm in [Some(0), None] {
+                let standing = DriveConditions {
+                    motor_rpm: rpm,
+                    ..conditions
+                };
+                for sign in [1, -1] {
+                    assert_eq!(trips_after(sign * 10_000, standing), None);
+                    assert_eq!(trips_after(sign * 10_250, standing), Some(200));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_ceiling_holds_in_both_directions_at_any_speed() {
+        for rpm in [Some(3_000), Some(-3_000), Some(0), None] {
+            let conditions = DriveConditions {
+                motor_rpm: rpm,
+                ..PRESSED
+            };
+            for sign in [1, -1] {
+                assert_eq!(trips_after(sign * 210_000, conditions), None);
+                assert_eq!(trips_after(sign * 210_250, conditions), Some(200));
+            }
+        }
+    }
+
+    #[test]
+    fn a_limit_exceeded_for_less_than_200_ms_is_no_fault() {
+        let mut monitor = TorqueMonitor::new();
+        monitor.receive(
+            ms(0),
+            TorqueRequest {
+                torque: mnm(50_000),
+                counter: 0,
+            },
+        );
+        for round in 0..5 {
+            let start = round * 1_000;
+            for now in (start..start + 200).step_by(10) {
+                assert!(!monitor.update(ms(now), &RELEASED), "{now} ms");
+            }
+            assert!(!monitor.update(ms(start + 200), &PRESSED));
+        }
+    }
+
+    #[test]
+    fn a_request_that_does_not_count_is_checked_too() {
+        let mut monitor = TorqueMonitor::new();
+        for _ in 0..2 {
+            monitor.receive(
+                ms(0),
+                TorqueRequest {
+                    torque: mnm(50_000),
+                    counter: 3,
+                },
+            );
+        }
+
+        assert!(!monitor.is_fresh(ms(0)));
+        assert!(!monitor.is_within_limits(&RELEASED));
+        assert!(monitor.is_within_limits(&PRESSED));
+    }
+
+    #[test]
     fn only_torque_requests_convert() {
         let message = Message::TorqueRequest {
-            torque: -5,
+            torque: mnm(-5_000),
             counter: 2,
         };
         assert_eq!(
             TorqueRequest::try_from(message),
             Ok(TorqueRequest {
-                torque: -5,
+                torque: mnm(-5_000),
                 counter: 2
             })
         );

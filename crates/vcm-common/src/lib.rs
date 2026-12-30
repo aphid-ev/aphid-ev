@@ -1,6 +1,6 @@
 //! What the VCM's main and monitor MCUs share, tested on the host: the
 //! serial link between them, the accelerator's dividers and fixed limits,
-//! the dividers of the 12 V supplies, and the current sense of the high-side
+//! the limits on the torque request, the dividers of the 12 V supplies, and the current sense of the high-side
 //! switches.
 //!
 //! The serial link is a wire format between the two MCUs: a change to it
@@ -24,3 +24,4 @@ pub mod accelerator;
 pub mod high_side;
 pub mod link;
 pub mod power;
+pub mod torque;

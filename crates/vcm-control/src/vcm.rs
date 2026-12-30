@@ -648,7 +648,7 @@ mod tests {
         let counters: Vec<_> = (0..6)
             .map(|step| {
                 let outputs = vcm.step(ms(step * 10), &healthy());
-                assert_eq!(outputs.ev_can.torque_request.torque, 0);
+                assert_eq!(outputs.ev_can.torque_request.torque.get(), 0);
                 outputs.ev_can.torque_request.counter
             })
             .collect();

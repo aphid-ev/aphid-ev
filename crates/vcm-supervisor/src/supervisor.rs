@@ -5,11 +5,17 @@
 //! which the binary makes at reset, so a key cycle is what clears it.
 
 use crate::accelerator::AcceleratorCheck;
-use crate::monitor::{TorqueMonitor, TorqueRequest};
-use ecu_core::{Application, Instant};
+use crate::monitor::{DriveConditions, TorqueMonitor, TorqueRequest};
+use ecu_core::{Application, Duration, Fresh, Instant};
+use ev_can::Message;
 use vcm_common::link::{
     Accelerator, Link, MainToMonitor, MonitorFault, MonitorState, MonitorToMain,
 };
+
+/// How long the monitor uses a motor speed after the inverter reported it,
+/// from the `monitor-firmware` wiki page. After that the car counts as
+/// standing.
+pub const MOTOR_SPEED_TIMEOUT: Duration = Duration::from_millis(100);
 
 /// Everything the monitor reads in one step. The monitor uses only its own
 /// inputs, even where the main MCU reads the same signal.
@@ -19,12 +25,34 @@ pub struct Inputs {
     pub interlock: bool,
     /// ACCEL 1, ACCEL 2 and the sensor supply at the monitor's ADC pins.
     pub accelerator: Accelerator,
+    /// The two brake switches, true while closed.
+    pub brake1: bool,
+    pub brake2: bool,
     /// The newest message from the main MCU since the last step, decoded
     /// and with a good CRC. `None` when none arrived.
     pub main: Option<MainToMonitor>,
     /// The newest torque request on EV-CAN since the last step, decoded and
     /// with a good CRC. `None` when none arrived.
     pub torque_request: Option<TorqueRequest>,
+    /// The newest valid speed of the motor since the last step, positive
+    /// forward, from the inverter's status on EV-CAN.
+    pub motor_rpm: Option<i16>,
+}
+
+impl Inputs {
+    /// Sorts a decoded EV-CAN message into its field. A newer message of the
+    /// same kind replaces the older one. Messages the monitor does not use
+    /// are dropped, and so is a status without a valid speed.
+    pub fn receive_ev_can(&mut self, message: Message) {
+        match message {
+            Message::InverterStatus { rpm: Some(rpm), .. } => self.motor_rpm = Some(rpm),
+            other => {
+                if let Ok(request) = TorqueRequest::try_from(other) {
+                    self.torque_request = Some(request);
+                }
+            }
+        }
+    }
 }
 
 /// Every output of the monitor MCU. The binary applies all of it each step.
@@ -53,6 +81,7 @@ pub struct Supervisor {
     main: Link<MainToMonitor>,
     accelerator: AcceleratorCheck,
     torque: TorqueMonitor,
+    motor_rpm: Fresh<i16>,
 }
 
 impl Supervisor {
@@ -63,6 +92,7 @@ impl Supervisor {
             main: Link::new(now, None),
             accelerator: AcceleratorCheck::new(),
             torque: TorqueMonitor::new(),
+            motor_rpm: Fresh::new(MOTOR_SPEED_TIMEOUT),
         }
     }
 
@@ -73,15 +103,16 @@ impl Supervisor {
 
     /// Whether the monitor may switch safe power on: the interlock loop is
     /// closed, the pedal is released and the main MCU's torque requests
-    /// are fresh. A broken wire can read as a released pedal, so the
+    /// are fresh and within the limits. A broken wire can read as a released pedal, so the
     /// accelerator also has to be plausible at this step, not only free of a
     /// confirmed fault.
-    fn may_activate(&self, now: Instant, inputs: &Inputs) -> bool {
+    fn may_activate(&self, now: Instant, inputs: &Inputs, conditions: &DriveConditions) -> bool {
         inputs.interlock
             && self.torque.is_fresh(now)
+            && self.torque.is_within_limits(conditions)
             && !inputs.accelerator.signal_implausible()
             && !inputs.accelerator.supply_out_of_range()
-            && AcceleratorCheck::is_released(&inputs.accelerator)
+            && conditions.pedal_released
     }
 }
 
@@ -99,14 +130,23 @@ impl Application for Supervisor {
         if let Some(request) = inputs.torque_request {
             self.torque.receive(now, request);
         }
+        if let Some(rpm) = inputs.motor_rpm {
+            self.motor_rpm.set(now, rpm);
+        }
+        let conditions = DriveConditions {
+            pedal_released: AcceleratorCheck::is_released(&inputs.accelerator),
+            brake_applied: inputs.brake1 || inputs.brake2,
+            motor_rpm: self.motor_rpm.get(now).copied(),
+        };
         // The filters run in every state, so a condition that started in
         // Init has its time counted once the monitor is active.
         let accelerator = self.accelerator.update(now, &inputs.accelerator);
+        let torque = self.torque.update(now, &conditions);
         let request = self.main.latest(now).map(|main| main.safe_power_request);
 
         self.state = match self.state {
             MonitorState::Init => {
-                if request == Some(true) && self.may_activate(now, inputs) {
+                if request == Some(true) && self.may_activate(now, inputs, &conditions) {
                     MonitorState::Active
                 } else {
                     MonitorState::Init
@@ -120,7 +160,10 @@ impl Application for Supervisor {
                     (MonitorFault::MainLost, request.is_none()),
                     (MonitorFault::AcceleratorSignal, accelerator.signal),
                     (MonitorFault::AcceleratorSupply, accelerator.supply),
-                    (MonitorFault::TorqueRequest, !self.torque.is_fresh(now)),
+                    (
+                        MonitorFault::TorqueRequest,
+                        torque || !self.torque.is_fresh(now),
+                    ),
                 ]
                 .into_iter()
                 .find_map(|(fault, present)| present.then_some(fault));
@@ -153,7 +196,7 @@ impl Application for Supervisor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ecu_core::Millivolts;
+    use ecu_core::{MillinewtonMetres, Millivolts};
     use proptest::prelude::*;
     use vcm_common::link::MainState;
 
@@ -217,6 +260,17 @@ mod tests {
         from_monitor: Option<MonitorToMain>,
         /// The counter of the last torque request the main MCU sent.
         counter: u8,
+        drive: Drive,
+    }
+
+    /// What the torque limits look at, besides the pedal.
+    #[derive(Debug, Clone, Copy, Default)]
+    struct Drive {
+        /// The requested torque in newton metres.
+        torque: i16,
+        brake1: bool,
+        brake2: bool,
+        motor_rpm: Option<i16>,
     }
 
     impl Bench {
@@ -226,6 +280,7 @@ mod tests {
                 link: Link::new(ms(0), None),
                 from_monitor: None,
                 counter: 0,
+                drive: Drive::default(),
             }
         }
 
@@ -242,8 +297,11 @@ mod tests {
             let inputs = Inputs {
                 interlock,
                 accelerator: pedal,
+                brake1: self.drive.brake1,
+                brake2: self.drive.brake2,
                 main: main.sends.then_some(message),
                 torque_request: self.torque_request(main.torque),
+                motor_rpm: self.drive.motor_rpm,
             };
             let outputs = self.supervisor.step(ms(now), &inputs, &());
             self.from_monitor = Some(outputs.main);
@@ -256,7 +314,7 @@ mod tests {
                 self.counter = (self.counter + 1) % 4;
             }
             (torque != Torque::Silent).then_some(TorqueRequest {
-                torque: 0,
+                torque: MillinewtonMetres::from_newton_metres(self.drive.torque),
                 counter: self.counter,
             })
         }
@@ -457,6 +515,7 @@ mod tests {
                     accelerator: pedal(0),
                     main: Some(message),
                     torque_request,
+                    ..Inputs::default()
                 },
                 &(),
             )
@@ -576,6 +635,147 @@ mod tests {
         assert_eq!(bench.state(), MonitorState::Active);
     }
 
+    const TORQUE_FAULT: MonitorState = MonitorState::Fault(MonitorFault::TorqueRequest);
+
+    #[test]
+    fn torque_with_the_pedal_released_faults_after_200_ms() {
+        let mut bench = Bench::active();
+        bench.drive.torque = 11;
+        bench.run(110, 300, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Active);
+
+        let outputs = bench.step(310, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), TORQUE_FAULT);
+        assert!(!outputs.safe_power);
+        assert!(outputs.main_can1_standby);
+    }
+
+    /// One closed switch is enough, so a pair that disagrees counts as
+    /// braking.
+    #[test]
+    fn torque_with_either_brake_switch_closed_faults() {
+        for (brake1, brake2) in [(true, false), (false, true), (true, true)] {
+            let mut bench = Bench::active();
+            bench.drive = Drive {
+                torque: 100,
+                motor_rpm: Some(3_000),
+                ..Drive::default()
+            };
+            bench.run(110, 1_000, REQUESTING, true, pedal(500));
+            assert_eq!(bench.state(), MonitorState::Active);
+
+            bench.drive.brake1 = brake1;
+            bench.drive.brake2 = brake2;
+            bench.run(1_010, 1_200, REQUESTING, true, pedal(500));
+            assert_eq!(bench.state(), MonitorState::Active);
+            bench.step(1_210, REQUESTING, true, pedal(500));
+            assert_eq!(bench.state(), TORQUE_FAULT, "{brake1} {brake2}");
+        }
+    }
+
+    #[test]
+    fn torque_above_the_ceiling_faults_with_the_pedal_pressed() {
+        for (torque, state) in [
+            (210, MonitorState::Active),
+            (211, TORQUE_FAULT),
+            (-210, MonitorState::Active),
+            (-211, TORQUE_FAULT),
+        ] {
+            let mut bench = Bench::active();
+            bench.drive.torque = torque;
+            bench.run(110, 310, REQUESTING, true, pedal(1000));
+            assert_eq!(bench.state(), state, "{torque} Nm");
+        }
+    }
+
+    /// The driver lifts off at speed and brakes, and the request falls to
+    /// regeneration within the 200 ms.
+    #[test]
+    fn lifting_off_and_braking_is_no_fault() {
+        let mut bench = Bench::active();
+        bench.drive = Drive {
+            torque: 200,
+            motor_rpm: Some(4_000),
+            ..Drive::default()
+        };
+        bench.run(110, 1_000, REQUESTING, true, pedal(1000));
+        bench.run(1_010, 1_160, REQUESTING, true, pedal(0));
+        bench.drive.torque = -40;
+        bench.drive.brake1 = true;
+        bench.drive.brake2 = true;
+        bench.run(1_170, 5_000, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Active);
+    }
+
+    /// Without a speed the car counts as standing, and regeneration then as
+    /// accelerating torque.
+    #[test]
+    fn regeneration_faults_when_the_speed_is_lost() {
+        let mut bench = Bench::active();
+        bench.drive = Drive {
+            torque: -40,
+            motor_rpm: Some(3_000),
+            ..Drive::default()
+        };
+        bench.run(110, 1_000, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Active);
+
+        // The last speed is used for 100 ms, and then the 200 ms run.
+        bench.drive.motor_rpm = None;
+        bench.run(1_010, 1_290, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Active);
+        bench.step(1_300, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), TORQUE_FAULT);
+    }
+
+    #[test]
+    fn the_request_is_refused_while_the_torque_is_outside_the_limits() {
+        let mut bench = Bench::new();
+        bench.drive.torque = 11;
+        bench.run(0, 1_000, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Init);
+
+        bench.drive.torque = 0;
+        bench.step(1_010, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Active);
+    }
+
+    #[test]
+    fn ev_can_messages_land_in_their_fields() {
+        let request = TorqueRequest {
+            torque: MillinewtonMetres::from_newton_metres(20),
+            counter: 1,
+        };
+        let status = |rpm| Message::InverterStatus {
+            millivolt: 0,
+            current: 0,
+            rpm,
+            error: 0,
+        };
+        let mut inputs = Inputs::default();
+        for message in [
+            Message::TorqueRequest {
+                torque: request.torque,
+                counter: request.counter,
+            },
+            status(Some(500)),
+            status(Some(-600)),
+            status(None),
+            Message::VcmKeepalive2,
+        ] {
+            inputs.receive_ev_can(message);
+        }
+
+        assert_eq!(
+            inputs,
+            Inputs {
+                torque_request: Some(request),
+                motor_rpm: Some(-600),
+                ..Inputs::default()
+            }
+        );
+    }
+
     /// A fault and a release in the same step: the fault wins.
     #[test]
     fn a_fault_wins_over_a_release() {
@@ -691,6 +891,32 @@ mod tests {
                 prop_assert_eq!(outputs.safe_power, bench.state() == MonitorState::Active);
                 prop_assert!(!outputs.main_reset);
             }
+        }
+
+        /// Whatever happens before, safe power is off once the driver has
+        /// braked for 200 ms against accelerating torque.
+        #[test]
+        fn safe_power_goes_off_when_braking_does_not_stop_the_torque(
+            steps in prop::collection::vec(arbitrary_step(), 1..100),
+            torque in 11..=500i16,
+            motor_rpm in prop_oneof![Just(None), (0..=16_000i16).prop_map(Some)],
+            forward in any::<bool>(),
+        ) {
+            let mut bench = Bench::new();
+            let mut now = 0;
+            for (main, interlock, accelerator) in steps {
+                bench.step(now, main, interlock, accelerator);
+                now += 10;
+            }
+            let sign = if forward { 1 } else { -1 };
+            bench.drive = Drive {
+                torque: sign * torque,
+                brake1: true,
+                brake2: false,
+                motor_rpm: motor_rpm.map(|rpm| sign * rpm),
+            };
+            let outputs = bench.run(now, now + 200, REQUESTING, true, pedal(500));
+            prop_assert!(!outputs.safe_power);
         }
     }
 }

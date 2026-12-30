@@ -2,6 +2,7 @@
 //! every time.
 
 use can2::ContactorCommand;
+use ecu_core::MillinewtonMetres;
 use vcm_common::link::MainToMonitor;
 
 /// Every output of the main MCU. `Default` has every pin off, zero torque
@@ -70,9 +71,8 @@ pub struct EvCanFrames {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TorqueRequest {
-    /// Positive to accelerate forward. The scale is not known yet; see the
-    /// `ev-can` crate.
-    pub torque: i16,
+    /// Positive is forward.
+    pub torque: MillinewtonMetres,
     /// Loops 0 to 3, one step per frame.
     pub counter: u8,
 }
@@ -97,7 +97,10 @@ mod tests {
 
         assert_eq!(outputs.pins, Pins::default());
         assert!(!outputs.pins.keep_alive && !outputs.pins.ev_ctrl && !outputs.pins.dcdc_en);
-        assert_eq!(outputs.ev_can.torque_request.torque, 0);
+        assert_eq!(
+            outputs.ev_can.torque_request.torque,
+            MillinewtonMetres::ZERO
+        );
         let ContactorCommand {
             front,
             rear,
@@ -121,7 +124,7 @@ mod tests {
     fn the_torque_request_becomes_an_ev_can_message() {
         let frames = EvCanFrames {
             torque_request: TorqueRequest {
-                torque: -40,
+                torque: MillinewtonMetres::from_newton_metres(-40),
                 counter: 2,
             },
         };
@@ -129,7 +132,7 @@ mod tests {
         assert_eq!(
             frames.messages(),
             [ev_can::Message::TorqueRequest {
-                torque: -40,
+                torque: MillinewtonMetres::from_newton_metres(-40),
                 counter: 2
             }]
         );
