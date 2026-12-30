@@ -25,6 +25,7 @@ From the manager, the user can read and change the VCM's parameters (pedal calib
 
 ## Decisions
 - The manager reads and writes the resolver offset of the inverter through the VCM, which forwards only the inverter's diagnostic frames and only with the contactors open (`6y59.2t`). The user decided this on 2026-12-30.
+- The service tool shows the loads of the high-side outputs, and which are overloaded, from `vcm_common::high_side`. An overload gives no warning and no reaction while driving, because the chip protects itself. The user decided this on 2026-12-30.
 
 ## Safety
 Parameters that bound torque or limits are validated in the VCM against fixed bounds, not only in the app. Changing them while driving is refused.
