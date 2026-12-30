@@ -3,23 +3,6 @@
 use crate::Error;
 use ecu_core::{Fraction, Milliamperes, Millivolts};
 
-/// A speed in 0.1 km/h, without a direction.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct Speed(u16);
-
-impl Speed {
-    pub const ZERO: Self = Self(0);
-
-    pub const fn from_deci_kmh(deci_kmh: u16) -> Self {
-        Self(deci_kmh)
-    }
-
-    pub const fn as_deci_kmh(self) -> u16 {
-        self.0
-    }
-}
-
 /// How full the battery is, in 0.5 % and at most 100 %.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -71,24 +54,6 @@ impl From<Fraction> for StateOfCharge {
 impl From<StateOfCharge> for Fraction {
     fn from(charge: StateOfCharge) -> Self {
         Self::from_hundredths_of_percent(u16::from(charge.0) * 50)
-    }
-}
-
-/// A battery power in 10 W, which reaches 327 kW. Positive out of the
-/// battery, negative into it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct Power(i16);
-
-impl Power {
-    pub const ZERO: Self = Self(0);
-
-    pub const fn from_decawatts(decawatts: i16) -> Self {
-        Self(decawatts)
-    }
-
-    pub const fn as_decawatts(self) -> i16 {
-        self.0
     }
 }
 
@@ -189,7 +154,7 @@ impl From<CellVoltage> for Millivolts {
 }
 
 /// The current through the string in 0.1 A, at most 3276.7 A either way.
-/// Positive out of the battery, negative into it, as [`Power`].
+/// Positive out of the battery, negative into it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct StringCurrent(i16);

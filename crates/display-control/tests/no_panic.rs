@@ -3,7 +3,7 @@
 use can2::Message;
 use display_control::demo::Demo;
 use display_control::{Display, Distance, Inputs};
-use ecu_core::{Application, Instant};
+use ecu_core::{Application, Instant, Power, Speed};
 use proptest::prelude::*;
 
 /// A vehicle or energy status with any content that decodes.
@@ -16,7 +16,7 @@ fn message() -> impl Strategy<Value = (Message, can2::AliveCounter)> {
             let counter = can2::AliveCounter::new(counter);
             let message = if id == can2::VEHICLE_STATUS_ID {
                 Message::VehicleStatus(can2::VehicleStatus {
-                    speed: can2::Speed::from_deci_kmh(u16::from_be_bytes([a, b])),
+                    speed: Speed::from_deci_kmh(u16::from_be_bytes([a, b])),
                     distance: u16::from_be_bytes([c, d]),
                     state_of_charge: can2::StateOfCharge::from_half_percent(charge),
                     state: can2::VehicleState::try_from(state >> 4).unwrap(),
@@ -24,7 +24,7 @@ fn message() -> impl Strategy<Value = (Message, can2::AliveCounter)> {
                 })
             } else {
                 Message::EnergyStatus(can2::EnergyStatus {
-                    power: can2::Power::from_decawatts(i16::from_be_bytes([a, b])),
+                    power: Power::from_decawatts(i16::from_be_bytes([a, b])),
                 })
             };
             (message, counter)

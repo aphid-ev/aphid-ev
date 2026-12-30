@@ -1,7 +1,7 @@
 //! The movement of the speedometer needle.
 
-use can2::{Speed, VEHICLE_STATUS_PERIOD_MS};
-use ecu_core::{Duration, Instant};
+use can2::VEHICLE_STATUS_PERIOD_MS;
+use ecu_core::{Duration, Instant, Speed};
 
 /// The speed the needle points at, in metres per hour. It is finer than the
 /// 0.1 km/h of [`Speed`], so the needle does not move in visible steps.

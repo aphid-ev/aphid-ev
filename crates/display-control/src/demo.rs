@@ -6,10 +6,10 @@
 //! signal flashes while the car slows down.
 
 use can2::{
-    AliveCounter, Direction, ENERGY_STATUS_PERIOD_MS, EnergyStatus, Message, Power, Speed,
-    StateOfCharge, VEHICLE_STATUS_PERIOD_MS, VehicleState, VehicleStatus,
+    AliveCounter, Direction, ENERGY_STATUS_PERIOD_MS, EnergyStatus, Message, StateOfCharge,
+    VEHICLE_STATUS_PERIOD_MS, VehicleState, VehicleStatus,
 };
-use ecu_core::{Duration, Instant, Timeout};
+use ecu_core::{Duration, Instant, Power, Speed, Timeout};
 
 /// An encoded CAN2 frame, as it would arrive from the bus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

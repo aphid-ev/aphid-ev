@@ -1,5 +1,5 @@
 use super::*;
-use ecu_core::Fraction;
+use ecu_core::{Fraction, Power, Speed};
 
 const STATUS: VehicleStatus = VehicleStatus {
     speed: Speed::from_deci_kmh(513),

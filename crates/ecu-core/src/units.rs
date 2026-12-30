@@ -211,6 +211,43 @@ impl Add for Fraction {
     }
 }
 
+/// A speed of the car in 0.1 km/h, without a direction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct Speed(u16);
+
+impl Speed {
+    pub const ZERO: Self = Self(0);
+
+    pub const fn from_deci_kmh(deci_kmh: u16) -> Self {
+        Self(deci_kmh)
+    }
+
+    pub const fn as_deci_kmh(self) -> u16 {
+        self.0
+    }
+}
+
+/// A power in 10 W, which reaches 327 kW. Signed, because a battery is both
+/// discharged and charged; the crate that uses it says which way is positive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct Power(i16);
+
+impl Power {
+    pub const ZERO: Self = Self(0);
+
+    pub const fn from_decawatts(decawatts: i16) -> Self {
+        Self(decawatts)
+    }
+
+    pub const fn as_decawatts(self) -> i16 {
+        self.0
+    }
+}
+
 /// The worst-case size of each unit in postcard, so that a wire format
 /// built from units can size its buffers from its types.
 #[cfg(feature = "postcard")]

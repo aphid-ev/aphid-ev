@@ -119,7 +119,8 @@ impl Application for Display {
 mod tests {
     use super::*;
     use crate::needle::NeedleSpeed;
-    use can2::{AliveCounter, Direction, Message, Power, Speed, StateOfCharge};
+    use can2::{AliveCounter, Direction, Message, StateOfCharge};
+    use ecu_core::{Power, Speed};
 
     const fn ms(millis: u32) -> Instant {
         Instant::from_millis(millis)

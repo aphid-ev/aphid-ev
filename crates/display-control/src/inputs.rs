@@ -37,7 +37,8 @@ impl Inputs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use can2::{Bms, BmsStatus, ContactorCommand, Power, Speed};
+    use can2::{Bms, BmsStatus, ContactorCommand};
+    use ecu_core::{Power, Speed};
 
     #[test]
     fn the_newest_message_of_each_kind_is_kept() {

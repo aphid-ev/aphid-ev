@@ -2,7 +2,8 @@
 
 use crate::needle::NeedleSpeed;
 use crate::odometer::Distance;
-use can2::{Direction, Power, StateOfCharge};
+use can2::{Direction, StateOfCharge};
+use ecu_core::Power;
 
 /// Everything the application decides in one step.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
