@@ -11,8 +11,8 @@ mod ticks;
 use app::App;
 use board::{Board, Ports};
 use boot_protocol::{
-    BLOCK_TIMEOUT_MS, Block, Command, Error, Frame, MAX_BLOCK_LEN, Timeout, WAKEUP_WINDOW_MS,
-    check_program,
+    BLOCK_TIMEOUT_MS, Block, Command, Error, Frame, IDLE_TIMEOUT_MS, MAX_BLOCK_LEN, Timeout,
+    WAKEUP_WINDOW_MS, check_program,
 };
 use can::Can;
 use cortex_m_rt::entry;
@@ -54,6 +54,8 @@ enum State {
         valid: bool,
     },
     Bootloader,
+    /// No command for [`IDLE_TIMEOUT_MS`].
+    Sleep,
     /// **Start application** received: validate the image again, since the
     /// programmer has usually just rewritten it.
     Start,
@@ -98,6 +100,10 @@ fn main() -> ! {
             State::Init => state_init(&mut can, &mut ticks, &app, &mut crc),
             State::Wait { valid } => state_wait(&mut can, &mut ticks, valid),
             State::Bootloader => state_bootloader(&mut can, &mut ticks, &app),
+            State::Sleep => {
+                board.sleep(&ports, &mut ticks);
+                State::Bootloader
+            }
             State::Start => state_start(&mut can, &mut ticks, &app, &mut crc),
             State::Application => state_application(can, crc, ticks, &mut rcc, &mut scb, app),
             // Both of these answer the programmer, whether they worked or
@@ -209,13 +215,21 @@ fn state_wait(can: &mut Can, ticks: &mut Ticks, valid: bool) -> State {
     }
 }
 
+/// Every command either leaves this state or restarts the idle time, also one
+/// that is refused.
 fn state_bootloader(can: &mut Can, ticks: &mut Ticks, app: &App) -> State {
+    let mut idle = Timeout::new(IDLE_TIMEOUT_MS);
+
     loop {
-        if let Some(frame) = can.receive() {
-            match frame.as_command(can.node()) {
-                Some(Ok(Command::Start)) => return State::Start,
-                Some(Ok(Command::Erase)) => return State::Erase,
-                Some(Ok(Command::Program { offset, len, crc })) => {
+        if let Some(frame) = can.receive()
+            && let Some(command) = frame.as_command(can.node())
+        {
+            idle.restart();
+
+            match command {
+                Ok(Command::Start) => return State::Start,
+                Ok(Command::Erase) => return State::Erase,
+                Ok(Command::Program { offset, len, crc }) => {
                     match check_program(offset, len, app.flash.application.len()) {
                         Ok(()) => return State::Write { offset, len, crc },
                         Err(error) => respond(can, ticks, Err(error)),
@@ -223,9 +237,12 @@ fn state_bootloader(can: &mut Can, ticks: &mut Ticks, app: &App) -> State {
                 }
                 // A command meant for us that we refuse, such as an erase
                 // carrying the wrong key.
-                Some(Err(error)) => respond(can, ticks, Err(error)),
-                None => {}
+                Err(error) => respond(can, ticks, Err(error)),
             }
+        }
+
+        if ticks.poll(&mut idle) {
+            return State::Sleep;
         }
     }
 }

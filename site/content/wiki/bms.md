@@ -739,10 +739,11 @@ drive EN and STB_N:
   supply off.
 - **Bootloader.** It has to set both pins high to use the bus. Pull-up resistors
   cannot do this job. When the board goes to sleep and the MCU loses its supply,
-  a pull-up would lift STB_N, and that edge wakes the transceiver again. The
-  bootloader does not drive the pins yet.
+  a pull-up would lift STB_N, and that edge wakes the transceiver again. After
+  10 minutes without a command the bootloader puts the transceiver to
+  [[bootloader#sleep|sleep]].
 - The transceiver has no time-out for an MCU that does not put it to sleep. A board
-  that stays in the bootloader, or whose MCU does not start, stays on.
+  whose MCU does not start stays on.
 - A bus frame just before the go-to-sleep command keeps the transceiver awake. The
   MCU then still runs, and has to handle the wake or try again.
 
@@ -1436,8 +1437,7 @@ of a contactor switch. No output of the board is on PA15 or PB4.
 | Pulse for the auxiliary contacts | Pulled low on the board | Off |
 | Status LED | High-impedance | Off |
 
-The bootloader drives only the CAN pins today. It will also drive EN and STB_N, see
-[[#transceiver]].
+The bootloader drives only the CAN pins, EN and STB_N, see [[#transceiver]].
 
 ## Auxiliary contacts {#aux-contacts}
 
