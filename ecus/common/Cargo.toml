@@ -1,0 +1,16 @@
+[package]
+name = "ecu-common"
+version = "0.1.0"
+description = "Clock, CAN and step loop setup shared by the firmware of the STM32G4 ECUs"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+defmt = "1.2.0"
+ecu-core = { path = "../../crates/ecu-core" }
+# No chip feature: the binary selects its chip. `just common check` picks one.
+embassy-stm32 = { version = "0.6.0", features = ["defmt", "unstable-pac"] }
+embassy-time = { version = "0.5.1", features = ["defmt"] }
+
+# A standalone workspace, not part of the host workspace at the root.
+[workspace]

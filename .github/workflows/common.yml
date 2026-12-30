@@ -1,0 +1,29 @@
+name: Common
+
+# The library shared by the ECU firmwares. The workflows of the firmwares that
+# use it also run when it changes.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - ecus/common/**
+      - crates/ecu-core/**
+      - justfile
+      - rust-toolchain.toml
+      - .github/actions/**
+      - .github/workflows/ecu.yml
+      - .github/workflows/common.yml
+  pull_request:
+    paths: *paths
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ecu:
+    uses: ./.github/workflows/ecu.yml
+    with:
+      component: common
+      hardware: false
+      workspace: ecus/common

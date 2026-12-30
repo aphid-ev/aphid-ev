@@ -27,6 +27,7 @@ The bootloader starts the independent watchdog before the jump, so an applicatio
 
 ## Implementation notes
 - The independent watchdog cannot be stopped once it runs. The application may only change its time.
+- The step loop in `ecus/common` sets the time to 100 ms. The watchdog ignores a new time while it still takes over the last one. Wait in the bootloader until `IWDG_SR` reads 0 before the jump, or the application may keep the time of the bootloader.
 - An application must be flashed with a version that feeds the watchdog before or together with the new bootloader.
 
 ## Verification

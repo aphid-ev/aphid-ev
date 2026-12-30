@@ -1,0 +1,20 @@
+# The library shared by the firmware binaries. A standalone cargo workspace in
+# this directory. It selects no chip, so the checks pick one; the builds of the
+# firmwares cover the others.
+
+chip := 'stm32g491re'
+
+# Check formatting and lints, for one chip
+check:
+    cargo fmt --all --check
+    cargo clippy --release --features embassy-stm32/{{ chip }} -- -D warnings
+
+# Remove the target directory
+clean:
+    cargo clean
+
+# What CI runs for the firmware
+ci-firmware: check
+
+# Everything CI runs for this library
+ci: ci-firmware
