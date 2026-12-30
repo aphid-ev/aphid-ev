@@ -211,6 +211,40 @@ impl Add for Fraction {
     }
 }
 
+/// How many times larger one quantity is than another, in thousandths, such
+/// as the turns of a gear's input shaft for each turn of its output. Reaches
+/// 65.535, where a [`Fraction`] stops at 6.5535 and has finer steps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct Ratio(u16);
+
+impl Ratio {
+    pub const fn from_thousandths(thousandths: u16) -> Self {
+        Self(thousandths)
+    }
+
+    pub const fn as_thousandths(self) -> u16 {
+        self.0
+    }
+}
+
+/// A length in millimetres, up to 65 m.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct Millimetres(u16);
+
+impl Millimetres {
+    pub const fn new(millimetres: u16) -> Self {
+        Self(millimetres)
+    }
+
+    pub const fn get(self) -> u16 {
+        self.0
+    }
+}
+
 /// A speed of the car in 0.1 km/h, without a direction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]

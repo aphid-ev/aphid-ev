@@ -20,8 +20,17 @@ gives R.
 - A step into D or R is accepted only in
   [[vcm#operating-states|ready mode]], while the car is stopped with the
   brake applied. The driver enters ready mode by turning the key to START.
+- The car counts as stopped below **3 km/h**, which is a
+  [[main-firmware#driving-parameters|parameter]]. The VCM takes the
+  [[main-firmware#car-speed|speed]] from the motor. A car whose motor speed is not
+  known does not count as stopped.
+- At 400 rpm or more at the motor, about 5.3 km/h in second gear, D and R are never
+  accepted. The VCM refuses parameters that would allow it. The monitor
+  [[Monitor firmware#direction-change|trips]] above 500 rpm.
 - The lever has to return to centre before the next step counts.
-- The VCM starts in N at key on.
+- A step that is refused is not remembered. If the driver presses the brake after
+  the pull, the lever has to return to centre and be pulled again.
+- The VCM starts in N at key on, and goes to N whenever the car leaves ready mode.
 
 The lever does not show the selected state. The planned [[display]] will
 show it; until then the driver keeps track.
@@ -39,6 +48,13 @@ switch fuse in the
 | High | Low | Lever moved that way |
 | Low | Low | Fault: feed lost, wire open or short to ground |
 | High | High | Fault: short to 12 V or between the two wires |
+
+A lever that reads as moved both ways is a fault too. While the lever moves, a
+pair reads as a fault for a moment, so the VCM records one only after 100 ms.
+
+The pairs need no debouncing. A contact that bounces never reads as a lever at
+rest, because that takes both switches of the pair, so it cannot count as a second
+step.
 
 With a fault the VCM keeps the selected direction and ignores the lever, see
 [[main-firmware#input-faults]].

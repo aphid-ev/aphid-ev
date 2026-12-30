@@ -259,6 +259,9 @@ impl Car {
         let mut inputs = Inputs::default();
         inputs.switches.ign = self.key;
         inputs.switches.interlock = self.interlock;
+        // The gear lever at rest.
+        inputs.switches.d2 = true;
+        inputs.switches.r2 = true;
         // A released pedal at the ADC pins.
         inputs.analog.accel1 = Millivolts::new(if self.accelerator_open { 0 } else { 408 });
         inputs.analog.accel2 = Millivolts::new(2_592);

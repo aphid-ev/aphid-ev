@@ -2,6 +2,7 @@
 
 use crate::config::Config;
 use crate::contactors::{Conditions, ContactorSequence, Pack, State, WAKE_TIMEOUT};
+use crate::direction::{DirectionSelector, ShiftConditions};
 use crate::driver::{AcceleratorCheck, BrakeCheck};
 use crate::fault::{Fault, Faults, Reaction};
 use crate::inputs::{Inputs, Received, ReceivedBms};
@@ -76,6 +77,7 @@ pub struct Vcm {
     key: Debounce,
     accelerator: AcceleratorCheck,
     brake: BrakeCheck,
+    direction: DirectionSelector,
     /// The last step switched the EV relay on.
     ev_relay: bool,
     contactors: ContactorSequence,
@@ -97,6 +99,7 @@ impl Vcm {
             key: Debounce::new(false, Duration::ZERO, KEY_OFF_DELAY),
             accelerator: AcceleratorCheck::new(),
             brake: BrakeCheck::new(),
+            direction: DirectionSelector::new(),
             ev_relay: false,
             contactors: ContactorSequence::new(now),
             torque_counter: 0,
@@ -187,6 +190,21 @@ impl Application for Vcm {
                 config.brake_disagreement_time,
             ),
         );
+        // The vehicle states come with task 6y59.67. Until then the car is
+        // never in ready mode, and the direction stays in N.
+        let shift = ShiftConditions {
+            ready: false,
+            brake_applied: inputs.switches.is_brake_applied(),
+            speed: self
+                .inverter
+                .latest(now)
+                .and_then(|status| status.rpm)
+                .map(|rpm| config.drivetrain.speed(rpm)),
+        };
+        self.direction
+            .step(now, &inputs.switches, &shift, config.standstill_speed);
+        self.faults
+            .raise_if(Fault::GearLever, self.direction.lever_fault());
         self.faults.latch(self.contactors.check(now, &conditions));
         let contactors = self
             .contactors
@@ -314,6 +332,8 @@ mod tests {
     fn healthy() -> Inputs {
         let mut inputs = Inputs::default();
         inputs.switches.interlock = true;
+        inputs.switches.d2 = true;
+        inputs.switches.r2 = true;
         inputs.analog.accel1 = Millivolts::new(408);
         inputs.analog.accel2 = Millivolts::new(2_592);
         inputs.analog.accel_supply = Millivolts::new(2_500);
@@ -333,6 +353,20 @@ mod tests {
 
         assert!(vcm.faults().is_empty());
         assert_eq!(vcm.reaction(), None);
+    }
+
+    /// D2 is low with the lever at rest, so its wire is open.
+    #[test]
+    fn a_broken_gear_lever_wire_is_recorded_after_100_ms() {
+        let mut vcm = Bench::new(ms(0));
+        let mut broken = healthy();
+        broken.switches.d2 = false;
+        vcm.run(0, 90, |_| broken.clone());
+        assert!(vcm.faults().is_empty());
+
+        vcm.step(ms(100), &broken);
+        assert_eq!(vcm.faults(), Faults::only(Fault::GearLever));
+        assert_eq!(vcm.reaction(), Some(Reaction::RecordedOnly));
     }
 
     #[test]

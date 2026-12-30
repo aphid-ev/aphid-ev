@@ -30,6 +30,7 @@ pub mod driver;
 pub mod fault;
 pub mod inputs;
 pub mod outputs;
+pub mod speed;
 mod vcm;
 
 pub use config::Config;

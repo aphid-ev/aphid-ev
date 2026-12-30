@@ -57,6 +57,8 @@ pub enum Fault {
     /// The two brake switches have disagreed for a second while the EV relay
     /// is on.
     BrakeSwitches,
+    /// The gear lever's switches have given an impossible reading for 100 ms.
+    GearLever,
     /// A BMS asks for the contactors to open.
     BmsOpenRequest,
     /// A BMS has tripped and opened its own outputs.
@@ -113,6 +115,7 @@ impl ecu_core::Fault for Fault {
         Self::AuxiliaryContactOpen,
         Self::Accelerator,
         Self::BrakeSwitches,
+        Self::GearLever,
         Self::BmsOpenRequest,
         Self::BmsTrip,
     ];
@@ -140,7 +143,7 @@ impl ecu_core::Fault for Fault {
             | Self::StackVoltage
             | Self::WeldedContactor => Reaction::NoClose,
             Self::MeasurementDisagreement | Self::AuxiliaryContactOpen => Reaction::Recorded,
-            Self::BrakeSwitches => Reaction::RecordedOnly,
+            Self::BrakeSwitches | Self::GearLever => Reaction::RecordedOnly,
         }
     }
 }
@@ -178,6 +181,7 @@ mod tests {
             (Fault::AuxiliaryContactOpen, Reaction::Recorded),
             (Fault::Accelerator, Reaction::ControlledOpen),
             (Fault::BrakeSwitches, Reaction::RecordedOnly),
+            (Fault::GearLever, Reaction::RecordedOnly),
             (Fault::BmsOpenRequest, Reaction::ControlledOpen),
             (Fault::BmsTrip, Reaction::ImmediateOpen),
         ];
@@ -192,7 +196,8 @@ mod tests {
     fn only_a_recorded_only_fault_allows_the_next_close() {
         for &fault in Fault::ALL {
             let allows = !fault.reaction().refuses_close();
-            assert_eq!(allows, fault == Fault::BrakeSwitches, "{fault:?}");
+            let recorded_only = matches!(fault, Fault::BrakeSwitches | Fault::GearLever);
+            assert_eq!(allows, recorded_only, "{fault:?}");
         }
     }
 

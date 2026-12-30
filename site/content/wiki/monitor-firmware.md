@@ -226,7 +226,13 @@ position while the pedal is pressed. A driver who gets more torque than
 expected lifts off the pedal or brakes, and the first two limits then
 apply.
 
-## Faulty direction change
+## Faulty direction change {#direction-change}
 
-If the direction is changed from forward to reverse or vice versa while
-motor speed is above *TBD* rpm.
+This fault is triggered at once when the main application changes the direction from
+D to R or from R to D while the motor speed is above **500 rpm** in either direction,
+about 6.7 km/h in second gear. A change by way of N counts too.
+
+The main application accepts D and R only below a speed that is a
+[[main-firmware#driving-parameters|parameter]], and refuses parameters that put it
+above 400 rpm. The 100 rpm between the two limits leave room for the MCUs reading the
+speed at different times.

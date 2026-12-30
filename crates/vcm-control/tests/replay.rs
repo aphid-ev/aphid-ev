@@ -25,6 +25,8 @@ fn drive() -> Vec<(Instant, Inputs)> {
             let mut inputs = Inputs::default();
             inputs.switches.ign = true;
             inputs.switches.interlock = step < 40;
+            inputs.switches.d2 = true;
+            inputs.switches.r2 = true;
             inputs.analog.accel1 = Millivolts::new(300 + step);
             inputs.analog.accel2 = Millivolts::new(2_700 - step);
             inputs.analog.accel_supply = Millivolts::new(2_500);

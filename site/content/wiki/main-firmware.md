@@ -228,6 +228,7 @@ the [[Monitor firmware#torque|monitor]].
 | Regeneration is zero below | 5 km/h | 3 to 10 km/h, below the one above, and at least 200 rpm at the motor |
 | Speed limit forward, start and end | 90 and 100 km/h | 10 to 120 km/h, start below end |
 | Speed limit in reverse, start and end | 15 and 20 km/h | 5 to 30 km/h, start below end |
+| Speed below which the car counts as stopped, see [[direction#shifting]] | 3 km/h | 1 to 5 km/h, and at most 400 rpm at the motor |
 | Gear ratio | 2.06 for second gear, not checked | 0.50 to 4.00 |
 | Final drive ratio | 4.375, not checked | 3.000 to 6.000 |
 | Tyre circumference | 2000 mm, not measured | 1500 to 2500 mm |
