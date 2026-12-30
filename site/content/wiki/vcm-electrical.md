@@ -255,7 +255,8 @@ and clamp. The divider is 33 kΩ over 33 kΩ, both 1 %, a ratio of 0.5, and 5 V 
 as 2.5 V. With 100 nF it filters at about 96 Hz. The pin has no
 10 nF capacitor, because the output capacitor of the regulator is on it.
 
-The ADCs of both MCUs use VADC, 3.3 V, as their reference, so this input
+The ADCs of both MCUs use VADC, 3.3 V, as their reference, and the firmware
+corrects for its [[firmware#adc|actual value]]. This input
 reads full scale at 6.6 V. A short of the pin to the battery reads as 6.6 V, above
 the 5.5 V limit of the monitor's supply check.
 
