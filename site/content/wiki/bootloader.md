@@ -18,8 +18,9 @@ device's side in `apps/manager`. The identifiers and error codes below are copie
 hand, so check the crate when the two disagree.
 
 A bootloader that is already in an ECU can only be replaced with a debug
-probe. The protocol is therefore frozen. New frames may be added, but an
-existing frame never changes meaning.
+probe. The protocol is therefore frozen once the first bootloader is in an
+ECU. After that new frames may be added, but an existing frame never changes
+meaning.
 
 # Bus
 
@@ -107,7 +108,7 @@ them passes every other check on the other. The types and the
 The [[#tool|programming tool]] refuses an image of another type than the
 node, or of a type it does not know. The bootloader ignores the field. A
 debug probe can therefore still flash an image into the wrong board.
-`can-echo` gives no type, and so do images from before the field was added.
+`can-echo` gives no type.
 
 The CRC is CRC-32/ISO-HDLC, the CRC-32 of zlib. Its check value, the CRC
 of the ASCII string `123456789`, is `0xcbf43926`. The bootloader computes
@@ -169,38 +170,46 @@ bootloader must never use ID 15.
 
 # Programming sequence
 
-1. The node checks its image, sends **Wakeup** with the result, then
+1. The programming device asks the application to
+   [[#reset-request|reset]].
+2. The node checks its image, sends **Wakeup** with the result, then
    waits 500 ms.
-2. The programming device answers with **Catch bootloader** inside that
+3. The programming device answers with **Catch bootloader** inside that
    window. Otherwise the node starts its application if the image is
    valid, and stays in the bootloader if it is not. A node that stays in
    the bootloader takes commands without a catch.
-3. The programming device sends **Erase flash** and waits for the
+4. The programming device sends **Erase flash** and waits for the
    **Command response**.
-4. For each block, the programming device sends **Program block**, then
+5. For each block, the programming device sends **Program block**, then
    the **Block data** frames that cover the block, then waits for the
    **Command response**.
    The image is sealed before it is sent, so the block that holds the
    header is a block like any other, and the blocks may go in any order.
-5. The programming device sends **Start application**. The node checks
+6. The programming device sends **Start application**. The node checks
    the image again and starts it, or answers with error 8.
 
-## Planned: no wait after a power-on {#power-on}
+## Resetting the application {#reset-request}
 
-The bootloader waits 500 ms at every start today. A BMS that wakes from
-sleep starts from a power-on, and the VCM gives it
-[[contactors#waking|500 ms]] to report. The wait will therefore be skipped
-after a power-on when the image is valid. It stays after a reset by
-software, a watchdog or the reset pin.
+An application ignores the frames of the bootloader. To start an update without
+a reset by hand, the programming device sends **Reset request** to the
+application, which resets into its bootloader. The request goes out together
+with the [[#probe|probe]] every 100 ms until the node answers. The bootloader
+ignores it.
 
-A power cycle then no longer catches a node. The programming device will ask
-the application to reset instead, with a frame that is not defined yet. A
-node without a valid image still stays in the bootloader after any reset.
+Only `can-echo` answers the request today. The ECU applications will refuse it
+when a reset would be unsafe:
 
-An application refuses the request when a reset would be unsafe:
+| ECU | Refuses the request |
+| --- | --- |
+| VCM main MCU | In the Ready, Drive and Charge states |
+| VCM monitor MCU | While it has safe power on |
+| BMS | While any of its contactors is closed |
+| Display | While the car moves |
 
-- **VCM:** in the [[vcm#operating-states|Ready, Drive and Charge]] states.
-- **BMS:** while any of its contactors is closed.
+A refused request gets no answer and has no effect later. The programming
+device cannot tell it from a node that is not there. To update an ECU, take
+the car out of the [[vcm#operating-states|Ready state]] first, with the
+contactors open.
 
 In the On state the VCM accepts the request, but it shuts the car down
 before it resets:
@@ -215,6 +224,18 @@ EV relay would drop out under load and pull in again when the application
 starts, and the inverter and the OBC/DC-DC would see their 12 V feed come
 and go. After the update the application starts as after any wake. With the
 key still in RUN it closes the contactors again.
+
+## Planned: no wait after a power-on {#power-on}
+
+The bootloader waits 500 ms at every start today. A BMS that wakes from
+sleep starts from a power-on, and the VCM gives it
+[[contactors#waking|500 ms]] to report. The wait will therefore be skipped
+after a power-on when the image is valid. It stays after a reset by
+software, a watchdog or the reset pin.
+
+A power cycle then no longer catches a node, and the [[#reset-request|reset request]]
+is the way in. A node without a valid image still stays in the bootloader after
+any reset.
 
 ## Planned: watchdog {#watchdog}
 
@@ -254,8 +275,8 @@ cargo run -p manager -- flash --node 4 can-echo.bin
 
 It checks the image and its [[#image-header|ECU type]] before it sends
 anything. An image without a type is accepted for any node, and the tool
-says so in its output. It then waits up to 30 seconds for
-the node, and skips blocks that are all `0xff`. For `can-echo`,
+says so in its output. It then asks the application to
+[[#reset-request|reset]], waits up to 30 seconds for the node, and skips blocks that are all `0xff`. For `can-echo`,
 `just bootloader flash-echo-can` builds, seals and flashes it in one step.
 It is built for the STM32G431 and goes to node 4, unless another ID is given
 after the command.
@@ -269,8 +290,9 @@ after the command.
 | `0x7ef` | Command response | Node | 0 or 1 |
 | `0x7e0` + node | Bootloader command | Programming device | 0, 4 or 8 |
 | `0x7d0` + node | Block data | Programming device | 2 to 8 |
+| `0x7b0` + node | Reset request | Programming device | 4 |
 
-`0x7cf` and `0x7ce`, just below these, are not bootloader frames. They are
+`0x7cf` and `0x7ce` are not bootloader frames. They are
 kept free for bus tests such as `can-usb ping` against `can-echo` (see
 [[can-usb]]). `can-echo` answers a frame on `0x7cf` on `0x7ce` with the
 same data, and sends every other frame back unchanged.
@@ -413,6 +435,19 @@ in.
 The node treats the block as complete when a sub-block ends exactly at
 `len`. Send the sub-blocks in order. If the final one arrives early, the
 block is closed with holes in it, and the CRC check rejects it.
+
+## `0x7b0 + node` reset request
+
+`dlc = 4`.
+
+| Bytes 0 to 3 |
+| --- |
+| `BOOT` in ASCII |
+
+For the application of the node, which resets unless that is unsafe, see
+[[#reset-request]]. A frame with other data is ignored. The key keeps a stray
+frame from resetting an ECU. `can-echo` runs on any node and does not know its
+ID, so it resets on a request for any node.
 
 # Current limitations {#limitations}
 

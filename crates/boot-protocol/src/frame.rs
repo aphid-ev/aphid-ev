@@ -1,6 +1,6 @@
 use crate::{
     BLOCK_DATA_BASE_ID, CATCH_BASE_ID, COMMAND_BASE_ID, ERASE_KEY, Error, ImageError, NodeId,
-    RESPONSE_ID, Result, SUB_BLOCK_LEN, SemVer, WAKEUP_ID,
+    RESET_KEY, RESET_REQUEST_BASE_ID, RESPONSE_ID, Result, SUB_BLOCK_LEN, SemVer, WAKEUP_ID,
 };
 
 /// A classic CAN data frame with a standard identifier, the only kind the
@@ -86,6 +86,31 @@ impl Frame {
     /// **Catch bootloader**, sent by the programming device.
     pub fn catch(node: NodeId) -> Self {
         Self::fixed(CATCH_BASE_ID + node.get() as u16, [])
+    }
+
+    /// **Reset request**, sent by the programming device to the application
+    /// of `node`, which resets into its bootloader.
+    pub fn reset_request(node: NodeId) -> Self {
+        Self::fixed(
+            RESET_REQUEST_BASE_ID + node.get() as u16,
+            RESET_KEY.to_be_bytes(),
+        )
+    }
+
+    /// Decodes a **Reset request**, as an application sees it: the node that
+    /// is asked to reset. `None` for any other frame.
+    ///
+    /// The application compares the node with its own, and refuses the request
+    /// while a reset would be unsafe. A refused request has no effect later:
+    /// the programming device repeats it.
+    pub fn as_reset_request(&self) -> Option<NodeId> {
+        let node = u8::try_from(self.id.checked_sub(RESET_REQUEST_BASE_ID)?).ok()?;
+
+        if self.data() != RESET_KEY.to_be_bytes() {
+            return None;
+        }
+
+        NodeId::new(node)
     }
 
     /// **Command response**: one status byte, 0 on success and an error
@@ -243,6 +268,72 @@ impl SubBlock {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_reset_request_round_trips() {
+        let frame = Frame::reset_request(NodeId::DISPLAY);
+
+        assert_eq!(frame.id(), 0x7b3);
+        assert_eq!(frame.data(), b"BOOT");
+
+        for id in 0..16 {
+            let node = NodeId::new(id).unwrap();
+            assert_eq!(Frame::reset_request(node).as_reset_request(), Some(node));
+        }
+    }
+
+    #[test]
+    fn a_reset_request_needs_its_identifier_and_key() {
+        for (id, data) in [
+            (0x7b1, &b""[..]),
+            (0x7b1, b"BOO"),
+            (0x7b1, b"BOOS"),
+            (0x7b1, b"BOOT\0"),
+            (0x7af, b"BOOT"),
+            (0x7c0, b"BOOT"),
+            (0x001, b"BOOT"),
+        ] {
+            let frame = Frame::new(id, data).unwrap();
+            assert_eq!(frame.as_reset_request(), None, "{id:#x} {data:?}");
+        }
+    }
+
+    /// The programming device repeats the request until the node answers from
+    /// its bootloader, so the bootloader gets it too.
+    #[test]
+    fn a_bootloader_ignores_a_reset_request() {
+        for id in 0..15 {
+            let node = NodeId::new(id).unwrap();
+
+            for asked in 0..16 {
+                let frame = Frame::reset_request(NodeId::new(asked).unwrap());
+
+                assert!(!frame.is_catch(node));
+                assert_eq!(frame.as_command(node), None);
+                assert_eq!(frame.as_block_data(node), None);
+            }
+        }
+    }
+
+    /// An application must not take a frame of an update for a request, or it
+    /// would reset while another node is flashed.
+    #[test]
+    fn no_other_frame_is_a_reset_request() {
+        for id in 0..16 {
+            let node = NodeId::new(id).unwrap();
+
+            for frame in [
+                Frame::wakeup(node, &Err(ImageError::Missing)),
+                Frame::catch(node),
+                Frame::response(Ok(())),
+                Frame::command(node, &Command::Start),
+                Frame::command(node, &Command::Erase),
+                Frame::block_data(node, &SubBlock::new(b'B', b"OOT").unwrap()),
+            ] {
+                assert_eq!(frame.as_reset_request(), None);
+            }
+        }
+    }
 
     const NODE: NodeId = NodeId::MASTER;
 

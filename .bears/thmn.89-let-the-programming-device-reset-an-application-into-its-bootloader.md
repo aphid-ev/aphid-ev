@@ -1,14 +1,15 @@
 ---
 id: thmn.89
 title: Let the programming device reset an application into its bootloader
-status: open
+status: done
 priority: P1
 created: "2026-12-21T23:20:22.023198582Z"
-updated: "2026-12-21T23:20:22.023198582Z"
+updated: "2026-12-30T13:31:04.353925728Z"
 tags:
   - bootloader
   - crates
   - manager
+attempts: 1
 ---
 
 ## Summary
@@ -22,7 +23,7 @@ A new frame in `crates/boot-protocol` that asks a running application to reset, 
 - [ ] `can-echo` answers it with a software reset, after which the bootloader sends **Wakeup** and waits for a catch.
 - [ ] `manager flash` sends it while it looks for the node, and an update of a running `can-echo` needs no reset by hand.
 - [ ] The `bootloader` wiki page says when each ECU refuses the request.
-- [ ] A bootloader that is already in an ECU ignores the frame.
+- [ ] The bootloader ignores the frame. Older bootloaders need no thought: the user said on 2026-12-30 that no board is built yet.
 - [ ] Host tests for the frame, and for the update against the fake node.
 
 ## Safety
@@ -34,7 +35,7 @@ Each application checks its own condition when the request arrives, and a refuse
 
 - In the On state the VCM opens the contactors and switches the EV relay off before it resets, so the charger and the inverter do not see their 12 V feed flicker. `6y59.kg` builds it.
 
-Proposed by Claude, to confirm with the user: the display refuses the request while the car moves.
+The user decided on 2026-12-30 that the display refuses the request while the car moves.
 
 ## Edge cases
 - `manager flash` cannot tell a refused request from a node that is not there. Say in its message that the car has to be out of ready mode with the contactors open.

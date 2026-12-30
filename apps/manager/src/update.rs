@@ -1,7 +1,7 @@
 //! Firmware update over the CAN bootloader, the programming device's side
 //! of `boot-protocol`.
 //!
-//! The sequence is catch, erase, program every block, start. The node checks
+//! The sequence is reset, catch, erase, program every block, start. The node checks
 //! the image itself before it starts it, so a run that stops anywhere leaves
 //! the node in its bootloader, and running the update again resumes it: the
 //! catch step also finds a node that is already waiting in its bootloader.
@@ -114,8 +114,10 @@ impl Image {
 /// How long each step may take.
 #[derive(Debug, Clone, Copy)]
 pub struct Timeouts {
-    /// Waiting for the node: for its wakeup frame after a reset, or for an
-    /// answer to the probe from a node already in its bootloader.
+    /// Waiting for the node: for its application to reset and send a wakeup
+    /// frame, or for an answer to the probe from a node already in its
+    /// bootloader. The VCM shuts the car down before it resets, which takes
+    /// more than a second.
     pub catch: Duration,
     /// Between probes while catching.
     pub probe_interval: Duration,
@@ -144,7 +146,7 @@ impl Default for Timeouts {
 /// Where an update is, for progress reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
-    /// Probing for the node. Reset or power-cycle it now.
+    /// Asking the application to reset, and probing for the node.
     Catching,
     /// The node answered from its bootloader. `wakeup` is what its wakeup
     /// frame reported, if the programmer saw one.
@@ -173,7 +175,10 @@ pub enum UpdateError {
     WrongEcu { image: EcuType, node: NodeId },
     #[error(transparent)]
     Bus(#[from] BusError),
-    #[error("node {0} did not answer from its bootloader; reset it while the update waits")]
+    #[error(
+        "node {0} did not answer from its bootloader. It may refuse to reset: take the car out of \
+         ready mode, with the contactors open. Or reset the node by hand while the update waits"
+    )]
     NotCaught(u8),
     #[error("no response to {0}")]
     NoResponse(&'static str),
@@ -218,8 +223,10 @@ pub async fn update<B: Bus>(
     Ok(())
 }
 
-/// Probes until the node answers from its bootloader, and catches it when
-/// its wakeup frame shows it has just reset. The catch goes out again with
+/// Asks the application of the node to reset, probes until the node answers
+/// from its bootloader, and catches it when its wakeup frame shows it has just
+/// reset. The request goes out with every probe: an application that refuses
+/// one forgets it, and a bootloader ignores it. The catch goes out again with
 /// every probe after that: the node sends one wakeup frame per reset, so a
 /// single lost catch would otherwise miss it. The bootloader ignores a catch
 /// it does not need.
@@ -240,6 +247,7 @@ async fn catch<B: Bus>(
         if wakeup.is_some() {
             bus.send(&Frame::catch(node)).await?;
         }
+        bus.send(&Frame::reset_request(node)).await?;
         bus.send(&probe).await?;
         let listen_until = (Instant::now() + timeouts.probe_interval).min(deadline);
 
@@ -471,14 +479,42 @@ mod tests {
         assert_eq!(bus.node.running(), Some(VERSION));
     }
 
+    /// The usual update: the application runs, and nobody touches the node.
     #[tokio::test(start_paused = true)]
-    async fn gives_up_on_a_node_that_never_answers() {
+    async fn resets_a_running_application() {
+        let old = SemVer {
+            major: 1,
+            minor: 0,
+            patch: 0,
+        };
+        let mut bus = bus(NodeState::Wakeup);
+        bus.node.install(&image_with_version(old, 4000));
+        bus.node.power_on();
+        bus.node.let_window_close();
+        bus.reconnect();
+        assert_eq!(bus.node.running(), Some(old));
+
+        let (result, steps) = run(&mut bus, &image(4000)).await;
+
+        result.unwrap();
+        assert!(steps.contains(&Step::Caught {
+            wakeup: Some(Ok(old))
+        }));
+        assert_eq!(bus.node.running(), Some(VERSION));
+    }
+
+    /// Nothing is erased in a node that refuses to reset, and it keeps
+    /// running.
+    #[tokio::test(start_paused = true)]
+    async fn gives_up_on_a_node_that_refuses_to_reset() {
         let mut bus = bus(NodeState::Application);
+        bus.node.refuse_reset();
 
         let (result, _) = run(&mut bus, &image(4000)).await;
 
         assert!(matches!(result, Err(UpdateError::NotCaught(0))));
         assert_eq!(bus.node.erases(), 0);
+        assert_eq!(bus.node.state(), NodeState::Application);
     }
 
     #[tokio::test(start_paused = true)]
@@ -577,7 +613,7 @@ mod tests {
         }
     }
 
-    /// Such as `can-echo`, or an image from before the type was added.
+    /// Such as `can-echo`.
     #[tokio::test(start_paused = true)]
     async fn an_image_without_an_ecu_type_goes_to_any_node() {
         let image = image_for(None, 4000);
