@@ -12,6 +12,10 @@ pub const BLOCK_TIMEOUT_MS: u32 = 500;
 /// this long, keeps the transmit queue full.
 pub const SEND_TIMEOUT_MS: u32 = 100;
 
+/// How long a node stays in the bootloader without a command before it lets go
+/// of its supply, so that it does not drain the 12 V battery.
+pub const IDLE_TIMEOUT_MS: u32 = 10 * 60 * 1000;
+
 // A send inside the block loop takes ticks from the block timeout, so it
 // must give up well before the block does.
 const _: () = assert!(SEND_TIMEOUT_MS < BLOCK_TIMEOUT_MS);

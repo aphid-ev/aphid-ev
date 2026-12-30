@@ -116,6 +116,9 @@ drain the 12 V battery. Every node stops sending 4 s before the first one
 sleeps, so a late message does not wake a node that has just gone to sleep.
 A node that stays awake longer to finish its work does not send.
 
+A node that stays in its bootloader sleeps after 10 minutes instead; see
+[[bootloader#sleep]].
+
 The VCM does not wake on CAN2. The key or a charge cable wakes it; see
 [[vcm#operating-states]].
 

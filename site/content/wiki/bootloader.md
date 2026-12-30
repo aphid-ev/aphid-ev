@@ -55,15 +55,17 @@ stopped, and SysTick is cleared to its reset values.
 
 # Pins {#pins}
 
-CAN is FDCAN1 on PB8 and PB9 on every board. Two boards need one more pin
-driven while they are in the bootloader:
+CAN is FDCAN1 on PB8 and PB9 on every board. Each board also needs other pins
+driven while it is in the bootloader:
 
 | Build | Pin | Level | Reason |
 | --- | --- | --- | --- |
 | `vcm-main` | `POWER_HOLD`, PA8 | High | Holds the supply of the VCM on with the key off |
 | `vcm-monitor` | `CAN1_STB`, PB7 | Low | Lets the main MCU send on CAN1, which the monitor is updated through |
+| `bms` | EN and STB_N of the CAN transceiver, PB6 and PB7 | High | Puts the transceiver in normal mode, so the node can use the bus |
 
-[[VCM electrical#power]] and [[VCM electrical#can]] have the circuits.
+[[VCM electrical#power]], [[VCM electrical#can]] and [[bms#transceiver]] have the
+circuits.
 
 - `POWER_HOLD` stays high through the jump, and GPIOA is not reset. The
   application takes the pin over by setting it high and then to an output. If
@@ -73,10 +75,31 @@ driven while they are in the bootloader:
 - The monitor's bootloader never drives SAFE PWR, so the contactors cannot
   close. It also leaves the reset pin of the main MCU alone, because a main MCU
   in reset could not forward an update to the monitor.
+- EN and STB_N are released at the jump, with the reset of GPIOB. The
+  transceiver pulls them low, which is standby and keeps the supply on. The
+  application sets them high again.
 
-With no valid image the VCM main MCU stays in the bootloader and keeps its
-supply on, also with the key off. It drains the 12 V battery until it gets an
-image.
+## Sleep {#sleep}
+
+A node that stays in the bootloader holds its own supply on, and would drain
+the 12 V battery. After 10 minutes without a **Bootloader command** it lets go
+of the supply:
+
+| Build | How it lets go | What switches it on again |
+| --- | --- | --- |
+| `vcm-main` | `POWER_HOLD` low | The key or a charge cable |
+| `vcm-monitor` | Nothing, the main MCU holds its supply | The main MCU |
+| `bms` | Puts the CAN transceiver to sleep | Traffic on CAN2 |
+
+When the node still has its supply one second later, something else keeps it
+on. For the VCM that is the key, and for a BMS a frame on the bus. The node
+then takes hold of the supply again and tries once more after another 10
+minutes. It does not hear the bus in that second. It never resets for this,
+because a reset would start a valid image. A VCM with the key in RUN would then
+close the contactors at a time when nobody expects it.
+
+**Reset request** and the probe both wake a sleeping BMS, by calculation for
+every node ID. An update therefore starts the same way when the node sleeps.
 
 # Image header {#image-header}
 

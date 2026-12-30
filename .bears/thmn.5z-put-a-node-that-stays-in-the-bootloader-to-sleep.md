@@ -1,12 +1,13 @@
 ---
 id: thmn.5z
 title: Put a node that stays in the bootloader to sleep
-status: open
+status: done
 priority: P2
 created: "2026-12-21T23:13:34.278112751Z"
-updated: "2026-12-21T23:13:34.278112751Z"
+updated: "2026-12-30T13:46:06.122970778Z"
 tags:
   - bootloader
+attempts: 1
 ---
 
 ## Summary
