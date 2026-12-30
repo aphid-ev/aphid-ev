@@ -202,10 +202,14 @@ as the prototype had them and are unverified too.
 
 | Byte 0 | Byte 1 | Byte 2 | Byte 3 | Byte 4 | Byte 5 | Byte 6 | Byte 7 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| ??? | ??? | Torque MSB | Torque LSB | Seq. counter | ??? | ??? | CRC |
+| ??? | ??? | Torque, upper 8 bits | Torque, lower 4 bits in bits 7-4 | Seq. counter | ??? | ??? | CRC |
 
-**Torque:** signed `i16`. Positive → accelerate, negative → regen. Scale
-*TBD* Nm/bit.
+**Torque:** signed, 12 bits, `0.25 Nm/bit`. Positive is forward. The low half of
+byte 3 is always zero in the Leaf.
+
+> [!WARNING]
+> The scale is a published figure and has not been measured on this inverter.
+> The car must not drive under its own power before it is.
 
 **Sequence counter:** loops `0 → 3`, in bits 7-6 of byte 4.
 
@@ -222,9 +226,16 @@ as the prototype had them and are unverified too.
 
 | Byte 0 | Byte 1 | Byte 2 | Byte 3 | Byte 4 | Byte 5 | Byte 6 | Byte 7 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| DC voltage MSB | DC voltage LSB | ??? | ??? | ??? | ??? | ??? | ??? |
+| DC voltage MSB | DC voltage LSB | ??? | ??? | Speed, upper 8 bits | Speed, lower 7 bits in bits 7-1 | ??? | ??? |
 
-**DC voltage:** unsigned `u16`, scale `0.5 V/bit`.
+**DC voltage:** unsigned `u16`, scale `0.5 V/bit`, as 8Dromeda describes it. The
+definition of the AZE0 in leaf_can_bus_messages differs: byte 0 alone, `2 V/bit`.
+A measurement on this inverter has to show which is right.
+
+**Speed:** the motor speed, signed, 15 bits, `1 rpm/bit`, positive forward.
+Published by both sources and not measured here. The inverter sends `0x7FFF` and
+`0x7FFE` in bytes 4 and 5 while the car is turned on. The firmware takes a value
+beyond ±16382 rpm as no speed.
 
 # References
 

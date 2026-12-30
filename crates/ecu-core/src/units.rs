@@ -119,6 +119,35 @@ impl Mul<Fraction> for Milliamperes {
     }
 }
 
+/// A torque in millinewton metres. Signed, because a motor turns both ways;
+/// positive is forward.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct MillinewtonMetres(i32);
+
+impl MillinewtonMetres {
+    pub const ZERO: Self = Self(0);
+
+    pub const fn new(millinewton_metres: i32) -> Self {
+        Self(millinewton_metres)
+    }
+
+    pub const fn from_newton_metres(newton_metres: i16) -> Self {
+        // Always fits: the largest is 32 767 000.
+        Self(newton_metres as i32 * 1_000)
+    }
+
+    pub const fn get(self) -> i32 {
+        self.0
+    }
+
+    /// The size of the torque, whichever way it turns.
+    pub const fn unsigned_abs(self) -> u32 {
+        self.0.unsigned_abs()
+    }
+}
+
 /// A fraction of full scale, in steps of 0.01 %: 10 000 is the whole.
 ///
 /// A ratio of two measurements can exceed the whole, for example a sensor
@@ -250,6 +279,16 @@ mod tests {
         assert_eq!(ma(i32::MIN) - ma(1), ma(i32::MIN));
         assert_eq!(ma(-1500).unsigned_abs(), 1500);
         assert_eq!(ma(i32::MIN).unsigned_abs(), 2_147_483_648);
+    }
+
+    #[test]
+    fn torque_from_newton_metres() {
+        let nm = MillinewtonMetres::from_newton_metres;
+
+        assert_eq!(nm(210), MillinewtonMetres::new(210_000));
+        assert_eq!(nm(-10).get(), -10_000);
+        assert_eq!(nm(-10).unsigned_abs(), 10_000);
+        assert_eq!(nm(i16::MIN).get(), -32_768_000);
     }
 
     #[test]

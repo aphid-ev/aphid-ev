@@ -32,9 +32,8 @@ allow it, as described under [[contactors#roles]].
 The firmware is written in Rust. The binary is in
 [`ecus/vcm/firmware/monitor`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/firmware/monitor), and the
 checks it runs are in [`crates/vcm-supervisor`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-supervisor). So far
-the binary only starts up. The crate has the states below, the faults up
-to the accelerator supply and the timeout on the torque request, and the
-binary does not use them yet.
+the binary runs the crate without inputs or outputs. The crate has the states
+below and every fault except the faulty direction change.
 
 # Fixed limits {#fixed-limits}
 
@@ -59,7 +58,9 @@ released window under [[#torque]], so its map stays inside what the
 monitor allows.
 
 The limits are provisional until the pedal is built and the torque scale
-of the inverter is known.
+of the inverter, see [[EV-CAN]], has been measured. The main application and the
+monitor use the same published scale, so if it is wrong the monitor does not
+find it.
 
 # States
 
@@ -93,7 +94,8 @@ the safe power request in a message that counts on the
 [[safety#interlock|HV interlock loop]] is open, and while the accelerator
 pedal is not released as defined under [[#torque]]. A pedal that rests
 above the released window therefore keeps the contactors open, instead
-of switching the torque checks off unnoticed. It also refuses the request
+of switching the torque checks off unnoticed. It refuses the request while
+the requested torque is above a limit under [[#torque]]. It also refuses it
 until a torque request has counted within the last 100 ms, as described
 under [[#torque]]. Otherwise the timeout could trip in the first step in
 `Active`.
@@ -188,7 +190,10 @@ The monitor does not know the torque map of the main application. It
 checks the torque request on [[EV-CAN]] against limits that hold for any
 map. Accelerating and braking torque are defined under
 [[safety#definitions]]. Below **200 rpm** at the motor, about 3 km/h in second gear, the car counts as standing, and
-torque in either direction is accelerating torque.
+torque in either direction is accelerating torque. The car also counts as
+standing when the inverter has not reported a valid speed for **100 ms**.
+Regeneration above the creep allowance is then a fault after another 200 ms, if the
+pedal is released or a brake switch is closed.
 
 The pedal is released while ACCEL 1 is below **20 %** of the supply. The
 sensor rests at 10 %.
@@ -211,7 +216,8 @@ This fault is also triggered when one of these holds for more than
   allowance of **10 Nm**. The car does not creep, so this only leaves room for
   the end of the [[main-firmware#torque-filter|time filter]].
 - A brake switch is closed and the accelerating torque is above the creep
-  allowance.
+  allowance. One closed switch is enough, so a pair that disagrees counts as
+  braking.
 - The torque in either direction is above **210 Nm**. The main application may
   request at most 200 Nm.
 

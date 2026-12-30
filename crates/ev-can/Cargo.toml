@@ -7,4 +7,5 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+ecu-core = { path = "../ecu-core" }
 embedded-can = "0.4.1"

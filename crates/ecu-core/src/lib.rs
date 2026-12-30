@@ -46,5 +46,5 @@ pub use fresh::Fresh;
 pub use heartbeat::{Heartbeat, HeartbeatStatus};
 pub use sleep::{SleepRule, SleepStatus};
 pub use time::{Duration, Instant};
-pub use units::{Fraction, Milliamperes, Millivolts};
+pub use units::{Fraction, Milliamperes, MillinewtonMetres, Millivolts};
 pub use vital::{Vital, Vitals};
