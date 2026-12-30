@@ -145,8 +145,9 @@ impl Simulator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use can2::{Direction, EnergyStatus, Power, Speed, StateOfCharge, VehicleState, VehicleStatus};
+    use can2::{Direction, EnergyStatus, StateOfCharge, VehicleState, VehicleStatus};
     use display_control::NeedleSpeed;
+    use ecu_core::{Power, Speed};
 
     const REFRESH: Duration = Duration::from_micros(16_667);
 

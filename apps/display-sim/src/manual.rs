@@ -1,11 +1,11 @@
 //! A car whose state is set by hand.
 
 use can2::{
-    AliveCounter, Direction, ENERGY_STATUS_PERIOD_MS, EnergyStatus, Message, Power, Speed,
-    StateOfCharge, VEHICLE_STATUS_PERIOD_MS, VehicleState, VehicleStatus,
+    AliveCounter, Direction, ENERGY_STATUS_PERIOD_MS, EnergyStatus, Message, StateOfCharge,
+    VEHICLE_STATUS_PERIOD_MS, VehicleState, VehicleStatus,
 };
 use display_control::demo::Frame;
-use ecu_core::Instant;
+use ecu_core::{Instant, Power, Speed};
 
 /// What the simulated VCM sends.
 #[derive(Debug, Clone)]

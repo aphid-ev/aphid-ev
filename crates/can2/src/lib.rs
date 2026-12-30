@@ -43,9 +43,9 @@ pub use bms::{
 };
 pub use boot_protocol::NodeId;
 pub use feed::{Feed, Numbered};
-pub use quantity::{
-    CellVoltage, Celsius, CurrentLimit, PackVoltage, Power, Speed, StateOfCharge, StringCurrent,
-};
+pub use quantity::{CellVoltage, Celsius, CurrentLimit, PackVoltage, StateOfCharge, StringCurrent};
+
+use ecu_core::{Power, Speed};
 
 /// [`ContactorCommand`], VCM to both BMS controllers, every
 /// [`CONTACTOR_COMMAND_PERIOD_MS`]. The lowest identifier on the bus, so it

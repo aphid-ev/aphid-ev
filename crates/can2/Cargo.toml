@@ -16,4 +16,4 @@ serde = { version = "1.0.229", features = ["derive"], default-features = false, 
 [features]
 # Serialize and deserialize the messages' content, to record an ECU's inputs
 # and replay them in a test.
-serde = ["dep:serde"]
+serde = ["dep:serde", "ecu-core/serde"]

@@ -7,8 +7,9 @@
 mod manual;
 mod simulator;
 
-use can2::{Direction, EnergyStatus, Power, Speed, StateOfCharge, VehicleState};
+use can2::{Direction, EnergyStatus, StateOfCharge, VehicleState};
 use display_control::{Distance, View};
+use ecu_core::{Power, Speed};
 use eframe::egui::{self, Color32, ColorImage, TextureHandle, TextureOptions, Ui};
 use manual::Manual;
 use simulator::{Panel, Simulator, Source};
