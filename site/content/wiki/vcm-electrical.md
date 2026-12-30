@@ -75,9 +75,9 @@ down.
   The circuit is under [[#pp]].
 - With the key off and no cable, only the keep-alive output holds the
   converter on. A 1 µF capacitor on the enable pin holds it for about 90 ms
-  after that output goes high-impedance. The bootloader has to drive the
-  output within those 90 ms after a reset, or the VCM switches off during a
-  firmware update.
+  after that output goes high-impedance. The bootloader drives the output
+  high when it starts, or the VCM would switch off during a firmware update.
+  It leaves the output high when it starts the application.
 - IGN comes from the Beetle's own wiring, on a different fuse than B+. With
   the B+ fuse blown and the key on, the enable pin sits above the
   converter's input. The converter allows 0.3 V above its input. The
@@ -517,7 +517,9 @@ The monitor MCU drives the standby pin of the main MCU's CAN1 transceiver.
 A transceiver in standby cannot transmit, which is how the monitor takes
 the main MCU off the [[EV-CAN]] bus. A 10 kΩ pull-up holds the pin high
 while the monitor does not drive it, so the main MCU is also off the bus
-while the monitor is in reset.
+while the monitor is in reset. The monitor's bootloader drives the pin low,
+because the monitor is updated through the main MCU. SAFE PWR is off then, so
+the contactors cannot close.
 
 The pull-up goes to the main MCU's 3.3 V rail, which supplies the logic
 pins of that transceiver. On the monitor's rail it would pull the pin low
@@ -541,8 +543,15 @@ converter is off while the VCM sleeps, so standby would save nothing.
 
 Each MCU has its own crystal and its own [[#debug|debug connector]].
 
-Both MCUs have CAN1 on PB8 and PB9, the pins the [[bootloader]] uses. PB8
-is also the BOOT0 pin, and the receive line of an idle bus is high. The
+The [[bootloader]] uses FDCAN1 on PB8 and PB9 on every board, so each MCU has
+the bus that it is updated over on those pins:
+
+| MCU | PB8 and PB9, FDCAN1 | PB12 and PB13, FDCAN2 |
+| --- | --- | --- |
+| Main | CAN2 | CAN1 |
+| Monitor | CAN1 | No FDCAN2 |
+
+PB8 is also the BOOT0 pin, and the receive line of an idle bus is high. The
 option bytes of each MCU have to take the boot selection off the pin when
 a board is first programmed, or the MCU starts in ST's bootloader.
 
@@ -594,7 +603,7 @@ SWDIO, SWCLK, SWO, NRST, 3.3 V and ground are connected. The two pins of the
 virtual COM port are open.
 
 After the [[bootloader]] is flashed once through this connector, firmware updates go
-over CAN.
+over CAN2.
 
 # Placement {#placement}
 

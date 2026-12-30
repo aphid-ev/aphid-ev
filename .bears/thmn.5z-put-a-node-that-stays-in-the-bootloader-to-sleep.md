@@ -16,6 +16,7 @@ The BMS masters and the display switch their own supply on through the CAN trans
 - [ ] The bootloader puts the transceiver to sleep when it has had no bootloader command for a set time. Choose the time with the user.
 - [ ] Traffic on the bus wakes the node into the bootloader again.
 - [ ] A board without a sleeping transceiver, such as the VCM and the CAN/USB interface, behaves as before.
+- [ ] Decide with the user whether the VCM main MCU releases `POWER_HOLD` after the same time. Since `thmn.9y` its bootloader holds the supply on, so a VCM without a valid image drains the 12 V battery with the key off.
 
 ## Implementation notes
 - The bootloader is built per board since `thmn.6u`. The pins that drive the transceiver belong in `src/board.rs`.

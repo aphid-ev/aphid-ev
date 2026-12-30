@@ -9,7 +9,7 @@ mod flash;
 mod ticks;
 
 use app::App;
-use board::Board;
+use board::{Board, Ports};
 use boot_protocol::{
     BLOCK_TIMEOUT_MS, Block, Command, Error, Frame, MAX_BLOCK_LEN, Timeout, WAKEUP_WINDOW_MS,
     check_program,
@@ -74,7 +74,11 @@ fn main() -> ! {
 
     let mut rcc = p.RCC;
     let mut pwr = p.PWR;
-    let mut gpiob = p.GPIOB;
+    let mut ports = Ports {
+        a: p.GPIOA,
+        b: p.GPIOB,
+        c: p.GPIOC,
+    };
     let mut scb = cp.SCB;
 
     let app = App::new(&FLASH_LAYOUT);
@@ -83,9 +87,10 @@ fn main() -> ! {
     init_clock(&mut rcc, &mut pwr, &mut flash);
 
     let mut ticks = Ticks::new(cp.SYST);
+    // Before the rest, since the VCM has little time to hold its supply on.
+    let board = Board::new(&ports, &mut rcc, &mut ticks);
     let mut crc = Crc::new(p.CRC, &mut rcc);
-    let board = Board::new(p.GPIOC, &mut rcc, &mut ticks);
-    let mut can = Can::new(p.FDCAN, &mut rcc, &mut gpiob, board.node);
+    let mut can = Can::new(p.FDCAN, &mut rcc, &mut ports.b, board.node);
 
     let mut state = State::Init;
     loop {
@@ -275,7 +280,7 @@ fn state_write(
 }
 
 /// Hands the chip over with every peripheral the bootloader used back in its
-/// reset state. The clock tree, flash wait states, PWR and SYSCFG stay as
+/// reset state, except for the supply that `Board` holds on. The clock tree, flash wait states, PWR and SYSCFG stay as
 /// `init_clock` set them, as the wiki documents.
 fn state_application(
     can: Can,

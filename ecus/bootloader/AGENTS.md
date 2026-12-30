@@ -44,6 +44,8 @@ In addition to `ecus/AGENTS.md`.
   `_stext` in each application's `memory.x`, and the image tool
   `tools/boot-image`. An image that was not sealed by the tool fails
   validation, and the node stays in the bootloader.
+- CAN is FDCAN1 on PB8 and PB9 on every board. Put the bus a board is
+  updated over on those pins, rather than adding pins to `src/can.rs`.
 - Image validation runs on every reset, before the wakeup frame. Code on
   that path must not panic: `panic-halt` would stop the node before it can
   be reached over CAN, on every reset.
@@ -53,4 +55,5 @@ In addition to `ecus/AGENTS.md`.
 - The jump to the application does not de-initialise the clocks, so the
   application's `embassy_stm32::init` starts from a configured RCC. Every
   peripheral the bootloader uses is reset in `state_application`; one you
-  add goes there too.
+  add goes there too. The exception is GPIOA on the VCM main MCU, which holds
+  the supply on.

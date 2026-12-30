@@ -1,16 +1,17 @@
 ---
 id: thmn.9y
 title: Build the bootloader for the pins of each VCM MCU, with the main MCU on CAN2
-status: open
+status: done
 priority: P1
 created: "2026-12-30T11:29:11.867190283Z"
-updated: "2026-12-30T11:29:11.867190283Z"
+updated: "2026-12-30T13:22:07.932620393Z"
 tags:
   - bootloader
   - vcm
   - safety
 depends_on:
   - thmn.6u
+attempts: 1
 ---
 
 ## Summary
@@ -22,7 +23,7 @@ The monitor drives the standby pin of the main MCU's CAN1 transceiver, and a pul
 `ecus/bootloader`, its `justfile`, `AGENTS.md` and `README.md`, the `bootloader`, `vcm` and `vcm-electrical` wiki pages.
 
 ## Acceptance criteria
-- [ ] The bootloader for the VCM main MCU uses FDCAN2 on PB12 and PB13. The other G491 board, the BMS master, keeps FDCAN1 on PB8 and PB9.
+- [ ] The bootloader for the VCM main MCU is on CAN2. The user suggested on 2026-12-30 to change the pins of the board instead of the bootloader. CAN2 moves to FDCAN1 on PB8 and PB9, the pins of every other board, and CAN1 to PB12 and PB13. `ybgz.8f` changes the schematic.
 - [ ] The bootloader for the VCM main MCU drives `POWER_HOLD`, PA8, within the 90 ms on the `vcm-electrical` page. Without it the VCM switches off during an update.
 - [ ] The bootloader for the VCM monitor drives `CAN1_STB` low from its start, before it sends **Wakeup**.
 - [ ] SAFE PWR stays off in the monitor's bootloader. The code never drives that pin high.
@@ -34,7 +35,7 @@ The monitor drives the standby pin of the main MCU's CAN1 transceiver, and a pul
 ## Implementation notes
 - `thmn.6u` added a cargo feature per board and `src/board.rs`. The pins of each board belong there.
 - Take the pins from `ecus/vcm/hardware`. The table in `ybgz.qx` was only a suggestion.
-- `Can::new` in `src/can.rs` has FDCAN1, GPIOB and the alternate function fixed. `state_application` resets every peripheral that the bootloader used, so FDCAN2 and the new pins belong there too. A reset of the GPIO port releases `POWER_HOLD`; the capacitor holds the converter for about 90 ms.
+- `Can::new` in `src/can.rs` keeps FDCAN1, GPIOB and the alternate function fixed. `state_application` does not reset GPIOA on the main MCU, so `POWER_HOLD` stays high until the application drives it.
 - Bootloaders in the field cannot be updated over CAN, so this has to be in the first VCM.
 
 ## Safety

@@ -52,6 +52,31 @@ The peripherals the bootloader used are reset before the jump. FDCAN,
 GPIOB and the CRC unit go through their RCC reset and have their clocks
 stopped, and SysTick is cleared to its reset values.
 
+# Pins {#pins}
+
+CAN is FDCAN1 on PB8 and PB9 on every board. Two boards need one more pin
+driven while they are in the bootloader:
+
+| Build | Pin | Level | Reason |
+| --- | --- | --- | --- |
+| `vcm-main` | `POWER_HOLD`, PA8 | High | Holds the supply of the VCM on with the key off |
+| `vcm-monitor` | `CAN1_STB`, PB7 | Low | Lets the main MCU send on CAN1, which the monitor is updated through |
+
+[[VCM electrical#power]] and [[VCM electrical#can]] have the circuits.
+
+- `POWER_HOLD` stays high through the jump, and GPIOA is not reset. The
+  application takes the pin over by setting it high and then to an output. If
+  the pin is released, a capacitor holds the supply for about 90 ms.
+- `CAN1_STB` is released at the jump, with the reset of GPIOB. A pull-up then
+  keeps the main MCU off CAN1 until the monitor application drives the pin low.
+- The monitor's bootloader never drives SAFE PWR, so the contactors cannot
+  close. It also leaves the reset pin of the main MCU alone, because a main MCU
+  in reset could not forward an update to the monitor.
+
+With no valid image the VCM main MCU stays in the bootloader and keeps its
+supply on, also with the key off. It drains the 12 V battery until it gets an
+image.
+
 # Image header {#image-header}
 
 Every application carries a 16-byte header at offset `0x200` in its image,

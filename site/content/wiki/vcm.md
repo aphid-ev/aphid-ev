@@ -325,9 +325,11 @@ pleasant to work with.
 ## Bootloader
 
 Both microcontrollers run the [[bootloader|CAN bootloader]] that the other
-DIY ECUs use, so the firmware is updated over CAN1 without opening the
-enclosure. Each has its own build of the bootloader, with its
-own [[bootloader#node-ids|node ID]]. [[VCM electrical#mcu-link]] has the CAN1 pins and the option
+DIY ECUs use, so the firmware is updated without opening the enclosure. The
+main MCU is updated over CAN2, which is on the
+[[EV-CAN#service-socket|service socket]]. The monitor is only on CAN1. It will be
+updated through the main MCU, which does not forward the frames yet. Each has its own build of the bootloader, with its
+own [[bootloader#node-ids|node ID]]. [[VCM electrical#mcu-link]] has the CAN pins and the option
 bytes that keep an MCU out of ST's ROM bootloader.
 
 ## Monitor application

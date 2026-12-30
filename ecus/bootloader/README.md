@@ -3,7 +3,8 @@
 CAN bootloader shared by the ECUs. Plain `no_std` Rust without embassy to keep
 it small: the STM32G4 PAC and the `fdcan` crate, in the first 8 KiB of flash.
 One source tree builds for each board through a cargo feature, which sets the
-node ID and selects the chip. The boards are listed in the `justfile`.
+node ID, drives the pins the board needs and selects the chip. CAN is FDCAN1 on
+PB8 and PB9 on every board. The boards are listed in the `justfile`.
 
 | Feature | Chip | Flash | Node ID |
 | --- | --- | --- | --- |
