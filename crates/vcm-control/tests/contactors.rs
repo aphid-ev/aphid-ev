@@ -770,6 +770,8 @@ fn a_lost_bms_opens_both_packs() {
         assert!(!car.is_open());
         car.step();
         assert!(car.is_open());
+        let lost = [Fault::FrontBmsLost, Fault::RearBmsLost][index];
+        assert_eq!(car.vcm.faults(), Faults::only(lost));
         car.run(200);
         car.assert_stays_open();
     }
