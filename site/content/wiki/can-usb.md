@@ -447,7 +447,7 @@ returns the error with the number of frames lost, and does not take its
 own frame. After an unplug, `receive()` returns the events already
 received, then one disconnect error, and every later call returns it too.
 
-The three limits are constants in `ecus/can-usb/host/src/device.rs`.
+The three limits are constants in `ecus/can-usb/host/src/device/mod.rs`.
 
 `set_config()` and `start()` discard what came before on both sides. The
 library cancels its OUT transfers and waits until each one has finished,
