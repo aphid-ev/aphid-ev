@@ -8,7 +8,9 @@ use can2::{
 use ecu_core::{Application, Fraction, Instant, Millivolts};
 use ev_can::InverterStatus;
 use vcm_common::high_side::Channels;
-use vcm_common::link::{Accelerator, Link, MainState, MainToMonitor, MonitorState, MonitorToMain};
+use vcm_common::link::{
+    Accelerator, Link, MainState, MainToMonitor, MonitorFault, MonitorState, MonitorToMain,
+};
 use vcm_control::contactors::State;
 use vcm_control::inputs::ReceivedBms;
 use vcm_control::outputs::Pins;
@@ -135,6 +137,8 @@ pub struct Car {
     pub monitor_start: u32,
     /// The monitor does not switch safe power on.
     pub monitor_refuses: bool,
+    /// The monitor has found this fault and asks for a stop.
+    pub monitor_fault: Option<MonitorFault>,
     /// What the sense pin of high-side chip 1 reads for each output.
     pub high_side_sense: Channels<Millivolts>,
 
@@ -175,6 +179,7 @@ impl Car {
             current: 0,
             monitor_start: 0,
             monitor_refuses: false,
+            monitor_fault: None,
             high_side_sense: Channels::default(),
             monitor: Link::new(Instant::ZERO, None),
             to_monitor: None,
@@ -348,10 +353,11 @@ impl Car {
             }
             inputs.received.monitor = Some(MonitorToMain {
                 header: self.monitor.send(),
-                state: if self.safe_power {
-                    MonitorState::Active
-                } else {
-                    MonitorState::Init
+                state: match (self.monitor_fault, self.safe_power) {
+                    (Some(fault), true) => MonitorState::Stopping(fault),
+                    (Some(fault), false) => MonitorState::Fault(fault),
+                    (None, true) => MonitorState::Active,
+                    (None, false) => MonitorState::Init,
                 },
                 safe_power: self.safe_power,
                 ..MonitorToMain::default()

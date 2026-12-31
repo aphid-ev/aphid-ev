@@ -81,7 +81,9 @@ themselves. [[contactors#roles]] describes who switches what, and
   then waits until the current is below 5 A, or at most 1 s.
 - An immediate open commands every contactor open in the next 10 ms frame.
 
-Cutting safe power opens every contactor at once, whatever the current.
+Cutting safe power opens every contactor at once, whatever the current. A contactor that
+opens under load wears, and it can weld. The monitor therefore asks the VCM main processor for a
+controlled open first, except where the table says that it cuts safe power.
 
 Every fault latches, unless the table says that the next close is not refused.
 The VCM refuses to close the contactors again until
@@ -97,7 +99,8 @@ service tool clears it.
 | No message from the VCM main that counts on the serial link for 100 ms, see [[firmware#sequence]] | Monitor | The monitor cuts safe power. |
 | No message from the monitor that counts on the serial link for 100 ms, or none within 1 s after wake, see [[firmware#sequence]] | VCM main | Immediate open. |
 | Inverter status missing on EV-CAN for 100 ms, once it has reported | VCM main | Controlled open. Torque can no longer be confirmed, so the car stops driving. |
-| Any other monitor fault, see [[Monitor firmware]] | Monitor | The monitor cuts safe power. |
+| Torque requests from the VCM main missing on EV-CAN for 100 ms, see [[Monitor firmware#torque-missing]] | Monitor | The monitor cuts safe power. |
+| Any other monitor fault, see [[Monitor firmware#faults]] | Monitor | The monitor asks the VCM main for a controlled open. It cuts safe power if the torque request is not close to zero after 100 ms, or if safe power is not released after 1.5 s. |
 | Contactor command lost for 100 ms | BMS | That BMS opens its outputs and blocks, see [[contactors#bms-rules]]. |
 | BMS fast status lost for 100 ms | VCM main | Immediate open on both packs. |
 | A BMS not reporting, or still blocked, 500 ms after wake | VCM main | No close. |
@@ -114,7 +117,7 @@ service tool clears it.
 | `V_link` and the BMS voltages more than 20 V apart for 1 s | VCM main | Recorded. The contactors stay closed, and the next close is refused. |
 | Auxiliary contact open while its contactor is closed | VCM main | Recorded. The contactors stay closed, and the next close is refused. |
 | Balancing does not converge, see [[bms#balancing-end]] | VCM main | Recorded. Balancing ends and the contactors open. The next close is not refused. |
-| Accelerator signal or supply outside its limits for 100 ms, see [[main-firmware#pedal-calibration]] | VCM main | Controlled open. The monitor finds the same fault and cuts safe power. |
+| Accelerator signal or supply outside its limits for 100 ms, see [[main-firmware#pedal-calibration]] | VCM main | Controlled open. The monitor finds the same fault and asks for the same. |
 | Brake switches disagree, or gear lever switches in an impossible state, see [[main-firmware#input-faults]] | VCM main | Recorded. The car keeps driving, and the next close is not refused. |
 | BMS open request, see [[#cell-protection]] | BMS | Controlled open. |
 | BMS trip, see [[#cell-protection]] | BMS | The BMS has opened its own outputs. The VCM main commands every output open on both packs. |
@@ -288,24 +291,24 @@ inverter.
 
 **Monitored:** VCM monitor and main application.
 
-**Action:** Set fault condition in VCM main app, disable main contactor
-high-side supply if accelerating torque is requested.
+**Action:** The monitor asks the main application for a controlled open, and cuts
+safe power if that does not happen in time. See [[Monitor firmware#stopping]].
 
 #### Bad accelerator pedal sensor
 
 **Monitored:** Dual independent sensor channels monitored by VCM monitor
 and main application.
 
-**Action:** Set fault condition in VCM main app, disable main contactor
-high-side supply if accelerating torque is requested.
+**Action:** The monitor asks the main application for a controlled open, and cuts
+safe power if that does not happen in time. See [[Monitor firmware#stopping]].
 
 #### VCM main application reads wrong accelerator position
 
 **Monitored:** VCM monitor application compares accelerator sensor input
 with torque request.
 
-**Action:** Set fault condition in VCM main app, disable main contactor
-high-side supply if accelerating torque is requested.
+**Action:** The monitor asks the main application for a controlled open, and cuts
+safe power if that does not happen in time. See [[Monitor firmware#stopping]].
 
 ### VCM main application faults
 
@@ -316,8 +319,8 @@ torque request supervision.
 
 **Monitored:** VCM monitor application.
 
-**Action:** Set fault condition in VCM main app, disable main contactor
-high-side supply if accelerating torque is requested.
+**Action:** The monitor asks the main application for a controlled open, and cuts
+safe power if that does not happen in time. See [[Monitor firmware#stopping]].
 
 ### Inverter faults
 

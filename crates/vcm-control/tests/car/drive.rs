@@ -3,7 +3,7 @@
 use can2::{BmsState, Direction, OpenReason, TripReason};
 use ecu_core::{Millimetres, Ratio, Speed};
 use proptest::prelude::*;
-use vcm_common::link::MainState;
+use vcm_common::link::{MainState, MonitorFault, STOP_TIMEOUT, STOP_TORQUE_TIMEOUT};
 use vcm_common::torque::DIRECTION_CHANGE_RPM;
 use vcm_control::contactors::State;
 use vcm_control::{Fault, Faults};
@@ -221,6 +221,60 @@ fn a_unit_that_is_lost_removes_the_torque() {
         assert_eq!(car.state(), MainState::Fault);
         assert_eq!(car.torque(), 0);
     }
+}
+
+/// The torque is gone in the same step, and the contactors open when the
+/// current has fallen.
+#[test]
+fn a_monitor_that_asks_for_a_stop_gets_a_controlled_open() {
+    let mut car = at_full_torque();
+    car.current = 1_000;
+    car.monitor_fault = Some(MonitorFault::TorqueRequest);
+    car.step();
+    assert_eq!(car.vcm.faults(), Faults::only(Fault::MonitorStopRequest));
+    assert_eq!(car.state(), MainState::Fault);
+    assert_eq!(car.torque(), 0);
+    car.run(200);
+    assert_eq!(car.vcm.contactor_state(), State::Unloading);
+    assert!(!car.is_open());
+
+    car.current = 0;
+    car.run(20);
+    assert!(car.is_open());
+    assert!(!car.outputs.monitor.safe_power_request);
+    car.assert_stays_open();
+    assert_eq!(car.vcm.faults(), Faults::only(Fault::MonitorStopRequest));
+}
+
+/// The monitor cuts safe power when the stop takes too long. The main
+/// application is done well before that, also when the current stays.
+#[test]
+fn a_stop_is_done_before_the_monitor_cuts_safe_power() {
+    let mut car = at_full_torque();
+    car.current = 1_000;
+    let start = car.now;
+    car.monitor_fault = Some(MonitorFault::DirectionChange);
+    while car.torque() != 0 {
+        car.step();
+    }
+    assert!(car.now - start <= STOP_TORQUE_TIMEOUT.as_millis() / 2);
+    while car.outputs.monitor.safe_power_request {
+        car.step();
+        assert_eq!(car.torque(), 0);
+    }
+    assert!((1_000..STOP_TIMEOUT.as_millis() - 300).contains(&(car.now - start)));
+}
+
+/// A close carries no load, so it is abandoned at once.
+#[test]
+fn a_monitor_that_asks_for_a_stop_during_a_close_abandons_it() {
+    let mut car = Car::new();
+    car.run_to(|state| matches!(state, State::Precharging { .. }));
+    car.monitor_fault = Some(MonitorFault::AcceleratorSignal);
+    car.step();
+    assert!(car.is_open());
+    assert!(!car.outputs.monitor.safe_power_request);
+    car.assert_stays_open();
 }
 
 /// 100 A less 5 A for the converter, at 360 V and 80 %, are 27.4 kW, which is

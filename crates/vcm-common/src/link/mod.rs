@@ -40,6 +40,13 @@ pub const BAUD_RATE: u32 = 115_200;
 /// is lost; see [`Link`].
 pub const LINK_TIMEOUT: Duration = Duration::from_millis(100);
 
+/// How long the main application has to bring its torque request down after
+/// the monitor has asked for a stop. The answer takes about 30 ms.
+pub const STOP_TORQUE_TIMEOUT: Duration = Duration::from_millis(100);
+/// How long the main application has to release safe power after the monitor
+/// has asked for a stop. It waits at most 1 s for the current to fall.
+pub const STOP_TIMEOUT: Duration = Duration::from_millis(1_500);
+
 /// The sequence numbers and the echo every message starts with.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -73,28 +80,53 @@ pub enum MainState {
     Fault,
 }
 
-/// The fault that latched the monitor, from the `monitor-firmware` wiki
+/// A fault that the monitor has found, from the `monitor-firmware` wiki
 /// page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum MonitorFault {
     InterlockOpen,
     MainLost,
+    /// The torque requests on EV-CAN are missing or do not advance.
+    TorqueRequestLost,
     AcceleratorSignal,
     AcceleratorSupply,
+    /// The requested torque is above a limit.
     TorqueRequest,
     DirectionChange,
+    /// The main application did not stop when the monitor asked for it.
+    StopIgnored,
 }
 
 impl MonitorFault {
-    /// Whether the fault shows that the main application itself
-    /// misbehaves. The monitor then takes the main MCU off EV-CAN as well as
-    /// cutting safe power. For the other faults the main MCU stays on the
-    /// bus.
+    /// Whether the monitor asks the main application to stop the car before
+    /// it cuts safe power, so that the contactors open without load. For the
+    /// other faults it cuts at once: the loop protects people, and a main
+    /// application that is lost can neither be told nor be watched.
+    pub const fn allows_stop(self) -> bool {
+        match self {
+            Self::AcceleratorSignal
+            | Self::AcceleratorSupply
+            | Self::TorqueRequest
+            | Self::DirectionChange => true,
+            Self::InterlockOpen | Self::MainLost | Self::TorqueRequestLost | Self::StopIgnored => {
+                false
+            }
+        }
+    }
+
+    /// Whether the fault shows that the main application no longer does what
+    /// it should. The monitor then takes the main MCU off EV-CAN as well as
+    /// cutting safe power. A main application that has stopped when it was
+    /// asked to stays on the bus.
     pub const fn blames_main(self) -> bool {
         match self {
-            Self::MainLost | Self::TorqueRequest | Self::DirectionChange => true,
-            Self::InterlockOpen | Self::AcceleratorSignal | Self::AcceleratorSupply => false,
+            Self::MainLost | Self::TorqueRequestLost | Self::StopIgnored => true,
+            Self::InterlockOpen
+            | Self::AcceleratorSignal
+            | Self::AcceleratorSupply
+            | Self::TorqueRequest
+            | Self::DirectionChange => false,
         }
     }
 }
@@ -106,6 +138,9 @@ pub enum MonitorState {
     #[default]
     Init,
     Active,
+    /// Safe power is still on, and the main application has to open the
+    /// contactors because of this fault.
+    Stopping(MonitorFault),
     Fault(MonitorFault),
 }
 

@@ -121,6 +121,11 @@ impl TorqueMonitor {
         Exceeded::new(self.torque, conditions) == Exceeded::default()
     }
 
+    /// Whether the last request is close to zero, in either direction.
+    pub fn is_unloaded(&self) -> bool {
+        self.torque.unsigned_abs() <= CREEP_ALLOWANCE.unsigned_abs()
+    }
+
     /// True while a request has counted within [`TORQUE_REQUEST_TIMEOUT`]
     /// before `now`.
     pub fn is_fresh(&self, now: Instant) -> bool {
