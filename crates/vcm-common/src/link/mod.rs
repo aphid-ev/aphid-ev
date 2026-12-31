@@ -20,6 +20,7 @@ pub use frame::{
 };
 pub use sequence::Sequence;
 
+use can2::Direction;
 use ecu_core::{Duration, Millivolts};
 use postcard::experimental::max_size::MaxSize;
 use serde::{Deserialize, Serialize};
@@ -114,6 +115,8 @@ pub enum MonitorState {
 pub struct MainToMonitor {
     pub header: Header,
     pub state: MainState,
+    /// The direction the main application has selected.
+    pub direction: Direction,
     /// The main application asks the monitor to switch safe power on.
     pub safe_power_request: bool,
     pub accelerator: Accelerator,

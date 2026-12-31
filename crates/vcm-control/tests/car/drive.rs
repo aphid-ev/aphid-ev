@@ -1,8 +1,10 @@
 //! From the key to the torque request, and back to sleep.
 
-use can2::{BmsState, OpenReason, TripReason};
+use can2::{BmsState, Direction, OpenReason, TripReason};
+use ecu_core::{Millimetres, Ratio, Speed};
 use proptest::prelude::*;
 use vcm_common::link::MainState;
+use vcm_common::torque::DIRECTION_CHANGE_RPM;
 use vcm_control::contactors::State;
 use vcm_control::{Fault, Faults};
 
@@ -59,6 +61,7 @@ fn the_key_start_the_lever_and_the_pedal_make_it_drive() {
 #[test]
 fn reverse_gives_negative_torque() {
     let mut car = Car::driving(Lever::Pushed);
+    assert_eq!(car.outputs.monitor.direction, Direction::Reverse);
     car.pedal = 100;
     car.run(2_000);
     assert!((-75_000..=-74_000).contains(&car.torque()));
@@ -384,6 +387,37 @@ impl Event {
 }
 
 proptest! {
+    /// With any accepted parameters, the main application changes from D to R
+    /// only at a speed where the monitor allows it.
+    #[test]
+    fn no_accepted_config_changes_the_direction_where_the_monitor_trips(
+        gear in 500..=4_000u16,
+        final_drive in 3_000..=6_000u16,
+        circumference in 1_500..=2_500u16,
+        standstill in 10..=50u16,
+        rpm in -1_000..=1_000i16,
+    ) {
+        let mut car = Car::driving(Lever::Pulled);
+        let config = &mut car.config;
+        config.drivetrain.gear = Ratio::from_thousandths(gear);
+        config.drivetrain.final_drive = Ratio::from_thousandths(final_drive);
+        config.drivetrain.tyre_circumference = Millimetres::new(circumference);
+        config.standstill_speed = Speed::from_deci_kmh(standstill);
+        // The highest values, which leave the most drivetrains accepted.
+        config.torque.regeneration.zero_below = Speed::from_kmh(10);
+        config.torque.regeneration.full_from = Speed::from_kmh(20);
+        prop_assume!(config.check().is_ok());
+
+        car.rpm = Some(rpm);
+        car.brake = true;
+        car.shift(Lever::Pushed);
+        prop_assert_eq!(car.outputs.monitor.direction, Direction::Neutral);
+        car.shift(Lever::Pushed);
+        if car.outputs.monitor.direction == Direction::Reverse {
+            prop_assert!(rpm.unsigned_abs() <= DIRECTION_CHANGE_RPM, "{rpm} rpm");
+        }
+    }
+
     /// Whatever the driver does, there is torque only in drive, and with the
     /// brake applied only against the motion.
     #[test]
