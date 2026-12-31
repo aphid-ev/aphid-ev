@@ -6,47 +6,22 @@
 //! request and the main MCU both time out. The main MCU does the same when
 //! the monitor falls silent.
 
-use core::cell::Cell;
-
 use defmt::warn;
+use ecu_common::Mailbox;
 use embassy_stm32::can::CanRx;
 use embassy_stm32::mode::Async;
 use embassy_stm32::usart::{RingBufferedUartRx, UartTx};
-use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
 use ev_can::Message as EvCanMessage;
 use vcm_common::link::{MainToMonitorDecoder, Message, MonitorToMain};
 use vcm_supervisor::Inputs;
 
-/// What has arrived since the last step.
-pub static RECEIVED: Mailbox = Mailbox::new();
+/// What has arrived since the last step. Only the fields of [`Inputs`] that
+/// are messages are used.
+pub static RECEIVED: Mailbox<Inputs> = Mailbox::new();
 /// The newest message to the main MCU.
 pub static TO_MAIN: Signal<CriticalSectionRawMutex, MonitorToMain> = Signal::new();
-
-/// The messages for the next step. Only the fields of [`Inputs`] that are
-/// messages are used. A newer message replaces an older one of its kind.
-/// `None` when nothing has arrived.
-pub struct Mailbox(Mutex<CriticalSectionRawMutex, Cell<Option<Inputs>>>);
-
-impl Mailbox {
-    const fn new() -> Self {
-        Self(Mutex::new(Cell::new(None)))
-    }
-
-    /// Takes what has arrived and leaves the mailbox empty.
-    pub fn take(&self) -> Inputs {
-        self.0.lock(Cell::take).unwrap_or_default()
-    }
-
-    fn put(&self, message: impl FnOnce(&mut Inputs)) {
-        self.0.lock(|cell| {
-            let mut inputs = cell.take().unwrap_or_default();
-            message(&mut inputs);
-            cell.set(Some(inputs));
-        });
-    }
-}
 
 /// Receives EV-CAN. A bus error or a frame that does not decode is dropped.
 #[embassy_executor::task]

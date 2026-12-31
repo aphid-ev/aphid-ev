@@ -44,7 +44,7 @@ simulated messages on a development kit.
 | `crates/bms-control` | BMS | The BMS application |
 | `crates/display-control` | Display | The display application: what to show from the messages on CAN2, the odometer and its storage, and a demo that makes such messages without a bus |
 | `crates/display-ui` | Display | The graphics of the display and the code that draws them, see [[display#graphics]] |
-| `ecus/common` | The binaries of the VCM and the BMS | Clock setup, CAN controller setup, the step loop and its watchdog, and later the FRAM that stores the [[Parameters]] |
+| `ecus/common` | The binaries of the VCM and the BMS | Clock setup, CAN controller setup, the mailbox for received messages, the step loop and its watchdog, and later the FRAM that stores the [[Parameters]] |
 
 Three rules keep the split:
 
