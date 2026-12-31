@@ -9,7 +9,7 @@ use bms_control::measurements::Freshness;
 use bms_control::protection::{CURRENT_TRIP_DELAY, OPEN_TIMEOUT, TRIP_CURRENT};
 use can2::{
     AliveCounter, Bms, BmsMeasurements, BmsState, BmsStatus, ContactorCommand, Contactors,
-    CurrentLimit, Numbered, OpenReason, PackVoltage, StringCurrent,
+    CurrentLimit, FaultReport, FaultStatus, Numbered, OpenReason, PackVoltage, StringCurrent,
 };
 use ecu_core::{Application, Debounce, Duration, Fraction, Instant, Milliamperes, Millivolts};
 use ev_can::INVERTER_STATUS_ID;
@@ -511,13 +511,17 @@ impl Car {
     /// Both BMS controllers. Gives what they send.
     fn step_packs(&mut self, command: &[Frame]) -> Vec<Frame> {
         self.counter = self.counter.next();
-        let command = command.first().filter(|_| !self.command_lost);
-        let command = command.map(|(id, data)| match can2::Message::decode(*id, data) {
-            Ok((can2::Message::ContactorCommand(message), counter)) => {
-                Numbered { message, counter }
-            }
-            other => panic!("{other:?}"),
-        });
+        let command = command
+            .iter()
+            .filter(|_| !self.command_lost)
+            .find_map(
+                |(id, data)| match can2::Message::decode(*id, data).unwrap() {
+                    (can2::Message::ContactorCommand(message), counter) => {
+                        Some(Numbered { message, counter })
+                    }
+                    _ => None,
+                },
+            );
         // The voltages from before the contactors move decide whether they may.
         let mut inputs = self.outputs().map(|output| PackInputs {
             command,
@@ -618,7 +622,11 @@ impl Car {
         self.outputs = outputs;
 
         let command = can2::Message::ContactorCommand(self.command);
-        self.can2 = vec![(command.id(), command.encode(self.counter).to_vec())];
+        let status = self.outputs.fault_status.map(can2::Message::FaultStatus);
+        self.can2 = std::iter::once(command)
+            .chain(status)
+            .map(|message| (message.id(), message.encode(self.counter).to_vec()))
+            .collect();
         if !self.monitor_outputs.main_can1_standby {
             self.ev_can = self
                 .outputs
@@ -777,6 +785,29 @@ impl Car {
     /// Whether the main application asks the monitor for safe power.
     pub fn requests_safe_power(&self) -> bool {
         self.outputs.monitor.safe_power_request
+    }
+
+    /// What the VCM tells about its faults on CAN2 in the next second.
+    pub fn reports(&mut self) -> Vec<FaultReport> {
+        let mut reports = Vec::new();
+        for _ in 0..100 {
+            self.step();
+            for (id, data) in &self.can2 {
+                let message = can2::Message::decode(*id, data).unwrap().0;
+                if let can2::Message::FaultStatus(FaultStatus::Latched(report)) = message
+                    && !reports.contains(&report)
+                {
+                    reports.push(report);
+                }
+            }
+        }
+        reports.sort_by_key(|report| report.position);
+        assert!(
+            reports
+                .iter()
+                .all(|report| usize::from(report.count) == reports.len())
+        );
+        reports
     }
 
     /// The state of the monitor after its last step.

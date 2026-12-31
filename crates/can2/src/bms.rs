@@ -182,7 +182,7 @@ pub enum OpenReason {
 impl OpenReason {
     /// `None` for 0, no request. A newer BMS may have reasons that this
     /// version lacks. They still count as a request.
-    const fn from_code(code: u8) -> Option<Self> {
+    pub(crate) const fn from_code(code: u8) -> Option<Self> {
         Some(match code {
             0 => return None,
             1 => Self::CellVoltageHigh,
@@ -216,7 +216,7 @@ pub enum BlockReason {
 }
 
 impl BlockReason {
-    const fn from_code(code: u8) -> Self {
+    pub(crate) const fn from_code(code: u8) -> Self {
         match code {
             1 => Self::CommandLost,
             2 => Self::SafePowerLost,
@@ -243,7 +243,7 @@ pub enum TripReason {
 }
 
 impl TripReason {
-    const fn from_code(code: u8) -> Self {
+    pub(crate) const fn from_code(code: u8) -> Self {
         match code {
             4 => Self::CurrentHigh,
             5 => Self::OpenRequestIgnored,

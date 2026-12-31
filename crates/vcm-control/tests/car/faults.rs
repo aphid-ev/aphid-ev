@@ -3,11 +3,14 @@
 //! looks at what a BMS or the inverter reports are in `contactors`, and those of
 //! the pedal's home switch in `drive`.
 
-use can2::{BlockReason, BmsState, Contactors, Direction, TripReason};
-use ecu_core::MillinewtonMetres;
+use can2::{
+    BlockReason, Bms, BmsReason, BmsState, Contactors, Direction, FaultCode, FaultReport,
+    OpenReason, Severity, TripReason,
+};
+use ecu_core::{Instant, MillinewtonMetres};
 use vcm_common::link::{MainState, MonitorFault, MonitorState, STOP_TIMEOUT, STOP_TORQUE_TIMEOUT};
 use vcm_control::contactors::State;
-use vcm_control::{Fault, Faults, Outputs};
+use vcm_control::{Fault, Faults, Outputs, Vcm};
 
 use crate::car::{Car, FRONT, Lever, REAR};
 
@@ -47,7 +50,11 @@ fn an_open_interlock_loop_opens_everything_at_once() {
     assert!(!car.monitor_outputs.main_can1_standby);
     assert!(car.is_open());
     assert_eq!(car.torque(), 0);
-    assert_eq!(car.vcm.faults(), Faults::only(Fault::InterlockOpen));
+    // Each MCU reads the loop at an input of its own.
+    assert_eq!(
+        car.vcm.faults(),
+        Faults::only(Fault::InterlockOpen).with(Fault::MonitorInterlockOpen)
+    );
     car.step();
     assert!(packs_are_open(&car));
     car.interlock = true;
@@ -175,7 +182,7 @@ fn a_monitor_that_asks_for_a_stop_gets_a_controlled_open() {
         assert!((time..=time + 20).contains(&found), "{fault:?}: {found}");
         assert_eq!(car.torque(), 0);
         assert_eq!(car.state(), MainState::Fault);
-        assert_eq!(car.vcm.faults(), Faults::only(Fault::MonitorStopRequest));
+        assert_eq!(car.vcm.faults(), Faults::only(fault.into()));
 
         car.run(500);
         assert_eq!(car.vcm.contactor_state(), State::Unloading);
@@ -189,7 +196,7 @@ fn a_monitor_that_asks_for_a_stop_gets_a_controlled_open() {
         assert_eq!(car.monitor_state(), MonitorState::Fault(fault));
         assert!(!car.monitor_outputs.main_can1_standby);
         assert!(packs_are_open(&car));
-        car.assert_no_close(Fault::MonitorStopRequest);
+        car.assert_no_close(fault.into());
     }
 }
 
@@ -220,7 +227,7 @@ fn a_monitor_that_asks_for_a_stop_during_a_close_abandons_it() {
     assert!(!car.requests_safe_power());
     assert_eq!(car.vcm.contactor_state(), State::Opening);
     car.run(200);
-    car.assert_no_close(Fault::MonitorStopRequest);
+    car.assert_no_close(Fault::MonitorAcceleratorSignal);
 }
 
 /// The torque stays, or the contactors do.
@@ -386,4 +393,142 @@ fn a_faulty_brake_switch_or_gear_lever_refuses_nothing() {
         car.run_to(|state| state == State::Closed);
         assert_eq!(car.vcm.faults(), Faults::only(fault));
     }
+}
+
+/// A report as it is sent when it is the only one.
+fn only_report(fault: Fault, severity: Severity) -> FaultReport {
+    FaultReport {
+        code: FaultCode::Known(fault),
+        severity,
+        bms: None,
+        position: 1,
+        count: 1,
+    }
+}
+
+#[test]
+fn a_car_without_a_fault_reports_none() {
+    let mut car = Car::driving(Lever::Pulled);
+    assert_eq!(car.reports(), []);
+}
+
+/// The driver learns about it before the car is switched off.
+#[test]
+fn a_fault_of_the_main_application_is_reported_while_the_car_drives() {
+    let mut car = Car::driving(Lever::Pulled);
+    car.pedal = 0;
+    car.home_switch = Some(false);
+    car.run(1_500);
+    assert_eq!(car.state(), MainState::Drive);
+    assert_eq!(
+        car.reports(),
+        [only_report(Fault::PedalHomeOpen, Severity::NoRestart)]
+    );
+}
+
+#[test]
+fn the_fault_that_the_monitor_asks_for_a_stop_for_is_reported() {
+    for MonitorOnly { fault, cause, .. } in MONITOR_ONLY {
+        let mut car = under_load();
+        cause(&mut car);
+        car.time_until(|car| car.monitor_state() != MonitorState::Active);
+        car.current = 0;
+        car.run(100);
+        assert_eq!(car.reports(), [only_report(fault.into(), Severity::Stop)]);
+    }
+}
+
+/// The BMS controllers see that safe power is gone in the same step as the main
+/// application hears from the monitor why.
+#[test]
+fn the_fault_that_the_monitor_cuts_safe_power_for_is_reported() {
+    let mut car = under_load();
+    car.bug = Some(|outputs| outputs.ev_can.torque_request.counter = 0);
+    car.time_until(|car| !car.monitor_outputs.safe_power);
+    assert!(car.is_open());
+    assert!(car.vcm.faults().contains(Fault::MonitorTorqueRequestLost));
+    let codes: Vec<_> = car.reports().iter().map(|report| report.code).collect();
+    assert!(codes.contains(&FaultCode::Known(Fault::MonitorTorqueRequestLost)));
+}
+
+/// The monitor takes none of the messages from the new start, because their
+/// numbers begin again, and the main application hears no echo.
+#[test]
+fn a_main_application_that_resets_while_driving_reports_a_lost_monitor() {
+    let mut car = under_load();
+    car.main_hangs = true;
+    car.run(300);
+    car.main_hangs = false;
+    car.vcm = Vcm::new(Instant::from_millis(car.now));
+    car.log.clear();
+    car.run(1_010);
+    assert_eq!(car.vcm.contactor_state(), State::Fault);
+    assert_eq!(
+        car.reports(),
+        [only_report(Fault::MonitorLost, Severity::Stop)]
+    );
+    car.assert_stays_open();
+}
+
+/// It goes on where it was, so the monitor hears it again and can say what
+/// happened.
+#[test]
+fn a_main_application_that_pauses_while_driving_opens_when_it_goes_on() {
+    let mut car = under_load();
+    car.main_hangs = true;
+    car.run(300);
+    assert!(packs_are_open(&car));
+    car.main_hangs = false;
+    car.step();
+    assert!(car.is_open());
+    assert_eq!(car.torque(), 0);
+    car.run(100);
+    assert!(car.vcm.faults().contains(Fault::MonitorMainLost));
+    car.assert_stays_open();
+}
+
+#[test]
+fn a_trip_is_reported_for_each_bms_with_its_reason() {
+    let mut car = under_load();
+    car.current = 3_600;
+    car.time_until(packs_are_open);
+    car.current = 0;
+    let reason = BmsReason::Trip(TripReason::CurrentHigh);
+    let report = |bms, position| FaultReport {
+        bms: Some((bms, reason)),
+        position,
+        count: 2,
+        ..only_report(Fault::BmsTrip, Severity::Stop)
+    };
+    assert_eq!(car.reports(), [report(Bms::Front, 1), report(Bms::Rear, 2)]);
+}
+
+#[test]
+fn an_open_request_and_a_block_are_reported_with_the_bms_and_its_reason() {
+    let mut car = under_load();
+    car.packs[REAR].open_request = Some(OpenReason::TemperatureHigh);
+    car.step();
+    car.current = 0;
+    car.run(100);
+    let request = BmsReason::OpenRequest(OpenReason::TemperatureHigh);
+    assert_eq!(
+        car.reports(),
+        [FaultReport {
+            bms: Some((Bms::Rear, request)),
+            ..only_report(Fault::BmsOpenRequest, Severity::Stop)
+        }]
+    );
+
+    let mut car = under_load();
+    let now = car.now;
+    car.packs[FRONT].reset(now);
+    car.run(100);
+    let block = BmsReason::Block(BlockReason::Started);
+    assert_eq!(
+        car.reports(),
+        [FaultReport {
+            bms: Some((Bms::Front, block)),
+            ..only_report(Fault::BmsBlocked, Severity::Stop)
+        }]
+    );
 }

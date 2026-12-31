@@ -28,6 +28,7 @@ parts. All of them exist in `crates/vcm-control`, except the charge state.
 | Torque | Turns the pedal position into the torque request, inside the BMS current limits | [[#torque]] |
 | Outputs | Stop and reverse lamps, the EV and fan relays, DCDC EN | [[#outputs]] |
 | Faults | Latches each fault and picks the reaction | [[safety#fault-reactions]] |
+| Fault reports | Tells the other nodes which faults are latched | [[#fault-reports]] |
 
 Charging adds these parts, which are planned:
 
@@ -195,6 +196,36 @@ counts as a released pedal.
 
 The 0.5 % are 0.6° of the lever. The switch opens after 1° or more, so a pedal that is pressed a
 little is no fault. Both values are proposals until the pedal is built.
+
+# Fault reports {#fault-reports}
+
+The VCM sends its latched faults on [[EV-CAN#can2-messages|CAN2]], for the [[display]] and the
+service tool. Neither of them shows the faults yet. Each message has one fault, and the VCM goes
+through them in turn, one every **200 ms**. With no fault the message says so, so a VCM without
+faults differs from one that does not send.
+
+A message has:
+
+- The code of the fault. A code keeps its meaning in every version of the firmware.
+- What it means for the driver, see the table below. An older display can therefore still warn about
+  a fault that it does not know.
+- For a trip, a block or an open request of a [[bms|BMS]], which BMS it was and the first reason that it
+  gave. If both have a reason, each has a message of its own.
+- The number of messages in a turn, and which one of them this is. When a new fault makes the number
+  larger, the VCM starts again from the first.
+
+| For the driver | Reactions under [[safety#fault-reactions]] |
+| --- | --- |
+| The car stops, or does not start | Immediate open, controlled open, no close |
+| The car keeps driving, but does not start again after the key has been off | Recorded, and the next close is refused |
+| The car drives and starts as usual, and needs a repair | Recorded, and the next close is not refused |
+
+[`crates/can2`](https://github.com/aphid-ev/aphid-ev/blob/main/crates/can2/src/fault.rs) has the
+list of all faults, each with its code, a name, a description and probable causes. The
+faults of the [[Monitor firmware#faults|monitor]] have codes of their own, and the main application
+reports them. It cannot do that when the main MCU has reset while the car was on. The monitor then
+[[firmware#sequence|accepts no message]] from it until the next key cycle, and the report is that the
+monitor is lost.
 
 # Charge cable {#charge-cable}
 

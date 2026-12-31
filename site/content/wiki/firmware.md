@@ -35,7 +35,7 @@ simulated messages on a development kit.
 | --- | --- | --- |
 | `crates/ecu-core` | Every ECU | Units, the scaling of ADC readings, time, debounce and timeout filters, the latched fault set, the tasks the watchdog guards, the bounds of a parameter, the rule for sleep on CAN2, see [[EV-CAN#sleep]] |
 | `crates/ev-can` | VCM main and monitor | The [[EV-CAN]] messages on CAN1 |
-| `crates/can2` | VCM main, BMS, display, manager | The messages between the DIY ECUs, with their alive counter and CRC, and the check for repeated or missing messages, see [[EV-CAN#can2-messages]] |
+| `crates/can2` | VCM main, BMS, display, manager | The messages between the DIY ECUs, with their alive counter and CRC, the check for repeated or missing messages, see [[EV-CAN#can2-messages]], and the list of the VCM's faults with their texts, see [[main-firmware#fault-reports]] |
 | `crates/parameters` | Every ECU that has parameters, manager | The parameter model, the protocol and the storage format, see [[Parameters]] |
 | `crates/boot-protocol` | Bootloader, every application, manager | The [[bootloader]] protocol and the image header |
 | `crates/vcm-common` | VCM main and monitor | The serial link between the two MCUs, the scaling of the board's dividers, the diagnosis of the high-side switches, the monitor's fixed limits |

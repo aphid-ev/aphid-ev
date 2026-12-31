@@ -1,7 +1,7 @@
 //! What the main application sets each step. The binary applies all of it
 //! every time.
 
-use can2::ContactorCommand;
+use can2::{ContactorCommand, FaultStatus};
 use ecu_core::Duration;
 use ev_can::TorqueRequest;
 use vcm_common::high_side::{Channel, Channels, Load};
@@ -27,6 +27,9 @@ pub struct Outputs {
     /// [`Pins::high_side`]. For the service tool. An overload has no
     /// reaction, because the chip protects itself.
     pub high_side_loads: Channels<Load>,
+    /// Sent on CAN2 for the display and the manager, in the steps that have
+    /// one.
+    pub fault_status: Option<FaultStatus>,
 }
 
 /// The level of each output pin, true for on. The inlet lock's two pins
