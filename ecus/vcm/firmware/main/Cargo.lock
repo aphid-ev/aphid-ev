@@ -303,6 +303,7 @@ dependencies = [
  "defmt 1.2.0",
  "ecu-core",
  "embassy-stm32",
+ "embassy-sync",
  "embassy-time",
 ]
 
