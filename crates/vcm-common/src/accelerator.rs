@@ -109,6 +109,12 @@ impl Accelerator {
         self.at_sensor().supply.abs_diff(SUPPLY_NOMINAL) > SUPPLY_NOMINAL * SUPPLY_TOLERANCE
     }
 
+    /// For readings at the ADC pins, whether ACCEL 1 is below [`RELEASED`].
+    pub fn is_below_released_limit(&self) -> bool {
+        let readings = self.at_sensor();
+        readings.signal1 < readings.supply * RELEASED
+    }
+
     /// For readings at the ADC pins, whether both the signals and the supply
     /// are within their limits.
     pub fn is_plausible(&self) -> bool {
@@ -188,6 +194,29 @@ mod tests {
         assert!(!at(150).signal_implausible());
         assert!(!at(2_850).signal_implausible());
         assert!(at(2_851).signal_implausible());
+    }
+
+    /// 20 % of the supply at the sensor. With 5000 mV that is 1000 mV, which is
+    /// 600 mV at the pin.
+    #[test]
+    fn the_released_limit_is_a_share_of_the_supply() {
+        let is_below = |signal1: u32, supply: u32| {
+            Accelerator {
+                signal1: mv(signal1),
+                supply: mv(supply),
+                ..Accelerator::default()
+            }
+            .is_below_released_limit()
+        };
+        assert!(is_below(300, 2_500));
+        assert!(is_below(599, 2_500));
+        assert!(!is_below(600, 2_500));
+        assert!(!is_below(2_700, 2_500));
+        // The supply at its limits, 4500 mV and 5500 mV at the sensor.
+        assert!(is_below(539, 2_250));
+        assert!(!is_below(540, 2_250));
+        assert!(is_below(659, 2_750));
+        assert!(!is_below(660, 2_750));
     }
 
     #[test]

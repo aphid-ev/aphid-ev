@@ -17,7 +17,7 @@
 //! | `HS2_FAULT_NRST` | PB0 | high = an overloaded output stays off |
 //! | `BRAKE1_MON_DIN` / `BRAKE2_MON_DIN` | PA8 / PA9 | high = closed |
 //! | `INTLK_MON_DIN` | PA10 | high = closed |
-//! | `ACCEL_HOME_MON_DIN` | PA12 | not read yet |
+//! | `ACCEL_HOME_MON_DIN` | PA12 | low = closed, pulled up on the board |
 //! | `ACCEL_5V_MON_AIN` | PB11, ADC1 | |
 //! | `ACCEL1_MON_AIN` | PB12, ADC1 | |
 //! | `ACCEL2_MON_AIN` | PB15, ADC2 | |
@@ -85,11 +85,12 @@ impl Board {
             _high_side_latch: Output::new(p.PB0, Level::High, Speed::Low),
             _led: Output::new(p.PA15, Level::Low, Speed::Low),
         };
-        // The dividers on the board pull an open input low.
+        // The board pulls an open input low, and that of the home switch high.
         let switches = Switches {
             interlock: Input::new(p.PA10, Pull::None),
             brake1: Input::new(p.PA8, Pull::None),
             brake2: Input::new(p.PA9, Pull::None),
+            pedal_home: Input::new(p.PA12, Pull::None),
         };
 
         let adc1 = Adc::new(p.ADC1, AdcConfig::default());
@@ -162,11 +163,14 @@ impl Controls {
     }
 }
 
-/// The 12 V switch inputs. Each is high while its switch is closed.
+/// The switch inputs. The three 12 V inputs are high while their switch is
+/// closed.
 pub struct Switches {
     pub interlock: Input<'static>,
     pub brake1: Input<'static>,
     pub brake2: Input<'static>,
+    /// A switch to ground, so it is low while closed.
+    pub pedal_home: Input<'static>,
 }
 
 /// The analog inputs. The two accelerator signals are on different ADCs.

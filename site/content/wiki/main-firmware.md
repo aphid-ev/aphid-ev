@@ -55,6 +55,11 @@ is a fault, and the main application makes a
 [[safety#fault-reactions|controlled open]]. The monitor finds the same fault, and
 [[Monitor firmware#stopping|waits]] until the main application has stopped.
 
+A new rest position is taken from the pedal only on request, and only while the
+[[accelerator#home-switch|home switch]] is closed. The main application never learns it by itself,
+because that would hide a lever that has moved on the sensor shaft. The request over CAN2 is
+planned.
+
 # Torque {#torque}
 
 The VCM asks the inverter for torque only in [[vcm#operating-states|drive]]. The motor
@@ -175,6 +180,21 @@ ready mode nor the next close of the contactors.
 | A pair of gear lever switches gives a reading that is not possible for 100 ms | The selected direction stays and the lever is ignored. It counts again when both pairs are right and the lever is at rest. The key still turns the car off. |
 
 Brake switch 2 has its feed behind the EV relay, so the two are not compared while the relay is off.
+
+## Home switch of the pedal {#home-switch}
+
+The main application compares the [[accelerator#home-switch|home switch]] with ACCEL 1. It records a
+fault when they contradict each other for **1 s**. The car keeps driving, but the next close of the
+contactors is refused. The torque does not wait for the fault, because a closed switch always
+counts as a released pedal.
+
+| Switch | ACCEL 1 | Possible causes |
+| --- | --- | --- |
+| Closed | At or above the released limit, 20 % of the supply | The lever has moved on the sensor shaft, the two signals are shorted together, or the wire of the switch is shorted to ground |
+| Open | At the stored rest position, or less than 0.5 % of the supply above it | The wire of the switch is broken |
+
+The 0.5 % are 0.6° of the lever. The switch opens after 1° or more, so a pedal that is pressed a
+little is no fault. Both values are proposals until the pedal is built.
 
 # Charge cable {#charge-cable}
 

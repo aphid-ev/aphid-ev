@@ -30,6 +30,8 @@ pub struct Inputs {
     pub interlock: bool,
     /// ACCEL 1, ACCEL 2 and the sensor supply at the monitor's ADC pins.
     pub accelerator: Accelerator,
+    /// The home switch of the pedal, true while closed.
+    pub pedal_home: bool,
     /// The two brake switches, true while closed.
     pub brake1: bool,
     pub brake2: bool,
@@ -126,13 +128,18 @@ impl Supervisor {
     /// are fresh and within the limits. A broken wire can read as a released pedal, so the
     /// accelerator also has to be plausible at this step, not only free of a
     /// confirmed fault.
+    ///
+    /// Here both the home switch and ACCEL 1 have to say that the pedal is
+    /// released. That finds a lever that has moved on the sensor shaft, two
+    /// signals that are shorted together and a switch with a broken wire.
     fn may_activate(&self, now: Instant, inputs: &Inputs, conditions: &DriveConditions) -> bool {
         inputs.interlock
             && self.torque.is_fresh(now)
             && self.torque.is_within_limits(conditions)
             && !inputs.accelerator.signal_implausible()
             && !inputs.accelerator.supply_out_of_range()
-            && conditions.pedal_released
+            && inputs.pedal_home
+            && inputs.accelerator.is_below_released_limit()
     }
 
     /// Whether the main application, which still asks for safe power, has not
@@ -161,7 +168,7 @@ impl Application for Supervisor {
             self.motor_rpm.set(now, rpm);
         }
         let conditions = DriveConditions {
-            pedal_released: AcceleratorCheck::is_released(&inputs.accelerator),
+            pedal_released: inputs.pedal_home || inputs.accelerator.is_below_released_limit(),
             brake_applied: inputs.brake1 || inputs.brake2,
             motor_rpm: self.motor_rpm.get(now).copied(),
         };
@@ -312,6 +319,8 @@ mod tests {
         /// The counter of the last torque request the main MCU sent.
         counter: u8,
         drive: Drive,
+        /// Whether the home switch is closed. `None` while it follows ACCEL 1.
+        pedal_home: Option<bool>,
         high_side_sense: Millivolts,
     }
 
@@ -334,6 +343,7 @@ mod tests {
                 from_monitor: None,
                 counter: 0,
                 drive: Drive::default(),
+                pedal_home: None,
                 high_side_sense: Millivolts::ZERO,
             }
         }
@@ -352,6 +362,9 @@ mod tests {
             let inputs = Inputs {
                 interlock,
                 accelerator: pedal,
+                pedal_home: self
+                    .pedal_home
+                    .unwrap_or_else(|| pedal.is_below_released_limit()),
                 brake1: self.drive.brake1,
                 brake2: self.drive.brake2,
                 main: main.sends.then_some(message),
@@ -461,6 +474,38 @@ mod tests {
 
         bench.step(1_010, REQUESTING, true, pedal(120));
         assert_eq!(bench.state(), MonitorState::Active);
+    }
+
+    /// Both outputs drive a short between them equally, so they read as half
+    /// travel.
+    fn shorted_together() -> Accelerator {
+        pedal(500)
+    }
+
+    /// A switch with a broken wire reads as open.
+    #[test]
+    fn the_request_is_refused_while_the_home_switch_is_open() {
+        let mut bench = Bench::new();
+        bench.pedal_home = Some(false);
+        let outputs = bench.run(0, 1_000, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Init);
+        assert!(!outputs.safe_power);
+
+        bench.pedal_home = Some(true);
+        bench.step(1_010, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Active);
+    }
+
+    /// The lever is at its stop. It has moved on the shaft, or the signals are
+    /// shorted together.
+    #[test]
+    fn the_request_is_refused_while_accel_1_is_high_with_the_switch_closed() {
+        for readings in [pedal(130), shorted_together()] {
+            let mut bench = Bench::new();
+            bench.pedal_home = Some(true);
+            bench.run(0, 1_000, REQUESTING, true, readings);
+            assert_eq!(bench.state(), MonitorState::Init, "{readings:?}");
+        }
     }
 
     /// An open ACCEL 1 wire reads 0 V, below the released window.
@@ -705,6 +750,64 @@ mod tests {
         assert_eq!(bench.state(), TORQUE_FAULT);
         assert!(outputs.safe_power);
         assert!(!outputs.main_can1_standby);
+    }
+
+    /// ACCEL 1 says that the pedal is pressed, but the lever is at its stop.
+    /// This is also a home switch whose wire is shorted to ground.
+    #[test]
+    fn a_closed_home_switch_counts_as_a_released_pedal() {
+        for readings in [pedal(130), shorted_together(), pedal(1_000)] {
+            let mut bench = Bench::active();
+            bench.pedal_home = Some(true);
+            bench.run(110, 1_000, REQUESTING, true, readings);
+            assert_eq!(bench.state(), MonitorState::Active);
+
+            bench.drive.torque = 11;
+            bench.run(1_010, 1_200, REQUESTING, true, readings);
+            assert_eq!(bench.state(), MonitorState::Active);
+            bench.step(1_210, REQUESTING, true, readings);
+            assert_eq!(bench.state(), TORQUE_FAULT, "{readings:?}");
+        }
+    }
+
+    /// The wire breaks while the car drives. It drives on, and the pedal is
+    /// still released when ACCEL 1 says so.
+    #[test]
+    fn an_open_home_switch_is_no_fault_while_driving() {
+        let mut bench = Bench::active();
+        bench.pedal_home = Some(false);
+        bench.drive = Drive {
+            torque: 150,
+            motor_rpm: Some(3_000),
+            ..Drive::default()
+        };
+        bench.run(110, 1_000, REQUESTING, true, pedal(800));
+        bench.drive.torque = -25;
+        let outputs = bench.run(1_010, 3_000, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Active);
+        assert!(outputs.safe_power);
+
+        bench.drive.torque = 11;
+        bench.run(3_010, 3_210, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), TORQUE_FAULT);
+    }
+
+    /// The switch opens before ACCEL 1 reaches the released limit, and closes
+    /// after it on the way back.
+    #[test]
+    fn a_normal_press_and_release_is_no_fault() {
+        let mut bench = Bench::active();
+        bench.drive.motor_rpm = Some(3_000);
+        let mut now = 110;
+        let press = (0..1_001).step_by(20);
+        for travel in press.clone().chain(press.rev()) {
+            bench.pedal_home = Some(travel < 40);
+            bench.drive.torque = if travel >= 125 { 150 } else { 0 };
+            bench.step(now, REQUESTING, true, pedal(travel));
+            now += 10;
+        }
+        bench.run(now, now + 1_000, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Active);
     }
 
     /// One closed switch is enough, so a pair that disagrees counts as

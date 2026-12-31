@@ -15,7 +15,7 @@ The application monitors a few different things:
 
 - State of the application in the main microcontroller and the direction it
   has selected, through a serial bus.
-- Accelerator pedal inputs.
+- Accelerator pedal inputs, with the [[accelerator#home-switch|home switch]].
 - Brake pedal input.
 - Torque request sent from the application in the main microcontroller to
   the inverter over [[EV-CAN]].
@@ -92,10 +92,10 @@ After the activation request has been received, the high side driver is
 activated and all safety-related signals are monitored. The request is
 the safe power request in a message that counts on the
 [[firmware#sequence|serial link]]. The firmware refuses it while the
-[[safety#interlock|HV interlock loop]] is open, and while the accelerator
-pedal is not released as defined under [[#torque]]. A pedal that rests
-above the released window therefore keeps the contactors open, instead
-of switching the torque checks off unnoticed. It refuses the request while
+[[safety#interlock|HV interlock loop]] is open. It also refuses it unless the
+[[accelerator#home-switch|home switch]] of the pedal is closed and ACCEL 1 is below the
+released limit under [[#torque]]. A lever that has moved on the sensor shaft, two signals that are
+shorted together and a switch with a broken wire therefore keep the contactors open. It refuses the request while
 the requested torque is above a limit under [[#torque]]. It also refuses it
 until a torque request has counted within the last 100 ms, as described
 under [[#torque-missing]]. Otherwise the timeout could trip in the first step in
@@ -209,8 +209,8 @@ A short between ACCEL 1 and ACCEL 2 is found when one output drives the
 pair, because both then read the same level and their sum is twice that
 level. When both outputs drive the pair equally, both read half the
 supply and the sum is the supply. Neither check can tell that from a pedal
-at half travel. The brake check under [[#torque]] then finds the torque
-when the driver brakes.
+at half travel. The home switch then finds the short when the driver lifts off the pedal, because
+the pedal counts as released under [[#torque]].
 
 ## Faulty accelerator supply
 
@@ -246,8 +246,9 @@ standing when the inverter has not reported a valid speed for **100 ms**.
 Regeneration above the creep allowance is then a fault after another 200 ms, if the
 pedal is released or a brake switch is closed.
 
-The pedal is released while ACCEL 1 is below **20 %** of the supply. The
-sensor rests at 10 %.
+The pedal counts as released while ACCEL 1 is below **20 %** of the supply or the
+[[accelerator#home-switch|home switch]] is closed. The sensor rests at 10 %. While the car drives, an
+open switch alone is no fault.
 
 This fault is triggered when one of these holds for more than
 **200 ms**:

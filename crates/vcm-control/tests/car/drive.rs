@@ -237,11 +237,64 @@ fn the_brake_and_the_home_switch_leave_no_driving_torque() {
 
     // It counts as a released pedal, so the filter still applies.
     let mut car = at_full_torque();
-    car.home_switch_stuck = true;
+    car.home_switch = Some(true);
     car.run(150);
     assert!(car.torque() <= 10_000);
     car.run(2_000);
     assert!((-25_000..-24_000).contains(&car.torque()));
+}
+
+/// The lever has moved on the sensor shaft, or the signals are shorted
+/// together. The driver has the foot off the pedal.
+#[test]
+fn a_closed_home_switch_with_a_high_signal_gives_no_torque_and_is_recorded() {
+    for signals in [[1_900, 3_100], [2_500, 2_500]] {
+        let mut car = Car::driving(Lever::Pulled);
+        car.signals = Some(signals);
+        for _ in 0..200 {
+            car.step();
+            assert!(car.torque() <= 0);
+        }
+        assert_eq!(car.vcm.faults(), Faults::only(Fault::PedalHomeClosed));
+        assert_eq!(car.state(), MainState::Drive);
+        assert!(!car.is_open());
+    }
+}
+
+/// The wire of the home switch breaks. The car drives on, and does not close
+/// the contactors again after the key has been off.
+#[test]
+fn an_open_home_switch_stops_only_the_next_close() {
+    let mut car = at_full_torque();
+    car.home_switch = Some(false);
+    car.run(2_000);
+    assert!(car.vcm.faults().is_empty());
+    car.pedal = 0;
+    car.run(2_000);
+    assert_eq!(car.vcm.faults(), Faults::only(Fault::PedalHomeOpen));
+    car.pedal = 100;
+    car.run(2_000);
+    assert_eq!(car.state(), MainState::Drive);
+    assert!(car.torque() > 149_000);
+
+    car.key = false;
+    car.run(3_000);
+    assert!(car.is_open());
+    car.assert_stays_open();
+}
+
+#[test]
+fn a_normal_press_and_release_is_no_fault() {
+    let mut car = Car::driving(Lever::Pulled);
+    car.rpm = Some(CRUISE);
+    for _ in 0..3 {
+        for percent in (0..=100).chain((0..=100).rev()) {
+            car.pedal = percent;
+            car.run(20);
+        }
+        car.run(3_000);
+    }
+    assert!(car.vcm.faults().is_empty());
 }
 
 /// The torque is gone in the first step without a valid value. The faults come
@@ -473,7 +526,7 @@ enum Event {
     Brake(bool),
     Lever(Lever),
     Pedal(u16),
-    HomeSwitchStuck(bool),
+    HomeSwitch(Option<bool>),
     AcceleratorOpen(bool),
     Speed(Option<i16>),
     Interlock(bool),
@@ -491,7 +544,7 @@ impl Event {
             8 => any::<bool>().prop_map(Self::Brake),
             8 => lever.prop_map(Self::Lever),
             8 => (0..=100u16).prop_map(Self::Pedal),
-            1 => any::<bool>().prop_map(Self::HomeSwitchStuck),
+            1 => any::<Option<bool>>().prop_map(Self::HomeSwitch),
             1 => any::<bool>().prop_map(Self::AcceleratorOpen),
             8 => proptest::option::weighted(0.9, speed).prop_map(Self::Speed),
             1 => proptest::bool::weighted(0.9).prop_map(Self::Interlock),
@@ -508,7 +561,7 @@ impl Event {
             Self::Brake(on) => car.brake = on,
             Self::Lever(lever) => car.lever = lever,
             Self::Pedal(percent) => car.pedal = percent,
-            Self::HomeSwitchStuck(on) => car.home_switch_stuck = on,
+            Self::HomeSwitch(closed) => car.home_switch = closed,
             Self::AcceleratorOpen(on) => car.accelerator_open = on,
             Self::Speed(rpm) => car.rpm = rpm,
             Self::Interlock(closed) => car.interlock = closed,
