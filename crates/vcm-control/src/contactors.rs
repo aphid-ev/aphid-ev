@@ -456,10 +456,13 @@ impl ContactorSequence {
                     Faults::new()
                 };
                 faults.raise_if(Fault::MeasurementDisagreement, disagreement);
-                faults.raise_if(
-                    Fault::AuxiliaryContactOpen,
-                    expired && !conditions.both(|pack| !pack.status.contact_mismatch),
-                );
+                if expired {
+                    faults.latch(conditions.faults_of(|pack| {
+                        let mut faults = Faults::new();
+                        faults.raise_if(Fault::AuxiliaryContactOpen, pack.status.contact_mismatch);
+                        faults
+                    }));
+                }
                 faults
             }
             State::Opening if expired => conditions.faults_of(|pack| {
