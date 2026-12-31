@@ -1140,8 +1140,9 @@ the lower value at once:
 
 The two voltages are halfway or more from the voltage limit to the open request at 3.00 V
 or 4.15 V. The rise is always limited to 50 A/s, also after such a fall. When a limit drops
-to zero without an open request, the VCM has one second to bring the current below 5 A
-before the overcurrent open request.
+to zero without an open request, the VCM has to bring the current below 5 A before the
+[[safety#overshoot|overcurrent open request]]. From 250 A it has about 0.2 s if the current does
+not fall at all, and more while it falls.
 
 The voltages 3.20 V and 4.10 V are inside the 3.00 V and 4.15 V of the
 [[safety#cell-protection|open requests]], so the limits act first. Both limits are zero

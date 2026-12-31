@@ -26,10 +26,13 @@ pub const CURRENT_TRIP_DELAY: Duration = Duration::from_millis(100);
 /// is not enough.
 pub const LIMIT_TOLERANCE: Fraction = Fraction::from_percent(110);
 pub const LIMIT_MARGIN: Milliamperes = Milliamperes::new(5_000);
-/// How long the current is above that before the BMS makes an open request.
-/// It is also how long a charge current above [`LIMIT_MARGIN`] flows before
-/// the battery counts as charging.
-pub const LIMIT_DELAY: Duration = Duration::from_secs(1);
+/// How much the current may be above that, added up over time in mA·ms, before
+/// the BMS makes an open request: 50 A·s. The current is there for 1 s with
+/// 50 A too much, for 10 s with 5 A and for 0.2 s with 245 A.
+pub const OVERSHOOT_LIMIT: u64 = 50 * 1_000 * 1_000;
+/// How long a charge current above [`LIMIT_MARGIN`] flows before the battery
+/// counts as charging.
+pub const CHARGING_DELAY: Duration = Duration::from_secs(1);
 /// How long the VCM has to open the contactors after an open request. The VCM
 /// waits for up to 1 s until the current has fallen, and the rest is for the
 /// messages.
@@ -161,11 +164,47 @@ pub struct Verdict {
     pub overdue: bool,
 }
 
+/// Adds up how far the current is above what is allowed, and takes away again
+/// how far it is below. It finds a VCM that does not keep to the limit, also
+/// when the current goes up and down. It is no model of the temperature of the
+/// cells or the fuse.
+#[derive(Debug, Clone)]
+struct Overshoot {
+    /// In mA·ms, at most [`OVERSHOOT_LIMIT`].
+    sum: u64,
+    updated: Option<Instant>,
+}
+
+impl Overshoot {
+    const fn new() -> Self {
+        Self {
+            sum: 0,
+            updated: None,
+        }
+    }
+
+    /// Takes the mean current since the last step as the part above what is
+    /// allowed, negative below it.
+    fn update(&mut self, now: Instant, excess: Milliamperes) {
+        let elapsed = now - self.updated.unwrap_or(now);
+        self.updated = Some(now);
+        // At most 2^31 times 2^32, so it fits.
+        let added = i64::from(excess.get()) * i64::from(elapsed.as_millis());
+        // Stops at zero.
+        self.sum = self.sum.saturating_add_signed(added).min(OVERSHOOT_LIMIT);
+    }
+
+    /// Stays until the current is allowed again.
+    const fn is_too_much(&self) -> bool {
+        self.sum == OVERSHOOT_LIMIT
+    }
+}
+
 /// Compares the measurements with the limits of the cells.
 #[derive(Debug, Clone)]
 pub struct Protection {
     short_circuit: Debounce,
-    above_limit: Debounce,
+    overshoot: Overshoot,
     charging: Debounce,
     request: Option<OpenReason>,
     overdue: Debounce,
@@ -175,8 +214,8 @@ impl Protection {
     pub const fn new() -> Self {
         Self {
             short_circuit: Debounce::new(false, CURRENT_TRIP_DELAY, Duration::ZERO),
-            above_limit: Debounce::new(false, LIMIT_DELAY, Duration::ZERO),
-            charging: Debounce::new(false, LIMIT_DELAY, Duration::ZERO),
+            overshoot: Overshoot::new(),
+            charging: Debounce::new(false, CHARGING_DELAY, Duration::ZERO),
             request: None,
             overdue: Debounce::new(false, OPEN_TIMEOUT, Duration::ZERO),
         }
@@ -201,15 +240,15 @@ impl Protection {
             .last()
             .unwrap_or(Milliamperes::ZERO);
         let charge = Milliamperes::ZERO - discharge;
-        let exceeds = |current: Milliamperes, limit: Milliamperes| {
-            current > limit * LIMIT_TOLERANCE + LIMIT_MARGIN
+        let excess = |current: Milliamperes, limit: Milliamperes| {
+            current - (limit * LIMIT_TOLERANCE + LIMIT_MARGIN)
         };
         let short_circuit = self
             .short_circuit
             .update(now, discharge.max(charge) > config.trip_current);
-        self.above_limit.update(
+        self.overshoot.update(
             now,
-            exceeds(discharge, reported.discharge()) || exceeds(charge, reported.charge()),
+            excess(discharge, reported.discharge()).max(excess(charge, reported.charge())),
         );
         self.charging.update(now, charge > LIMIT_MARGIN);
 
@@ -247,7 +286,7 @@ impl Protection {
             .and_then(|(coldest, warmest)| allowed.violation(coldest, warmest));
         if temperature.is_some() {
             temperature
-        } else if self.above_limit.output() {
+        } else if self.overshoot.is_too_much() {
             Some(OpenReason::CurrentHigh)
         } else if measurements.freshness(now) == Freshness::Invalid {
             Some(OpenReason::MeasurementLost)
@@ -469,28 +508,128 @@ mod tests {
         }
     }
 
+    /// The limits with their margin are 280 A and 115 A, or 5 A for a full
+    /// pack that is charged. The first step already counts.
     #[test]
-    fn a_current_above_the_reported_limit_makes_a_request_after_1_s() {
-        let expected = Some((1_000, OpenReason::CurrentHigh));
-        for (full, milliamperes) in [(true, 280_000), (true, -115_000), (false, 5_000)] {
-            assert_eq!(request(full, current(milliamperes)), None);
-            let above = milliamperes + milliamperes.signum();
-            assert_eq!(request(full, current(above)), expected, "{above}");
+    fn the_request_comes_earlier_the_further_the_current_is_above_the_limit() {
+        for (above, millis) in [
+            (20_000, 2_490),
+            (50_000, 990),
+            (60_000, 830),
+            (100_000, 490),
+            (245_000, 200),
+        ] {
+            let expected = Some((millis, OpenReason::CurrentHigh));
+            assert_eq!(request(false, current(5_000 + above)), expected, "{above}");
+            assert_eq!(request(false, current(-5_000 - above)), expected, "{above}");
+            assert_eq!(
+                request(true, current(-115_000 - above)),
+                expected,
+                "{above}"
+            );
         }
-        assert_eq!(request(false, current(-5_001)), expected);
-        // A full pack takes this without a request.
-        assert_eq!(request(false, current(-4_000)), None);
+        let expected = Some((990, OpenReason::CurrentHigh));
+        assert_eq!(request(true, current(330_000)), expected);
+    }
+
+    /// 1 A above the margin lasts for 50 s, and the margin itself for ever.
+    #[test]
+    fn a_small_overshoot_is_allowed_for_longer() {
+        for (full, allowed) in [
+            (true, 280_000),
+            (true, -115_000),
+            (false, 5_000),
+            (false, -5_000),
+        ] {
+            let steps_until = |milliamperes| {
+                let mut bench = Bench::new(full);
+                (1..=20_000).find(|_| bench.step(current(milliamperes)) != QUIET)
+            };
+            assert_eq!(steps_until(allowed), None, "{allowed}");
+            let above = allowed + allowed.signum() * 1_000;
+            assert_eq!(steps_until(above), Some(5_000), "{allowed}");
+        }
+    }
+
+    /// Half of the time 40 A above the margin and half of it below, by less in
+    /// the first case and by more in the second one.
+    #[test]
+    fn a_pulsing_current_counts_with_its_mean() {
+        for (low, found) in [(-20_000, true), (-60_000, false)] {
+            let mut bench = Bench::new(true);
+            let request = (0..2_000).find_map(|step| {
+                let above = if step % 20 < 10 { 40_000 } else { low };
+                bench.step(current(280_000 + above)).open_request
+            });
+            assert_eq!(request, found.then_some(OpenReason::CurrentHigh), "{low}");
+        }
+    }
+
+    /// The same overshoot in steps of another length.
+    #[test]
+    fn the_overshoot_does_not_depend_on_the_period() {
+        for period in [1, 5, 10, 50] {
+            let mut overshoot = Overshoot::new();
+            // The clock wraps on the way.
+            let start = Instant::from_millis(u32::MAX - 300);
+            overshoot.update(start, Milliamperes::ZERO);
+            let millis = (period..=2_000).step_by(period as usize).find(|&millis| {
+                let now = start + Duration::from_millis(millis);
+                overshoot.update(now, Milliamperes::new(50_000));
+                overshoot.is_too_much()
+            });
+            assert_eq!(millis, Some(1_000), "{period}");
+        }
     }
 
     #[test]
-    fn a_shorter_current_above_the_limit_makes_no_request() {
-        let mut bench = Bench::new(false);
-        for _ in 0..3 {
-            for _ in 0..100 {
-                assert_eq!(bench.step(current(50_000)), QUIET);
-            }
-            assert_eq!(bench.step(current(5_000)), QUIET);
+    fn an_extreme_current_does_not_overflow_the_overshoot() {
+        let mut overshoot = Overshoot::new();
+        for excess in [i32::MIN, i32::MAX, i32::MIN] {
+            overshoot.update(Instant::from_millis(0), Milliamperes::new(excess));
+            overshoot.update(Instant::from_millis(u32::MAX), Milliamperes::new(excess));
+            assert_eq!(overshoot.is_too_much(), excess > 0);
         }
+    }
+
+    /// The limit drops from 250 A to zero at once. The VCM has 100 ms until the
+    /// current starts to fall and 200 ms more until it is gone, but not twice
+    /// as long.
+    #[test]
+    fn a_limit_that_drops_to_zero_leaves_time_for_the_current_to_follow() {
+        let request = |delay: i32, fall: i32| {
+            let mut bench = Bench::new(false);
+            (1..=200).find_map(|step| {
+                let gone = (step * 10 - delay).clamp(0, fall);
+                let milliamperes = 250_000 - 250_000 / fall * gone;
+                bench.step(current(milliamperes)).open_request
+            })
+        };
+        assert_eq!(request(100, 200), None);
+        assert_eq!(request(200, 400), Some(OpenReason::CurrentHigh));
+    }
+
+    /// The request ends with the current, and less is left for the next time.
+    #[test]
+    fn an_overshoot_fades_after_the_contactors_have_opened() {
+        let high = Some(OpenReason::CurrentHigh);
+        let mut bench = Bench::new(false);
+        bench.millis_until(current(55_000), |verdict| verdict.open_request.is_some());
+        assert_eq!(bench.step(REST).open_request, high);
+        bench.open = true;
+        assert_eq!(bench.step(REST), QUIET);
+        bench.open = false;
+        let again = bench.millis_until(current(55_000), |verdict| verdict.open_request == high);
+        assert_eq!(again, Some(0));
+
+        bench.open = true;
+        // 5 A below the margin takes 50 A·s away in 10 s.
+        for _ in 0..1_000 {
+            bench.step(REST);
+        }
+        bench.open = false;
+        let again = bench.millis_until(current(55_000), |verdict| verdict.open_request == high);
+        assert_eq!(again, Some(990));
     }
 
     #[test]
