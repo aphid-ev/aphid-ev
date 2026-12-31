@@ -96,11 +96,11 @@ service tool clears it.
 | Fault | Detected by | Reaction |
 | --- | --- | --- |
 | HV interlock loop open | Monitor and VCM main | The monitor cuts safe power at once. The VCM main commands every output open. |
-| No message from the VCM main that counts on the serial link for 100 ms, see [[firmware#sequence]] | Monitor | The monitor cuts safe power. |
+| No message from the VCM main that counts on the serial link for 100 ms, see [[firmware#sequence]] | Monitor | The monitor cuts safe power. The VCM main commands every output open when it hears of it. |
 | No message from the monitor that counts on the serial link for 100 ms, or none within 1 s after wake, see [[firmware#sequence]] | VCM main | Immediate open. |
 | Inverter status missing on EV-CAN for 100 ms, once it has reported | VCM main | Controlled open. Torque can no longer be confirmed, so the car stops driving. |
-| Torque requests from the VCM main missing on EV-CAN for 100 ms, see [[Monitor firmware#torque-missing]] | Monitor | The monitor cuts safe power. |
-| Any other monitor fault, see [[Monitor firmware#faults]] | Monitor | The monitor asks the VCM main for a controlled open. It cuts safe power if the torque request is not close to zero after 100 ms, or if safe power is not released after 1.5 s. |
+| Torque requests from the VCM main missing on EV-CAN for 100 ms, see [[Monitor firmware#torque-missing]] | Monitor | The monitor cuts safe power. The VCM main commands every output open. |
+| Any other monitor fault, see [[Monitor firmware#faults]] | Monitor | The monitor asks the VCM main for a controlled open. It cuts safe power if the torque request is not close to zero after 100 ms, or if safe power is not released after 1.5 s. The VCM main then commands every output open. |
 | Contactor command lost for 100 ms | BMS | That BMS opens its outputs and blocks, see [[contactors#bms-rules]]. |
 | BMS fast status lost for 100 ms | VCM main | Immediate open on both packs. |
 | A BMS not reporting, or still blocked, 500 ms after wake | VCM main | No close. |

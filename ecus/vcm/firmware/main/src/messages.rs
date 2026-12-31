@@ -6,7 +6,7 @@
 //! that sends stops, the BMS controllers, the inverter or the monitor miss the
 //! VCM.
 
-use can2::{AliveCounter, ContactorCommand, Message as Can2Message};
+use can2::{AliveCounter, ContactorCommand, FaultStatus, Message as Can2Message};
 use defmt::warn;
 use ecu_common::Mailbox;
 use embassy_stm32::can::{CanRx, CanTx};
@@ -25,6 +25,8 @@ pub static RECEIVED: Mailbox<Received> = Mailbox::new();
 /// been sent by then.
 pub static TO_EV_CAN: Signal<CriticalSectionRawMutex, EvCanFrames> = Signal::new();
 pub static TO_BMS: Signal<CriticalSectionRawMutex, ContactorCommand> = Signal::new();
+/// Has something only in the steps with a message for the display.
+pub static TO_DISPLAY: Signal<CriticalSectionRawMutex, FaultStatus> = Signal::new();
 pub static TO_MONITOR: Signal<CriticalSectionRawMutex, MainToMonitor> = Signal::new();
 
 /// Receives EV-CAN. A bus error or a frame that does not decode is dropped.
@@ -71,15 +73,26 @@ pub async fn send_ev_can(mut can: CanTx<'static>) -> ! {
 /// Sends the contactor command of each step on CAN2. It waits off the bus as
 /// [`send_ev_can`] does. The BMS controllers are then blocked, and no old
 /// command closes a contactor.
+///
+/// The controller sends in the order of the writes. The contactor command of a
+/// step is written first, and at most one other frame after it, so that a
+/// command has at most that one ahead of it.
 #[embassy_executor::task]
 pub async fn send_can2(mut can: CanTx<'static>) -> ! {
-    let mut counter = AliveCounter::default();
+    let mut commands = AliveCounter::default();
+    let mut statuses = AliveCounter::default();
     loop {
-        let message = Can2Message::ContactorCommand(TO_BMS.wait().await);
-        if let Some(frame) = message.to_can(counter) {
+        let command = Can2Message::ContactorCommand(TO_BMS.wait().await);
+        if let Some(frame) = command.to_can(commands) {
             can.write(&frame).await;
         }
-        counter = counter.next();
+        commands = commands.next();
+        if let Some(status) = TO_DISPLAY.try_take() {
+            if let Some(frame) = Can2Message::FaultStatus(status).to_can(statuses) {
+                can.write(&frame).await;
+            }
+            statuses = statuses.next();
+        }
     }
 }
 

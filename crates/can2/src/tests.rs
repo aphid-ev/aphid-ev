@@ -202,7 +202,7 @@ fn the_alive_counter_wraps_after_15() {
 }
 
 /// One message of each kind from each sender.
-fn every_message() -> [Message; 11] {
+fn every_message() -> [Message; 12] {
     let values = CellValues::Voltages(VoltageGroup::default(), [None; 2]);
 
     [
@@ -217,6 +217,7 @@ fn every_message() -> [Message; 11] {
         Message::CellValues(Bms::Rear, values),
         Message::VehicleStatus(VehicleStatus::default()),
         Message::EnergyStatus(EnergyStatus::default()),
+        Message::FaultStatus(FaultStatus::default()),
     ]
 }
 
@@ -225,7 +226,7 @@ fn every_message_has_its_own_identifier() {
     assert_eq!(
         every_message().map(|message| message.id()),
         [
-            0x100, 0x111, 0x112, 0x121, 0x122, 0x201, 0x202, 0x301, 0x302, 0x600, 0x610
+            0x100, 0x111, 0x112, 0x121, 0x122, 0x201, 0x202, 0x301, 0x302, 0x600, 0x610, 0x620
         ]
     );
 }
@@ -242,7 +243,10 @@ fn only_messages_from_the_vcm_keep_a_node_awake() {
     for message in every_message() {
         let from_vcm = matches!(
             message,
-            Message::ContactorCommand(_) | Message::VehicleStatus(_) | Message::EnergyStatus(_)
+            Message::ContactorCommand(_)
+                | Message::VehicleStatus(_)
+                | Message::EnergyStatus(_)
+                | Message::FaultStatus(_)
         );
         assert_eq!(message.keeps_awake(), from_vcm);
     }

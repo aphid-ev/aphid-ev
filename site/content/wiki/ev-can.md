@@ -71,9 +71,11 @@ An identifier is a base plus the node ID of the sender in the low four bits:
 | `0x300` + node | Cell values | Each BMS | 20 ms |
 | `0x600` | Vehicle status | VCM | 50 ms |
 | `0x610` | Energy status | VCM | 200 ms |
+| `0x620` | Fault status | VCM | 200 ms |
 
 [[contactors#can2]] says what the contactor command and the BMS messages
-carry, and [[display#can]] describes the last two. The identifiers `0x700`
+carry, [[display#can]] describes the vehicle and the energy status, and
+[[main-firmware#fault-reports]] the fault status. The identifiers `0x700`
 to `0x71f` are for the [[parameters#protocol|parameter protocol]]. The [[bootloader]] and the bus tests use `0x7b0` to `0x7be` and those from `0x7ce`. The lower
 identifier goes first when two nodes start to send at the same time, so the
 contactor command goes before everything else.

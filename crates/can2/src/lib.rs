@@ -15,6 +15,7 @@
 //! | 0x300 + node | [`CellValues`] | Each BMS |
 //! | 0x600 | [`VehicleStatus`] | VCM |
 //! | 0x610 | [`EnergyStatus`] | VCM |
+//! | 0x620 | [`FaultStatus`] | VCM |
 //!
 //! 0x700 to 0x71f belong to the parameter protocol, in `parameters`.
 //! 0x7b0 to 0x7be and those from 0x7ce belong to `boot-protocol`.
@@ -33,6 +34,7 @@
 #![no_std]
 
 mod bms;
+mod fault;
 mod feed;
 mod quantity;
 
@@ -42,6 +44,7 @@ pub use bms::{
     VoltageGroup,
 };
 pub use boot_protocol::NodeId;
+pub use fault::{BmsReason, Fault, FaultCode, FaultReport, FaultStatus, FaultText, Severity};
 pub use feed::{Feed, Numbered};
 pub use quantity::{CellVoltage, Celsius, CurrentLimit, PackVoltage, StateOfCharge, StringCurrent};
 
@@ -67,6 +70,9 @@ pub const CELL_VALUES_BASE_ID: u16 = 0x300;
 pub const VEHICLE_STATUS_ID: u16 = 0x600;
 /// [`EnergyStatus`], VCM to the display, every [`ENERGY_STATUS_PERIOD_MS`].
 pub const ENERGY_STATUS_ID: u16 = 0x610;
+/// [`FaultStatus`], VCM to the display and the manager, every
+/// [`FAULT_STATUS_PERIOD_MS`].
+pub const FAULT_STATUS_ID: u16 = 0x620;
 
 pub const CONTACTOR_COMMAND_PERIOD_MS: u32 = 10;
 pub const BMS_STATUS_PERIOD_MS: u32 = 10;
@@ -75,6 +81,7 @@ pub const CELL_EXTREMES_PERIOD_MS: u32 = 100;
 pub const CELL_VALUES_PERIOD_MS: u32 = 20;
 pub const VEHICLE_STATUS_PERIOD_MS: u32 = 50;
 pub const ENERGY_STATUS_PERIOD_MS: u32 = 200;
+pub const FAULT_STATUS_PERIOD_MS: u32 = 200;
 
 const CRC: crc::Crc<u8, crc::NoTable> = crc::Crc::<u8, crc::NoTable>::new(&crc::CRC_8_AUTOSAR);
 
@@ -280,6 +287,7 @@ enum Kind {
     CellValues(Bms),
     VehicleStatus,
     EnergyStatus,
+    FaultStatus,
 }
 
 impl Kind {
@@ -288,6 +296,7 @@ impl Kind {
             Self::ContactorCommand => return CONTACTOR_COMMAND_ID,
             Self::VehicleStatus => return VEHICLE_STATUS_ID,
             Self::EnergyStatus => return ENERGY_STATUS_ID,
+            Self::FaultStatus => return FAULT_STATUS_ID,
             Self::BmsStatus(bms) => (BMS_STATUS_BASE_ID, bms),
             Self::BmsMeasurements(bms) => (BMS_MEASUREMENTS_BASE_ID, bms),
             Self::CellExtremes(bms) => (CELL_EXTREMES_BASE_ID, bms),
@@ -305,6 +314,7 @@ impl TryFrom<u16> for Kind {
             CONTACTOR_COMMAND_ID => return Ok(Self::ContactorCommand),
             VEHICLE_STATUS_ID => return Ok(Self::VehicleStatus),
             ENERGY_STATUS_ID => return Ok(Self::EnergyStatus),
+            FAULT_STATUS_ID => return Ok(Self::FaultStatus),
             id => match id & !0x0f {
                 BMS_STATUS_BASE_ID => Self::BmsStatus,
                 BMS_MEASUREMENTS_BASE_ID => Self::BmsMeasurements,
@@ -329,6 +339,7 @@ pub enum Message {
     CellValues(Bms, CellValues),
     VehicleStatus(VehicleStatus),
     EnergyStatus(EnergyStatus),
+    FaultStatus(FaultStatus),
 }
 
 impl Message {
@@ -341,6 +352,7 @@ impl Message {
             Self::CellValues(bms, _) => Kind::CellValues(*bms),
             Self::VehicleStatus(_) => Kind::VehicleStatus,
             Self::EnergyStatus(_) => Kind::EnergyStatus,
+            Self::FaultStatus(_) => Kind::FaultStatus,
         }
     }
 
@@ -351,7 +363,10 @@ impl Message {
     /// The node that sends this message.
     pub const fn sender(&self) -> NodeId {
         match self.kind() {
-            Kind::ContactorCommand | Kind::VehicleStatus | Kind::EnergyStatus => NodeId::VCM,
+            Kind::ContactorCommand
+            | Kind::VehicleStatus
+            | Kind::EnergyStatus
+            | Kind::FaultStatus => NodeId::VCM,
             Kind::BmsStatus(bms)
             | Kind::BmsMeasurements(bms)
             | Kind::CellExtremes(bms)
@@ -376,6 +391,7 @@ impl Message {
             Self::CellValues(_, values) => values.to_bytes(),
             Self::VehicleStatus(status) => status.to_bytes(),
             Self::EnergyStatus(status) => status.to_bytes(),
+            Self::FaultStatus(status) => status.to_bytes(),
         };
         let mut data = [a, b, c, d, e, f, counter.get(), 0];
         data[7] = Self::checksum(self.id(), &data);
@@ -401,6 +417,7 @@ impl Message {
             Kind::CellValues(bms) => Self::CellValues(bms, Content::from_bytes(content)?),
             Kind::VehicleStatus => Self::VehicleStatus(Content::from_bytes(content)?),
             Kind::EnergyStatus => Self::EnergyStatus(Content::from_bytes(content)?),
+            Kind::FaultStatus => Self::FaultStatus(Content::from_bytes(content)?),
         };
 
         Ok((message, AliveCounter::new(counter)))

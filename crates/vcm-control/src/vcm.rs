@@ -8,6 +8,7 @@ use crate::fault::{Fault, Faults, Reaction};
 use crate::inputs::{Inputs, Received, ReceivedBms};
 use crate::outputs::{EvCanFrames, Outputs, Pins, SLOW_KEEPALIVE_PERIOD};
 use crate::proximity::ProximityPilot;
+use crate::report::FaultReporter;
 use crate::stop_lamps::{Braking, StopLamps};
 use crate::torque::battery::BatteryLimits;
 use crate::torque::{Drive, TorqueControl};
@@ -19,7 +20,7 @@ use ecu_core::{
 };
 use ev_can::{InverterStatus, TorqueRequest};
 use vcm_common::high_side::HighSideSense;
-use vcm_common::link::{Link, MainState, MainToMonitor, MonitorState, MonitorToMain};
+use vcm_common::link::{Link, MainState, MainToMonitor, MonitorToMain};
 
 /// How long a unit on CAN may be silent: each BMS and the inverter. The
 /// monitor has [`vcm_common::link::LINK_TIMEOUT`].
@@ -83,6 +84,7 @@ impl BmsLink {
 #[derive(Debug, Clone)]
 pub struct Vcm {
     faults: Faults,
+    reporter: FaultReporter,
     monitor: Link<MonitorToMain>,
     inverter: Heartbeat<InverterStatus>,
     front_bms: BmsLink,
@@ -112,6 +114,7 @@ impl Vcm {
     pub const fn new(now: Instant) -> Self {
         Self {
             faults: Faults::new(),
+            reporter: FaultReporter::new(),
             monitor: Link::new(now, Some(MONITOR_FIRST_MESSAGE)),
             // The inverter is powered through the EV relay and is only
             // tracked from its first status.
@@ -238,12 +241,13 @@ impl Vcm {
                 HeartbeatStatus::Missing | HeartbeatStatus::Lost
             ),
         );
-        active.raise_if(
-            Fault::MonitorStopRequest,
-            self.monitor
-                .latest(now)
-                .is_some_and(|monitor| matches!(monitor.state, MonitorState::Stopping(_))),
-        );
+        if let Some(fault) = self
+            .monitor
+            .latest(now)
+            .and_then(|monitor| monitor.state.fault())
+        {
+            active.raise(fault.into());
+        }
         active.raise_if(
             Fault::InverterLost,
             self.inverter.status(now) == HeartbeatStatus::Lost,
@@ -368,6 +372,13 @@ impl Application for Vcm {
             self.high_side
                 .step(now, pins.high_side(), inputs.analog.high_side_sense);
 
+        let fault_status = self.reporter.step(
+            now,
+            self.faults,
+            self.front_bms.status.latest(now),
+            self.rear_bms.status.latest(now),
+        );
+
         Outputs {
             pins,
             high_side_select,
@@ -381,6 +392,7 @@ impl Application for Vcm {
                 accelerator,
             },
             ev_can: self.ev_can_frames(now, torque),
+            fault_status,
         }
     }
 }

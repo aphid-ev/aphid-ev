@@ -4,75 +4,8 @@
 //! Every fault latches until the next key cycle, when the VCM wakes with a
 //! new application state.
 
-/// A fault the main application detects, or reacts to when a BMS reports
-/// it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Fault {
-    /// The HV interlock loop is open.
-    InterlockOpen,
-    /// The monitor has been silent on the serial link for 100 ms.
-    MonitorLost,
-    /// The monitor has found a fault and asks for the contactors to open.
-    MonitorStopRequest,
-    /// The inverter's status has been missing for 100 ms.
-    InverterLost,
-    /// The front BMS's fast status has been missing for 100 ms.
-    FrontBmsLost,
-    /// The rear BMS's fast status has been missing for 100 ms.
-    RearBmsLost,
-    /// The front BMS has not reported within 500 ms of wake, or is still
-    /// blocked then.
-    FrontBmsMissing,
-    /// The rear BMS has not reported within 500 ms of wake, or is still blocked
-    /// then.
-    RearBmsMissing,
-    /// A BMS has blocked itself during a close or while closed, such as after a
-    /// reset.
-    BmsBlocked,
-    /// A BMS reports that safe power dropped during a close or while closed.
-    SafePowerLost,
-    /// A BMS does not see safe power 100 ms after the request.
-    SafePowerMissing,
-    /// Safe power is present before the monitor enabled it, or still
-    /// present 100 ms after release.
-    SafePowerStuck,
-    /// A contactor has welded, by the pack voltages or its auxiliary
-    /// contact.
-    WeldedContactor,
-    /// Precharge failed three times.
-    PrechargeFailed,
-    /// `V_out` of a closed pack is more than 5 V below `V_stack`, or more than
-    /// 5 V from it when the pack has just closed.
-    OutputBelowStack,
-    /// A BMS does not know a pack voltage that a check needs.
-    VoltageUnknown,
-    /// The stack voltage of a pack does not agree with its cells before a
-    /// close.
-    StackVoltage,
-    /// `V_link` and the BMS voltages have been more than 20 V apart for 1 s.
-    MeasurementDisagreement,
-    /// An auxiliary contact reads open while its contactor is closed.
-    AuxiliaryContactOpen,
-    /// The accelerator's signals or its supply have been outside their limits
-    /// for 100 ms.
-    Accelerator,
-    /// The pedal's home switch is closed and ACCEL 1 is above the released
-    /// limit. The lever has moved on the sensor shaft, the two signals are
-    /// shorted together, or the wire of the switch is shorted to ground.
-    PedalHomeClosed,
-    /// The pedal's home switch is open and ACCEL 1 is at the rest position. The
-    /// wire of the switch is broken.
-    PedalHomeOpen,
-    /// The two brake switches have disagreed for a second while the EV relay
-    /// is on.
-    BrakeSwitches,
-    /// The gear lever's switches have given an impossible reading for 100 ms.
-    GearLever,
-    /// A BMS asks for the contactors to open.
-    BmsOpenRequest,
-    /// A BMS has tripped and opened its own outputs.
-    BmsTrip,
-}
+pub use can2::Fault;
+use can2::Severity;
 
 /// What the main application does about a latched fault. Each reaction
 /// includes the ones before it, so the most severe latched fault decides.
@@ -106,66 +39,57 @@ impl Reaction {
     }
 }
 
-impl ecu_core::Fault for Fault {
-    type Reaction = Reaction;
+/// The table on the `safety` wiki page.
+impl From<Fault> for Reaction {
+    fn from(fault: Fault) -> Self {
+        match fault {
+            Fault::InterlockOpen
+            | Fault::MonitorLost
+            | Fault::FrontBmsLost
+            | Fault::RearBmsLost
+            | Fault::BmsBlocked
+            | Fault::SafePowerLost
+            | Fault::PrechargeFailed
+            | Fault::BmsTrip
+            // The monitor cuts safe power by itself for these.
+            | Fault::MonitorInterlockOpen
+            | Fault::MonitorMainLost
+            | Fault::MonitorTorqueRequestLost
+            | Fault::MonitorStopIgnored => Self::ImmediateOpen,
+            Fault::InverterLost
+            | Fault::OutputBelowStack
+            | Fault::VoltageUnknown
+            | Fault::Accelerator
+            | Fault::BmsOpenRequest
+            // The monitor asks for a stop for these.
+            | Fault::MonitorAcceleratorSignal
+            | Fault::MonitorAcceleratorSupply
+            | Fault::MonitorTorqueRequest
+            | Fault::MonitorDirectionChange => Self::ControlledOpen,
+            Fault::FrontBmsMissing
+            | Fault::RearBmsMissing
+            | Fault::SafePowerMissing
+            | Fault::SafePowerStuck
+            | Fault::StackVoltage
+            | Fault::WeldedContactor => Self::NoClose,
+            Fault::MeasurementDisagreement
+            | Fault::AuxiliaryContactOpen
+            | Fault::PedalHomeClosed
+            | Fault::PedalHomeOpen => Self::Recorded,
+            Fault::BrakeSwitches | Fault::GearLever => Self::RecordedOnly,
+        }
+    }
+}
 
-    const ALL: &'static [Self] = &[
-        Self::InterlockOpen,
-        Self::MonitorLost,
-        Self::MonitorStopRequest,
-        Self::InverterLost,
-        Self::FrontBmsLost,
-        Self::RearBmsLost,
-        Self::FrontBmsMissing,
-        Self::RearBmsMissing,
-        Self::BmsBlocked,
-        Self::SafePowerLost,
-        Self::SafePowerMissing,
-        Self::SafePowerStuck,
-        Self::WeldedContactor,
-        Self::PrechargeFailed,
-        Self::OutputBelowStack,
-        Self::VoltageUnknown,
-        Self::StackVoltage,
-        Self::MeasurementDisagreement,
-        Self::AuxiliaryContactOpen,
-        Self::Accelerator,
-        Self::PedalHomeClosed,
-        Self::PedalHomeOpen,
-        Self::BrakeSwitches,
-        Self::GearLever,
-        Self::BmsOpenRequest,
-        Self::BmsTrip,
-    ];
-
-    /// The reaction to this fault, from the table on the `safety` wiki page.
-    fn reaction(self) -> Reaction {
-        match self {
-            Self::InterlockOpen
-            | Self::MonitorLost
-            | Self::FrontBmsLost
-            | Self::RearBmsLost
-            | Self::BmsBlocked
-            | Self::SafePowerLost
-            | Self::PrechargeFailed
-            | Self::BmsTrip => Reaction::ImmediateOpen,
-            Self::MonitorStopRequest
-            | Self::InverterLost
-            | Self::OutputBelowStack
-            | Self::VoltageUnknown
-            | Self::Accelerator
-            | Self::BmsOpenRequest => Reaction::ControlledOpen,
-            Self::FrontBmsMissing
-            | Self::RearBmsMissing
-            | Self::SafePowerMissing
-            | Self::SafePowerStuck
-            | Self::StackVoltage
-            | Self::WeldedContactor => Reaction::NoClose,
-            Self::MeasurementDisagreement
-            | Self::AuxiliaryContactOpen
-            | Self::PedalHomeClosed
-            | Self::PedalHomeOpen => Reaction::Recorded,
-            Self::BrakeSwitches | Self::GearLever => Reaction::RecordedOnly,
+/// What the driver is told about it.
+impl From<Reaction> for Severity {
+    fn from(reaction: Reaction) -> Self {
+        if reaction.stops_driving() {
+            Self::Stop
+        } else if reaction.refuses_close() {
+            Self::NoRestart
+        } else {
+            Self::CheckLater
         }
     }
 }
@@ -177,6 +101,7 @@ pub type Faults = ecu_core::FaultSet<Fault>;
 mod tests {
     use super::*;
     use ecu_core::Fault as _;
+    use vcm_common::link::MonitorFault;
 
     /// One row for each row of the table on the `safety` wiki page that the
     /// VCM main detects or reacts to.
@@ -185,7 +110,6 @@ mod tests {
         let table = [
             (Fault::InterlockOpen, Reaction::ImmediateOpen),
             (Fault::MonitorLost, Reaction::ImmediateOpen),
-            (Fault::MonitorStopRequest, Reaction::ControlledOpen),
             (Fault::InverterLost, Reaction::ControlledOpen),
             (Fault::FrontBmsLost, Reaction::ImmediateOpen),
             (Fault::RearBmsLost, Reaction::ImmediateOpen),
@@ -209,18 +133,48 @@ mod tests {
             (Fault::GearLever, Reaction::RecordedOnly),
             (Fault::BmsOpenRequest, Reaction::ControlledOpen),
             (Fault::BmsTrip, Reaction::ImmediateOpen),
+            (Fault::MonitorInterlockOpen, Reaction::ImmediateOpen),
+            (Fault::MonitorMainLost, Reaction::ImmediateOpen),
+            (Fault::MonitorTorqueRequestLost, Reaction::ImmediateOpen),
+            (Fault::MonitorAcceleratorSignal, Reaction::ControlledOpen),
+            (Fault::MonitorAcceleratorSupply, Reaction::ControlledOpen),
+            (Fault::MonitorTorqueRequest, Reaction::ControlledOpen),
+            (Fault::MonitorDirectionChange, Reaction::ControlledOpen),
+            (Fault::MonitorStopIgnored, Reaction::ImmediateOpen),
         ];
 
         assert_eq!(table.len(), Fault::ALL.len());
         for (fault, reaction) in table {
-            assert_eq!(fault.reaction(), reaction, "{fault:?}");
+            assert_eq!(Reaction::from(fault), reaction, "{fault:?}");
+        }
+    }
+
+    /// Without load where the monitor waits for it, and at once where it does not.
+    #[test]
+    fn the_reaction_to_the_monitor_follows_what_the_monitor_does() {
+        for fault in [
+            MonitorFault::InterlockOpen,
+            MonitorFault::MainLost,
+            MonitorFault::TorqueRequestLost,
+            MonitorFault::AcceleratorSignal,
+            MonitorFault::AcceleratorSupply,
+            MonitorFault::TorqueRequest,
+            MonitorFault::DirectionChange,
+            MonitorFault::StopIgnored,
+        ] {
+            let expected = if fault.allows_stop() {
+                Reaction::ControlledOpen
+            } else {
+                Reaction::ImmediateOpen
+            };
+            assert_eq!(Reaction::from(Fault::from(fault)), expected, "{fault:?}");
         }
     }
 
     #[test]
     fn only_a_recorded_only_fault_allows_the_next_close() {
         for &fault in Fault::ALL {
-            let allows = !fault.reaction().refuses_close();
+            let allows = !Reaction::from(fault).refuses_close();
             let recorded_only = matches!(fault, Fault::BrakeSwitches | Fault::GearLever);
             assert_eq!(allows, recorded_only, "{fault:?}");
         }
@@ -228,7 +182,7 @@ mod tests {
 
     #[test]
     fn no_fault_has_no_reaction() {
-        assert_eq!(Faults::new().reaction(), None);
+        assert_eq!(Faults::new().reaction::<Reaction>(), None);
     }
 
     #[test]

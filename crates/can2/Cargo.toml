@@ -14,6 +14,7 @@ ecu-core = { path = "../ecu-core" }
 embedded-can = "0.4.1"
 postcard = { version = "1.2.0", default-features = false, features = ["experimental-derive"], optional = true }
 serde = { version = "1.0.229", features = ["derive"], default-features = false, optional = true }
+strum = { version = "0.28.0", default-features = false, features = ["derive"] }
 
 [features]
 defmt = ["dep:defmt"]

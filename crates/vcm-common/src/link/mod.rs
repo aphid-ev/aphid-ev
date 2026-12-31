@@ -131,6 +131,22 @@ impl MonitorFault {
     }
 }
 
+/// The fault as the VCM reports it on CAN2.
+impl From<MonitorFault> for can2::Fault {
+    fn from(fault: MonitorFault) -> Self {
+        match fault {
+            MonitorFault::InterlockOpen => Self::MonitorInterlockOpen,
+            MonitorFault::MainLost => Self::MonitorMainLost,
+            MonitorFault::TorqueRequestLost => Self::MonitorTorqueRequestLost,
+            MonitorFault::AcceleratorSignal => Self::MonitorAcceleratorSignal,
+            MonitorFault::AcceleratorSupply => Self::MonitorAcceleratorSupply,
+            MonitorFault::TorqueRequest => Self::MonitorTorqueRequest,
+            MonitorFault::DirectionChange => Self::MonitorDirectionChange,
+            MonitorFault::StopIgnored => Self::MonitorStopIgnored,
+        }
+    }
+}
+
 /// The monitor's state, from the `monitor-firmware` wiki page.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -142,6 +158,17 @@ pub enum MonitorState {
     /// contactors because of this fault.
     Stopping(MonitorFault),
     Fault(MonitorFault),
+}
+
+impl MonitorState {
+    /// The fault that the monitor has found, whether it still waits for a stop
+    /// or has cut safe power.
+    pub const fn fault(self) -> Option<MonitorFault> {
+        match self {
+            Self::Stopping(fault) | Self::Fault(fault) => Some(fault),
+            Self::Init | Self::Active => None,
+        }
+    }
 }
 
 /// What the main MCU sends to the monitor.

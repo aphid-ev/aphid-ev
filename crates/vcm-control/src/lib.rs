@@ -31,6 +31,7 @@ pub mod fault;
 pub mod inputs;
 pub mod outputs;
 pub mod proximity;
+mod report;
 pub mod speed;
 pub mod stop_lamps;
 pub mod torque;

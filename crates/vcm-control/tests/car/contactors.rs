@@ -491,7 +491,7 @@ fn a_faulty_accelerator_reduces_the_current_first() {
     car.run(100);
     assert!(car.vcm.faults().is_empty());
     car.step();
-    let faults = Faults::only(Fault::Accelerator).with(Fault::MonitorStopRequest);
+    let faults = Faults::only(Fault::Accelerator).with(Fault::MonitorAcceleratorSignal);
     assert_eq!(car.vcm.faults(), faults);
     assert_eq!(car.vcm.contactor_state(), State::Unloading);
     assert!(!car.is_open());
