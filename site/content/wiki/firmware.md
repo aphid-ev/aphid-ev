@@ -261,12 +261,18 @@ still sends but no longer receives keeps sending the same echo, so the
 other side loses it like an MCU that has stopped. The reactions are in the table under
 [[safety#fault-reactions]].
 
+After a wake the main application gives the monitor 1 s until its first message counts.
+The monitor's bootloader waits 500 ms at the start, and that of the main MCU is
+[[bootloader#power-on|planned]] to wait less. The start times have not been measured. The
+contactors [[contactors#closing|stay open]] until that message. The monitor waits for the
+main application without a limit, with safe power off.
+
 ## Protocol version {#version}
 
 A change to a message changes the protocol version, and both MCUs have to
 be flashed. A frame with another version is dropped like a damaged frame,
 so two MCUs on different versions never accept each other's messages.
-The main application then finds the monitor missing and does not close
-the contactors. The monitor never receives a safe power request and stays
+The main application then finds the monitor missing 1 s after wake and does not
+close the contactors. The monitor never receives a safe power request and stays
 in `Init`. The decoder returns the version it received, and the binary
 logs it.

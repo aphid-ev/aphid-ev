@@ -328,6 +328,10 @@ not wait for START, which only makes the car
 [[vcm#operating-states|ready to drive]]. For charging, the charge cable
 requests the close.
 
+The sequence also waits for the first message from the monitor that
+[[firmware#sequence|counts]], which may take **1 s** after wake. The monitor supplies the coils,
+so no contactor can close without it.
+
 The checks under [[#waking]] have to hold at the start of every close, also when the VCM has
 not slept since the last one. After an open, the charge that is left in the DC link holds `V_out`
 above 20 V, so the VCM waits until the inverter has discharged it. The inverter's time for that

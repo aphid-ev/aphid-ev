@@ -130,6 +130,9 @@ pub struct Car {
     pub inverter_silent: bool,
     /// The string current in 0.1 A while closed.
     pub current: i16,
+    /// When the monitor's application starts. Until then it sends and
+    /// receives nothing.
+    pub monitor_start: u32,
     /// The monitor does not switch safe power on.
     pub monitor_refuses: bool,
     /// What the sense pin of high-side chip 1 reads for each output.
@@ -170,6 +173,7 @@ impl Car {
             link_error: 0,
             inverter_silent: false,
             current: 0,
+            monitor_start: 0,
             monitor_refuses: false,
             high_side_sense: Channels::default(),
             monitor: Link::new(Instant::ZERO, None),
@@ -336,20 +340,23 @@ impl Car {
             });
         }
         self.seen_safe_power = self.safe_power;
-        if let Some(message) = self.to_monitor {
-            self.monitor.receive(now, message);
-            self.safe_power = message.safe_power_request && self.interlock && !self.monitor_refuses;
+        if self.now >= self.monitor_start {
+            if let Some(message) = self.to_monitor {
+                self.monitor.receive(now, message);
+                self.safe_power =
+                    message.safe_power_request && self.interlock && !self.monitor_refuses;
+            }
+            inputs.received.monitor = Some(MonitorToMain {
+                header: self.monitor.send(),
+                state: if self.safe_power {
+                    MonitorState::Active
+                } else {
+                    MonitorState::Init
+                },
+                safe_power: self.safe_power,
+                ..MonitorToMain::default()
+            });
         }
-        inputs.received.monitor = Some(MonitorToMain {
-            header: self.monitor.send(),
-            state: if self.safe_power {
-                MonitorState::Active
-            } else {
-                MonitorState::Init
-            },
-            safe_power: self.safe_power,
-            ..MonitorToMain::default()
-        });
 
         let outputs = self.vcm.step(now, &inputs, &self.config);
         self.to_monitor = Some(outputs.monitor);

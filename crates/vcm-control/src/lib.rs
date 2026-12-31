@@ -40,4 +40,4 @@ pub use config::Config;
 pub use fault::{Fault, Faults, Reaction};
 pub use inputs::Inputs;
 pub use outputs::Outputs;
-pub use vcm::{BMS_FIRST_STATUS, HEARTBEAT_TIMEOUT, Vcm};
+pub use vcm::{BMS_FIRST_STATUS, HEARTBEAT_TIMEOUT, MONITOR_FIRST_MESSAGE, Vcm};
