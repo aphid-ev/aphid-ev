@@ -28,6 +28,8 @@ Main and monitor firmware that drive the car: torque from the pedal, direction, 
 Charging is M12. Configuration pages are M7.
 
 ## Decisions
+- Each fault has a fixed code, a name, a description and probable causes in one shared place. The VCM sends its latched faults on CAN2, and the display and the manager show them (`6y59.8u`). The user decided this on 2026-12-31.
+- The VCM keeps the odometer (`6y59.gn`) and one log of the faults for the whole car (`6y59.44`) in its FRAM. The BMS controllers have no log. The user decided this on 2026-12-31.
 - No version of the serial link may lock the VCM out of an update. The main MCU can be updated without the monitor, and the monitor with only a working main MCU (2026-12-30).
 - The VCM main MCU forwards the inverter's diagnostics and the updates of the monitor between CAN2 and CAN1, and nothing else, only in the service mode with the contactors open (`6y59.2t`). The user decided this on 2026-12-30.
 - The VCM never resets on a request over CAN in ready or active mode (`thmn.89`). The user decided this on 2026-12-22.
