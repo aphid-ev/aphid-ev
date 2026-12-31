@@ -225,12 +225,12 @@ mod tests {
         0x01, // version
         0xac, 0x02, // sequence 300
         0x01, 0xab, 0x02, // echo Some(299)
-        0x02, // state Drive
+        0x03, // state Drive
         0x01, // safe power requested
         0xb0, 0x09, // signal 1: 1200 mV
         0x88, 0x0e, // signal 2: 1800 mV
         0xb8, 0x17, // supply: 3000 mV
-        0xd2, 0xa8, // CRC 0xa8d2
+        0x01, 0xef, // CRC 0xef01
         0x00, // delimiter
     ];
 

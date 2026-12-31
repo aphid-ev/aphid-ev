@@ -120,7 +120,8 @@ The diagram leaves out charging and faults.
 The driver can turn the key to START before the contactors have closed. The
 VCM remembers it and enters Ready as soon as they are closed. It forgets the
 request when the key is turned off or a fault is latched, so the driver has
-to turn the key to START again after either.
+to turn the key to START again after either. The
+[[main-firmware#input-faults|driver input faults]] do not count here.
 
 The [[contactors]] page describes precharge, and the
 [[obc#inlet|charge inlet]] section describes the PP and CP signals.

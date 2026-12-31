@@ -2,8 +2,12 @@
 //! every time.
 
 use can2::ContactorCommand;
+use ecu_core::Duration;
 use ev_can::TorqueRequest;
 use vcm_common::link::MainToMonitor;
+
+/// How often `0x50B` is sent, a published figure.
+pub const SLOW_KEEPALIVE_PERIOD: Duration = Duration::from_millis(100);
 
 /// Every output of the main MCU. `Default` has every pin off, zero torque
 /// and every contactor open.
@@ -60,17 +64,31 @@ impl InletLock {
     }
 }
 
-/// The frames to send on EV-CAN this step.
+/// The frames to send on EV-CAN this step. The inverter needs all three kinds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct EvCanFrames {
     pub torque_request: TorqueRequest,
+    /// The counter of the keep-alive that goes out every step.
+    pub keepalive_counter: u8,
+    /// Whether the slow keep-alive goes out too, every
+    /// [`SLOW_KEEPALIVE_PERIOD`].
+    pub slow_keepalive: bool,
 }
 
 impl EvCanFrames {
     /// The frames as EV-CAN messages, ready to encode.
-    pub fn messages(&self) -> [ev_can::Message; 1] {
-        [ev_can::Message::TorqueRequest(self.torque_request)]
+    pub fn messages(&self) -> impl Iterator<Item = ev_can::Message> {
+        let every_step = [
+            ev_can::Message::TorqueRequest(self.torque_request),
+            ev_can::Message::VcmKeepalive1 {
+                counter: self.keepalive_counter,
+            },
+        ];
+        every_step.into_iter().chain(
+            self.slow_keepalive
+                .then_some(ev_can::Message::VcmKeepalive2),
+        )
     }
 }
 
@@ -109,20 +127,23 @@ mod tests {
     }
 
     #[test]
-    fn the_torque_request_becomes_an_ev_can_message() {
-        let frames = EvCanFrames {
+    fn the_frames_become_ev_can_messages() {
+        let mut frames = EvCanFrames {
             torque_request: TorqueRequest {
                 torque: MillinewtonMetres::from_newton_metres(-40),
                 counter: 2,
             },
+            keepalive_counter: 6,
+            slow_keepalive: false,
         };
+        let every_step = [
+            ev_can::Message::TorqueRequest(frames.torque_request),
+            ev_can::Message::VcmKeepalive1 { counter: 6 },
+        ];
+        assert!(frames.messages().eq(every_step));
 
-        assert_eq!(
-            frames.messages(),
-            [ev_can::Message::TorqueRequest(TorqueRequest {
-                torque: MillinewtonMetres::from_newton_metres(-40),
-                counter: 2
-            })]
-        );
+        frames.slow_keepalive = true;
+        let slow = [ev_can::Message::VcmKeepalive2];
+        assert!(frames.messages().eq(every_step.into_iter().chain(slow)));
     }
 }

@@ -200,6 +200,12 @@ impl Conditions {
         Some(self.link?.abs_diff(packs))
     }
 
+    /// Whether the voltages of both packs show that the DC link is empty, with
+    /// the contactors open.
+    pub fn is_discharged(&self) -> bool {
+        self.both(|pack| pack.output().is_some_and(|output| output < WELD_LIMIT))
+    }
+
     /// Whether the DC link has been charged.
     fn is_precharged(&self) -> bool {
         let Some((stack, output)) = self
@@ -343,6 +349,11 @@ impl State {
                 REAR,
             ),
         }
+    }
+
+    /// Whether every contactor has opened.
+    pub const fn is_open(self) -> bool {
+        matches!(self, Self::Waking | Self::Open | Self::Fault)
     }
 
     /// Whether the monitor is asked for safe power.

@@ -6,10 +6,16 @@ use crate::direction::{DirectionSelector, ShiftConditions};
 use crate::driver::{AcceleratorCheck, BrakeCheck};
 use crate::fault::{Fault, Faults, Reaction};
 use crate::inputs::{Inputs, Received, ReceivedBms};
-use crate::outputs::Outputs;
-use can2::{BmsMeasurements, BmsStatus, Feed};
-use ecu_core::{Application, Debounce, Duration, Heartbeat, HeartbeatStatus, Instant};
-use ev_can::InverterStatus;
+use crate::outputs::{EvCanFrames, Outputs, SLOW_KEEPALIVE_PERIOD};
+use crate::torque::battery::BatteryLimits;
+use crate::torque::{Drive, TorqueControl};
+use crate::vehicle::{PowerHold, Vehicle, VehicleConditions};
+use can2::{BmsMeasurements, BmsStatus, CurrentLimit, Direction, Feed};
+use ecu_core::{
+    Application, Debounce, Duration, Fraction, Heartbeat, HeartbeatStatus, Instant, Milliamperes,
+    MillinewtonMetres, Timeout,
+};
+use ev_can::{InverterStatus, TorqueRequest};
 use vcm_common::link::{self, Link, MainState, MainToMonitor, MonitorToMain};
 
 /// How long a unit on CAN may be silent: each BMS and the inverter. The
@@ -77,11 +83,16 @@ pub struct Vcm {
     key: Debounce,
     accelerator: AcceleratorCheck,
     brake: BrakeCheck,
+    vehicle: Vehicle,
     direction: DirectionSelector,
-    /// The last step switched the EV relay on.
-    ev_relay: bool,
+    torque: TorqueControl,
     contactors: ContactorSequence,
-    torque_counter: u8,
+    /// Holds the EV relay and the VCM's own supply.
+    power: PowerHold,
+    /// Counts the steps. Its low two bits are the counter of the torque request.
+    frame_counter: u8,
+    /// Runs from the last slow keep-alive.
+    slow_keepalive: Option<Timeout>,
 }
 
 impl Vcm {
@@ -93,17 +104,25 @@ impl Vcm {
             monitor: Link::new(now, Some(link::LINK_TIMEOUT)),
             // The inverter is powered through the EV relay and is only
             // tracked from its first status.
-            inverter: Heartbeat::new(now, None, HEARTBEAT_TIMEOUT),
+            inverter: Self::untracked_inverter(now),
             front_bms: BmsLink::new(now),
             rear_bms: BmsLink::new(now),
             key: Debounce::new(false, Duration::ZERO, KEY_OFF_DELAY),
             accelerator: AcceleratorCheck::new(),
             brake: BrakeCheck::new(),
+            vehicle: Vehicle::new(),
             direction: DirectionSelector::new(),
-            ev_relay: false,
+            torque: TorqueControl::new(),
             contactors: ContactorSequence::new(now),
-            torque_counter: 0,
+            power: PowerHold::On,
+            frame_counter: 0,
+            slow_keepalive: None,
         }
+    }
+
+    /// The heartbeat of an inverter that has not reported yet.
+    const fn untracked_inverter(now: Instant) -> Heartbeat<InverterStatus> {
+        Heartbeat::new(now, None, HEARTBEAT_TIMEOUT)
     }
 
     /// The faults latched since wake.
@@ -126,11 +145,71 @@ impl Vcm {
         if let Some(monitor) = received.monitor {
             self.monitor.receive(now, monitor);
         }
-        if let Some(status) = received.inverter_status {
+        // An inverter that is switched off may send for a while. It is tracked
+        // again when the relay is on.
+        if let Some(status) = received.inverter_status
+            && self.power.is_on()
+        {
             self.inverter.receive(now, status);
         }
         self.front_bms.receive(now, &received.front_bms);
         self.rear_bms.receive(now, &received.rear_bms);
+    }
+
+    /// What the torque depends on, while the car drives and everything is known.
+    fn drive(
+        &self,
+        now: Instant,
+        inputs: &Inputs,
+        conditions: &Conditions,
+        direction: Direction,
+        config: &Config,
+    ) -> Option<Drive> {
+        if self.vehicle.state(direction) != MainState::Drive {
+            return None;
+        }
+        let position = config.pedal.position(&inputs.analog.accelerator())?;
+        let inverter = self.inverter.latest(now)?;
+        let packs = [conditions.front?.status, conditions.rear?.status];
+        let lower = |limit: fn(&BmsStatus) -> CurrentLimit| {
+            packs.iter().map(limit).min().map(Milliamperes::from)
+        };
+        Some(Drive {
+            direction,
+            pedal: if inputs.switches.is_pedal_home() {
+                Fraction::ZERO
+            } else {
+                position
+            },
+            brake_applied: inputs.switches.is_brake_applied(),
+            motor_rpm: inverter.rpm?,
+            battery: BatteryLimits {
+                voltage: inverter.dc_link,
+                discharge: lower(|status| status.discharge_limit)?,
+                charge: lower(|status| status.charge_limit)?,
+            },
+        })
+    }
+
+    /// The frames of this step. The counters advance from wake, also while the
+    /// torque is zero, because the monitor and the inverter need them.
+    fn ev_can_frames(&mut self, now: Instant, torque: MillinewtonMetres) -> EvCanFrames {
+        let slow_keepalive = self
+            .slow_keepalive
+            .is_none_or(|period| period.is_expired(now));
+        if slow_keepalive {
+            self.slow_keepalive = Some(Timeout::started(now, SLOW_KEEPALIVE_PERIOD));
+        }
+        let counter = self.frame_counter;
+        self.frame_counter = counter.wrapping_add(1);
+        EvCanFrames {
+            torque_request: TorqueRequest {
+                torque,
+                counter: counter & 0x03,
+            },
+            keepalive_counter: counter,
+            slow_keepalive,
+        }
     }
 
     /// The faults whose cause is present at `now`.
@@ -186,14 +265,23 @@ impl Application for Vcm {
             self.brake.update(
                 now,
                 &inputs.switches,
-                self.ev_relay,
+                self.power.is_on(),
                 config.brake_disagreement_time,
             ),
         );
-        // The vehicle states come with task 6y59.67. Until then the car is
-        // never in ready mode, and the direction stays in N.
+        self.faults.latch(self.contactors.check(now, &conditions));
+        let contactors = self
+            .contactors
+            .step(now, &conditions, self.faults.reaction());
+        self.vehicle.step(&VehicleConditions {
+            key: conditions.close_requested,
+            start: inputs.switches.crank,
+            closed: contactors == State::Closed,
+            reaction: self.faults.reaction(),
+        });
+
         let shift = ShiftConditions {
-            ready: false,
+            ready: self.vehicle.is_ready(),
             brake_applied: inputs.switches.is_brake_applied(),
             speed: self
                 .inverter
@@ -201,28 +289,41 @@ impl Application for Vcm {
                 .and_then(|status| status.rpm)
                 .map(|rpm| config.drivetrain.speed(rpm)),
         };
-        self.direction
+        let direction = self
+            .direction
             .step(now, &inputs.switches, &shift, config.standstill_speed);
+        // It is only recorded, so the state above does not depend on it.
         self.faults
             .raise_if(Fault::GearLever, self.direction.lever_fault());
-        self.faults.latch(self.contactors.check(now, &conditions));
-        let contactors = self
-            .contactors
-            .step(now, &conditions, self.faults.reaction());
+
+        let drive = self.drive(now, inputs, &conditions, direction, config);
+        let torque = self
+            .torque
+            .step(now, drive.as_ref(), &config.torque, &config.drivetrain);
+
+        self.power.step(
+            now,
+            conditions.close_requested,
+            contactors.is_open(),
+            conditions.is_discharged(),
+        );
+        if !self.power.is_on() {
+            self.inverter = Self::untracked_inverter(now);
+        }
 
         let mut outputs = Outputs {
             contactors: contactors.command(),
             monitor: MainToMonitor {
                 header: self.monitor.send(),
-                state: MainState::Off,
+                state: self.vehicle.state(direction),
                 safe_power_request: contactors.needs_safe_power(),
                 accelerator,
             },
+            ev_can: self.ev_can_frames(now, torque),
             ..Outputs::default()
         };
-        outputs.ev_can.torque_request.counter = self.torque_counter;
-        self.torque_counter = (self.torque_counter + 1) & 0x03;
-        self.ev_relay = outputs.pins.ev_ctrl;
+        outputs.pins.keep_alive = self.power.is_on();
+        outputs.pins.ev_ctrl = self.power.is_on();
         outputs
     }
 }
@@ -230,6 +331,7 @@ impl Application for Vcm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::outputs::Pins;
     use can2::{AliveCounter, BmsState, Numbered, PackVoltage, StringCurrent};
     use core::ops::Deref;
     use ecu_core::Millivolts;
@@ -585,20 +687,23 @@ mod tests {
     #[test]
     fn the_inverter_is_only_tracked_from_its_first_status() {
         let mut vcm = Bench::new(ms(0));
-        let without_inverter = |_| Inputs {
-            received: Received {
-                inverter_status: None,
-                ..healthy().received
-            },
-            ..healthy()
+        let with_key = || {
+            let mut inputs = healthy();
+            inputs.switches.ign = true;
+            inputs
         };
-        vcm.run(0, 5_000, without_inverter);
+        let without_inverter = |_| {
+            let mut inputs = with_key();
+            inputs.received.inverter_status = None;
+            inputs
+        };
+        vcm.run(0, 200, without_inverter);
         assert!(vcm.faults().is_empty());
 
-        vcm.run(5_010, 5_010, |_| healthy());
-        vcm.run(5_020, 5_100, without_inverter);
+        vcm.run(210, 210, |_| with_key());
+        vcm.run(220, 300, without_inverter);
         assert!(vcm.faults().is_empty());
-        vcm.run(5_110, 5_110, without_inverter);
+        vcm.run(310, 310, without_inverter);
         assert_eq!(vcm.faults(), Faults::only(Fault::InverterLost));
         assert_eq!(vcm.reaction(), Some(Reaction::ControlledOpen));
     }
@@ -650,17 +755,24 @@ mod tests {
         assert_eq!(vcm.contactor_state(), State::Fault);
     }
 
-    /// The EV relay is not driven yet, so brake switch 2 has no feed.
+    /// With the key off and an empty DC link the EV relay is off, and brake
+    /// switch 2 has no feed.
     #[test]
-    fn the_brake_switches_are_not_compared_with_the_ev_relay_off() {
-        let mut vcm = Bench::new(ms(0));
-        vcm.run(0, 5_000, |_| {
+    fn the_brake_switches_are_compared_only_with_the_ev_relay_on() {
+        let braking = |ign| {
             let mut inputs = healthy();
+            inputs.switches.ign = ign;
             inputs.switches.brake1 = true;
             inputs
-        });
-
+        };
+        let mut vcm = Bench::new(ms(0));
+        vcm.run(0, 5_000, |_| braking(false));
         assert!(vcm.faults().is_empty());
+
+        vcm.run(5_010, 6_010, |_| braking(true));
+        assert!(!vcm.faults().contains(Fault::BrakeSwitches));
+        vcm.run(6_020, 6_020, |_| braking(true));
+        assert!(vcm.faults().contains(Fault::BrakeSwitches));
     }
 
     #[test]
@@ -691,11 +803,33 @@ mod tests {
     }
 
     #[test]
-    fn the_outputs_stay_off_at_wake() {
+    fn the_keep_alives_go_out_every_10_and_100_ms() {
         let mut vcm = Bench::new(ms(0));
-        let outputs = vcm.step(ms(0), &healthy());
+        let frames: Vec<_> = (0..300)
+            .map(|step| vcm.step(ms(step * 10), &healthy()).ev_can)
+            .collect();
 
-        assert_eq!(outputs.pins, Outputs::default().pins);
+        for (step, frames) in frames.iter().enumerate() {
+            assert_eq!(usize::from(frames.keepalive_counter), step % 256);
+            assert_eq!(frames.slow_keepalive, step % 10 == 0, "{step}");
+        }
+    }
+
+    #[test]
+    fn the_first_step_holds_the_supply_and_the_ev_relay() {
+        let mut vcm = Bench::new(ms(0));
+        let mut inputs = healthy();
+        inputs.switches.ign = true;
+        let outputs = vcm.step(ms(0), &inputs);
+
+        assert_eq!(
+            outputs.pins,
+            Pins {
+                keep_alive: true,
+                ev_ctrl: true,
+                ..Pins::default()
+            }
+        );
         assert!(outputs.contactors.is_open());
     }
 }

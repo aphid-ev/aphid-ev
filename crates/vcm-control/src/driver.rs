@@ -57,6 +57,13 @@ impl PedalCalibration {
         Ok(())
     }
 
+    /// ACCEL 1 with the pedal at `travel`, as a share of the supply, rounded
+    /// down.
+    pub fn signal_at(&self, travel: Fraction) -> Fraction {
+        let range = self.full.abs_diff(self.rest);
+        self.rest + range * travel
+    }
+
     /// The travel of the pedal for the readings at the ADC pins, from zero at
     /// rest to one at full. `None` while the signals or the supply are
     /// implausible, and the torque then has to be zero.
