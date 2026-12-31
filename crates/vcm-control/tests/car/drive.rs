@@ -1,0 +1,410 @@
+//! From the key to the torque request, and back to sleep.
+
+use can2::{BmsState, OpenReason, TripReason};
+use proptest::prelude::*;
+use vcm_common::link::MainState;
+use vcm_control::contactors::State;
+use vcm_control::{Fault, Faults};
+
+use crate::car::{Car, FRONT, Lever, REAR};
+
+/// The motor speed at about 27 km/h.
+const CRUISE: i16 = 2_000;
+
+/// A car in D that asks for all torque.
+fn at_full_torque() -> Car {
+    let mut car = Car::driving(Lever::Pulled);
+    car.rpm = Some(CRUISE);
+    car.pedal = 100;
+    car.run(2_000);
+    assert!((149_000..=150_000).contains(&car.torque()));
+    car
+}
+
+#[test]
+fn the_key_start_the_lever_and_the_pedal_make_it_drive() {
+    let mut car = Car::new();
+    car.step();
+    assert_eq!(car.state(), MainState::On);
+    car.run_to(|state| state == State::Closed);
+    car.pedal = 100;
+    car.run(1_000);
+    assert_eq!(car.state(), MainState::On);
+    assert_eq!(car.torque(), 0);
+
+    car.start = true;
+    car.step();
+    car.start = false;
+    car.run(1_000);
+    assert_eq!(car.state(), MainState::Ready);
+    assert_eq!(car.torque(), 0);
+
+    car.brake = true;
+    car.shift(Lever::Pulled);
+    assert_eq!(car.state(), MainState::Drive);
+    assert_eq!(car.torque(), 0);
+    car.brake = false;
+    car.run(2_000);
+    assert!((149_000..=150_000).contains(&car.torque()));
+
+    // A push selects neutral, also while driving.
+    car.rpm = Some(CRUISE);
+    car.lever = Lever::Pushed;
+    car.step();
+    assert_eq!(car.state(), MainState::Ready);
+    assert_eq!(car.torque(), 0);
+    assert!(car.vcm.faults().is_empty());
+}
+
+#[test]
+fn reverse_gives_negative_torque() {
+    let mut car = Car::driving(Lever::Pushed);
+    car.pedal = 100;
+    car.run(2_000);
+    assert!((-75_000..=-74_000).contains(&car.torque()));
+}
+
+#[test]
+fn a_start_before_the_contactors_close_is_remembered() {
+    let mut car = Car::new();
+    car.run(100);
+    car.start = true;
+    car.step();
+    car.start = false;
+    car.run_to(|state| state == State::OpeningPrecharge);
+    assert_eq!(car.state(), MainState::On);
+    car.run_to(|state| state == State::Closed);
+    assert_eq!(car.state(), MainState::Ready);
+}
+
+#[test]
+fn a_key_off_forgets_the_start() {
+    let mut car = Car::new();
+    car.start = true;
+    car.run(100);
+    car.start = false;
+    car.key = false;
+    car.run(200);
+    assert_eq!(car.state(), MainState::Off);
+    car.key = true;
+    car.run_to(|state| state == State::Closed);
+    car.run(1_000);
+    assert_eq!(car.state(), MainState::On);
+}
+
+/// `Fault::MeasurementDisagreement` refuses the next close, so also ready
+/// mode. The brake switches and the gear lever do not.
+#[test]
+fn a_recorded_fault_refuses_ready_mode_but_does_not_end_it() {
+    let disagree = |car: &mut Car| {
+        car.link_error = 20_100;
+        car.run(1_100);
+        assert_eq!(
+            car.vcm.faults(),
+            Faults::only(Fault::MeasurementDisagreement)
+        );
+    };
+    let mut car = Car::closed();
+    disagree(&mut car);
+    car.start = true;
+    car.run(100);
+    assert_eq!(car.state(), MainState::On);
+
+    let mut car = at_full_torque();
+    disagree(&mut car);
+    assert_eq!(car.state(), MainState::Drive);
+    assert!(car.torque() > 100_000);
+}
+
+/// The speed at which D is accepted follows the parameters: 3 km/h is 225.3
+/// rpm with the default ones.
+#[test]
+fn the_motor_speed_and_the_drivetrain_decide_whether_d_is_accepted() {
+    let accepted = |rpm: Option<i16>, change: fn(&mut Car)| {
+        let mut car = Car::ready();
+        change(&mut car);
+        assert_eq!(car.config.check(), Ok(()));
+        car.rpm = rpm;
+        car.shift(Lever::Pulled);
+        car.state() == MainState::Drive
+    };
+    let slower: fn(&mut Car) = |car| {
+        car.config.standstill_speed = ecu_core::Speed::from_deci_kmh(10);
+    };
+    let third_gear: fn(&mut Car) = |car| {
+        car.config.drivetrain.gear = ecu_core::Ratio::from_thousandths(1_260);
+        car.config.torque.regeneration.zero_below = ecu_core::Speed::from_kmh(6);
+    };
+
+    for sign in [1, -1] {
+        assert!(accepted(Some(225 * sign), |_| {}));
+        assert!(!accepted(Some(226 * sign), |_| {}));
+        assert!(accepted(Some(75 * sign), slower));
+        assert!(!accepted(Some(76 * sign), slower));
+        assert!(accepted(Some(137 * sign), third_gear));
+        assert!(!accepted(Some(138 * sign), third_gear));
+    }
+    assert!(!accepted(None, |_| {}));
+}
+
+#[test]
+fn the_brake_and_the_home_switch_leave_no_driving_torque() {
+    let mut car = at_full_torque();
+    car.brake = true;
+    car.step();
+    assert_eq!(car.torque(), 0);
+
+    // It counts as a released pedal, so the filter still applies.
+    let mut car = at_full_torque();
+    car.home_switch_stuck = true;
+    car.run(150);
+    assert!(car.torque() <= 10_000);
+    car.run(2_000);
+    assert!((-25_000..-24_000).contains(&car.torque()));
+}
+
+/// The torque is gone in the first step without a valid value. The faults come
+/// later, when it stays away.
+#[test]
+fn a_missing_value_removes_the_torque_at_once() {
+    type Break = fn(&mut Car);
+    let breaks: [Break; 2] = [|car| car.accelerator_open = true, |car| car.rpm = None];
+    for break_car in breaks {
+        let mut car = at_full_torque();
+        break_car(&mut car);
+        car.step();
+        assert_eq!(car.torque(), 0);
+        assert_eq!(car.state(), MainState::Drive);
+        assert!(car.vcm.faults().is_empty());
+    }
+}
+
+#[test]
+fn a_fault_that_opens_the_contactors_removes_the_torque_in_the_same_step() {
+    type Break = fn(&mut Car);
+    let faults: [(Break, Fault); 3] = [
+        (|car| car.interlock = false, Fault::InterlockOpen),
+        (
+            |car| car.packs[REAR].open_request = Some(OpenReason::CellVoltageLow),
+            Fault::BmsOpenRequest,
+        ),
+        (
+            |car| car.packs[FRONT].state = Some(BmsState::Tripped(TripReason::CurrentHigh)),
+            Fault::BmsTrip,
+        ),
+    ];
+    for (break_car, fault) in faults {
+        let mut car = at_full_torque();
+        break_car(&mut car);
+        car.step();
+        assert!(car.vcm.faults().contains(fault));
+        assert_eq!(car.state(), MainState::Fault);
+        assert_eq!(car.torque(), 0);
+    }
+}
+
+#[test]
+fn a_unit_that_is_lost_removes_the_torque() {
+    type Break = fn(&mut Car);
+    let units: [(Break, Fault); 2] = [
+        (|car| car.inverter_silent = true, Fault::InverterLost),
+        (|car| car.packs[REAR].silent = true, Fault::RearBmsLost),
+    ];
+    for (silence, fault) in units {
+        let mut car = at_full_torque();
+        silence(&mut car);
+        car.run(100);
+        assert_eq!(car.vcm.faults(), Faults::only(fault));
+        assert_eq!(car.state(), MainState::Fault);
+        assert_eq!(car.torque(), 0);
+    }
+}
+
+/// 100 A less 5 A for the converter, at 360 V and 80 %, are 27.4 kW, which is
+/// 65.3 Nm at 4000 rpm.
+#[test]
+fn the_lower_limit_of_the_two_packs_counts() {
+    for weak in [FRONT, REAR] {
+        let mut car = at_full_torque();
+        car.rpm = Some(4_000);
+        car.packs[weak].limit_drop = [1_000, 2_000];
+        car.step();
+        assert!(
+            (65_000..=65_500).contains(&car.torque()),
+            "{}",
+            car.torque()
+        );
+
+        // The weak pack takes no charge.
+        car.pedal = 0;
+        car.run(2_000);
+        assert_eq!(car.torque(), 0);
+    }
+}
+
+/// The key counts as off after 100 ms.
+#[test]
+fn a_key_off_while_driving_unloads_and_then_opens() {
+    let mut car = at_full_torque();
+    car.current = 1_000;
+    car.key = false;
+    car.run(100);
+    assert_eq!(car.state(), MainState::Drive);
+    assert!(car.torque() > 100_000);
+    car.step();
+    assert_eq!(car.state(), MainState::Off);
+    assert_eq!(car.torque(), 0);
+    assert_eq!(car.vcm.contactor_state(), State::Unloading);
+    assert!(!car.is_open());
+    car.current = 0;
+    car.run(200);
+    assert_eq!(car.vcm.contactor_state(), State::Open);
+    assert!(car.vcm.faults().is_empty());
+}
+
+/// Runs until the VCM lets go of its supply, and gives the time since the
+/// contactors opened.
+fn time_to_release(car: &mut Car) -> u32 {
+    let opened = car.run_to(|state| state.is_open());
+    for _ in 0..2_000 {
+        if !car.is_powered() {
+            return car.now - 10 - opened;
+        }
+        car.step();
+    }
+    panic!("it stays powered");
+}
+
+#[test]
+fn it_sleeps_when_the_link_is_discharged() {
+    let mut car = Car::closed();
+    car.link_decay = 99;
+    assert!(car.is_powered());
+    car.key = false;
+    let time = time_to_release(&mut car);
+    assert!((1_000..5_000).contains(&time), "{time}");
+    assert!(car.link < 40_000, "{}", car.link);
+    assert!(car.vcm.faults().is_empty());
+}
+
+#[test]
+fn it_sleeps_10_s_after_the_contactors_opened_at_the_latest() {
+    // The link stays charged, or a BMS no longer tells its voltage.
+    let mut car = Car::closed();
+    car.link_decay = 100;
+    car.key = false;
+    assert_eq!(time_to_release(&mut car), 10_000);
+
+    let mut car = Car::closed();
+    car.key = false;
+    car.run_to(|state| state == State::Opening);
+    car.packs[REAR].silent = true;
+    assert_eq!(time_to_release(&mut car), 10_000);
+}
+
+/// The inverter has lost its supply, so its silence is no fault. The key comes
+/// back before the VCM is asleep.
+#[test]
+fn an_inverter_that_is_switched_off_is_not_lost() {
+    let mut car = Car::closed();
+    car.key = false;
+    time_to_release(&mut car);
+    // It still sends for a moment.
+    car.run(50);
+    car.inverter_silent = true;
+    car.run(5_000);
+    assert!(car.vcm.faults().is_empty());
+    assert!(!car.is_powered());
+
+    car.key = true;
+    car.step();
+    assert!(car.is_powered());
+    car.run(200);
+    car.inverter_silent = false;
+    car.run_to(|state| state == State::Closed);
+    assert!(car.vcm.faults().is_empty());
+
+    // From its first status on it is tracked again.
+    car.inverter_silent = true;
+    car.run(100);
+    assert_eq!(car.vcm.faults(), Faults::only(Fault::InverterLost));
+}
+
+/// Something the driver, the road or a unit does.
+#[derive(Debug, Clone, Copy)]
+enum Event {
+    Key(bool),
+    Start(bool),
+    Brake(bool),
+    Lever(Lever),
+    Pedal(u16),
+    HomeSwitchStuck(bool),
+    AcceleratorOpen(bool),
+    Speed(Option<i16>),
+    Interlock(bool),
+    Limits(usize, [u16; 2]),
+    InverterSilent(bool),
+}
+
+impl Event {
+    fn any() -> impl Strategy<Value = Self> {
+        let lever = prop_oneof![Just(Lever::Rest), Just(Lever::Pulled), Just(Lever::Pushed)];
+        let speed = prop_oneof![Just(0), -400..=400i16, -9_000..=9_000i16];
+        prop_oneof![
+            1 => proptest::bool::weighted(0.8).prop_map(Self::Key),
+            4 => any::<bool>().prop_map(Self::Start),
+            8 => any::<bool>().prop_map(Self::Brake),
+            8 => lever.prop_map(Self::Lever),
+            8 => (0..=100u16).prop_map(Self::Pedal),
+            1 => any::<bool>().prop_map(Self::HomeSwitchStuck),
+            1 => any::<bool>().prop_map(Self::AcceleratorOpen),
+            8 => proptest::option::weighted(0.9, speed).prop_map(Self::Speed),
+            1 => proptest::bool::weighted(0.9).prop_map(Self::Interlock),
+            2 => (0..2usize, any::<[bool; 2]>())
+                .prop_map(|(pack, empty)| Self::Limits(pack, empty.map(|on| if on { 2_000 } else { 0 }))),
+            1 => proptest::bool::weighted(0.1).prop_map(Self::InverterSilent),
+        ]
+    }
+
+    fn apply(self, car: &mut Car) {
+        match self {
+            Self::Key(on) => car.key = on,
+            Self::Start(on) => car.start = on,
+            Self::Brake(on) => car.brake = on,
+            Self::Lever(lever) => car.lever = lever,
+            Self::Pedal(percent) => car.pedal = percent,
+            Self::HomeSwitchStuck(on) => car.home_switch_stuck = on,
+            Self::AcceleratorOpen(on) => car.accelerator_open = on,
+            Self::Speed(rpm) => car.rpm = rpm,
+            Self::Interlock(closed) => car.interlock = closed,
+            Self::Limits(pack, drop) => car.packs[pack].limit_drop = drop,
+            Self::InverterSilent(on) => car.inverter_silent = on,
+        }
+    }
+}
+
+proptest! {
+    /// Whatever the driver does, there is torque only in drive, and with the
+    /// brake applied only against the motion.
+    #[test]
+    fn no_torque_outside_drive_and_none_that_accelerates_with_the_brake(
+        events in proptest::collection::vec((Event::any(), 1..60u32), 1..60),
+    ) {
+        let mut car = Car::driving(Lever::Pulled);
+        for (event, steps) in events {
+            event.apply(&mut car);
+            for _ in 0..steps {
+                car.step();
+                let torque = car.torque();
+                let driving = car.state() == MainState::Drive;
+                prop_assert!(driving || torque == 0, "{:?}", car.state());
+                if torque != 0 {
+                    prop_assert_eq!(car.vcm.contactor_state(), State::Closed);
+                    if car.brake {
+                        prop_assert_ne!(torque > 0, car.rpm.unwrap() > 0);
+                    }
+                }
+            }
+        }
+    }
+}

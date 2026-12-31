@@ -89,6 +89,12 @@ impl Reaction {
     pub fn refuses_close(self) -> bool {
         self >= Self::Recorded
     }
+
+    /// Whether the car may no longer drive, with the contactors still closed or
+    /// not.
+    pub fn stops_driving(self) -> bool {
+        self >= Self::NoClose
+    }
 }
 
 impl ecu_core::Fault for Fault {

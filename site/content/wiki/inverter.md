@@ -101,9 +101,11 @@ the inverter is the terminated end opposite the VCM; see
 
 To keep the inverter happy, three CAN frames need to be sent periodically:
 
-- ID `0x11A`
-- ID `0x1D4`
-- ID `0x50B`
+- ID `0x11A`, every 10 ms
+- ID `0x1D4`, every 10 ms
+- ID `0x50B`, every 100 ms
+
+The messages are described under [[EV-CAN#keep-alives]].
 
 # Start procedure
 

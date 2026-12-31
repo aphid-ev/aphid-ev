@@ -7,8 +7,8 @@
 //! describes the structure.
 //!
 //! Safety-relevant: the contactor sequence, the fault reactions, the
-//! heartbeat timeouts, the pedal position, the brake state and the direction
-//! rules live here. Change them only with a test that covers the change.
+//! heartbeat timeouts, the pedal position, the brake state, the direction
+//! rules, the vehicle states and the torque request live here. Change them only with a test that covers the change.
 
 // Tests link the standard test harness, so std is only excluded otherwise.
 #![cfg_attr(not(test), no_std)]
@@ -31,7 +31,9 @@ pub mod fault;
 pub mod inputs;
 pub mod outputs;
 pub mod speed;
+pub mod torque;
 mod vcm;
+pub mod vehicle;
 
 pub use config::Config;
 pub use fault::{Fault, Faults, Reaction};

@@ -16,8 +16,8 @@ pub struct Inputs {
 
 /// The level of each switch input at the MCU pin, true for high.
 ///
-/// The 12 V inputs read high while their switch is closed. LOCK FB and
-/// CHG STOP are switches to ground with pull-ups, so they read low while
+/// The 12 V inputs read high while their switch is closed. ACCEL HOME, LOCK FB
+/// and CHG STOP are switches to ground with pull-ups, so they read low while
 /// closed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -34,6 +34,8 @@ pub struct Switches {
     /// The gear lever's pair toward R; R2 is the normally closed switch.
     pub r1: bool,
     pub r2: bool,
+    /// Low while the accelerator pedal is at its rest stop.
+    pub pedal_home: bool,
     pub park_brake: bool,
     /// High while the HV interlock loop is closed.
     pub interlock: bool,
@@ -46,6 +48,11 @@ impl Switches {
     /// disagree.
     pub const fn is_brake_applied(&self) -> bool {
         self.brake1 || self.brake2
+    }
+
+    /// The home switch of the accelerator pedal is closed.
+    pub const fn is_pedal_home(&self) -> bool {
+        !self.pedal_home
     }
 }
 

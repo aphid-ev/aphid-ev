@@ -15,9 +15,8 @@ starts up. Its behaviour will be in `crates/vcm-control`, built as
 # Modules
 
 The application is one [[firmware#step|step function]] made of these
-parts. The step function, the heartbeats, the contactors, the fault table, the pedal
-position and the accelerator and brake checks exist. Nothing uses the pedal position yet. The other parts
-are planned.
+parts. All of them exist in `crates/vcm-control` except the outputs, of which only the EV relay does.
+No pins are connected to the application yet.
 
 | Part | Does | Specified under |
 | --- | --- | --- |
@@ -90,6 +89,9 @@ The position where the driving torque starts has to be at or above the
 [[Monitor firmware#torque|released limit]] of the monitor, 20 % of the supply on ACCEL 1. The main
 application refuses a calibration and a map that break this rule.
 
+The pedal counts as released while its [[accelerator#home-switch|home switch]] is closed, whatever
+the two signals say.
+
 ## Speed limit {#speed-limit}
 
 | Direction | The driving torque starts to fall | It is zero |
@@ -97,7 +99,8 @@ application refuses a calibration and a map that break this rule.
 | Forward | 90 km/h | 100 km/h |
 | Reverse | 15 km/h | 20 km/h |
 
-The speed limit does not reduce the regeneration.
+The speed limit does not reduce the regeneration. It does not act while the car rolls against the
+selected direction, where driving torque slows the car down.
 
 ## Speed of the car {#car-speed}
 
@@ -138,10 +141,13 @@ The torque request follows the map through a first-order filter with two time co
 - From driving to regeneration, or back, the torque first falls towards zero with the short
   constant. Below 2 Nm it counts as zero, and then it grows with the long one.
 
-The filter never delays these two rules:
+The filter never delays these rules:
 
 - With a brake switch closed the driving torque is zero in the same step.
-- Outside drive the torque is zero in the same step.
+- Outside drive the torque is zero in the same step. The same holds without a valid pedal signal,
+  motor speed or battery limit.
+- Regeneration is never above the value for a closed brake switch at the present speed, so it is
+  zero in the same step when the car stops.
 
 ## Battery limits {#battery-limits}
 
@@ -177,12 +183,16 @@ Brake switch 2 has its feed behind the EV relay, so the two are not compared whi
 | --- | --- |
 | Stop lamps | While a brake switch is closed, and while the car slows down by more than 0.7 m/s² with regeneration, see [[#stop-lamps]]. |
 | Reverse lamp | While R is the selected direction. Moving the lever is not enough. |
-| EV relay, with the coolant pump | From wake until the contactors are open and `V_out` of both packs is below 20 V, but at most 10 s after they opened. |
+| EV relay, with the coolant pump | From wake. After the key is turned off it stays on until the contactors are open and `V_out` of both packs is below 20 V, but at most 10 s after they opened. |
 | DCDC EN | While the contactors are closed and no controlled open has begun. |
 | Fan relay | Above 55 °C in the motor or the inverter, until both are below 45 °C. Also while a temperature is unknown. |
 
 - **Fan.** The scale of the temperatures from the inverter is not verified, see [[EV-CAN]]. Until it
   is, the fan follows the EV relay.
+- **Sleep.** The VCM holds its own supply as long as the EV relay. If it slept with the DC link still
+  charged, a key turned on soon after would give a fault for a welded contactor.
+- **Inverter.** The inverter goes silent when the EV relay opens. It is tracked again from its first
+  message after the relay has closed.
 - The outputs while charging are not decided here.
 
 ## Stop lamps {#stop-lamps}

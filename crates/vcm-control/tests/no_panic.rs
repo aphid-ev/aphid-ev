@@ -16,7 +16,7 @@ fn millivolts() -> impl Strategy<Value = Millivolts> {
 }
 
 fn switches() -> impl Strategy<Value = Switches> {
-    any::<[bool; 12]>().prop_map(
+    any::<[bool; 13]>().prop_map(
         |[
             ign,
             crank,
@@ -26,6 +26,7 @@ fn switches() -> impl Strategy<Value = Switches> {
             d2,
             r1,
             r2,
+            pedal_home,
             park_brake,
             interlock,
             lock_fb,
@@ -40,6 +41,7 @@ fn switches() -> impl Strategy<Value = Switches> {
                 d2,
                 r1,
                 r2,
+                pedal_home,
                 park_brake,
                 interlock,
                 lock_fb,

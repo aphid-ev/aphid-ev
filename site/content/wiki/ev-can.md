@@ -191,6 +191,21 @@ temperatures, taken from the first VCM prototype. None of the three has
 been checked against a real inverter. Bytes marked `???` below are encoded
 as the prototype had them and are unverified too.
 
+## `0x11A` and `0x50B` — Keep-alives {#keep-alives}
+
+**Sender:** VCM
+**Receiver:** Traction inverter
+
+| ID | Period | DLC |
+| --- | --- | --- |
+| `0x11A` | 10 ms | 8 bytes |
+| `0x50B` | 100 ms | 7 bytes |
+
+The periods and lengths are those of the AZE0 in leaf_can_bus_messages. The
+contents are from the first VCM prototype: `0x11A` has a counter from 0 to 255 in
+byte 6 and the CRC in byte 7, and `0x50B` has neither. leaf_can_bus_messages
+defines no counter or CRC in `0x11A`.
+
 ## `0x1D4` — Torque request
 
 **Sender:** VCM

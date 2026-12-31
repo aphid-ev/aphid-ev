@@ -65,6 +65,7 @@ pub struct Accelerator {
 pub enum MainState {
     #[default]
     Off,
+    On,
     Ready,
     Drive,
     Charge,

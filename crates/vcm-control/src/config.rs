@@ -10,6 +10,7 @@ use ecu_core::{Duration, OutOfBounds, Speed};
 use crate::direction::{HIGHEST_STANDSTILL_RPM, STANDSTILL_SPEED};
 use crate::driver::{BRAKE_DISAGREEMENT_TIME, PedalCalibration};
 use crate::speed::Drivetrain;
+use crate::torque::TorqueParameters;
 
 /// The parameters of the main application.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,6 +22,7 @@ pub struct Config {
     pub drivetrain: Drivetrain,
     /// See [`STANDSTILL_SPEED`].
     pub standstill_speed: Speed,
+    pub torque: TorqueParameters,
 }
 
 impl Config {
@@ -36,6 +38,7 @@ impl Config {
                 parameter: STANDSTILL_SPEED.name,
             });
         }
+        self.torque.check(&self.pedal, &self.drivetrain)?;
         Ok(())
     }
 }
@@ -47,6 +50,7 @@ impl Default for Config {
             brake_disagreement_time: BRAKE_DISAGREEMENT_TIME.default,
             drivetrain: Drivetrain::default(),
             standstill_speed: STANDSTILL_SPEED.default,
+            torque: TorqueParameters::default(),
         }
     }
 }
