@@ -172,6 +172,8 @@ impl Pack {
 pub struct Conditions {
     /// The key or the charge cable wants the contactors closed.
     pub close_requested: bool,
+    /// A message of the monitor counts, so it can be asked for safe power.
+    pub monitor_present: bool,
     /// `None` while the BMS is not present, which has a fault of its own.
     pub front: Option<Pack>,
     pub rear: Option<Pack>,
@@ -562,6 +564,7 @@ impl ContactorSequence {
             State::Open
                 if expired
                     && conditions.close_requested
+                    && conditions.monitor_present
                     && self.may_precharge(now)
                     && conditions.both(Pack::is_ready) =>
             {

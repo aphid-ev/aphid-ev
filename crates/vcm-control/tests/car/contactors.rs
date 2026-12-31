@@ -148,6 +148,45 @@ fn safe_power_that_does_not_come_refuses_the_close() {
     car.assert_no_close(Fault::SafePowerMissing);
 }
 
+#[test]
+fn the_close_waits_for_a_monitor_that_starts_late() {
+    for start in [600, 950] {
+        let mut car = Car::new();
+        car.monitor_start = start;
+        while car.now < start {
+            car.step();
+            assert!(car.is_open(), "{} ms", car.now);
+            assert!(!car.to_monitor.unwrap().safe_power_request);
+        }
+        assert_eq!(car.vcm.contactor_state(), State::Open);
+
+        let enabling = car.run_to(|state| state == State::Enabling);
+        assert!((start..=start + 20).contains(&enabling), "{enabling}");
+        car.run_to(|state| state == State::Closed);
+        car.run(1_000);
+        assert!(car.vcm.faults().is_empty());
+    }
+}
+
+#[test]
+fn a_monitor_that_never_starts_refuses_the_close_after_1_s() {
+    let mut car = Car::new();
+    car.monitor_start = u32::MAX;
+    assert_eq!(car.run_to(|state| state == State::Fault), 1_000);
+    assert!(car.log.iter().all(|(_, command)| command.is_open()));
+    car.assert_no_close(Fault::MonitorLost);
+}
+
+/// The longer time for the monitor does not give a BMS more time.
+#[test]
+fn a_silent_bms_is_missing_after_500_ms_while_the_monitor_starts() {
+    let mut car = Car::new();
+    car.monitor_start = 600;
+    car.packs[REAR].silent = true;
+    assert_eq!(car.run_to(|state| state == State::Fault), 500);
+    car.assert_no_close(Fault::RearBmsMissing);
+}
+
 /// The wake finds a contactor that has welded before it, by its auxiliary
 /// contact. Here it welds after that, and only the voltages can tell.
 #[test]

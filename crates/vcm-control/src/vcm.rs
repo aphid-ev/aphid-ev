@@ -18,14 +18,18 @@ use ecu_core::{
 };
 use ev_can::{InverterStatus, TorqueRequest};
 use vcm_common::high_side::HighSideSense;
-use vcm_common::link::{self, Link, MainState, MainToMonitor, MonitorToMain};
+use vcm_common::link::{Link, MainState, MainToMonitor, MonitorToMain};
 
 /// How long a unit on CAN may be silent: each BMS and the inverter. The
-/// monitor has [`link::LINK_TIMEOUT`].
+/// monitor has [`vcm_common::link::LINK_TIMEOUT`].
 pub const HEARTBEAT_TIMEOUT: Duration = Duration::from_millis(100);
 /// How long each BMS has after wake to send its first status and
 /// measurements.
 pub const BMS_FIRST_STATUS: Duration = WAKE_TIMEOUT;
+/// How long the monitor has after wake until its first message counts. Its
+/// bootloader waits longer than that of the main MCU. Nothing closes before
+/// that message, see [`Conditions::monitor_present`].
+pub const MONITOR_FIRST_MESSAGE: Duration = Duration::from_secs(1);
 /// How long the key has to be off before the contactors open, so that a worn
 /// key switch does not open them while the car drives.
 pub const KEY_OFF_DELAY: Duration = Duration::from_millis(100);
@@ -105,8 +109,7 @@ impl Vcm {
     pub const fn new(now: Instant) -> Self {
         Self {
             faults: Faults::new(),
-            // The monitor runs from the same wake, so it gets no grace.
-            monitor: Link::new(now, Some(link::LINK_TIMEOUT)),
+            monitor: Link::new(now, Some(MONITOR_FIRST_MESSAGE)),
             // The inverter is powered through the EV relay and is only
             // tracked from its first status.
             inverter: Self::untracked_inverter(now),
@@ -258,6 +261,7 @@ impl Application for Vcm {
         let accelerator = inputs.analog.accelerator();
         let conditions = Conditions {
             close_requested: self.key.update(now, inputs.switches.ign),
+            monitor_present: self.monitor.latest(now).is_some(),
             front: self.front_bms.pack(now),
             rear: self.rear_bms.pack(now),
             link: self.inverter.latest(now).map(|status| status.dc_link),
@@ -526,40 +530,54 @@ mod tests {
         assert_eq!(vcm.faults(), Faults::only(Fault::InterlockOpen));
     }
 
+    /// Inputs of a healthy car whose monitor sends nothing.
+    fn without_monitor() -> Inputs {
+        let mut inputs = healthy();
+        inputs.received.monitor = None;
+        inputs
+    }
+
     #[test]
-    fn a_silent_monitor_is_lost_after_100_ms() {
+    fn a_monitor_that_never_starts_is_lost_after_1_s() {
         let mut vcm = Bench::new(ms(0));
-        let without_monitor = |_| Inputs {
-            received: Received {
-                monitor: None,
-                ..healthy().received
-            },
-            ..healthy()
-        };
-        vcm.run(0, 90, without_monitor);
+        vcm.run(0, 990, |_| without_monitor());
         assert!(vcm.faults().is_empty());
 
-        vcm.run(100, 100, without_monitor);
+        vcm.step(ms(1_000), &without_monitor());
         assert_eq!(vcm.faults(), Faults::only(Fault::MonitorLost));
         assert_eq!(vcm.reaction(), Some(Reaction::ImmediateOpen));
     }
 
+    /// Its messages are new, but they echo nothing, so none of them counts.
+    #[test]
+    fn a_monitor_that_never_receives_is_lost_after_1_s() {
+        let mut vcm = Bench::new(ms(0));
+        let deaf = |vcm: &mut Bench, now: u32| {
+            vcm.to_monitor = None;
+            vcm.step(ms(now), &healthy());
+        };
+        for now in (0..1_000).step_by(10) {
+            deaf(&mut vcm, now);
+        }
+        assert!(vcm.faults().is_empty());
+
+        deaf(&mut vcm, 1_000);
+        assert_eq!(vcm.faults(), Faults::only(Fault::MonitorLost));
+    }
+
     #[test]
     fn a_monitor_that_stops_is_lost_100_ms_after_its_last_message() {
-        let mut vcm = Bench::new(ms(0));
-        vcm.run(0, 500, |_| healthy());
-        let without_monitor = |_| Inputs {
-            received: Received {
-                monitor: None,
-                ..healthy().received
-            },
-            ..healthy()
-        };
+        // The message at 0 ms has no echo, so the one at 10 ms is the first
+        // that counts.
+        for last in [10, 500, 2_000] {
+            let mut vcm = Bench::new(ms(0));
+            vcm.run(0, last, |_| healthy());
+            vcm.run(last + 10, last + 90, |_| without_monitor());
+            assert!(vcm.faults().is_empty(), "{last}");
 
-        vcm.run(510, 590, without_monitor);
-        assert!(vcm.faults().is_empty());
-        vcm.run(600, 600, without_monitor);
-        assert_eq!(vcm.faults(), Faults::only(Fault::MonitorLost));
+            vcm.step(ms(last + 100), &without_monitor());
+            assert_eq!(vcm.faults(), Faults::only(Fault::MonitorLost), "{last}");
+        }
     }
 
     #[test]
