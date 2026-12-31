@@ -101,14 +101,17 @@ fn monitor() -> impl Strategy<Value = MonitorToMain> {
     let fault = prop_oneof![
         Just(MonitorFault::InterlockOpen),
         Just(MonitorFault::MainLost),
+        Just(MonitorFault::TorqueRequestLost),
         Just(MonitorFault::AcceleratorSignal),
         Just(MonitorFault::AcceleratorSupply),
         Just(MonitorFault::TorqueRequest),
         Just(MonitorFault::DirectionChange),
+        Just(MonitorFault::StopIgnored),
     ];
     let state = prop_oneof![
         Just(MonitorState::Init),
         Just(MonitorState::Active),
+        fault.clone().prop_map(MonitorState::Stopping),
         fault.prop_map(MonitorState::Fault),
     ];
     let header =

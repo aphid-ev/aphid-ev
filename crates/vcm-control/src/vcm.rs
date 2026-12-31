@@ -18,7 +18,7 @@ use ecu_core::{
 };
 use ev_can::{InverterStatus, TorqueRequest};
 use vcm_common::high_side::HighSideSense;
-use vcm_common::link::{Link, MainState, MainToMonitor, MonitorToMain};
+use vcm_common::link::{Link, MainState, MainToMonitor, MonitorState, MonitorToMain};
 
 /// How long a unit on CAN may be silent: each BMS and the inverter. The
 /// monitor has [`vcm_common::link::LINK_TIMEOUT`].
@@ -232,6 +232,12 @@ impl Vcm {
                 self.monitor.status(now),
                 HeartbeatStatus::Missing | HeartbeatStatus::Lost
             ),
+        );
+        active.raise_if(
+            Fault::MonitorStopRequest,
+            self.monitor
+                .latest(now)
+                .is_some_and(|monitor| matches!(monitor.state, MonitorState::Stopping(_))),
         );
         active.raise_if(
             Fault::InverterLost,

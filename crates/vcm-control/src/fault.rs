@@ -12,6 +12,8 @@ pub enum Fault {
     InterlockOpen,
     /// The monitor has been silent on the serial link for 100 ms.
     MonitorLost,
+    /// The monitor has found a fault and asks for the contactors to open.
+    MonitorStopRequest,
     /// The inverter's status has been missing for 100 ms.
     InverterLost,
     /// The front BMS's fast status has been missing for 100 ms.
@@ -103,6 +105,7 @@ impl ecu_core::Fault for Fault {
     const ALL: &'static [Self] = &[
         Self::InterlockOpen,
         Self::MonitorLost,
+        Self::MonitorStopRequest,
         Self::InverterLost,
         Self::FrontBmsLost,
         Self::RearBmsLost,
@@ -137,7 +140,8 @@ impl ecu_core::Fault for Fault {
             | Self::SafePowerLost
             | Self::PrechargeFailed
             | Self::BmsTrip => Reaction::ImmediateOpen,
-            Self::InverterLost
+            Self::MonitorStopRequest
+            | Self::InverterLost
             | Self::OutputBelowStack
             | Self::VoltageUnknown
             | Self::Accelerator
@@ -169,6 +173,7 @@ mod tests {
         let table = [
             (Fault::InterlockOpen, Reaction::ImmediateOpen),
             (Fault::MonitorLost, Reaction::ImmediateOpen),
+            (Fault::MonitorStopRequest, Reaction::ControlledOpen),
             (Fault::InverterLost, Reaction::ControlledOpen),
             (Fault::FrontBmsLost, Reaction::ImmediateOpen),
             (Fault::RearBmsLost, Reaction::ImmediateOpen),

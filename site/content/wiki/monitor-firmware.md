@@ -63,14 +63,16 @@ find it.
 
 # States
 
-The firmware has only three states:
+The firmware has four states:
 
 ```mermaid
 stateDiagram-v2
     [*] --> Init: Reset
     Init --> Active: Main application requests activation, interlock closed, pedal released
     Active --> Init: Main application releases safe power
-    Active --> Fault: A fault occurs
+    Active --> Stopping: A fault that allows a stop
+    Active --> Fault: Any other fault
+    Stopping --> Fault: Main application releases safe power, or does not stop in time
     Fault --> [*]: Next key cycle
 ```
 
@@ -96,7 +98,7 @@ above the released window therefore keeps the contactors open, instead
 of switching the torque checks off unnoticed. It refuses the request while
 the requested torque is above a limit under [[#torque]]. It also refuses it
 until a torque request has counted within the last 100 ms, as described
-under [[#torque]]. Otherwise the timeout could trip in the first step in
+under [[#torque-missing]]. Otherwise the timeout could trip in the first step in
 `Active`.
 
 The firmware also refuses the request while the accelerator signal or
@@ -114,29 +116,66 @@ a charge, the firmware switches the high side output off and returns to
 `Init`. That is a normal shutdown, not a fault. The
 [[contactors#opening|opening sequence]] describes when it happens.
 
+## Stopping {#stopping}
+
+`High side output: on`
+
+A contactor that opens under load wears, and it can weld. For the faults that allow
+it, the monitor therefore asks the main application to stop the car before it cuts safe
+power. The table under [[#faults]] says which faults those are.
+
+The request is the state itself, which the monitor sends every 10 ms on the
+[[firmware#link|serial link]]. The main application answers with a
+[[contactors#opening|controlled open]]. It requests zero torque in the same step, and
+opens the contactors when the current is below 5 A or after 1 s. Then it releases safe
+power, and the monitor goes to `Fault`.
+
+The monitor cuts safe power itself in these cases:
+
+- The main application requests more than **10 Nm** in either direction, **100 ms** or
+  more after the start of `Stopping`. The answer takes about 30 ms.
+- It has not released safe power after **1.5 s**. The [[safety#cell-protection|BMS]]
+  waits as long after an open request.
+- A fault occurs that does not allow a stop.
+
+The first two are the fault "stop ignored". A stop goes on when its cause goes away.
+
 ## Fault
 
 `High side output: off`
 
-If a fault occurs, the application enters the fault state and the high
-side driver is deactivated. The monitor application remains in this state
+The high side driver is off. The monitor application remains in this state
 until the next key cycle, when the VCM goes to sleep and wakes again. A
 fault and a release of safe power in the same step lead to `Fault`.
 
-When the fault shows that the main application itself misbehaves, the
+When the main application no longer does what it should, the
 monitor also puts the main MCU's CAN1 transceiver in standby, which takes
-the main MCU off [[EV-CAN]]; see [[VCM electrical#can]]. Those faults are
-the main application being unresponsive, a faulty torque request and a
-faulty direction change. For the other faults the main MCU stays on the
-bus.
+the main MCU off [[EV-CAN]]; see [[VCM electrical#can]]. The table under [[#faults]]
+says for which faults. A main application that has stopped the car when it was asked to
+stays on the bus.
 
 The monitor can also reset the main MCU. It does not use that output
 yet, and keeps it released in every state.
 
 # Faults {#faults}
 
-The following conditions take the application from the active state to
-the fault state.
+The following conditions take the application out of the active state.
+
+| Fault | Reaction | Main MCU taken off EV-CAN |
+| --- | --- | --- |
+| HV interlock loop open | Cuts safe power at once | No |
+| Main application unresponsive | Cuts safe power at once | Yes |
+| Torque requests missing | Cuts safe power at once | Yes |
+| Faulty accelerator signal | Asks for a stop, see [[#stopping]] | No |
+| Faulty accelerator supply | Asks for a stop | No |
+| Faulty torque request | Asks for a stop | No |
+| Faulty direction change | Asks for a stop | No |
+| Stop ignored | Cuts safe power at once | Yes |
+
+The open interlock loop does not wait, because someone may be about to touch a part with
+high voltage. A main application that is unresponsive cannot be asked. Without torque
+requests the monitor cannot see whether the torque falls. When several faults occur in
+one step, one that cuts at once comes first.
 
 ## HV interlock loop open
 
@@ -170,7 +209,7 @@ A short between ACCEL 1 and ACCEL 2 is found when one output drives the
 pair, because both then read the same level and their sum is twice that
 level. When both outputs drive the pair equally, both read half the
 supply and the sum is the supply. Neither check can tell that from a pedal
-at half travel. The brake check under [[#torque]] then cuts safe power
+at half travel. The brake check under [[#torque]] then finds the torque
 when the driver brakes.
 
 ## Faulty accelerator supply
@@ -182,6 +221,19 @@ This fault is triggered when the supply is outside **4.5 V** to **5.5 V**,
 
 A short of the supply to the battery reads as 6.6 V, the full scale of the
 input, and triggers this fault.
+
+## Torque requests missing {#torque-missing}
+
+The monitor reads the torque requests back from [[EV-CAN]]. A request counts
+when its CRC is valid and its sequence counter differs from the one in the
+request before it. When the main application resends the same frame, its
+requests therefore stop counting. A counter that skips a value still counts,
+because the monitor reads only the newest frame in each 10 ms step and can
+miss one. The first request after reset has nothing to compare with and
+does not count.
+
+This fault is triggered at once when no request has counted for
+**100 ms**, ten request periods.
 
 ## Faulty torque request {#torque}
 
@@ -197,18 +249,7 @@ pedal is released or a brake switch is closed.
 The pedal is released while ACCEL 1 is below **20 %** of the supply. The
 sensor rests at 10 %.
 
-The monitor reads the torque requests back from EV-CAN. A request counts
-when its CRC is valid and its sequence counter differs from the one in the
-request before it. When the main application resends the same frame, its
-requests therefore stop counting. A counter that skips a value still counts,
-because the monitor reads only the newest frame in each 10 ms step and can
-miss one. The first request after reset has nothing to compare with and
-does not count.
-
-This fault is triggered at once when no request has counted for
-**100 ms**, ten request periods.
-
-This fault is also triggered when one of these holds for more than
+This fault is triggered when one of these holds for more than
 **200 ms**:
 
 - The pedal is released and the accelerating torque is above the creep
@@ -223,18 +264,19 @@ This fault is also triggered when one of these holds for more than
 The monitor does not compare the size of the torque with the pedal
 position while the pedal is pressed. A driver who gets more torque than
 expected lifts off the pedal or brakes, and the first two limits then
-apply.
+apply. If the main application does not react to the request to stop, the monitor cuts
+safe power 300 ms after the limit was exceeded.
 
 ## Faulty direction change {#direction-change}
 
 This fault is triggered at once when the main application changes the direction from
 D to R or from R to D while the motor speed is above **500 rpm** in either direction,
-about 6.7 km/h in second gear. A change by way of N counts too: the monitor compares
-D and R with the last direction that was not N. The main application sends the direction
+about 6.7 km/h in second gear. A change by way of N counts too, because the monitor
+compares D and R with the last direction that was not N. The main application sends the direction
 on the [[firmware#link|serial link]].
 
-When the inverter has not reported a valid speed for **100 ms**, the car may be moving,
-and the change is a fault. The main application accepts neither D nor R then.
+When the inverter has not reported a valid speed for **100 ms**, the car may be moving.
+A change is then a fault too. The main application accepts neither D nor R then.
 
 A car that rolls against the selected direction is no fault, as long as the direction
 does not change.

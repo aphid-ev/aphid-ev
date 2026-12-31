@@ -242,13 +242,13 @@ mod tests {
         0x01, // version
         0x07, // sequence 7
         0x03, // COBS (was 0x00: echo None); zero after 2 bytes
-        0x02, 0x01, // state Fault(MainLost)
+        0x03, 0x01, // state Fault(MainLost)
         0x02, // COBS (was 0x00: safe power off); zero after 1 byte
         0x01, // interlock closed
         0x01, // COBS (was 0x00: signal 1 0 mV); zero right after
         0x05, // COBS (was 0x00: signal 2 0 mV); next zero 4 bytes on
         0x88, 0x27, // supply: 5000 mV
-        0x9e, 0x4b, // CRC 0x4b9e
+        0x4d, 0x0c, // CRC 0x0c4d
         0x00, // delimiter
     ];
 

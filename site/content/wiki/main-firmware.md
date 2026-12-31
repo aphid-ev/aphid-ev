@@ -51,9 +51,8 @@ sees on ACCEL 1.
 There is no position while the signals or the supply are outside the limits
 under [[Monitor firmware#faults]], from the first such reading. After 100 ms it
 is a fault, and the main application makes a
-[[safety#fault-reactions|controlled open]]. The monitor also cuts safe power
-after 100 ms, so for now the contactors open before the current has fallen. The
-monitor is planned to wait for the main application to reach zero torque.
+[[safety#fault-reactions|controlled open]]. The monitor finds the same fault, and
+[[Monitor firmware#stopping|waits]] until the main application has stopped.
 
 # Torque {#torque}
 
