@@ -6,7 +6,7 @@
 //! the type instead of panicking or wrapping. An unsigned subtraction in the
 //! wrong order therefore gives zero, so compare two values with `abs_diff`.
 
-use core::ops::{Add, Mul, Sub};
+use core::ops::{Add, Mul, Neg, Sub};
 
 /// A voltage in millivolts. 32 bits reach 4 MV, above any pack voltage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -148,6 +148,42 @@ impl MillinewtonMetres {
     }
 }
 
+impl Add for MillinewtonMetres {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self(self.0.saturating_add(other.0))
+    }
+}
+
+impl Sub for MillinewtonMetres {
+    type Output = Self;
+
+    fn sub(self, other: Self) -> Self {
+        Self(self.0.saturating_sub(other.0))
+    }
+}
+
+impl Neg for MillinewtonMetres {
+    type Output = Self;
+
+    fn neg(self) -> Self {
+        Self(self.0.saturating_neg())
+    }
+}
+
+/// `fraction` of this torque, rounded toward zero. Saturates when the fraction
+/// is above one and the result does not fit.
+impl Mul<Fraction> for MillinewtonMetres {
+    type Output = Self;
+
+    fn mul(self, fraction: Fraction) -> Self {
+        let scaled = i64::from(self.0) * i64::from(fraction.0) / i64::from(Fraction::ONE.0);
+        let saturated = scaled.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
+        Self(i32::try_from(saturated).unwrap_or(i32::MAX))
+    }
+}
+
 /// A fraction of full scale, in steps of 0.01 %: 10 000 is the whole.
 ///
 /// A ratio of two measurements can exceed the whole, for example a sensor
@@ -192,6 +228,21 @@ impl Fraction {
         }
     }
 
+    /// How far `value` has come on the way from `from` up to `to`, all three in
+    /// the same unit: zero at or below `from`, and one at or above `to`.
+    /// Rounded down.
+    pub const fn progress(value: u16, from: u16, to: u16) -> Self {
+        if value >= to {
+            Self::ONE
+        } else if value <= from {
+            Self::ZERO
+        } else {
+            // Here `from` < `value` < `to`, so it is below one.
+            let part = (value - from) as u32 * Self::ONE.0 as u32;
+            Self((part / (to - from) as u32) as u16)
+        }
+    }
+
     /// The fraction this is short of the whole: 30 % gives 70 %. Zero above
     /// the whole.
     pub const fn complement(self) -> Self {
@@ -208,6 +259,16 @@ impl Add for Fraction {
 
     fn add(self, other: Self) -> Self {
         Self(self.0.saturating_add(other.0))
+    }
+}
+
+/// A fraction of a fraction, rounded down and saturating at [`Fraction::MAX`].
+impl Mul for Fraction {
+    type Output = Self;
+
+    fn mul(self, other: Self) -> Self {
+        let scaled = u32::from(self.0) * u32::from(other.0) / u32::from(Self::ONE.0);
+        Self(u16::try_from(scaled).unwrap_or(u16::MAX))
     }
 }
 
@@ -258,8 +319,18 @@ impl Speed {
         Self(deci_kmh)
     }
 
+    /// A whole number of km/h, saturating at the largest speed.
+    pub const fn from_kmh(kmh: u16) -> Self {
+        Self(kmh.saturating_mul(10))
+    }
+
     pub const fn as_deci_kmh(self) -> u16 {
         self.0
+    }
+
+    /// See [`Fraction::progress`].
+    pub const fn progress(self, from: Self, to: Self) -> Fraction {
+        Fraction::progress(self.0, from.0, to.0)
     }
 }
 
@@ -372,6 +443,63 @@ mod tests {
         assert_eq!(ma(-3) * Fraction::from_percent(50), ma(-1));
         assert_eq!(ma(i32::MAX) * Fraction::MAX, ma(i32::MAX));
         assert_eq!(ma(i32::MIN) * Fraction::MAX, ma(i32::MIN));
+    }
+
+    #[test]
+    fn torques_saturate_both_ways() {
+        let mnm = MillinewtonMetres::new;
+
+        assert_eq!(mnm(-1000) + mnm(1500), mnm(500));
+        assert_eq!(mnm(1000) - mnm(1500), mnm(-500));
+        assert_eq!(-mnm(1000), mnm(-1000));
+        assert_eq!(mnm(i32::MAX) + mnm(1), mnm(i32::MAX));
+        assert_eq!(mnm(i32::MIN) - mnm(1), mnm(i32::MIN));
+        assert_eq!(-mnm(i32::MIN), mnm(i32::MAX));
+    }
+
+    #[test]
+    fn a_speed_in_km_h() {
+        assert_eq!(Speed::from_kmh(90), Speed::from_deci_kmh(900));
+        assert_eq!(Speed::from_kmh(u16::MAX), Speed::from_deci_kmh(u16::MAX));
+        let half = Speed::from_deci_kmh(75).progress(Speed::from_kmh(5), Speed::from_kmh(10));
+        assert_eq!(half, Fraction::from_percent(50));
+    }
+
+    #[test]
+    fn scaling_a_torque() {
+        let nm = MillinewtonMetres::from_newton_metres;
+
+        assert_eq!(nm(-40) * Fraction::from_percent(25), nm(-10));
+        // Rounds toward zero both ways.
+        let odd = MillinewtonMetres::new;
+        assert_eq!(odd(3) * Fraction::from_percent(50), odd(1));
+        assert_eq!(odd(-3) * Fraction::from_percent(50), odd(-1));
+        assert_eq!(odd(i32::MAX) * Fraction::MAX, odd(i32::MAX));
+        assert_eq!(odd(i32::MIN) * Fraction::MAX, odd(i32::MIN));
+    }
+
+    #[test]
+    fn scaling_a_fraction() {
+        let percent = Fraction::from_percent;
+
+        assert_eq!(percent(50) * percent(50), percent(25));
+        assert_eq!(percent(30) * Fraction::ONE, percent(30));
+        assert_eq!(Fraction::MAX * Fraction::MAX, Fraction::MAX);
+    }
+
+    #[test]
+    fn progress_stops_at_both_ends() {
+        for (value, percent) in [(0, 0), (50, 0), (75, 25), (100, 50), (150, 100), (999, 100)] {
+            assert_eq!(
+                Fraction::progress(value, 50, 150),
+                Fraction::from_percent(percent),
+                "{value}"
+            );
+        }
+        // Without a way to go it is a step.
+        assert_eq!(Fraction::progress(49, 50, 50), Fraction::ZERO);
+        assert_eq!(Fraction::progress(50, 50, 50), Fraction::ONE);
+        assert_eq!(Fraction::progress(u16::MAX - 1, 0, u16::MAX).0, 9_999);
     }
 
     #[test]

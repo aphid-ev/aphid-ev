@@ -1,6 +1,6 @@
 //! The pieces every ECU's logic needs: units over integers, the scaling of
 //! ADC readings, time in
-//! milliseconds, debounce and timeout filters, received values that are
+//! milliseconds, debounce, timeout and low-pass filters, received values that are
 //! used only while recent, a heartbeat that tracks another unit's messages,
 //! the sleep rule of the nodes on CAN2, the latched fault set, the bounds of
 //! a parameter, the tasks the watchdog guards, and the [`Application`] trait
@@ -41,7 +41,7 @@ pub use adc::AdcReference;
 pub use application::Application;
 pub use bounds::{Bounds, OutOfBounds};
 pub use fault::{Fault, FaultSet};
-pub use filter::{Debounce, Timeout};
+pub use filter::{Debounce, LowPass, Timeout};
 pub use fresh::Fresh;
 pub use heartbeat::{Heartbeat, HeartbeatStatus};
 pub use sleep::{SleepRule, SleepStatus};
