@@ -3,7 +3,7 @@
 use crate::config::Config;
 use crate::contactors::{Conditions, ContactorSequence, Pack, State, WAKE_TIMEOUT};
 use crate::direction::{DirectionSelector, ShiftConditions};
-use crate::driver::{AcceleratorCheck, BrakeCheck};
+use crate::driver::{AcceleratorCheck, BrakeCheck, HomeSwitchCheck};
 use crate::fault::{Fault, Faults, Reaction};
 use crate::inputs::{Inputs, Received, ReceivedBms};
 use crate::outputs::{EvCanFrames, Outputs, Pins, SLOW_KEEPALIVE_PERIOD};
@@ -89,6 +89,7 @@ pub struct Vcm {
     rear_bms: BmsLink,
     key: Debounce,
     accelerator: AcceleratorCheck,
+    home_switch: HomeSwitchCheck,
     brake: BrakeCheck,
     vehicle: Vehicle,
     proximity: ProximityPilot,
@@ -119,6 +120,7 @@ impl Vcm {
             rear_bms: BmsLink::new(now),
             key: Debounce::new(false, Duration::ZERO, KEY_OFF_DELAY),
             accelerator: AcceleratorCheck::new(),
+            home_switch: HomeSwitchCheck::new(),
             brake: BrakeCheck::new(),
             vehicle: Vehicle::new(),
             proximity: ProximityPilot::new(),
@@ -280,6 +282,12 @@ impl Application for Vcm {
             Fault::Accelerator,
             self.accelerator.update(now, &accelerator),
         );
+        self.faults.latch(self.home_switch.update(
+            now,
+            &accelerator,
+            &inputs.switches,
+            &config.pedal,
+        ));
         self.faults.raise_if(
             Fault::BrakeSwitches,
             self.brake.update(

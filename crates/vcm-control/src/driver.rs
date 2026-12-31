@@ -1,6 +1,7 @@
 //! The accelerator pedal and the brake switches, from the `main-firmware`
 //! wiki page under "Pedal calibration" and "Driver input faults".
 
+use crate::fault::{Fault, Faults};
 use crate::inputs::Switches;
 use ecu_core::{Bounds, Debounce, Duration, Fraction, Instant, OutOfBounds, Timeout};
 use vcm_common::accelerator::{RELEASED, SIGNAL_MAX, SIGNAL_MIN};
@@ -29,6 +30,13 @@ pub const PEDAL_FULL: Bounds<Fraction> = Bounds {
 /// position is gone from the first such reading, so this only decides when the
 /// contactors open.
 pub const ACCELERATOR_FAULT_TIME: Duration = Duration::from_millis(100);
+/// How long the home switch and ACCEL 1 have to contradict each other before it
+/// is a fault. The torque does not wait for it, so there is no hurry.
+pub const HOME_SWITCH_FAULT_TIME: Duration = Duration::from_secs(1);
+/// How far above its rest position ACCEL 1 still counts as at rest, as a share
+/// of the supply. This is 0.6° of the lever, and the switch opens after 1° or
+/// more.
+pub const REST_TOLERANCE: Fraction = Fraction::from_hundredths_of_percent(50);
 /// How long the brake switches have to disagree before it is a fault. One
 /// switch closes a little before the other.
 pub const BRAKE_DISAGREEMENT_TIME: Bounds<Duration> = Bounds {
@@ -85,6 +93,31 @@ impl PedalCalibration {
         let full = supply * self.full;
         Fraction::of(signal - rest, full - rest).map(|travel| travel.min(Fraction::ONE))
     }
+
+    /// Whether ACCEL 1 at the ADC pins is at the rest position or below it.
+    fn is_at_rest(&self, pins: &Accelerator) -> bool {
+        let sensor = pins.at_sensor();
+        sensor.signal1 <= sensor.supply * (self.rest + REST_TOLERANCE)
+    }
+
+    /// This calibration with the rest position that the pedal has now, for a
+    /// request to store it. `None` when the home switch is open, when the
+    /// readings at the ADC pins are implausible, or when [`Self::check`]
+    /// refuses the position.
+    ///
+    /// Never call it without a request. A position that is learned by itself
+    /// would hide a lever that has moved on the sensor shaft.
+    pub fn with_rest_from(&self, pins: &Accelerator, switches: &Switches) -> Option<Self> {
+        if !switches.is_pedal_home() || !pins.is_plausible() {
+            return None;
+        }
+        let sensor = pins.at_sensor();
+        let calibration = Self {
+            rest: Fraction::of(sensor.signal1, sensor.supply)?,
+            ..*self
+        };
+        calibration.check().is_ok().then_some(calibration)
+    }
 }
 
 impl Default for PedalCalibration {
@@ -117,6 +150,50 @@ impl AcceleratorCheck {
 }
 
 impl Default for AcceleratorCheck {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Finds a home switch and an ACCEL 1 that contradict each other for
+/// [`HOME_SWITCH_FAULT_TIME`]. It does not change the pedal position.
+#[derive(Debug, Clone)]
+pub struct HomeSwitchCheck {
+    closed: Debounce,
+    open: Debounce,
+}
+
+impl HomeSwitchCheck {
+    pub const fn new() -> Self {
+        let check = Debounce::new(false, HOME_SWITCH_FAULT_TIME, Duration::ZERO);
+        Self {
+            closed: check,
+            open: check,
+        }
+    }
+
+    /// The faults that the readings at `now` confirm. Implausible readings say
+    /// nothing about the switch, and have a fault of their own.
+    pub fn update(
+        &mut self,
+        now: Instant,
+        pins: &Accelerator,
+        switches: &Switches,
+        calibration: &PedalCalibration,
+    ) -> Faults {
+        let plausible = pins.is_plausible();
+        let home = switches.is_pedal_home();
+        let closed = plausible && home && !pins.is_below_released_limit();
+        let open = plausible && !home && calibration.is_at_rest(pins);
+
+        let mut faults = Faults::new();
+        faults.raise_if(Fault::PedalHomeClosed, self.closed.update(now, closed));
+        faults.raise_if(Fault::PedalHomeOpen, self.open.update(now, open));
+        faults
+    }
+}
+
+impl Default for HomeSwitchCheck {
     fn default() -> Self {
         Self::new()
     }
@@ -354,6 +431,95 @@ mod tests {
                     prop_assert!(position < Fraction::ONE);
                 }
             }
+        }
+    }
+
+    fn home_switch(closed: bool) -> Switches {
+        Switches {
+            pedal_home: !closed,
+            ..Switches::default()
+        }
+    }
+
+    /// The faults of readings that are held for `millis`, with the home switch
+    /// closed or open.
+    fn home_faults(millis: u32, pins: &Accelerator, closed: bool) -> Faults {
+        let mut check = HomeSwitchCheck::new();
+        let mut faults = Faults::new();
+        for now in (0..=millis).step_by(10) {
+            let now = Instant::from_millis(now);
+            faults = check.update(now, pins, &home_switch(closed), &CALIBRATION);
+        }
+        faults
+    }
+
+    /// A lever that has moved on the shaft, signals that are shorted together,
+    /// and a switch whose wire is shorted to ground with the pedal pressed.
+    #[test]
+    fn a_closed_switch_with_a_high_signal_is_a_fault_after_1_s() {
+        for pins in [
+            pedal(20, 5_000),
+            sensor(2_500, 2_500, 5_000),
+            pedal(90, 5_000),
+        ] {
+            assert_eq!(home_faults(990, &pins, true), Faults::new());
+            assert_eq!(
+                home_faults(1_000, &pins, true),
+                Faults::only(Fault::PedalHomeClosed)
+            );
+            assert_eq!(home_faults(2_000, &pins, false), Faults::new());
+        }
+    }
+
+    /// The switch opens after 1° of the lever or more, which is 0.9 % of the
+    /// supply.
+    #[test]
+    fn an_open_switch_at_the_rest_position_is_a_fault_after_1_s() {
+        for signal1 in [400, 500, 520] {
+            let pins = sensor(signal1, 5_000 - signal1, 5_000);
+            assert_eq!(home_faults(990, &pins, false), Faults::new());
+            assert_eq!(
+                home_faults(1_000, &pins, false),
+                Faults::only(Fault::PedalHomeOpen)
+            );
+            assert_eq!(home_faults(2_000, &pins, true), Faults::new());
+        }
+        let pressed = sensor(544, 4_456, 5_000);
+        assert_eq!(home_faults(2_000, &pressed, false), Faults::new());
+    }
+
+    #[test]
+    fn implausible_readings_are_no_fault_of_the_home_switch() {
+        for (fault, pins) in electrical_faults() {
+            for closed in [true, false] {
+                let faults = home_faults(2_000, &pins, closed);
+                assert_eq!(faults, Faults::new(), "{fault}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_rest_position_is_taken_only_with_the_switch_closed() {
+        let at_14 = pedal(14, 5_000);
+        let calibration = CALIBRATION
+            .with_rest_from(&at_14, &home_switch(true))
+            .unwrap();
+        assert!(calibration.rest.abs_diff(Fraction::from_percent(14)) <= hundredths(2));
+        assert_eq!(calibration.full, CALIBRATION.full);
+
+        let refused = CALIBRATION.with_rest_from(&at_14, &home_switch(false));
+        assert_eq!(refused, None);
+    }
+
+    /// The monitor would never take the pedal as released at such a position.
+    #[test]
+    fn a_rest_position_that_is_not_accepted_is_not_taken() {
+        let home = home_switch(true);
+        for pins in [pedal(21, 5_000), sensor(2_500, 2_500, 5_000)] {
+            assert_eq!(CALIBRATION.with_rest_from(&pins, &home), None);
+        }
+        for (fault, pins) in electrical_faults() {
+            assert_eq!(CALIBRATION.with_rest_from(&pins, &home), None, "{fault}");
         }
     }
 

@@ -173,8 +173,7 @@ A microswitch at the rest stop tells both MCUs of the VCM that the lever is at
 rest. It is on the ACCEL HOME pin of the VCM, beside ACCEL 2. The switch wire
 runs in the same cable and through the same connectors as the sensor's wires,
 and the switch returns through ACCEL GND. The circuit is under
-[[vcm-electrical#accel-home]]. The main application takes the pedal as released while the switch is
-closed. The monitor does not read the input yet.
+[[vcm-electrical#accel-home]].
 
 The switch senses the lever and not the sensor shaft. It finds two faults that
 the checks on the two signals do not find:
@@ -185,8 +184,7 @@ the checks on the two signals do not find:
 - **The two signals are shorted to each other** and both outputs drive the
   short equally. They then read as half travel.
 
-Today only the driver's brake pedal ends the torque in these cases. The switch
-does not help when the cable sticks, because the lever is then not at rest.
+The switch does not help when the cable sticks, because the lever is then not at rest.
 
 The switch closes to ground at rest. A broken wire then reads as a pressed
 pedal and a wire shorted to the chassis as a released one. These rules
@@ -194,7 +192,10 @@ make both safe:
 
 - The monitor allows safe power only when the switch is closed and APPS1 is
   below the released limit.
-- While driving, the pedal counts as released when either of them says so.
+- While driving, the pedal counts as released when either of them says so, in both MCUs. A broken
+  wire therefore does not stop the car on the road, only the next start.
+- The main application records a [[main-firmware#home-switch|fault]] when the two contradict each
+  other.
 - The main application stores a new rest position only while the switch is
   closed, and only when asked to. If it learned the position at every start,
   it would hide a lever that has moved.

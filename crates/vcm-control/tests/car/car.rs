@@ -116,8 +116,12 @@ pub struct Car {
     pub lever: Lever,
     /// The travel of the pedal in %.
     pub pedal: u16,
-    /// The home switch is closed whatever the pedal does.
-    pub home_switch_stuck: bool,
+    /// Whether the home switch reads as closed. `None` while it follows the
+    /// pedal.
+    pub home_switch: Option<bool>,
+    /// ACCEL 1 and ACCEL 2 at the sensor in mV. `None` while they follow the
+    /// pedal.
+    pub signals: Option<[u32; 2]>,
     pub rpm: Option<i16>,
     pub interlock: bool,
     /// The voltage of the proximity pilot at the ADC pin in mV.
@@ -171,7 +175,8 @@ impl Car {
             brake: false,
             lever: Lever::Rest,
             pedal: 0,
-            home_switch_stuck: false,
+            home_switch: None,
+            signals: None,
             rpm: Some(0),
             interlock: true,
             proximity: NO_CABLE,
@@ -320,16 +325,19 @@ impl Car {
         inputs.switches.r1 = self.lever == Lever::Pushed;
         inputs.switches.r2 = self.lever != Lever::Pushed;
         // The switch to ground is open while the pedal is pressed.
-        inputs.switches.pedal_home = self.pedal > 0 && !self.home_switch_stuck;
+        inputs.switches.pedal_home = !self.home_switch.unwrap_or(self.pedal == 0);
         let supply = Millivolts::new(5_000);
         let signal1 = supply
             * self
                 .config
                 .pedal
                 .signal_at(Fraction::from_percent(self.pedal));
+        let [signal1, signal2] = self.signals.map_or([signal1, supply - signal1], |signals| {
+            signals.map(Millivolts::new)
+        });
         let accelerator = Accelerator {
             signal1,
-            signal2: supply - signal1,
+            signal2,
             supply,
         }
         .at_pins();

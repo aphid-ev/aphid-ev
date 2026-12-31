@@ -7,7 +7,6 @@
 //! pins and compares them at the sensor.
 
 use ecu_core::{Debounce, Duration, Instant};
-use vcm_common::accelerator::RELEASED;
 use vcm_common::link::Accelerator;
 
 /// How long a fault condition has to hold before it is a fault.
@@ -45,12 +44,6 @@ impl AcceleratorCheck {
             signal: self.signal.update(now, pins.signal_implausible()),
             supply: self.supply.update(now, pins.supply_out_of_range()),
         }
-    }
-
-    /// Whether the pedal is released: ACCEL 1 below its share of the supply.
-    pub fn is_released(pins: &Accelerator) -> bool {
-        let readings = pins.at_sensor();
-        readings.signal1 < readings.supply * RELEASED
     }
 }
 
@@ -130,14 +123,6 @@ mod tests {
                 assert!(!readings.signal_implausible());
             }
         }
-    }
-
-    #[test]
-    fn the_released_window() {
-        assert!(AcceleratorCheck::is_released(&pedal(0, 5_000)));
-        assert!(AcceleratorCheck::is_released(&pedal(120, 5_000)));
-        assert!(!AcceleratorCheck::is_released(&pedal(130, 5_000)));
-        assert!(!AcceleratorCheck::is_released(&pedal(1000, 5_000)));
     }
 
     /// Each open wire reads 0 V through the divider's pull-down.

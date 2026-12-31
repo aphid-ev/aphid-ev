@@ -52,6 +52,7 @@ impl Io<Supervisor> for MonitorIo {
             interlock: self.switches.interlock.is_high(),
             brake1: self.switches.brake1.is_high(),
             brake2: self.switches.brake2.is_high(),
+            pedal_home: self.switches.pedal_home.is_low(),
             accelerator: samples.accelerator,
             high_side_sense: samples.high_side_sense,
             ..RECEIVED.take()

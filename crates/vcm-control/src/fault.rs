@@ -56,6 +56,13 @@ pub enum Fault {
     /// The accelerator's signals or its supply have been outside their limits
     /// for 100 ms.
     Accelerator,
+    /// The pedal's home switch is closed and ACCEL 1 is above the released
+    /// limit. The lever has moved on the sensor shaft, the two signals are
+    /// shorted together, or the wire of the switch is shorted to ground.
+    PedalHomeClosed,
+    /// The pedal's home switch is open and ACCEL 1 is at the rest position. The
+    /// wire of the switch is broken.
+    PedalHomeOpen,
     /// The two brake switches have disagreed for a second while the EV relay
     /// is on.
     BrakeSwitches,
@@ -123,6 +130,8 @@ impl ecu_core::Fault for Fault {
         Self::MeasurementDisagreement,
         Self::AuxiliaryContactOpen,
         Self::Accelerator,
+        Self::PedalHomeClosed,
+        Self::PedalHomeOpen,
         Self::BrakeSwitches,
         Self::GearLever,
         Self::BmsOpenRequest,
@@ -152,7 +161,10 @@ impl ecu_core::Fault for Fault {
             | Self::SafePowerStuck
             | Self::StackVoltage
             | Self::WeldedContactor => Reaction::NoClose,
-            Self::MeasurementDisagreement | Self::AuxiliaryContactOpen => Reaction::Recorded,
+            Self::MeasurementDisagreement
+            | Self::AuxiliaryContactOpen
+            | Self::PedalHomeClosed
+            | Self::PedalHomeOpen => Reaction::Recorded,
             Self::BrakeSwitches | Self::GearLever => Reaction::RecordedOnly,
         }
     }
@@ -191,6 +203,8 @@ mod tests {
             (Fault::MeasurementDisagreement, Reaction::Recorded),
             (Fault::AuxiliaryContactOpen, Reaction::Recorded),
             (Fault::Accelerator, Reaction::ControlledOpen),
+            (Fault::PedalHomeClosed, Reaction::Recorded),
+            (Fault::PedalHomeOpen, Reaction::Recorded),
             (Fault::BrakeSwitches, Reaction::RecordedOnly),
             (Fault::GearLever, Reaction::RecordedOnly),
             (Fault::BmsOpenRequest, Reaction::ControlledOpen),
