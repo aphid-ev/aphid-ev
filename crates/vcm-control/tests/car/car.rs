@@ -7,6 +7,7 @@ use can2::{
 };
 use ecu_core::{Application, Fraction, Instant, Millivolts};
 use ev_can::InverterStatus;
+use vcm_common::high_side::Channels;
 use vcm_common::link::{Accelerator, Link, MainState, MainToMonitor, MonitorState, MonitorToMain};
 use vcm_control::contactors::State;
 use vcm_control::inputs::ReceivedBms;
@@ -131,6 +132,8 @@ pub struct Car {
     pub current: i16,
     /// The monitor does not switch safe power on.
     pub monitor_refuses: bool,
+    /// What the sense pin of high-side chip 1 reads for each output.
+    pub high_side_sense: Channels<Millivolts>,
 
     pub monitor: Link<MainToMonitor>,
     pub to_monitor: Option<MainToMonitor>,
@@ -168,6 +171,7 @@ impl Car {
             inverter_silent: false,
             current: 0,
             monitor_refuses: false,
+            high_side_sense: Channels::default(),
             monitor: Link::new(Instant::ZERO, None),
             to_monitor: None,
             safe_power: false,
@@ -321,6 +325,7 @@ impl Car {
         };
         inputs.analog.accel2 = accelerator.signal2;
         inputs.analog.accel_supply = accelerator.supply;
+        inputs.analog.high_side_sense = *self.high_side_sense.get(self.outputs.high_side_select);
         inputs.received.front_bms = self.received(FRONT);
         inputs.received.rear_bms = self.received(REAR);
         if !self.inverter_silent {

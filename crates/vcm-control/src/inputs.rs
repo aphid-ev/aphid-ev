@@ -67,6 +67,9 @@ pub struct Analog {
     pub b_plus: Millivolts,
     pub safe_power: Millivolts,
     pub pp: Millivolts,
+    /// The sense pin of high-side chip 1, sampled with the select pins as the
+    /// last step returned them.
+    pub high_side_sense: Millivolts,
 }
 
 impl Analog {

@@ -389,7 +389,7 @@ load, the monitor can measure its current.
   while it is off. The pull-up would light an LED and raise the SAFE PWR
   reading.
 
-### Current sense
+### Current sense {#current-sense}
 
 The sense pin sources the load current divided by about 1100. Two 560 Ω
 resistors in series take it to ground, and their midpoint goes through

@@ -1,6 +1,8 @@
 //! The lamps, the relays and DCDC EN.
 
 use can2::OpenReason;
+use ecu_core::{Milliamperes, Millivolts};
+use vcm_common::high_side::{Channels, Load};
 use vcm_common::link::MainState;
 use vcm_control::contactors::State;
 
@@ -91,4 +93,46 @@ fn lifting_off_turns_the_stop_lamps_on_when_the_car_slows_down() {
     car.pedal = 15;
     change_speed(&mut car, -135, 50);
     assert!(!car.outputs.pins.stop);
+}
+
+/// 1.12 V at the sense pin is 2.2 A, and 2.5 V is the chip's fault signal.
+#[test]
+fn each_load_of_the_high_side_chip_is_reported() {
+    let mut car = Car::driving(Lever::Pushed);
+    car.high_side_sense = Channels {
+        out0: Millivolts::new(1_120),
+        out1: Millivolts::new(560),
+        out2: Millivolts::new(280),
+        out3: Millivolts::new(2_500),
+    };
+    // The inrush is over after 200 ms, and each output is read every 40 ms.
+    car.run(300);
+    let current = |milliamperes| Load::Current(Milliamperes::new(milliamperes));
+    let mut loads = Channels {
+        // The stop lamps are off.
+        out0: Load::Unknown,
+        out1: current(1_100),
+        out2: current(550),
+        out3: Load::Overload,
+    };
+    assert_eq!(car.outputs.high_side_loads, loads);
+
+    car.brake = true;
+    car.run(300);
+    loads.out0 = current(2_200);
+    assert_eq!(car.outputs.high_side_loads, loads);
+}
+
+/// The user of the service tool sees it. The car drives on.
+#[test]
+fn an_overloaded_output_has_no_reaction() {
+    let mut car = Car::driving(Lever::Pushed);
+    let pins = car.outputs.pins;
+    car.high_side_sense.out2 = Millivolts::new(2_500);
+    car.run(1_000);
+
+    assert_eq!(car.outputs.high_side_loads.out2, Load::Overload);
+    assert_eq!(car.outputs.pins, pins);
+    assert_eq!(car.state(), MainState::Drive);
+    assert!(car.vcm.faults().is_empty());
 }

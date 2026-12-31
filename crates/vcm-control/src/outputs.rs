@@ -4,6 +4,7 @@
 use can2::ContactorCommand;
 use ecu_core::Duration;
 use ev_can::TorqueRequest;
+use vcm_common::high_side::{Channel, Channels, Load};
 use vcm_common::link::MainToMonitor;
 
 /// How often `0x50B` is sent, a published figure.
@@ -19,6 +20,13 @@ pub struct Outputs {
     /// Sent to both BMS controllers on CAN2.
     pub contactors: ContactorCommand,
     pub monitor: MainToMonitor,
+    /// The output of high-side chip 1 to show on its sense pin until the
+    /// next step.
+    pub high_side_select: Channel,
+    /// What the outputs of high-side chip 1 carry, in the order of
+    /// [`Pins::high_side`]. For the service tool. An overload has no
+    /// reaction, because the chip protects itself.
+    pub high_side_loads: Channels<Load>,
 }
 
 /// The level of each output pin, true for on. The inlet lock's two pins
@@ -36,6 +44,19 @@ pub struct Pins {
     pub inlet_lock: InletLock,
     pub led_red: bool,
     pub led_grn: bool,
+}
+
+impl Pins {
+    /// Which outputs of high-side chip 1 are switched on: the stop lamps,
+    /// the reverse lamp, the EV relay and the fan relay.
+    pub const fn high_side(&self) -> Channels<bool> {
+        Channels {
+            out0: self.stop,
+            out1: self.reverse,
+            out2: self.ev_ctrl,
+            out3: self.fan_ctrl,
+        }
+    }
 }
 
 /// The drive of the inlet lock motor. The motor sits across LOCK A and

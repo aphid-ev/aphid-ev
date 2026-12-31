@@ -7,6 +7,7 @@
 //! under "Current sense".
 
 use ecu_core::{Debounce, Duration, Instant, Milliamperes, Millivolts};
+use serde::{Deserialize, Serialize};
 
 /// How long after a change of the select pins the reading is used. The
 /// filter at the ADC pin settles in about 1 ms. The clock counts whole
@@ -26,7 +27,7 @@ const SENSE_RATIO: u64 = 1_100;
 const SENSE_RESISTOR: u64 = 560;
 
 /// One of the four outputs of the chip, numbered as in its datasheet.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Channel {
     #[default]
     Out0,
@@ -57,7 +58,7 @@ impl Channel {
 }
 
 /// A value for each output of the chip.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Channels<T> {
     pub out0: T,
     pub out1: T,
@@ -86,7 +87,7 @@ impl<T> Channels<T> {
 }
 
 /// What the sense pin last said about an output.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Load {
     /// The output is off, has just switched on, or has not been read yet.
