@@ -121,6 +121,8 @@ bootloader, `apps/` and `tools/`.
   type for both ends of the serial link. A macro, and a procedural macro
   most of all, hides the code a reviewer has to read. Use one only where
   generics and traits cannot express the code.
+- **A module with submodules is `torque/mod.rs`**, not a `torque.rs` beside the
+  `torque/` directory.
 - **Unit tests are in the same file as the logic they test**, in a
   `#[cfg(test)] mod tests` at the end. Tests that use only the public API of
   a crate are in its `tests/` directory.
