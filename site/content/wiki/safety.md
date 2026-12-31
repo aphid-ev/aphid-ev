@@ -139,7 +139,7 @@ The temperature defaults are to be checked against the cell datasheet.
 | Lowest cell voltage | below 3.00 V |
 | Cell temperature while charging | outside 0 °C to 45 °C |
 | Cell temperature while discharging | outside −20 °C to 55 °C |
-| String current | more than 10 % plus 5 A above the reported limit for 1 s |
+| String current | more than 10 % plus 5 A above the reported limit, for a time that depends on how far, see [[#overshoot]] |
 | Measurement lost: isoSPI chain or shunt | for 500 ms |
 
 The BMS opens the contactors itself, which is a trip, in two cases:
@@ -208,10 +208,33 @@ reached zero for a temperature, or before the fast fall for a voltage.
 | Highest temperature, discharge | 55 °C | 45 to 55 °C |
 | String current, trip | 350 A | 300 to 350 A |
 
-The times, the 10 % and the 5 A are constants in the firmware.
+The times, the 10 %, the 5 A and the 50 A·s are constants in the firmware.
 
 The trip after 1.5 s only acts when the VCM has failed to react. It is the second channel for
 the cells, since the monitor cannot see CAN2.
+
+### Current above the reported limit {#overshoot}
+
+A small overshoot may last longer than a large one. The BMS adds up over time how far the
+current is above the reported limit plus 10 % plus 5 A. While the current is below that, it takes
+the difference away again, down to zero. At **50 A·s** it makes the open request.
+
+| Above the limit plus its margin | Time until the open request |
+| --- | --- |
+| 5 A | 10 s |
+| 10 A | 5 s |
+| 50 A | 1 s |
+| 245 A, a limit that drops to zero at 250 A | 0.2 s |
+
+- **What it finds.** A VCM that does not keep to the limit, also when the current goes up and
+  down. It is no model of the temperature of the cells or the fuse.
+- **The margin has to stay.** Without it, a small error of the current sensor at a limit of zero
+  would add up to an open request.
+- **A second overshoot.** After an open request the sum falls by 5 A·s for each second without
+  current. A new overshoot within 10 s therefore gets less time.
+- **The 50 A·s are a proposal.** They have to leave the VCM and the inverter time to follow a limit
+  that drops. A current of 250 A that starts to fall after 0.1 s and is gone after 0.3 s makes no
+  request. How fast the inverter follows has not been measured.
 
 # Unintended acceleration or braking
 

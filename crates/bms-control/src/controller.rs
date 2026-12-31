@@ -765,7 +765,7 @@ mod tests {
             with_cell(CLOSED, 2_990),
             warm,
             silent,
-            inputs(CLOSED, 300_000),
+            inputs(CLOSED, 330_000),
             inputs(CLOSED, 400_000),
         ] {
             let run = |charge| {
