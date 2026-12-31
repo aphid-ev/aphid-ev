@@ -6,7 +6,8 @@ use crate::direction::{DirectionSelector, ShiftConditions};
 use crate::driver::{AcceleratorCheck, BrakeCheck};
 use crate::fault::{Fault, Faults, Reaction};
 use crate::inputs::{Inputs, Received, ReceivedBms};
-use crate::outputs::{EvCanFrames, Outputs, SLOW_KEEPALIVE_PERIOD};
+use crate::outputs::{EvCanFrames, Outputs, Pins, SLOW_KEEPALIVE_PERIOD};
+use crate::stop_lamps::{Braking, StopLamps};
 use crate::torque::battery::BatteryLimits;
 use crate::torque::{Drive, TorqueControl};
 use crate::vehicle::{PowerHold, Vehicle, VehicleConditions};
@@ -86,6 +87,7 @@ pub struct Vcm {
     vehicle: Vehicle,
     direction: DirectionSelector,
     torque: TorqueControl,
+    stop_lamps: StopLamps,
     contactors: ContactorSequence,
     /// Holds the EV relay and the VCM's own supply.
     power: PowerHold,
@@ -113,6 +115,7 @@ impl Vcm {
             vehicle: Vehicle::new(),
             direction: DirectionSelector::new(),
             torque: TorqueControl::new(),
+            stop_lamps: StopLamps::new(),
             contactors: ContactorSequence::new(now),
             power: PowerHold::On,
             frame_counter: 0,
@@ -280,14 +283,12 @@ impl Application for Vcm {
             reaction: self.faults.reaction(),
         });
 
+        let brake_applied = inputs.switches.is_brake_applied();
+        let motor_rpm = self.inverter.latest(now).and_then(|status| status.rpm);
         let shift = ShiftConditions {
             ready: self.vehicle.is_ready(),
-            brake_applied: inputs.switches.is_brake_applied(),
-            speed: self
-                .inverter
-                .latest(now)
-                .and_then(|status| status.rpm)
-                .map(|rpm| config.drivetrain.speed(rpm)),
+            brake_applied,
+            speed: motor_rpm.map(|rpm| config.drivetrain.speed(rpm)),
         };
         let direction = self
             .direction
@@ -311,7 +312,34 @@ impl Application for Vcm {
             self.inverter = Self::untracked_inverter(now);
         }
 
-        let mut outputs = Outputs {
+        let braking = Braking {
+            brake_applied,
+            direction,
+            torque,
+            motor_rpm,
+        };
+        let stop = self
+            .stop_lamps
+            .step(now, &braking, &config.stop_lamps, &config.drivetrain);
+        let pins = if self.power.is_on() {
+            Pins {
+                keep_alive: true,
+                ev_ctrl: true,
+                // The scale of the temperatures from the inverter is not
+                // verified, so the fan follows the EV relay.
+                fan_ctrl: true,
+                // Off from the start of a controlled open.
+                dcdc_en: contactors == State::Closed,
+                stop,
+                reverse: direction == Direction::Reverse,
+                ..Pins::default()
+            }
+        } else {
+            Pins::default()
+        };
+
+        Outputs {
+            pins,
             contactors: contactors.command(),
             monitor: MainToMonitor {
                 header: self.monitor.send(),
@@ -320,18 +348,13 @@ impl Application for Vcm {
                 accelerator,
             },
             ev_can: self.ev_can_frames(now, torque),
-            ..Outputs::default()
-        };
-        outputs.pins.keep_alive = self.power.is_on();
-        outputs.pins.ev_ctrl = self.power.is_on();
-        outputs
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::outputs::Pins;
     use can2::{AliveCounter, BmsState, Numbered, PackVoltage, StringCurrent};
     use core::ops::Deref;
     use ecu_core::Millivolts;
@@ -816,7 +839,7 @@ mod tests {
     }
 
     #[test]
-    fn the_first_step_holds_the_supply_and_the_ev_relay() {
+    fn the_first_step_holds_the_supply_with_the_ev_and_fan_relays() {
         let mut vcm = Bench::new(ms(0));
         let mut inputs = healthy();
         inputs.switches.ign = true;
@@ -827,6 +850,7 @@ mod tests {
             Pins {
                 keep_alive: true,
                 ev_ctrl: true,
+                fan_ctrl: true,
                 ..Pins::default()
             }
         );

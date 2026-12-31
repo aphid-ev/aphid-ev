@@ -10,6 +10,7 @@ use ev_can::InverterStatus;
 use vcm_common::link::{Accelerator, Link, MainState, MainToMonitor, MonitorState, MonitorToMain};
 use vcm_control::contactors::State;
 use vcm_control::inputs::ReceivedBms;
+use vcm_control::outputs::Pins;
 use vcm_control::{Config, Fault, Faults, Inputs, Outputs, Vcm};
 
 /// The voltage of each pack in mV.
@@ -454,10 +455,15 @@ impl Car {
         self.outputs.ev_can.torque_request.torque.get()
     }
 
-    /// Whether the VCM holds its own supply and the EV relay on.
+    /// Whether the VCM holds its own supply, with the EV and fan relays on.
+    /// Every output is off otherwise.
     pub fn is_powered(&self) -> bool {
         let pins = self.outputs.pins;
-        assert_eq!(pins.keep_alive, pins.ev_ctrl);
+        if pins.keep_alive {
+            assert!(pins.ev_ctrl && pins.fan_ctrl);
+        } else {
+            assert_eq!(pins, Pins::default());
+        }
         pins.keep_alive
     }
 }

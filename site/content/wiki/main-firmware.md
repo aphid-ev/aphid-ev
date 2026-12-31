@@ -15,7 +15,7 @@ starts up. Its behaviour will be in `crates/vcm-control`, built as
 # Modules
 
 The application is one [[firmware#step|step function]] made of these
-parts. All of them exist in `crates/vcm-control` except the outputs, of which only the EV relay does.
+parts. All of them exist in `crates/vcm-control`, except the charge state.
 No pins are connected to the application yet.
 
 | Part | Does | Specified under |
@@ -29,7 +29,7 @@ No pins are connected to the application yet.
 | Outputs | Stop and reverse lamps, the EV and fan relays, DCDC EN | [[#outputs]] |
 | Faults | Latches each fault and picks the reaction | [[safety#fault-reactions]] |
 
-Charging adds these parts, which are planned too:
+Charging adds these parts, which are planned:
 
 - The inlet lock, the status LEDs and the proximity pilot, see [[obc#inlet]].
 - The current request to the OBC and the end of the charge, see [[bms#charge-stop]].
@@ -193,6 +193,7 @@ Brake switch 2 has its feed behind the EV relay, so the two are not compared whi
   charged, a key turned on soon after would give a fault for a welded contactor.
 - **Inverter.** The inverter goes silent when the EV relay opens. It is tracked again from its first
   message after the relay has closed.
+- Every output is off once the EV relay is.
 - The outputs while charging are not decided here.
 
 ## Stop lamps {#stop-lamps}

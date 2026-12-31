@@ -334,6 +334,33 @@ impl Speed {
     }
 }
 
+/// A change of speed in mm/s², which reaches 2147 km/s². Signed; the code that
+/// uses it says which way is positive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct Acceleration(i32);
+
+impl Acceleration {
+    pub const ZERO: Self = Self(0);
+
+    pub const fn from_millimetres_per_second_squared(value: i32) -> Self {
+        Self(value)
+    }
+
+    pub const fn as_millimetres_per_second_squared(self) -> i32 {
+        self.0
+    }
+}
+
+impl Add for Acceleration {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self(self.0.saturating_add(other.0))
+    }
+}
+
 /// A power in 10 W, which reaches 327 kW. Signed, because a battery is both
 /// discharged and charged; the crate that uses it says which way is positive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
