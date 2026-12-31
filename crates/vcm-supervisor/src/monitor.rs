@@ -1,9 +1,12 @@
 //! Checks the monitor MCU runs on the main MCU's behaviour. Each check takes
 //! the time of the control cycle, so tests drive time by passing `now`.
 
+use can2::Direction;
 use ecu_core::{Debounce, Duration, Instant, MillinewtonMetres};
 use ev_can::TorqueRequest;
-use vcm_common::torque::{CEILING, CREEP_ALLOWANCE, LIMIT_DELAY, STANDSTILL_RPM};
+use vcm_common::torque::{
+    CEILING, CREEP_ALLOWANCE, DIRECTION_CHANGE_RPM, LIMIT_DELAY, STANDSTILL_RPM,
+};
 
 /// How long the monitor waits for a torque request whose counter has
 /// advanced, from the `monitor-firmware` wiki page.
@@ -129,6 +132,38 @@ impl TorqueMonitor {
 impl Default for TorqueMonitor {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Watches the direction the main application has selected.
+#[derive(Debug, Clone, Default)]
+pub struct DirectionMonitor {
+    /// The last direction that was not N, and N until there has been one. A
+    /// change by way of N is found against it.
+    last: Direction,
+}
+
+impl DirectionMonitor {
+    /// A monitor that has seen neither D nor R yet.
+    pub const fn new() -> Self {
+        Self {
+            last: Direction::Neutral,
+        }
+    }
+
+    /// Feed the selected direction in every step. True in the step where it
+    /// changes between D and R while the motor turns faster than
+    /// [`DIRECTION_CHANGE_RPM`].
+    ///
+    /// A car whose speed is not known may be moving, so the change is a fault
+    /// then too. The main application accepts neither D nor R without a speed.
+    pub fn update(&mut self, direction: Direction, motor_rpm: Option<i16>) -> bool {
+        if direction == Direction::Neutral {
+            return false;
+        }
+        let last = core::mem::replace(&mut self.last, direction);
+        let changed = last != Direction::Neutral && last != direction;
+        changed && motor_rpm.is_none_or(|rpm| rpm.unsigned_abs() > DIRECTION_CHANGE_RPM)
     }
 }
 
@@ -361,5 +396,60 @@ mod tests {
         assert!(!monitor.is_fresh(ms(0)));
         assert!(!monitor.is_within_limits(&RELEASED));
         assert!(monitor.is_within_limits(&PRESSED));
+    }
+
+    const D: Direction = Direction::Drive;
+    const N: Direction = Direction::Neutral;
+    const R: Direction = Direction::Reverse;
+
+    /// Whether the last of `directions` is a fault at `rpm`. None of those
+    /// before it is one, at a standstill.
+    fn direction_trips(directions: &[Direction], rpm: Option<i16>) -> bool {
+        let mut monitor = DirectionMonitor::new();
+        let (last, before) = directions.split_last().unwrap();
+        for direction in before {
+            assert!(!monitor.update(*direction, Some(0)));
+        }
+        monitor.update(*last, rpm)
+    }
+
+    #[test]
+    fn a_change_between_d_and_r_trips_above_500_rpm() {
+        for change in [&[D, R][..], &[R, D], &[D, N, R], &[R, N, N, D]] {
+            for (rpm, trips) in [
+                (Some(0), false),
+                (Some(500), false),
+                (Some(-500), false),
+                (Some(501), true),
+                (Some(-501), true),
+                (Some(i16::MIN), true),
+                (None, true),
+            ] {
+                assert_eq!(direction_trips(change, rpm), trips, "{change:?} {rpm:?}");
+            }
+        }
+    }
+
+    /// The first direction after reset, neutral at any speed, and the same
+    /// direction again after neutral.
+    #[test]
+    fn any_other_step_of_the_direction_is_no_fault() {
+        for step in [&[D][..], &[R], &[N, D], &[D, N], &[R, N], &[D, N, D]] {
+            for rpm in [Some(6_000), Some(-6_000), None] {
+                assert!(!direction_trips(step, rpm), "{step:?} {rpm:?}");
+            }
+        }
+    }
+
+    /// Only the change counts, so a car that was reversed at a standstill may
+    /// roll on, whichever way.
+    #[test]
+    fn rolling_against_the_direction_is_no_fault() {
+        for direction in [D, R] {
+            let mut monitor = DirectionMonitor::new();
+            for rpm in [0, 600, 3_000, -600, -3_000] {
+                assert!(!monitor.update(direction, Some(rpm)), "{direction:?} {rpm}");
+            }
+        }
     }
 }

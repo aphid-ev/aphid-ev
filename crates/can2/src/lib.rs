@@ -158,6 +158,12 @@ impl TryFrom<u8> for VehicleState {
 
 /// The direction the VCM has selected.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "postcard",
+    derive(postcard::experimental::max_size::MaxSize)
+)]
 #[repr(u8)]
 pub enum Direction {
     #[default]

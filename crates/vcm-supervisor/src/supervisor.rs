@@ -5,7 +5,7 @@
 //! which the binary makes at reset, so a key cycle is what clears it.
 
 use crate::accelerator::AcceleratorCheck;
-use crate::monitor::{DriveConditions, TorqueMonitor};
+use crate::monitor::{DirectionMonitor, DriveConditions, TorqueMonitor};
 use ecu_core::{Application, Duration, Fresh, Instant, Millivolts};
 use ev_can::{InverterStatus, Message, TorqueRequest};
 use vcm_common::high_side::{Channel, Channels, HighSideSense, Load};
@@ -89,6 +89,7 @@ pub struct Supervisor {
     main: Link<MainToMonitor>,
     accelerator: AcceleratorCheck,
     torque: TorqueMonitor,
+    direction: DirectionMonitor,
     motor_rpm: Fresh<i16>,
     high_side: HighSideSense,
 }
@@ -101,6 +102,7 @@ impl Supervisor {
             main: Link::new(now, None),
             accelerator: AcceleratorCheck::new(),
             torque: TorqueMonitor::new(),
+            direction: DirectionMonitor::new(),
             motor_rpm: Fresh::new(MOTOR_SPEED_TIMEOUT),
             high_side: HighSideSense::new(now),
         }
@@ -152,7 +154,10 @@ impl Application for Supervisor {
         // Init has its time counted once the monitor is active.
         let accelerator = self.accelerator.update(now, &inputs.accelerator);
         let torque = self.torque.update(now, &conditions);
-        let request = self.main.latest(now).map(|main| main.safe_power_request);
+        let main = self.main.latest(now);
+        let request = main.map(|main| main.safe_power_request);
+        let direction_changed =
+            main.is_some_and(|main| self.direction.update(main.direction, conditions.motor_rpm));
 
         self.state = match self.state {
             MonitorState::Init => {
@@ -174,6 +179,7 @@ impl Application for Supervisor {
                         MonitorFault::TorqueRequest,
                         torque || !self.torque.is_fresh(now),
                     ),
+                    (MonitorFault::DirectionChange, direction_changed),
                 ]
                 .into_iter()
                 .find_map(|(fault, present)| present.then_some(fault));
@@ -215,6 +221,7 @@ impl Application for Supervisor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use can2::Direction;
     use ecu_core::{MillinewtonMetres, Millivolts};
     use proptest::prelude::*;
     use vcm_common::link::MainState;
@@ -283,11 +290,12 @@ mod tests {
         high_side_sense: Millivolts,
     }
 
-    /// What the torque limits look at, besides the pedal.
+    /// What the checks of the main application look at, besides the pedal.
     #[derive(Debug, Clone, Copy, Default)]
     struct Drive {
         /// The requested torque in newton metres.
         torque: i16,
+        direction: Direction,
         brake1: bool,
         brake2: bool,
         motor_rpm: Option<i16>,
@@ -312,6 +320,7 @@ mod tests {
             let message = MainToMonitor {
                 header: self.link.send(),
                 state: MainState::Ready,
+                direction: self.drive.direction,
                 safe_power_request: main.safe_power_request,
                 accelerator: pedal,
             };
@@ -762,6 +771,61 @@ mod tests {
         assert_eq!(bench.state(), MonitorState::Active);
     }
 
+    const DIRECTION_FAULT: MonitorState = MonitorState::Fault(MonitorFault::DirectionChange);
+
+    /// From D to R by way of neutral while the car rolls forward, as slowly
+    /// as the main application may accept R and too fast.
+    #[test]
+    fn a_direction_change_while_the_car_moves_faults_at_once() {
+        for (rpm, state) in [(500, MonitorState::Active), (501, DIRECTION_FAULT)] {
+            let mut bench = Bench::active();
+            bench.drive.direction = Direction::Drive;
+            bench.drive.motor_rpm = Some(rpm);
+            bench.run(110, 1_000, REQUESTING, true, pedal(500));
+            bench.drive.direction = Direction::Neutral;
+            bench.run(1_010, 2_000, REQUESTING, true, pedal(0));
+            assert_eq!(bench.state(), MonitorState::Active);
+
+            bench.drive.direction = Direction::Reverse;
+            let outputs = bench.step(2_010, REQUESTING, true, pedal(0));
+            assert_eq!(bench.state(), state, "{rpm} rpm");
+            assert_eq!(outputs.safe_power, state == MonitorState::Active);
+            assert_eq!(outputs.main_can1_standby, state == DIRECTION_FAULT);
+        }
+    }
+
+    /// The last speed is used for 100 ms, and after that the car may be
+    /// moving.
+    #[test]
+    fn a_direction_change_without_a_speed_faults() {
+        for (lost_for, state) in [(90, MonitorState::Active), (100, DIRECTION_FAULT)] {
+            let mut bench = Bench::active();
+            bench.drive.direction = Direction::Drive;
+            bench.drive.motor_rpm = Some(0);
+            bench.run(110, 1_000, REQUESTING, true, pedal(0));
+
+            bench.drive.motor_rpm = None;
+            bench.run(1_010, 990 + lost_for, REQUESTING, true, pedal(0));
+            bench.drive.direction = Direction::Reverse;
+            bench.step(1_000 + lost_for, REQUESTING, true, pedal(0));
+            assert_eq!(bench.state(), state, "{lost_for} ms");
+        }
+    }
+
+    /// With safe power off nothing latches, and a new activation does not
+    /// bring the change back.
+    #[test]
+    fn a_direction_change_in_init_does_not_latch() {
+        let mut bench = Bench::new();
+        bench.drive.motor_rpm = Some(3_000);
+        bench.drive.direction = Direction::Drive;
+        bench.run(0, 100, RELEASING, true, pedal(0));
+        bench.drive.direction = Direction::Reverse;
+        bench.run(110, 200, RELEASING, true, pedal(0));
+        bench.run(210, 1_000, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Active);
+    }
+
     #[test]
     fn ev_can_messages_land_in_their_fields() {
         let request = TorqueRequest {
@@ -966,6 +1030,7 @@ mod tests {
                 brake1: true,
                 brake2: false,
                 motor_rpm: motor_rpm.map(|rpm| sign * rpm),
+                ..Drive::default()
             };
             let outputs = bench.run(now, now + 200, REQUESTING, true, pedal(500));
             prop_assert!(!outputs.safe_power);

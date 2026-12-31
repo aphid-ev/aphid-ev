@@ -358,6 +358,7 @@ impl Application for Vcm {
             monitor: MainToMonitor {
                 header: self.monitor.send(),
                 state: self.vehicle.state(direction),
+                direction,
                 safe_power_request: contactors.needs_safe_power(),
                 accelerator,
             },

@@ -1,6 +1,6 @@
-//! The monitor's fixed limits on the torque request, from the
-//! `monitor-firmware` wiki page under "Faulty torque request". They hold for
-//! any torque map of the main application.
+//! The monitor's fixed limits on the torque request and on a change of the
+//! direction, from the `monitor-firmware` wiki page. They hold for any
+//! parameters of the main application.
 
 use ecu_core::{Duration, MillinewtonMetres};
 
@@ -13,5 +13,8 @@ pub const CEILING: MillinewtonMetres = MillinewtonMetres::from_newton_metres(210
 /// Below this speed of the motor, in either direction, the car counts as
 /// standing. Torque in either direction is then accelerating.
 pub const STANDSTILL_RPM: u16 = 200;
+/// Above this speed of the motor, in either direction, a change between D and
+/// R is a fault of the main application.
+pub const DIRECTION_CHANGE_RPM: u16 = 500;
 /// How long a limit has to be exceeded before it is a fault.
 pub const LIMIT_DELAY: Duration = Duration::from_millis(200);

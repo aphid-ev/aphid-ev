@@ -9,11 +9,17 @@ repository.workspace = true
 [dependencies]
 boot-protocol = { path = "../boot-protocol" }
 crc = "3.4.0"
+defmt = { version = "1.2.0", optional = true }
 ecu-core = { path = "../ecu-core" }
 embedded-can = "0.4.1"
+postcard = { version = "1.2.0", default-features = false, features = ["experimental-derive"], optional = true }
 serde = { version = "1.0.229", features = ["derive"], default-features = false, optional = true }
 
 [features]
+defmt = ["dep:defmt"]
 # Serialize and deserialize the messages' content, to record an ECU's inputs
 # and replay them in a test.
 serde = ["dep:serde", "ecu-core/serde"]
+# The worst-case postcard size of the direction, which the VCM's serial link
+# carries too.
+postcard = ["serde", "dep:postcard"]

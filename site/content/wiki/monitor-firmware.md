@@ -13,8 +13,8 @@ intentionally very simple for two reasons:
 
 The application monitors a few different things:
 
-- State of the application in the main microcontroller, through a serial
-  bus.
+- State of the application in the main microcontroller and the direction it
+  has selected, through a serial bus.
 - Accelerator pedal inputs.
 - Brake pedal input.
 - Torque request sent from the application in the main microcontroller to
@@ -32,8 +32,7 @@ allow it, as described under [[contactors#roles]].
 The firmware is written in Rust. The binary is in
 [`ecus/vcm/firmware/monitor`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/firmware/monitor), and the
 checks it runs are in [`crates/vcm-supervisor`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-supervisor). So far
-it has not run on a board. The crate has the states below and every fault except
-the faulty direction change.
+it has not run on a board.
 
 # Fixed limits {#fixed-limits}
 
@@ -230,7 +229,15 @@ apply.
 
 This fault is triggered at once when the main application changes the direction from
 D to R or from R to D while the motor speed is above **500 rpm** in either direction,
-about 6.7 km/h in second gear. A change by way of N counts too.
+about 6.7 km/h in second gear. A change by way of N counts too: the monitor compares
+D and R with the last direction that was not N. The main application sends the direction
+on the [[firmware#link|serial link]].
+
+When the inverter has not reported a valid speed for **100 ms**, the car may be moving,
+and the change is a fault. The main application accepts neither D nor R then.
+
+A car that rolls against the selected direction is no fault, as long as the direction
+does not change.
 
 The main application accepts D and R only below a speed that is a
 [[main-firmware#driving-parameters|parameter]], and refuses parameters that put it

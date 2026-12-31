@@ -182,6 +182,7 @@ mod tests {
     use super::*;
     use crate::link::{Accelerator, Header, MainState, MonitorFault, MonitorState, Sequence};
     use crate::link::{BAUD_RATE, SEND_PERIOD};
+    use can2::Direction;
     use ecu_core::Millivolts;
     use proptest::prelude::*;
 
@@ -192,6 +193,7 @@ mod tests {
                 echo: Some(Sequence::new(299)),
             },
             state: MainState::Drive,
+            direction: Direction::Reverse,
             safe_power_request: true,
             accelerator: Accelerator {
                 signal1: Millivolts::new(1200),
@@ -220,17 +222,18 @@ mod tests {
 
     /// Version 1, the postcard bytes (varints, LSB first), then the
     /// CRC-16/IBM-3740 of both little-endian, COBS-encoded and ended by 0.
-    const MAIN_TO_MONITOR_BYTES: [u8; 18] = [
-        0x11, // COBS: the next zero is 17 bytes on (the delimiter)
+    const MAIN_TO_MONITOR_BYTES: [u8; 19] = [
+        0x12, // COBS: the next zero is 18 bytes on (the delimiter)
         0x01, // version
         0xac, 0x02, // sequence 300
         0x01, 0xab, 0x02, // echo Some(299)
         0x03, // state Drive
+        0x02, // direction Reverse
         0x01, // safe power requested
         0xb0, 0x09, // signal 1: 1200 mV
         0x88, 0x0e, // signal 2: 1800 mV
         0xb8, 0x17, // supply: 3000 mV
-        0x01, 0xef, // CRC 0xef01
+        0x06, 0x6d, // CRC 0x6d06
         0x00, // delimiter
     ];
 
@@ -293,6 +296,7 @@ mod tests {
                 echo: Some(Sequence::new(u16::MAX)),
             },
             state: MainState::Fault,
+            direction: Direction::Reverse,
             safe_power_request: true,
             accelerator: Accelerator {
                 signal1: Millivolts::new(u32::MAX),
@@ -313,7 +317,7 @@ mod tests {
     #[test]
     fn a_bad_crc_drops_the_frame() {
         let mut bytes = MAIN_TO_MONITOR_BYTES;
-        bytes[9] ^= 0x01;
+        bytes[10] ^= 0x01;
         let mut decoder = MainToMonitorDecoder::new();
         assert_eq!(decode_all(&mut decoder, &bytes), [Err(FrameError::Crc)]);
     }
