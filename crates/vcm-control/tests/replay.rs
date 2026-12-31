@@ -30,6 +30,7 @@ fn drive() -> Vec<(Instant, Inputs)> {
             inputs.analog.accel1 = Millivolts::new(300 + step);
             inputs.analog.accel2 = Millivolts::new(2_700 - step);
             inputs.analog.accel_supply = Millivolts::new(2_500);
+            inputs.analog.pp = Millivolts::new(3_000);
             inputs.received = Received {
                 inverter_status: Some(InverterStatus::default()),
                 front_bms: bms,

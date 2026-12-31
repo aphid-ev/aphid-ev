@@ -7,6 +7,7 @@ use crate::driver::{AcceleratorCheck, BrakeCheck};
 use crate::fault::{Fault, Faults, Reaction};
 use crate::inputs::{Inputs, Received, ReceivedBms};
 use crate::outputs::{EvCanFrames, Outputs, Pins, SLOW_KEEPALIVE_PERIOD};
+use crate::proximity::ProximityPilot;
 use crate::stop_lamps::{Braking, StopLamps};
 use crate::torque::battery::BatteryLimits;
 use crate::torque::{Drive, TorqueControl};
@@ -90,6 +91,7 @@ pub struct Vcm {
     accelerator: AcceleratorCheck,
     brake: BrakeCheck,
     vehicle: Vehicle,
+    proximity: ProximityPilot,
     direction: DirectionSelector,
     torque: TorqueControl,
     stop_lamps: StopLamps,
@@ -119,6 +121,7 @@ impl Vcm {
             accelerator: AcceleratorCheck::new(),
             brake: BrakeCheck::new(),
             vehicle: Vehicle::new(),
+            proximity: ProximityPilot::new(),
             direction: DirectionSelector::new(),
             torque: TorqueControl::new(),
             stop_lamps: StopLamps::new(),
@@ -303,6 +306,7 @@ impl Application for Vcm {
             ready: self.vehicle.is_ready(),
             brake_applied,
             speed: motor_rpm.map(|rpm| config.drivetrain.speed(rpm)),
+            cable: self.proximity.update(now, inputs.analog.pp),
         };
         let direction = self
             .direction
@@ -483,6 +487,7 @@ mod tests {
         inputs.analog.accel1 = Millivolts::new(408);
         inputs.analog.accel2 = Millivolts::new(2_592);
         inputs.analog.accel_supply = Millivolts::new(2_500);
+        inputs.analog.pp = Millivolts::new(3_000);
         inputs.received = Received {
             inverter_status: Some(InverterStatus::default()),
             front_bms: reporting(),

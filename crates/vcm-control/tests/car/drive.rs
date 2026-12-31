@@ -8,7 +8,7 @@ use vcm_common::torque::DIRECTION_CHANGE_RPM;
 use vcm_control::contactors::State;
 use vcm_control::{Fault, Faults};
 
-use crate::car::{Car, FRONT, Lever, REAR};
+use crate::car::{Car, FRONT, Lever, NO_CABLE, REAR};
 
 /// The motor speed at about 27 km/h.
 const CRUISE: i16 = 2_000;
@@ -148,6 +148,84 @@ fn the_motor_speed_and_the_drivetrain_decide_whether_d_is_accepted() {
         assert!(!accepted(Some(138 * sign), third_gear));
     }
     assert!(!accepted(None, |_| {}));
+}
+
+/// The cables that the wiki page lists, 13, 20, 32 and 63 A.
+const CABLES: [u32; 4] = [1_600, 1_100, 500, 250];
+
+/// The contactors close as usual, and no fault is latched.
+#[test]
+fn a_car_with_a_cable_becomes_ready_and_does_not_drive() {
+    for cable in CABLES {
+        let mut car = Car::new();
+        car.proximity = cable;
+        car.run_to(|state| state == State::Closed);
+        car.start = true;
+        car.brake = true;
+        car.step();
+        car.start = false;
+        assert_eq!(car.state(), MainState::Ready);
+        for lever in [Lever::Pulled, Lever::Pushed] {
+            car.shift(lever);
+            assert_eq!(car.state(), MainState::Ready, "{cable} mV");
+        }
+        car.pedal = 100;
+        car.brake = false;
+        car.run(1_000);
+        assert_eq!(car.torque(), 0);
+        assert!(car.vcm.faults().is_empty());
+    }
+}
+
+/// The step that was refused is not remembered, also not when the lever is
+/// held while the cable is removed.
+#[test]
+fn a_direction_is_accepted_again_after_the_cable_is_removed() {
+    let mut car = Car::ready();
+    car.proximity = 500;
+    car.lever = Lever::Pulled;
+    car.run(1_000);
+    car.proximity = NO_CABLE;
+    car.run(1_000);
+    assert_eq!(car.state(), MainState::Ready);
+    car.lever = Lever::Rest;
+    car.run(1_000);
+    assert_eq!(car.state(), MainState::Ready);
+
+    car.shift(Lever::Pulled);
+    assert_eq!(car.state(), MainState::Drive);
+}
+
+/// A wire that is shorted to ground reads as a cable, and must not stop the car
+/// on the road.
+#[test]
+fn a_cable_seen_while_driving_changes_only_the_next_step() {
+    for (lever, back) in [
+        (Lever::Pulled, Lever::Pushed),
+        (Lever::Pushed, Lever::Pulled),
+    ] {
+        let mut car = Car::driving(lever);
+        car.pedal = 100;
+        car.run(2_000);
+        let torque = car.torque();
+        let direction = car.outputs.monitor.direction;
+        assert_ne!(torque, 0);
+
+        car.proximity = 0;
+        for _ in 0..200 {
+            car.step();
+            assert!(car.torque().abs() >= torque.abs());
+            assert_eq!(car.outputs.monitor.direction, direction);
+        }
+        assert!(car.vcm.faults().is_empty());
+
+        car.pedal = 0;
+        car.brake = true;
+        car.shift(back);
+        assert_eq!(car.state(), MainState::Ready);
+        car.shift(lever);
+        assert_eq!(car.state(), MainState::Ready);
+    }
 }
 
 #[test]
