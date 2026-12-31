@@ -194,6 +194,9 @@ Brake switch 2 has its feed behind the EV relay, so the two are not compared whi
 - **Inverter.** The inverter goes silent when the EV relay opens. It is tracked again from its first
   message after the relay has closed.
 - Every output is off once the EV relay is.
+- **Overload.** The VCM reads the [[VCM electrical#current-sense|current]] of the stop lamps, the
+  reverse lamp, the EV relay and the fan relay. An overload gives no warning and no reaction,
+  because the switch protects itself. The service tool is planned to show it.
 - The outputs while charging are not decided here.
 
 ## Stop lamps {#stop-lamps}

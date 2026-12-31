@@ -17,6 +17,7 @@ use ecu_core::{
     MillinewtonMetres, Timeout,
 };
 use ev_can::{InverterStatus, TorqueRequest};
+use vcm_common::high_side::HighSideSense;
 use vcm_common::link::{self, Link, MainState, MainToMonitor, MonitorToMain};
 
 /// How long a unit on CAN may be silent: each BMS and the inverter. The
@@ -91,6 +92,8 @@ pub struct Vcm {
     contactors: ContactorSequence,
     /// Holds the EV relay and the VCM's own supply.
     power: PowerHold,
+    /// The current sense of high-side chip 1.
+    high_side: HighSideSense,
     /// Counts the steps. Its low two bits are the counter of the torque request.
     frame_counter: u8,
     /// Runs from the last slow keep-alive.
@@ -118,6 +121,7 @@ impl Vcm {
             stop_lamps: StopLamps::new(),
             contactors: ContactorSequence::new(now),
             power: PowerHold::On,
+            high_side: HighSideSense::new(now),
             frame_counter: 0,
             slow_keepalive: None,
         }
@@ -338,8 +342,14 @@ impl Application for Vcm {
             Pins::default()
         };
 
+        let high_side_select =
+            self.high_side
+                .step(now, pins.high_side(), inputs.analog.high_side_sense);
+
         Outputs {
             pins,
+            high_side_select,
+            high_side_loads: *self.high_side.loads(),
             contactors: contactors.command(),
             monitor: MainToMonitor {
                 header: self.monitor.send(),

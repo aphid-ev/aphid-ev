@@ -59,15 +59,25 @@ fn analog() -> impl Strategy<Value = Analog> {
         millivolts(),
         millivolts(),
         millivolts(),
+        millivolts(),
     ]
     .prop_map(
-        |[accel1, accel2, accel_supply, b_plus, safe_power, pp]| Analog {
+        |[
             accel1,
             accel2,
             accel_supply,
             b_plus,
             safe_power,
             pp,
+            high_side_sense,
+        ]| Analog {
+            accel1,
+            accel2,
+            accel_supply,
+            b_plus,
+            safe_power,
+            pp,
+            high_side_sense,
         },
     )
 }
