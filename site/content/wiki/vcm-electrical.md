@@ -422,6 +422,11 @@ The monitor holds the pin of chip 2 high and never pulses it. After an overload
 SAFE PWR therefore stays off until the VCM has slept. With the pin low it would
 come back by itself, and the contactors could close again onto the same fault.
 
+The main MCU holds the pin of chip 1 high too. A shorted output then stays off until
+the VCM has slept. With the pin low it would switch on into the short again and again,
+and the current could blow the 10 A fuse that supplies the whole VCM. The cost is that
+one short overload also leaves the stop lamps or the EV relay off until the VCM has slept.
+
 ### SAFE PWR
 
 Both MCUs measure the voltage on the SAFE PWR pin. Each has its own divider
@@ -583,7 +588,6 @@ are tied to 3.3 V.
 | Timer use | Pins |
 | --- | --- |
 | PWM for LED GRN | One timer channel, so the LED fades while charging |
-| ADC trigger | One timer without pins, for the accelerator samples |
 
 LED GRN is on TIM3 channel 4, PB1.
 

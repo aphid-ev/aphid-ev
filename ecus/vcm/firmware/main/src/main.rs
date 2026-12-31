@@ -1,55 +1,106 @@
 //! VCM firmware for the main MCU, STM32G491RE.
 //!
-//! A starting point only: it runs the application, but no inputs or outputs
-//! are connected to it yet. It drives no pins, so it runs on any board
-//! revision, but the board needs the 16 MHz crystal.
-//! Behaviour belongs in `vcm-control`, `vcm-common` and `ev-can`; this
-//! binary will wire their logic to the peripherals.
+//! It runs [`Vcm`] every 10 ms on the board that [`board`] describes.
+//! Behaviour belongs in `vcm-control`, `vcm-common`, `can2` and `ev-can`; this
+//! binary only connects their logic to the peripherals.
 
 #![no_std]
 #![no_main]
 
-use defmt::info;
+mod board;
+mod messages;
+
+use board::{AnalogPins, Board, Controls, SwitchPins};
+use defmt::{info, unwrap};
 use ecu_common::{Clock, Io, StepLoop};
 use ecu_core::Instant;
 use embassy_executor::Spawner;
+use messages::{RECEIVED, TO_BMS, TO_EV_CAN, TO_MONITOR};
+use vcm_common::high_side::{Channels, Load};
+use vcm_common::link::MainState;
 use vcm_control::{Config, Inputs, Outputs, Vcm};
 use {defmt_rtt as _, panic_probe as _};
 
-// Linked so every firmware build checks that the shared crates compile for
-// this target. Drop these once the logic is wired in.
-use {ev_can as _, vcm_common as _};
-
-/// Stands in for the board until its pins are wired: the application sees
-/// inputs that are all off and no messages, and its outputs go nowhere.
-struct Unwired {
+/// The pins and messages, as the step loop uses them.
+struct MainIo {
+    controls: Controls,
+    switches: SwitchPins,
+    analog: AnalogPins,
+    /// The defaults, until the parameters are read from the FRAM.
     config: Config,
+    /// What was last logged.
+    state: MainState,
+    overloaded: Channels<bool>,
 }
 
-impl Io<Vcm> for Unwired {
+impl MainIo {
+    fn log(&mut self, outputs: &Outputs) {
+        if outputs.monitor.state != self.state {
+            self.state = outputs.monitor.state;
+            info!("State: {}", self.state);
+        }
+        let loads = &outputs.high_side_loads;
+        let overloaded = Channels {
+            out0: loads.out0 == Load::Overload,
+            out1: loads.out1 == Load::Overload,
+            out2: loads.out2 == Load::Overload,
+            out3: loads.out3 == Load::Overload,
+        };
+        if overloaded != self.overloaded {
+            self.overloaded = overloaded;
+            info!(
+                "Overloaded: STOP {}, REVERSE {}, EV CTRL {}, FAN CTRL {}",
+                overloaded.out0, overloaded.out1, overloaded.out2, overloaded.out3
+            );
+        }
+    }
+}
+
+impl Io<Vcm> for MainIo {
     fn inputs(&mut self, _now: Instant) -> Inputs {
-        Inputs::default()
+        Inputs {
+            switches: self.switches.read(),
+            analog: self.analog.sample(),
+            received: RECEIVED.take(),
+        }
     }
 
     fn config(&self) -> &Config {
         &self.config
     }
 
-    fn apply(&mut self, _outputs: Outputs) {}
+    fn apply(&mut self, outputs: Outputs) {
+        self.controls.apply(&outputs.pins, outputs.high_side_select);
+        TO_EV_CAN.signal(outputs.ev_can);
+        TO_BMS.signal(outputs.contactors);
+        TO_MONITOR.signal(outputs.monitor);
+        self.log(&outputs);
+    }
 }
 
 #[embassy_executor::main]
-async fn main(_spawner: Spawner) {
-    let peripherals = embassy_stm32::init(Clock::config());
+async fn main(spawner: Spawner) {
+    let board = Board::new(embassy_stm32::init(Clock::config()));
 
     info!("VCM main MCU started");
 
-    let application = Vcm::new(Clock::now());
-    let io = Unwired {
+    spawner.spawn(unwrap!(messages::receive_ev_can(board.from_ev_can)));
+    spawner.spawn(unwrap!(messages::receive_can2(board.from_can2)));
+    spawner.spawn(unwrap!(messages::receive_monitor(board.from_monitor)));
+    spawner.spawn(unwrap!(messages::send_ev_can(board.to_ev_can)));
+    spawner.spawn(unwrap!(messages::send_can2(board.to_can2)));
+    spawner.spawn(unwrap!(messages::send_monitor(board.to_monitor)));
+
+    let io = MainIo {
+        controls: board.controls,
+        switches: board.switches,
+        analog: board.analog,
         config: Config::default(),
+        state: MainState::Off,
+        overloaded: Channels::default(),
     };
-    // No other task has to run yet.
-    StepLoop::new(peripherals.IWDG, application, io, [])
+    // No other task is guarded, see `messages`.
+    StepLoop::new(board.watchdog, Vcm::new(Clock::now()), io, [])
         .run()
         .await
 }

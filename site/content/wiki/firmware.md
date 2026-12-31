@@ -24,9 +24,9 @@ current, counts the [[bms#charge-counter|charge]], tracks the
 [[safety#cell-protection|open requests and trips]]. It also estimates the
 [[bms#soc|state of charge]], [[bms#balancing|balances]] the cells and makes all the
 [[contactors#can2|messages of a BMS]]. `ecus/common` has the clocks, the CAN
-setup and the step loop. Both VCM binaries run their application in that loop.
-The monitor's is connected to its pins, but has not run on a board. The main
-MCU's has no pins connected yet. The [[display]] binary shows the dial with
+setup, the mailbox for received messages and the step loop. Both VCM binaries run
+their application in that loop, connected to the pins of the board. Neither has run on
+a board. The [[display]] binary shows the dial with
 simulated messages on a development kit.
 
 # Crates {#crates}
@@ -141,8 +141,11 @@ index a slice with a value that can be out of range.
 - The other tasks receive CAN frames and bytes on the serial link. They
   decode what arrives and pass it to the first task. None of them decides
   anything.
-- In the monitor no other task is guarded. If one that receives stops, its
-  messages stop, and the monitor already treats that as a fault.
+- In the two VCM binaries no other task is guarded. If one that receives stops, its
+  messages stop, and the application already treats that as a fault.
+- A CAN controller that is off the bus recovers by itself. Up to four frames from before
+  then go out first. A BMS that has missed the commands for 100 ms is blocked, so
+  an old command closes no contactor.
 
 The binary has no behaviour of its own, so `just <ecu> build` is its only
 check in CI.
@@ -153,9 +156,9 @@ An ADC measures relative to its reference pin, VREF+. That is the 3.3 V supply
 of the MCU, which is not exact. The MCU also has an internal reference, VREFINT,
 and a factory reading of it, `VREFINT_CAL`, taken with VREF+ at 3.0 V. The
 binary samples VREFINT together with the inputs, and `AdcReference` in `ecu-core`
-scales every reading. The monitor samples its inputs at the start of each step,
-which takes about 0.1 ms. If an ADC never finishes, the step hangs and the
-watchdog resets the MCU.
+scales every reading. Both VCM binaries sample their inputs at the start of each step.
+That takes about 0.1 ms in the monitor and 0.15 ms in the main MCU. If an ADC never
+finishes, the step hangs and the watchdog resets the MCU.
 
 ```
 VREF+ = 3.0 V × VREFINT_CAL / VREFINT

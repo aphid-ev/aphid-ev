@@ -1,0 +1,128 @@
+//! The tasks that receive and send messages. They decode what arrives and
+//! leave it for the next step, and decide nothing.
+//!
+//! None of them is guarded by the watchdog. When one that receives stops, its
+//! messages stop, and the application already treats that as a fault. When one
+//! that sends stops, the BMS controllers, the inverter or the monitor miss the
+//! VCM.
+
+use can2::{AliveCounter, ContactorCommand, Message as Can2Message};
+use defmt::warn;
+use ecu_common::Mailbox;
+use embassy_stm32::can::{CanRx, CanTx};
+use embassy_stm32::mode::Async;
+use embassy_stm32::usart::{RingBufferedUartRx, UartTx};
+use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
+use embassy_sync::signal::Signal;
+use ev_can::Message as EvCanMessage;
+use vcm_common::link::{MainToMonitor, Message, MonitorToMainDecoder};
+use vcm_control::inputs::Received;
+use vcm_control::outputs::EvCanFrames;
+
+/// The messages that have arrived since the last step.
+pub static RECEIVED: Mailbox<Received> = Mailbox::new();
+/// What the last step sends. Each is replaced by the next step if it has not
+/// been sent by then.
+pub static TO_EV_CAN: Signal<CriticalSectionRawMutex, EvCanFrames> = Signal::new();
+pub static TO_BMS: Signal<CriticalSectionRawMutex, ContactorCommand> = Signal::new();
+pub static TO_MONITOR: Signal<CriticalSectionRawMutex, MainToMonitor> = Signal::new();
+
+/// Receives EV-CAN. A bus error or a frame that does not decode is dropped.
+#[embassy_executor::task]
+pub async fn receive_ev_can(mut can: CanRx<'static>) -> ! {
+    loop {
+        if let Ok(envelope) = can.read().await
+            && let Ok(message) = EvCanMessage::from_can(&envelope.frame)
+        {
+            RECEIVED.put(|received| received.receive_ev_can(message));
+        }
+    }
+}
+
+/// Receives CAN2, as [`receive_ev_can`] does EV-CAN.
+#[embassy_executor::task]
+pub async fn receive_can2(mut can: CanRx<'static>) -> ! {
+    loop {
+        if let Ok(envelope) = can.read().await
+            && let Ok((message, counter)) = Can2Message::from_can(&envelope.frame)
+        {
+            RECEIVED.put(|received| received.receive_can2(message, counter));
+        }
+    }
+}
+
+/// Sends the frames of each step on EV-CAN.
+///
+/// While the controller is off the bus this waits, with up to three frames in
+/// the controller. They go out when it is back, followed by the newest.
+#[embassy_executor::task]
+pub async fn send_ev_can(mut can: CanTx<'static>) -> ! {
+    loop {
+        let frames = TO_EV_CAN.wait().await;
+        for message in frames.messages() {
+            // `None` only for a message that the VCM does not send.
+            if let Some(frame) = message.to_can() {
+                can.write(&frame).await;
+            }
+        }
+    }
+}
+
+/// Sends the contactor command of each step on CAN2. It waits off the bus as
+/// [`send_ev_can`] does. The BMS controllers are then blocked, and no old
+/// command closes a contactor.
+#[embassy_executor::task]
+pub async fn send_can2(mut can: CanTx<'static>) -> ! {
+    let mut counter = AliveCounter::default();
+    loop {
+        let message = Can2Message::ContactorCommand(TO_BMS.wait().await);
+        if let Some(frame) = message.to_can(counter) {
+            can.write(&frame).await;
+        }
+        counter = counter.next();
+    }
+}
+
+/// Receives the monitor's messages on the serial link.
+#[embassy_executor::task]
+pub async fn receive_monitor(mut uart: RingBufferedUartRx<'static>) -> ! {
+    let mut decoder = MonitorToMainDecoder::new();
+    let mut buffer = [0; 32];
+    loop {
+        let bytes = match uart.read(&mut buffer).await {
+            Ok(len) => buffer.get(..len).unwrap_or_default(),
+            // The next read starts the receiver again. The CRC finds the
+            // frame that lost bytes.
+            Err(error) => {
+                warn!("Serial link: {}", error);
+                continue;
+            }
+        };
+        for byte in bytes {
+            match decoder.push(*byte) {
+                Some(Ok(message)) => {
+                    RECEIVED.put(|received| received.monitor = Some(message));
+                }
+                Some(Err(error)) => warn!("Dropped a frame from the monitor: {}", error),
+                None => {}
+            }
+        }
+    }
+}
+
+/// Sends the message of each step to the monitor.
+#[embassy_executor::task]
+pub async fn send_monitor(mut uart: UartTx<'static, Async>) -> ! {
+    let mut buffer = [0; MainToMonitor::FRAME_SIZE];
+    loop {
+        let message = TO_MONITOR.wait().await;
+        match message.encode(&mut buffer) {
+            Ok(frame) => {
+                if let Err(error) = uart.write(frame).await {
+                    warn!("Serial link: {}", error);
+                }
+            }
+            Err(error) => warn!("Could not encode a message: {}", error),
+        }
+    }
+}
