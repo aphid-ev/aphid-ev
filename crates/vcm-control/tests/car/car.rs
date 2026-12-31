@@ -91,6 +91,9 @@ impl Pack {
     }
 }
 
+/// The voltage of the proximity pilot at the ADC pin with no cable, in mV.
+pub const NO_CABLE: u32 = 3_000;
+
 /// Where the driver holds the gear lever.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lever {
@@ -117,6 +120,8 @@ pub struct Car {
     pub home_switch_stuck: bool,
     pub rpm: Option<i16>,
     pub interlock: bool,
+    /// The voltage of the proximity pilot at the ADC pin in mV.
+    pub proximity: u32,
     /// The wire of ACCEL 1 is open.
     pub accelerator_open: bool,
     pub packs: [Pack; 2],
@@ -169,6 +174,7 @@ impl Car {
             home_switch_stuck: false,
             rpm: Some(0),
             interlock: true,
+            proximity: NO_CABLE,
             accelerator_open: false,
             packs: Default::default(),
             link: 0,
@@ -334,6 +340,7 @@ impl Car {
         };
         inputs.analog.accel2 = accelerator.signal2;
         inputs.analog.accel_supply = accelerator.supply;
+        inputs.analog.pp = Millivolts::new(self.proximity);
         inputs.analog.high_side_sense = *self.high_side_sense.get(self.outputs.high_side_select);
         inputs.received.front_bms = self.received(FRONT);
         inputs.received.rear_bms = self.received(REAR);

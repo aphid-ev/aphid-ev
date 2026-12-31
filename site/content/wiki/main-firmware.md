@@ -23,6 +23,7 @@ parts. All of them exist in `crates/vcm-control`, except the charge state.
 | Heartbeats | Tracks whether the inverter, each BMS and the monitor still send valid messages | [[safety#fault-reactions]] |
 | Vehicle state | Off, on, ready, drive, charge and fault, with wake and sleep | [[vcm#operating-states]] |
 | Contactors | Runs the closing and opening sequences through the BMS controllers and the monitor | [[contactors#states]] |
+| Proximity pilot | Tells whether a charge cable is plugged in | [[#charge-cable]] |
 | Direction | Steps between R, N and D | [[direction#shifting]] |
 | Torque | Turns the pedal position into the torque request, inside the BMS current limits | [[#torque]] |
 | Outputs | Stop and reverse lamps, the EV and fan relays, DCDC EN | [[#outputs]] |
@@ -30,7 +31,7 @@ parts. All of them exist in `crates/vcm-control`, except the charge state.
 
 Charging adds these parts, which are planned:
 
-- The inlet lock, the status LEDs and the proximity pilot, see [[obc#inlet]].
+- The inlet lock, the status LEDs and the current rating of the cable, see [[obc#inlet]].
 - The current request to the OBC and the end of the charge, see [[bms#charge-stop]].
 - The balancing target, and the checks that end the balancing, see [[bms#balancing-end]].
 
@@ -174,6 +175,22 @@ ready mode nor the next close of the contactors.
 | A pair of gear lever switches gives a reading that is not possible for 100 ms | The selected direction stays and the lever is ignored. It counts again when both pairs are right and the lever is at rest. The key still turns the car off. |
 
 Brake switch 2 has its feed behind the EV relay, so the two are not compared while the relay is off.
+
+# Charge cable {#charge-cable}
+
+The car must not drive away with the charge cable plugged in. The VCM reads the
+[[VCM electrical#pp|proximity pilot]], and refuses D and R while there is a cable.
+
+- **Seen.** A cable counts from the first reading below 2.1 V. It counts as removed when the
+  readings have been above that for **500 ms**. A contact that flickers therefore counts as a
+  cable.
+- **While driving.** A cable that is seen in D or R changes neither the direction nor the
+  torque. A wire that is shorted to ground reads the same as a cable, and would otherwise stop the
+  car on the road. The next step into D or R is refused, so the car can then not be driven until
+  the wire is repaired.
+- **Contactors.** They close with the key in RUN as usual, and no fault is latched.
+- **Not found.** A broken PP wire reads as no cable. The car can then drive with the cable
+  plugged in.
 
 # Outputs {#outputs}
 

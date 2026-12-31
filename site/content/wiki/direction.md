@@ -20,6 +20,7 @@ gives R.
 - A step into D or R is accepted only in
   [[vcm#operating-states|ready mode]], while the car is stopped with the
   brake applied. The driver enters ready mode by turning the key to START.
+- D and R are refused while a [[main-firmware#charge-cable|charge cable]] is plugged in.
 - The car counts as stopped below **3 km/h**, which is a
   [[main-firmware#driving-parameters|parameter]]. The VCM takes the
   [[main-firmware#car-speed|speed]] from the motor. A car whose motor speed is not
@@ -29,7 +30,8 @@ gives R.
   [[Monitor firmware#direction-change|trips]] above 500 rpm.
 - The lever has to return to centre before the next step counts.
 - A step that is refused is not remembered. If the driver presses the brake after
-  the pull, the lever has to return to centre and be pulled again.
+  the pull, the lever has to return to centre and be pulled again. The same goes for a cable that
+  is removed.
 - The VCM starts in N at key on, and goes to N whenever the car leaves ready mode.
 
 The lever does not show the selected state. The planned [[display]] will

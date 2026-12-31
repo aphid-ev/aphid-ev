@@ -30,6 +30,7 @@ pub mod driver;
 pub mod fault;
 pub mod inputs;
 pub mod outputs;
+pub mod proximity;
 pub mod speed;
 pub mod stop_lamps;
 pub mod torque;

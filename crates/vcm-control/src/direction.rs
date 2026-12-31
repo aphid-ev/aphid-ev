@@ -61,15 +61,20 @@ pub struct ShiftConditions {
     /// The speed of the car, either way. `None` when the inverter has not
     /// reported a valid motor speed lately.
     pub speed: Option<Speed>,
+    /// A charge cable is plugged in.
+    pub cable: bool,
 }
 
 impl ShiftConditions {
     /// Whether a step into D or R is accepted. The car is stopped below
     /// `standstill`. A car whose speed is not known may be moving, so it does
     /// not count as stopped.
+    ///
+    /// A cable only refuses the step. A car that already drives keeps its
+    /// direction, because a wire shorted to ground reads as a cable too.
     fn accept_direction(&self, standstill: Speed) -> bool {
         let stopped = self.speed.is_some_and(|speed| speed < standstill);
-        self.ready && self.brake_applied && stopped
+        self.ready && self.brake_applied && stopped && !self.cable
     }
 }
 
@@ -173,11 +178,13 @@ mod tests {
         ready: true,
         brake_applied: true,
         speed: Some(Speed::ZERO),
+        cable: false,
     };
     const DRIVING: ShiftConditions = ShiftConditions {
         ready: true,
         brake_applied: false,
         speed: Some(Speed::from_deci_kmh(400)),
+        cable: false,
     };
 
     const STANDSTILL: Speed = STANDSTILL_SPEED.default;
@@ -258,7 +265,11 @@ mod tests {
             speed: None,
             ..DRIVING
         };
-        for conditions in [DRIVING, unknown_speed] {
+        let with_cable = ShiftConditions {
+            cable: true,
+            ..DRIVING
+        };
+        for conditions in [DRIVING, unknown_speed, with_cable] {
             for (from, lever) in [(Direction::Drive, PUSH), (Direction::Reverse, PULL)] {
                 let mut bench = Bench::with(from);
                 assert_eq!(bench.shift(lever, conditions), Direction::Neutral);
@@ -267,7 +278,7 @@ mod tests {
     }
 
     #[test]
-    fn a_direction_needs_ready_mode_the_brake_and_a_stopped_car() {
+    fn a_direction_needs_ready_mode_the_brake_a_stopped_car_and_no_cable() {
         let refused = [
             ShiftConditions {
                 ready: false,
@@ -283,6 +294,10 @@ mod tests {
             },
             ShiftConditions {
                 speed: None,
+                ..STOPPED
+            },
+            ShiftConditions {
+                cable: true,
                 ..STOPPED
             },
         ];
@@ -429,19 +444,19 @@ mod tests {
         #[test]
         fn a_direction_is_never_entered_against_the_rules(
             steps in proptest::collection::vec(
-                (any::<[bool; 4]>(), any::<[bool; 2]>(), proptest::option::of(0..60u16)),
+                (any::<[bool; 4]>(), any::<[bool; 3]>(), proptest::option::of(0..60u16)),
                 1..100,
             ),
         ) {
             let mut bench = Bench::new();
-            for (lever, [ready, brake_applied], speed) in steps {
+            for (lever, [ready, brake_applied, cable], speed) in steps {
                 let speed = speed.map(Speed::from_deci_kmh);
-                let conditions = ShiftConditions { ready, brake_applied, speed };
+                let conditions = ShiftConditions { ready, brake_applied, speed, cable };
                 let before = bench.selector.direction;
                 let after = bench.step(lever, conditions);
                 if after != before && after != Direction::Neutral {
                     prop_assert_eq!(before, Direction::Neutral);
-                    prop_assert!(ready && brake_applied);
+                    prop_assert!(ready && brake_applied && !cable);
                     prop_assert!(speed.is_some_and(|speed| speed < STANDSTILL));
                 }
                 prop_assert!(ready || after == Direction::Neutral);

@@ -337,6 +337,11 @@ about 3 V, so an open pin reads full scale.
 The diode's drop changes with temperature, which moves each voltage by up
 to 0.1 V. The steps are further apart than that.
 
+The [[main-firmware#charge-cable|main application]] takes a voltage below **2.1 V** as a
+cable. That is 0.4 V above the 13 A cable at its highest. An open pin reads less than 3 V when
+the threshold of the 2N7002 is high, and should stay above 2.5 V. Neither voltage has been
+measured.
+
 # Outputs {#outputs}
 
 ## High-side outputs

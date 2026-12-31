@@ -82,8 +82,8 @@ executing as expected. The two communicate over a serial link.
 - **Ready:** the driver has turned the key to START, the contactors are
   closed and no fault is latched. The [[display]] shows a green READY. The VCM
   now accepts a direction, and the torque stays zero until it has one.
-- **Drive:** a direction has been accepted with the brake applied, the
-  charge connector is absent, and the VCM may command traction or
+- **Drive:** a direction has been accepted, which takes the brake and
+  [[main-firmware#charge-cable|no charge cable]]. The VCM may command traction or
   regenerative torque. READY stays lit.
 - **Charge:** PP detection initiates the sequence, also with the key off.
   The VCM inhibits drive, locks the inlet and pulls in the EV relay, which
