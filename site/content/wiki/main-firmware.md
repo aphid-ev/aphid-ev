@@ -8,15 +8,14 @@ created: 2024-05-25
 The firmware that runs on the main microcontroller of the [[vcm]].
 
 The binary is in
-[`ecus/vcm/firmware/main`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/firmware/main). So far it only
-starts up. Its behaviour will be in `crates/vcm-control`, built as
-[[firmware]] describes.
+[`ecus/vcm/firmware/main`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/firmware/main). Its
+behaviour is in `crates/vcm-control`, built as [[firmware]] describes. The binary supports
+revision A of the board and has not run on one. It uses the default of every parameter.
 
 # Modules
 
 The application is one [[firmware#step|step function]] made of these
 parts. All of them exist in `crates/vcm-control`, except the charge state.
-No pins are connected to the application yet.
 
 | Part | Does | Specified under |
 | --- | --- | --- |
