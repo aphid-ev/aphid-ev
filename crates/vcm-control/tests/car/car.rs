@@ -1,20 +1,28 @@
-//! The car around the VCM: a simulated monitor, inverter and two simulated BMS
-//! controllers. Each answers as its wiki page says.
+//! The car around the main application. The monitor is the real
+//! `vcm-supervisor`, and each simulated pack follows the contactor commands
+//! with the real rules of `bms-control`. The inverter is simulated. All of them
+//! exchange the encoded bytes of the serial link and the two CAN buses.
 
+use bms_control::contactors::{Conditions, ContactorControl};
+use bms_control::inputs::PackVoltages;
+use bms_control::measurements::Freshness;
+use bms_control::protection::{CURRENT_TRIP_DELAY, OPEN_TIMEOUT, TRIP_CURRENT};
 use can2::{
-    AliveCounter, BlockReason, BmsMeasurements, BmsState, BmsStatus, ContactorCommand, Contactors,
+    AliveCounter, Bms, BmsMeasurements, BmsState, BmsStatus, ContactorCommand, Contactors,
     CurrentLimit, Numbered, OpenReason, PackVoltage, StringCurrent,
 };
-use ecu_core::{Application, Fraction, Instant, Millivolts};
-use ev_can::InverterStatus;
+use ecu_core::{Application, Debounce, Duration, Fraction, Instant, Milliamperes, Millivolts};
+use ev_can::INVERTER_STATUS_ID;
 use vcm_common::high_side::Channels;
 use vcm_common::link::{
-    Accelerator, Link, MainState, MainToMonitor, MonitorFault, MonitorState, MonitorToMain,
+    Accelerator, MainState, MainToMonitor, MainToMonitorDecoder, Message, MonitorState,
+    MonitorToMain, MonitorToMainDecoder,
 };
 use vcm_control::contactors::State;
-use vcm_control::inputs::ReceivedBms;
+use vcm_control::inputs::Received;
 use vcm_control::outputs::Pins;
 use vcm_control::{Config, Fault, Faults, Inputs, Outputs, Vcm};
+use vcm_supervisor::Supervisor;
 
 /// The voltage of each pack in mV.
 pub const PACK: u32 = 180_000;
@@ -29,9 +37,26 @@ pub const RELEASE_STEPS: usize = 3;
 pub const FRONT: usize = 0;
 pub const REAR: usize = 1;
 
+/// The motor speed at about 27 km/h.
+pub const CRUISE: i16 = 2_000;
+
+/// How far ACCEL 1 is above its rest position when the home switch opens, as a
+/// share of the supply. This is 1° of the lever, the least that the
+/// `accelerator` wiki page allows.
+const HOME_SWITCH_OPENS: Fraction = Fraction::from_hundredths_of_percent(89);
+
+/// An encoded CAN frame: its ID and its data.
+type Frame = (u16, Vec<u8>);
+
 /// One pack with its contactors and its BMS.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Pack {
+    bms: Bms,
+    /// The rules of the real BMS for the contactors.
+    pub control: ContactorControl,
+    short_circuit: Debounce,
+    open_overdue: Debounce,
+
     /// Contactors that conduct whatever the coil does.
     pub welded: Contactors,
     /// The auxiliary contacts read open.
@@ -46,6 +71,8 @@ pub struct Pack {
     pub silent: bool,
     /// Taken from the discharge and the charge limit of 200 A, in 0.1 A.
     pub limit_drop: [u16; 2],
+    /// The BMS is in this state whatever it is told. It starts again when this
+    /// is `None`.
     pub state: Option<BmsState>,
     pub open_request: Option<OpenReason>,
     pub stack_voltage_fault: bool,
@@ -60,7 +87,119 @@ pub struct Pack {
     pub changed: u32,
 }
 
+/// What a BMS sees in one step.
+#[derive(Debug, Clone, Copy)]
+pub struct PackInputs {
+    command: Option<Numbered<ContactorCommand>>,
+    safe_power: bool,
+    /// Across the terminals of the pack, in mV.
+    output: u32,
+    /// In 0.1 A.
+    current: i16,
+}
+
 impl Pack {
+    pub fn new(bms: Bms) -> Self {
+        Self {
+            bms,
+            control: ContactorControl::new(Instant::ZERO, bms),
+            short_circuit: Debounce::new(false, CURRENT_TRIP_DELAY, Duration::ZERO),
+            open_overdue: Debounce::new(false, OPEN_TIMEOUT, Duration::ZERO),
+            welded: Contactors::OPEN,
+            contact_lead_broken: false,
+            has_no_contacts: false,
+            output_unknown: false,
+            output_drop: 0,
+            silent: false,
+            limit_drop: [0; 2],
+            state: None,
+            open_request: None,
+            stack_voltage_fault: false,
+            safe_power_stuck: false,
+            outputs: Contactors::OPEN,
+            before: [Contactors::OPEN; RELEASE_STEPS],
+            conducting: Contactors::OPEN,
+            contact_mismatch: false,
+            changed: 0,
+        }
+    }
+
+    /// The BMS starts again, as after its watchdog.
+    pub fn reset(&mut self, now: u32) {
+        self.control = ContactorControl::new(Instant::from_millis(now), self.bms);
+    }
+
+    pub fn state(&self) -> BmsState {
+        self.state.unwrap_or(self.control.state())
+    }
+
+    /// `V_out` as the BMS measures it. `None` while it is unknown.
+    fn measured_output(&self, output: u32) -> Option<Millivolts> {
+        (!self.output_unknown).then(|| Millivolts::new(output.saturating_sub(self.output_drop)))
+    }
+
+    /// One step of the BMS.
+    pub fn step(&mut self, millis: u32, inputs: &PackInputs) {
+        let now = Instant::from_millis(millis);
+        let current = Milliamperes::from(StringCurrent::from_deciamperes(inputs.current).unwrap());
+        let conditions = Conditions {
+            safe_power: inputs.safe_power || self.safe_power_stuck,
+            measurements: if millis >= BMS_START {
+                Freshness::Valid
+            } else {
+                Freshness::Invalid
+            },
+            voltages: PackVoltages {
+                stack: Some(Millivolts::new(PACK)),
+                output: self.measured_output(inputs.output),
+            },
+            short_circuit: self.short_circuit.update(
+                now,
+                current.get().unsigned_abs() > TRIP_CURRENT.default.get().unsigned_abs(),
+            ),
+            open_overdue: self.open_overdue.update(now, self.open_request.is_some()),
+        };
+        let outputs = self.control.step(now, inputs.command, conditions);
+        if self.state.is_some() {
+            self.reset(millis);
+            self.drive(millis, Contactors::OPEN);
+        } else {
+            self.drive(millis, outputs);
+        }
+    }
+
+    /// The fast status that the BMS sends after its step.
+    fn frames(&self, millis: u32, inputs: &PackInputs, counter: AliveCounter) -> Vec<Frame> {
+        if self.silent {
+            return Vec::new();
+        }
+        let started = millis >= BMS_START;
+        let limit = |drop| CurrentLimit::from_deciamperes(2_000 - drop).unwrap();
+        let status = BmsStatus {
+            state: self.state(),
+            contactors: self.outputs,
+            safe_power: inputs.safe_power || self.safe_power_stuck,
+            stack_voltage_fault: self.stack_voltage_fault || !started,
+            contact_mismatch: self.contact_mismatch || !started,
+            open_request: self.open_request,
+            discharge_limit: limit(self.limit_drop[0]),
+            charge_limit: limit(self.limit_drop[1]),
+            ..BmsStatus::default()
+        };
+        let measurements = BmsMeasurements {
+            stack: Some(Millivolts::new(PACK).into()),
+            output: self.measured_output(inputs.output).map(PackVoltage::from),
+            current: StringCurrent::from_deciamperes(inputs.current),
+        };
+        [
+            can2::Message::BmsStatus(self.bms, status),
+            can2::Message::BmsMeasurements(self.bms, measurements),
+        ]
+        .iter()
+        .map(|message| (message.id(), message.encode(counter).to_vec()))
+        .collect()
+    }
+
     /// Drives the outputs. A contactor closes at once and opens late, which is
     /// the worst case for an overlap.
     pub fn drive(&mut self, now: u32, outputs: Contactors) {
@@ -113,7 +252,13 @@ pub struct Car {
     /// The key is in START.
     pub start: bool,
     pub brake: bool,
+    /// Brake switches that stay open, 1 and 2.
+    pub brake_switch_broken: [bool; 2],
+    /// The main MCU reads both brake switches as open.
+    pub main_misses_brake: bool,
     pub lever: Lever,
+    /// The wire of the switch D2 is open.
+    pub lever_wire_open: bool,
     /// The travel of the pedal in %.
     pub pedal: u16,
     /// Whether the home switch reads as closed. `None` while it follows the
@@ -123,11 +268,15 @@ pub struct Car {
     /// pedal.
     pub signals: Option<[u32; 2]>,
     pub rpm: Option<i16>,
+    /// The speed in the last status from the inverter that the main MCU got.
+    pub reported_rpm: Option<i16>,
     pub interlock: bool,
     /// The voltage of the proximity pilot at the ADC pin in mV.
     pub proximity: u32,
     /// The wire of ACCEL 1 is open.
     pub accelerator_open: bool,
+    /// Only the monitor reads ACCEL 1 as open.
+    pub monitor_accelerator_open: bool,
     pub packs: [Pack; 2],
     /// The voltage of the DC link in mV.
     pub link: u32,
@@ -144,18 +293,31 @@ pub struct Car {
     /// When the monitor's application starts. Until then it sends and
     /// receives nothing.
     pub monitor_start: u32,
-    /// The monitor does not switch safe power on.
-    pub monitor_refuses: bool,
-    /// The monitor has found this fault and asks for a stop.
-    pub monitor_fault: Option<MonitorFault>,
+    /// The monitor's application has stopped, and its pins stay as they are.
+    pub monitor_hangs: bool,
+    /// The same for the main application.
+    pub main_hangs: bool,
+    /// A software error in the main application: it changes what is sent.
+    pub bug: Option<fn(&mut Outputs)>,
+    /// The packs do not get the safe power that the monitor switches on.
+    pub safe_power_broken: bool,
+    /// The contactor command does not reach the BMS controllers.
+    pub command_lost: bool,
+    /// The two wires of the serial link.
+    pub serial_to_main_cut: bool,
+    pub serial_to_monitor_cut: bool,
     /// What the sense pin of high-side chip 1 reads for each output.
     pub high_side_sense: Channels<Millivolts>,
 
-    pub monitor: Link<MainToMonitor>,
-    pub to_monitor: Option<MainToMonitor>,
-    pub safe_power: bool,
-    /// What the BMS controllers see of it, a step later.
-    pub seen_safe_power: bool,
+    pub monitor: Option<Supervisor>,
+    /// The pins and the message as the monitor's last step left them.
+    pub monitor_outputs: vcm_supervisor::Outputs,
+    main_decoder: MonitorToMainDecoder,
+    monitor_decoder: MainToMonitorDecoder,
+    /// What the main MCU sent in the last step.
+    serial: Vec<u8>,
+    ev_can: Vec<Frame>,
+    can2: Vec<Frame>,
     pub command: ContactorCommand,
     pub outputs: Outputs,
     pub counter: AliveCounter,
@@ -166,22 +328,31 @@ pub struct Car {
 impl Car {
     /// A car that wakes with the key in RUN.
     pub fn new() -> Self {
+        Self::with_config(Config::default())
+    }
+
+    pub fn with_config(config: Config) -> Self {
         Self {
             now: 0,
             vcm: Vcm::new(Instant::ZERO),
-            config: Config::default(),
+            config,
             key: true,
             start: false,
             brake: false,
+            brake_switch_broken: [false; 2],
+            main_misses_brake: false,
             lever: Lever::Rest,
+            lever_wire_open: false,
             pedal: 0,
             home_switch: None,
             signals: None,
             rpm: Some(0),
+            reported_rpm: None,
             interlock: true,
             proximity: NO_CABLE,
             accelerator_open: false,
-            packs: Default::default(),
+            monitor_accelerator_open: false,
+            packs: [Bms::Front, Bms::Rear].map(Pack::new),
             link: 0,
             link_decay: 90,
             short: false,
@@ -189,13 +360,21 @@ impl Car {
             inverter_silent: false,
             current: 0,
             monitor_start: 0,
-            monitor_refuses: false,
-            monitor_fault: None,
+            monitor_hangs: false,
+            main_hangs: false,
+            bug: None,
+            safe_power_broken: false,
+            command_lost: false,
+            serial_to_main_cut: false,
+            serial_to_monitor_cut: false,
             high_side_sense: Channels::default(),
-            monitor: Link::new(Instant::ZERO, None),
-            to_monitor: None,
-            safe_power: false,
-            seen_safe_power: false,
+            monitor: None,
+            monitor_outputs: vcm_supervisor::Outputs::default(),
+            main_decoder: MonitorToMainDecoder::new(),
+            monitor_decoder: MainToMonitorDecoder::new(),
+            serial: Vec::new(),
+            ev_can: Vec::new(),
+            can2: Vec::new(),
             command: ContactorCommand::default(),
             outputs: Outputs::default(),
             counter: AliveCounter::default(),
@@ -248,84 +427,17 @@ impl Car {
         }
     }
 
-    pub fn received(&self, index: usize) -> ReceivedBms {
-        let pack = &self.packs[index];
-        if pack.silent {
-            return ReceivedBms::default();
-        }
-        let started = self.now >= BMS_START;
-        let state = match pack.state {
-            Some(state) => state,
-            None if started => BmsState::Following,
-            None => BmsState::Blocked(BlockReason::Started),
-        };
-        let output = self.outputs()[index].saturating_sub(pack.output_drop);
-        let current = if self.packs.iter().all(|pack| pack.conducting.is_closed()) {
+    /// The string current in 0.1 A, which flows only through a closed string.
+    fn string_current(&self) -> i16 {
+        if self.packs.iter().all(|pack| pack.conducting.is_closed()) {
             self.current
         } else {
             0
-        };
-        let limit = |drop| CurrentLimit::from_deciamperes(2_000 - drop).unwrap();
-        let counter = self.counter;
-        ReceivedBms {
-            status: Some(Numbered {
-                message: BmsStatus {
-                    state,
-                    contactors: pack.outputs,
-                    safe_power: self.seen_safe_power || pack.safe_power_stuck,
-                    stack_voltage_fault: pack.stack_voltage_fault || !started,
-                    contact_mismatch: pack.contact_mismatch || !started,
-                    open_request: pack.open_request,
-                    discharge_limit: limit(pack.limit_drop[0]),
-                    charge_limit: limit(pack.limit_drop[1]),
-                    ..BmsStatus::default()
-                },
-                counter,
-            }),
-            measurements: Some(Numbered {
-                message: BmsMeasurements {
-                    stack: Some(Millivolts::new(PACK).into()),
-                    output: (!pack.output_unknown)
-                        .then(|| PackVoltage::from(Millivolts::new(output))),
-                    current: StringCurrent::from_deciamperes(current),
-                },
-                counter,
-            }),
         }
     }
 
-    /// One step of 10 ms.
-    pub fn step(&mut self) {
-        let now = Instant::from_millis(self.now);
-        self.counter = self.counter.next();
-
-        for (pack, bms) in self
-            .packs
-            .iter_mut()
-            .zip([can2::Bms::Front, can2::Bms::Rear])
-        {
-            let follows = matches!(pack.state, None | Some(BmsState::Following));
-            let outputs = if follows && self.safe_power && self.now >= BMS_START {
-                self.command.contactors(bms)
-            } else {
-                Contactors::OPEN
-            };
-            pack.drive(self.now, outputs);
-        }
-        self.flow();
-
-        let mut inputs = Inputs::default();
-        inputs.switches.ign = self.key;
-        inputs.switches.interlock = self.interlock;
-        inputs.switches.crank = self.start;
-        inputs.switches.brake1 = self.brake;
-        inputs.switches.brake2 = self.brake;
-        inputs.switches.d1 = self.lever == Lever::Pulled;
-        inputs.switches.d2 = self.lever != Lever::Pulled;
-        inputs.switches.r1 = self.lever == Lever::Pushed;
-        inputs.switches.r2 = self.lever != Lever::Pushed;
-        // The switch to ground is open while the pedal is pressed.
-        inputs.switches.pedal_home = !self.home_switch.unwrap_or(self.pedal == 0);
+    /// The accelerator as both MCUs read it at their pins.
+    fn accelerator(&self) -> Accelerator {
         let supply = Millivolts::new(5_000);
         let signal1 = supply
             * self
@@ -335,58 +447,209 @@ impl Car {
         let [signal1, signal2] = self.signals.map_or([signal1, supply - signal1], |signals| {
             signals.map(Millivolts::new)
         });
-        let accelerator = Accelerator {
+        let pins = Accelerator {
             signal1,
             signal2,
             supply,
         }
         .at_pins();
-        inputs.analog.accel1 = if self.accelerator_open {
-            Millivolts::ZERO
-        } else {
-            accelerator.signal1
+        Accelerator {
+            signal1: if self.accelerator_open {
+                Millivolts::ZERO
+            } else {
+                pins.signal1
+            },
+            ..pins
+        }
+    }
+
+    /// The status of the inverter as it sends it, in the layout on the `ev-can`
+    /// wiki page.
+    fn inverter_frame(&self) -> Option<Frame> {
+        if self.inverter_silent {
+            return None;
+        }
+        let half_volts = self.link.saturating_add_signed(self.link_error) / 500;
+        let [voltage_high, voltage_low] = u16::try_from(half_volts).unwrap().to_be_bytes();
+        // The highest value means that there is no valid speed.
+        let speed = self.rpm.unwrap_or(0x3fff);
+        let [speed_high, speed_low] = (speed << 1).to_be_bytes();
+        let data = vec![voltage_high, voltage_low, 0, 0, speed_high, speed_low, 0, 0];
+        Some((INVERTER_STATUS_ID, data))
+    }
+
+    /// Whether the brake switches 1 and 2 are closed.
+    fn brake_switches(&self) -> [bool; 2] {
+        self.brake_switch_broken.map(|broken| self.brake && !broken)
+    }
+
+    fn is_pedal_home(&self) -> bool {
+        let pedal = &self.config.pedal;
+        let signal = pedal.signal_at(Fraction::from_percent(self.pedal));
+        self.home_switch
+            .unwrap_or(signal.abs_diff(pedal.rest) < HOME_SWITCH_OPENS)
+    }
+
+    /// One step of 10 ms. What the main MCU sends takes one step to arrive.
+    /// The other units answer in the step where they get it.
+    pub fn step(&mut self) {
+        let command = std::mem::take(&mut self.can2);
+        let can2 = self.step_packs(&command);
+
+        let inverter = self.inverter_frame();
+        let mut ev_can = std::mem::take(&mut self.ev_can);
+        ev_can.extend(inverter.clone());
+        let main = std::mem::take(&mut self.serial);
+        let monitor = self.step_monitor(&ev_can, &main);
+
+        if !self.main_hangs {
+            self.step_main(inverter, &can2, &monitor);
+        }
+        self.now += 10;
+    }
+
+    /// Both BMS controllers. Gives what they send.
+    fn step_packs(&mut self, command: &[Frame]) -> Vec<Frame> {
+        self.counter = self.counter.next();
+        let command = command.first().filter(|_| !self.command_lost);
+        let command = command.map(|(id, data)| match can2::Message::decode(*id, data) {
+            Ok((can2::Message::ContactorCommand(message), counter)) => {
+                Numbered { message, counter }
+            }
+            other => panic!("{other:?}"),
+        });
+        // The voltages from before the contactors move decide whether they may.
+        let mut inputs = self.outputs().map(|output| PackInputs {
+            command,
+            safe_power: self.monitor_outputs.safe_power && !self.safe_power_broken,
+            output,
+            current: self.string_current(),
+        });
+        for (pack, inputs) in self.packs.iter_mut().zip(&inputs) {
+            pack.step(self.now, inputs);
+        }
+        self.flow();
+        for (inputs, output) in inputs.iter_mut().zip(self.outputs()) {
+            inputs.output = output;
+            inputs.current = self.string_current();
+        }
+        self.packs
+            .iter()
+            .zip(&inputs)
+            .flat_map(|(pack, inputs)| pack.frames(self.now, inputs, self.counter))
+            .collect()
+    }
+
+    /// The monitor. Gives the bytes that it sends to the main MCU.
+    fn step_monitor(&mut self, ev_can: &[Frame], serial: &[u8]) -> Vec<u8> {
+        if self.now < self.monitor_start || self.monitor_hangs {
+            return Vec::new();
+        }
+        let now = Instant::from_millis(self.now);
+        let accelerator = self.accelerator();
+        let [brake1, brake2] = self.brake_switches();
+        let mut inputs = vcm_supervisor::Inputs {
+            interlock: self.interlock,
+            accelerator: Accelerator {
+                signal1: if self.monitor_accelerator_open {
+                    Millivolts::ZERO
+                } else {
+                    accelerator.signal1
+                },
+                ..accelerator
+            },
+            pedal_home: self.is_pedal_home(),
+            brake1,
+            brake2,
+            ..vcm_supervisor::Inputs::default()
         };
+        for (id, data) in ev_can {
+            // The keep-alives do not decode, and the firmware drops them too.
+            if let Ok(message) = ev_can::Message::decode(*id, data) {
+                inputs.receive_ev_can(message);
+            }
+        }
+        for &byte in serial.iter().filter(|_| !self.serial_to_monitor_cut) {
+            if let Some(message) = self.monitor_decoder.push(byte) {
+                inputs.main = Some(message.unwrap());
+            }
+        }
+        let monitor = self.monitor.get_or_insert_with(|| Supervisor::new(now));
+        self.monitor_outputs = monitor.step(now, &inputs, &());
+        let mut buffer = [0; MonitorToMain::FRAME_SIZE];
+        let bytes = self.monitor_outputs.main.encode(&mut buffer).unwrap();
+        bytes.to_vec()
+    }
+
+    /// The main application. It leaves what it sends for the next step.
+    fn step_main(&mut self, inverter: Option<Frame>, can2: &[Frame], serial: &[u8]) {
+        let mut inputs = Inputs {
+            received: self.receive(inverter, can2, serial),
+            ..Inputs::default()
+        };
+        inputs.switches.ign = self.key;
+        inputs.switches.interlock = self.interlock;
+        inputs.switches.crank = self.start;
+        if !self.main_misses_brake {
+            [inputs.switches.brake1, inputs.switches.brake2] = self.brake_switches();
+        }
+        inputs.switches.d1 = self.lever == Lever::Pulled;
+        inputs.switches.d2 = self.lever != Lever::Pulled && !self.lever_wire_open;
+        inputs.switches.r1 = self.lever == Lever::Pushed;
+        inputs.switches.r2 = self.lever != Lever::Pushed;
+        // The switch to ground is open while the pedal is pressed.
+        inputs.switches.pedal_home = !self.is_pedal_home();
+        let accelerator = self.accelerator();
+        inputs.analog.accel1 = accelerator.signal1;
         inputs.analog.accel2 = accelerator.signal2;
         inputs.analog.accel_supply = accelerator.supply;
         inputs.analog.pp = Millivolts::new(self.proximity);
         inputs.analog.high_side_sense = *self.high_side_sense.get(self.outputs.high_side_select);
-        inputs.received.front_bms = self.received(FRONT);
-        inputs.received.rear_bms = self.received(REAR);
-        if !self.inverter_silent {
-            inputs.received.inverter_status = Some(InverterStatus {
-                dc_link: Millivolts::new(self.link.saturating_add_signed(self.link_error)),
-                rpm: self.rpm,
-                ..InverterStatus::default()
-            });
-        }
-        self.seen_safe_power = self.safe_power;
-        if self.now >= self.monitor_start {
-            if let Some(message) = self.to_monitor {
-                self.monitor.receive(now, message);
-                self.safe_power =
-                    message.safe_power_request && self.interlock && !self.monitor_refuses;
-            }
-            inputs.received.monitor = Some(MonitorToMain {
-                header: self.monitor.send(),
-                state: match (self.monitor_fault, self.safe_power) {
-                    (Some(fault), true) => MonitorState::Stopping(fault),
-                    (Some(fault), false) => MonitorState::Fault(fault),
-                    (None, true) => MonitorState::Active,
-                    (None, false) => MonitorState::Init,
-                },
-                safe_power: self.safe_power,
-                ..MonitorToMain::default()
-            });
-        }
 
-        let outputs = self.vcm.step(now, &inputs, &self.config);
-        self.to_monitor = Some(outputs.monitor);
+        let now = Instant::from_millis(self.now);
+        let mut outputs = self.vcm.step(now, &inputs, &self.config);
+        if let Some(bug) = self.bug {
+            bug(&mut outputs);
+        }
         if outputs.contactors != self.command {
             self.log.push((self.now, outputs.contactors));
         }
         self.command = outputs.contactors;
         self.outputs = outputs;
-        self.now += 10;
+
+        let command = can2::Message::ContactorCommand(self.command);
+        self.can2 = vec![(command.id(), command.encode(self.counter).to_vec())];
+        if !self.monitor_outputs.main_can1_standby {
+            self.ev_can = self
+                .outputs
+                .ev_can
+                .messages()
+                .map(|message| (message.id(), message.encode().unwrap().as_slice().to_vec()))
+                .collect();
+        }
+        let mut buffer = [0; MainToMonitor::FRAME_SIZE];
+        self.serial = self.outputs.monitor.encode(&mut buffer).unwrap().to_vec();
+    }
+
+    /// What the main MCU decodes in one step. It gets nothing from EV-CAN while
+    /// the monitor holds its transceiver in standby.
+    fn receive(&mut self, inverter: Option<Frame>, can2: &[Frame], serial: &[u8]) -> Received {
+        let mut received = Received::default();
+        let on_ev_can = !self.monitor_outputs.main_can1_standby;
+        if let Some((id, data)) = inverter.filter(|_| on_ev_can) {
+            received.receive_ev_can(ev_can::Message::decode(id, &data).unwrap());
+            self.reported_rpm = self.rpm;
+        }
+        for (id, data) in can2 {
+            let (message, counter) = can2::Message::decode(*id, data).unwrap();
+            received.receive_can2(message, counter);
+        }
+        for &byte in serial.iter().filter(|_| !self.serial_to_main_cut) {
+            if let Some(message) = self.main_decoder.push(byte) {
+                received.monitor = Some(message.unwrap());
+            }
+        }
+        received
     }
 
     pub fn run(&mut self, millis: u32) {
@@ -410,13 +673,27 @@ impl Car {
         );
     }
 
+    /// Steps until `condition` holds, and gives the time that it took.
+    pub fn time_until(&mut self, condition: impl Fn(&Self) -> bool) -> u32 {
+        let start = self.now;
+        while !condition(self) {
+            assert!(self.now - start < 10_000, "it never happens");
+            self.step();
+        }
+        self.now - start
+    }
+
+    /// Closes the contactors, and keeps them closed for a second.
+    pub fn close(mut self) -> Self {
+        self.run_to(|state| state == State::Closed);
+        self.run(1_000);
+        assert!(self.vcm.faults().is_empty());
+        self
+    }
+
     /// A car with the contactors closed for a second.
     pub fn closed() -> Self {
-        let mut car = Self::new();
-        car.run_to(|state| state == State::Closed);
-        car.run(1_000);
-        assert!(car.vcm.faults().is_empty());
-        car
+        Self::new().close()
     }
 
     /// Runs a car that fails to close, and checks that it stays open with
@@ -436,7 +713,7 @@ impl Car {
         self.run(60_000);
         assert_eq!(self.log, []);
         assert!(self.command.is_open());
-        assert!(!self.to_monitor.unwrap().safe_power_request);
+        assert!(!self.requests_safe_power());
     }
 
     /// Whether the front pack is connected, or will be in the next step.
@@ -451,22 +728,41 @@ impl Car {
 
     /// A car in ready mode with the brake applied.
     pub fn ready() -> Self {
-        let mut car = Self::closed();
-        car.start = true;
-        car.brake = true;
-        car.step();
-        car.start = false;
-        assert_eq!(car.state(), MainState::Ready);
-        car
+        Self::closed().into_ready()
+    }
+
+    /// Turns the key to START with the brake applied.
+    fn into_ready(mut self) -> Self {
+        self.start = true;
+        self.brake = true;
+        self.step();
+        self.start = false;
+        assert_eq!(self.state(), MainState::Ready);
+        self
     }
 
     /// A car with the lever moved once from neutral, and the brake released.
     pub fn driving(lever: Lever) -> Self {
-        let mut car = Self::ready();
+        Self::new().drive(lever)
+    }
+
+    /// Closes, starts and selects a direction.
+    pub fn drive(self, lever: Lever) -> Self {
+        let mut car = self.close().into_ready();
         car.shift(lever);
         car.brake = false;
         car.step();
         assert_eq!(car.state(), MainState::Drive);
+        car
+    }
+
+    /// A car in D that asks for all torque.
+    pub fn at_full_torque() -> Self {
+        let mut car = Self::driving(Lever::Pulled);
+        car.rpm = Some(CRUISE);
+        car.pedal = 100;
+        car.run(2_000);
+        assert!((149_000..=150_000).contains(&car.torque()));
         car
     }
 
@@ -476,6 +772,16 @@ impl Car {
         self.step();
         self.lever = Lever::Rest;
         self.step();
+    }
+
+    /// Whether the main application asks the monitor for safe power.
+    pub fn requests_safe_power(&self) -> bool {
+        self.outputs.monitor.safe_power_request
+    }
+
+    /// The state of the monitor after its last step.
+    pub fn monitor_state(&self) -> MonitorState {
+        self.monitor_outputs.main.state
     }
 
     /// The operating state that the VCM tells the monitor.

@@ -179,9 +179,11 @@ the scaling, because the error is the same in both.
   this wiki.
 - A simulation on the host runs `vcm-control` and `vcm-supervisor`
   together. They exchange the encoded bytes of the serial link, and a
-  simulated inverter and two simulated BMS answer on CAN. The
+  simulated inverter and two simulated packs answer on CAN. The packs
+  follow the contactor commands with the code of `bms-control`. The
   [[contactors#closing|closing sequence]] is one test, and every row of
-  the [[safety#fault-reactions|fault table]] is one test.
+  the [[safety#fault-reactions|fault table]] that the VCM handles has a test.
+  The row for the balancing gets one when the VCM can balance.
 - Property tests check rules that hold for any input: no safe power while
   the interlock loop is open, no accelerating torque while a brake switch
   is closed, zero torque outside the drive state, and no panic.

@@ -3179,6 +3179,7 @@ dependencies = [
 name = "vcm-control"
 version = "0.1.0"
 dependencies = [
+ "bms-control",
  "can2",
  "ecu-core",
  "ev-can",
@@ -3187,6 +3188,7 @@ dependencies = [
  "serde",
  "vcm-common",
  "vcm-control",
+ "vcm-supervisor",
 ]
 
 [[package]]

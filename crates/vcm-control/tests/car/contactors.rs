@@ -82,7 +82,7 @@ fn nothing_closes_without_the_key() {
     car.run(5_000);
     assert_eq!(car.vcm.contactor_state(), State::Open);
     assert!(car.is_open());
-    assert!(!car.to_monitor.unwrap().safe_power_request);
+    assert!(!car.requests_safe_power());
 
     car.key = true;
     car.run_to(|state| state == State::Closed);
@@ -142,7 +142,7 @@ fn the_wake_clears_a_trip_whose_cause_has_gone() {
 #[test]
 fn safe_power_that_does_not_come_refuses_the_close() {
     let mut car = Car::new();
-    car.monitor_refuses = true;
+    car.safe_power_broken = true;
     let start = car.run_to(|state| state == State::Enabling);
     assert_eq!(car.run_to(|state| state == State::Opening), start + 100);
     car.assert_no_close(Fault::SafePowerMissing);
@@ -156,7 +156,7 @@ fn the_close_waits_for_a_monitor_that_starts_late() {
         while car.now < start {
             car.step();
             assert!(car.is_open(), "{} ms", car.now);
-            assert!(!car.to_monitor.unwrap().safe_power_request);
+            assert!(!car.requests_safe_power());
         }
         assert_eq!(car.vcm.contactor_state(), State::Open);
 
@@ -317,11 +317,11 @@ fn a_key_off_opens_when_the_current_is_below_5_a() {
     let start = car.run_to(|state| state == State::Unloading);
     car.run(200);
     assert_eq!(car.command, command("-+", "-+"));
-    assert!(car.to_monitor.unwrap().safe_power_request);
+    assert!(car.requests_safe_power());
     car.current = -49;
     car.step();
     assert!(car.is_open());
-    assert!(!car.to_monitor.unwrap().safe_power_request);
+    assert!(!car.requests_safe_power());
     assert!(car.now - start < 300);
 
     assert_eq!(car.vcm.contactor_state(), State::Opening);
@@ -441,7 +441,7 @@ fn a_fault_that_cannot_wait_opens_in_the_same_step() {
         break_car(&mut car);
         car.step();
         assert!(car.is_open(), "{fault:?}");
-        assert!(!car.to_monitor.unwrap().safe_power_request);
+        assert!(!car.requests_safe_power());
         assert!(car.vcm.faults().contains(fault), "{:?}", car.vcm.faults());
         car.run(200);
         car.assert_stays_open();
@@ -482,7 +482,7 @@ fn an_open_request_reduces_the_current_first() {
     car.assert_no_close(Fault::BmsOpenRequest);
 }
 
-/// The simulated monitor does not cut safe power for it.
+/// The monitor finds the same fault in the same step, and asks for the same.
 #[test]
 fn a_faulty_accelerator_reduces_the_current_first() {
     let mut car = Car::closed();
@@ -491,7 +491,8 @@ fn a_faulty_accelerator_reduces_the_current_first() {
     car.run(100);
     assert!(car.vcm.faults().is_empty());
     car.step();
-    assert_eq!(car.vcm.faults(), Faults::only(Fault::Accelerator));
+    let faults = Faults::only(Fault::Accelerator).with(Fault::MonitorStopRequest);
+    assert_eq!(car.vcm.faults(), faults);
     assert_eq!(car.vcm.contactor_state(), State::Unloading);
     assert!(!car.is_open());
 
@@ -501,7 +502,8 @@ fn a_faulty_accelerator_reduces_the_current_first() {
     car.run_to(|state| state == State::Fault);
     // It stays latched when the wire makes contact again.
     car.accelerator_open = false;
-    car.assert_no_close(Fault::Accelerator);
+    car.assert_stays_open();
+    assert_eq!(car.vcm.faults(), faults);
 }
 
 #[test]
@@ -544,12 +546,12 @@ fn a_wrong_output_voltage_opens_after_100_ms() {
 
 #[test]
 fn a_fault_that_is_only_recorded_refuses_the_next_close() {
-    // V_link 21 V too high for 1 s.
+    // V_link more than 20 V too high for 1 s. Its frame has steps of 0.5 V.
     let mut car = Car::closed();
-    car.link_error = 19_900;
+    car.link_error = 20_000;
     car.run(5_000);
     assert!(car.vcm.faults().is_empty());
-    car.link_error = 20_100;
+    car.link_error = 20_500;
     car.run(1_000);
     assert!(car.vcm.faults().is_empty());
     car.step();
@@ -592,7 +594,7 @@ enum Event {
     Blocked(usize, bool),
     OpenRequest(usize, bool),
     OutputUnknown(usize, bool),
-    MonitorRefuses(bool),
+    SafePowerBroken(bool),
     InverterSilent(bool),
     /// One contactor welds at the start.
     Welded(usize, u8),
@@ -609,7 +611,7 @@ impl Event {
             (pack.clone(), any::<bool>()).prop_map(|(pack, on)| Self::Blocked(pack, on)),
             (pack.clone(), any::<bool>()).prop_map(|(pack, on)| Self::OpenRequest(pack, on)),
             (pack.clone(), any::<bool>()).prop_map(|(pack, on)| Self::OutputUnknown(pack, on)),
-            any::<bool>().prop_map(Self::MonitorRefuses),
+            any::<bool>().prop_map(Self::SafePowerBroken),
             any::<bool>().prop_map(Self::InverterSilent),
             (pack, 0..3u8).prop_map(|(pack, contactor)| Self::Welded(pack, contactor)),
         ]
@@ -628,7 +630,7 @@ impl Event {
                 car.packs[pack].open_request = on.then_some(OpenReason::CurrentHigh);
             }
             Self::OutputUnknown(pack, on) => car.packs[pack].output_unknown = on,
-            Self::MonitorRefuses(on) => car.monitor_refuses = on,
+            Self::SafePowerBroken(on) => car.safe_power_broken = on,
             Self::InverterSilent(on) => car.inverter_silent = on,
             // A weld in the middle of a sequence is a second fault.
             Self::Welded(pack, contactor) if car.now == 0 => {
@@ -660,6 +662,6 @@ proptest! {
         car.key = false;
         car.run(1_500);
         prop_assert!(car.is_open());
-        prop_assert!(!car.to_monitor.unwrap().safe_power_request);
+        prop_assert!(!car.requests_safe_power());
     }
 }
