@@ -1,7 +1,7 @@
-//! The speed of the car from that of the motor, from the `main-firmware` wiki
+//! The speed of the car and its change from those of the motor, from the `main-firmware` wiki
 //! page under "Speed of the car".
 
-use ecu_core::{Bounds, Millimetres, OutOfBounds, Ratio, Speed};
+use ecu_core::{Acceleration, Bounds, Duration, Millimetres, OutOfBounds, Ratio, Speed};
 
 /// The gear that the gearbox is locked in. The default is second gear, and
 /// has not been checked.
@@ -54,11 +54,32 @@ impl Drivetrain {
         // 1 mm per minute is 0.0006 in units of 0.1 km/h, and the two ratios
         // together are in millionths.
         let motor = u64::from(motor_rpm.unsigned_abs()) * u64::from(self.tyre_circumference.get());
-        let ratio =
-            u64::from(self.gear.as_thousandths()) * u64::from(self.final_drive.as_thousandths());
         // The bounds keep the ratio above zero.
-        let deci_kmh = (motor * 600).checked_div(ratio).unwrap_or(u64::MAX);
+        let deci_kmh = (motor * 600)
+            .checked_div(u64::from(self.ratio()))
+            .unwrap_or(u64::MAX);
         Speed::from_deci_kmh(u16::try_from(deci_kmh).unwrap_or(u16::MAX))
+    }
+
+    /// The acceleration of the car while the motor speed changes by `rpm` in
+    /// `time`, with the sign of `rpm`. Zero when no time has passed.
+    pub fn acceleration(&self, rpm: i32, time: Duration) -> Acceleration {
+        // 1 mm per minute in 1 ms is 50/3 mm/s², and the ratio is in
+        // millionths. Any two speeds of the motor fit.
+        let motor = i64::from(rpm)
+            .saturating_mul(i64::from(self.tyre_circumference.get()))
+            .saturating_mul(50_000_000);
+        let divisor = (3 * i64::from(self.ratio())).saturating_mul(i64::from(time.as_millis()));
+        let value = motor.checked_div(divisor).unwrap_or(0);
+        let saturated = value.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
+        Acceleration::from_millimetres_per_second_squared(
+            i32::try_from(saturated).unwrap_or(i32::MAX),
+        )
+    }
+
+    /// The turns of the motor for each turn of the wheel, in millionths.
+    fn ratio(&self) -> u32 {
+        u32::from(self.gear.as_thousandths()) * u32::from(self.final_drive.as_thousandths())
     }
 }
 
@@ -89,6 +110,25 @@ mod tests {
             let speed = Speed::from_deci_kmh(deci_kmh);
             assert_eq!(ROUND.speed(rpm), speed, "{rpm} rpm");
             assert_eq!(ROUND.speed(-rpm), speed, "-{rpm} rpm");
+        }
+    }
+
+    /// 120 rpm of this motor are 1 m/s.
+    #[test]
+    fn the_acceleration_follows_the_change_of_the_motor_speed() {
+        for (rpm, millis, expected) in [
+            (120, 1_000, 1_000),
+            (-120, 1_000, -1_000),
+            (36, 300, 1_000),
+            (0, 300, 0),
+            (36, 0, 0),
+        ] {
+            let acceleration = ROUND.acceleration(rpm, Duration::from_millis(millis));
+            assert_eq!(
+                acceleration.as_millimetres_per_second_squared(),
+                expected,
+                "{rpm} in {millis}"
+            );
         }
     }
 
@@ -143,6 +183,8 @@ mod tests {
                 tyre_circumference: Millimetres::new(u16::MAX),
             };
             assert_eq!(absurd.speed(i16::MIN), Speed::from_deci_kmh(u16::MAX));
+            absurd.acceleration(i32::MIN, Duration::from_millis(1));
+            absurd.acceleration(i32::MAX, Duration::MAX);
         }
     }
 }

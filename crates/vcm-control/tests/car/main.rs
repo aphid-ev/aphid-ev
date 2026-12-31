@@ -4,3 +4,4 @@
 mod car;
 mod contactors;
 mod drive;
+mod pins;
