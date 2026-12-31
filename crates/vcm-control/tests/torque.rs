@@ -1,23 +1,18 @@
 //! The torque request with all its parts together.
 
+mod common;
+
 use can2::Direction;
-use ecu_core::{
-    Duration, Fraction, Instant, Milliamperes, MillinewtonMetres, Millivolts, OutOfBounds, Speed,
-};
+use ecu_core::{Fraction, Instant, Milliamperes, Millivolts, OutOfBounds};
 use proptest::prelude::*;
 use vcm_common::torque::{CREEP_ALLOWANCE, LIMIT_DELAY, STANDSTILL_RPM};
 use vcm_control::driver::PedalCalibration;
 use vcm_control::speed::Drivetrain;
-use vcm_control::torque::battery::{BatteryLimits, Losses};
-use vcm_control::torque::driving::{self, DrivingLimits};
-use vcm_control::torque::filter::{self, TimeConstants};
+use vcm_control::torque::battery::BatteryLimits;
+use vcm_control::torque::driving::{self};
+use vcm_control::torque::filter::{self};
 use vcm_control::torque::pedal_map::PedalMap;
-use vcm_control::torque::regeneration::Regeneration;
 use vcm_control::torque::{Drive, TorqueControl, TorqueParameters};
-
-const fn nm(newton_metres: i16) -> MillinewtonMetres {
-    MillinewtonMetres::from_newton_metres(newton_metres)
-}
 
 const STEP: u32 = 10;
 /// About 40 km/h, below every limit of the battery used here.
@@ -392,51 +387,6 @@ fn a_link_without_voltage_gives_no_torque() {
 }
 
 prop_compose! {
-    /// Parameters within their bounds, which may still break a rule.
-    fn parameters()(
-        [forward, reverse] in [0..=200i16, 0..=200i16],
-        [forward_start, forward_end] in [10..=120u16, 10..=120u16],
-        [reverse_start, reverse_end] in [5..=30u16, 5..=30u16],
-        (drive_start, shape) in (10..=30u16, 0..=100u16),
-        [released, braking] in [0..=60i16, 0..=60i16],
-        (full, zero) in (5..=20u16, 3..=10u16),
-        (growing, falling) in (50..=1_000u32, 10..=50u32),
-        (efficiency, dcdc) in (50..=95u16, 0..=20_000i32),
-    ) -> TorqueParameters {
-        TorqueParameters {
-            forward: DrivingLimits {
-                maximum: nm(forward),
-                limit_start: Speed::from_kmh(forward_start.min(forward_end)),
-                limit_end: Speed::from_kmh(forward_start.max(forward_end)),
-            },
-            reverse: DrivingLimits {
-                maximum: nm(reverse),
-                limit_start: Speed::from_kmh(reverse_start.min(reverse_end)),
-                limit_end: Speed::from_kmh(reverse_start.max(reverse_end)),
-            },
-            pedal_map: PedalMap {
-                drive_start: Fraction::from_percent(drive_start),
-                shape: Fraction::from_percent(shape),
-            },
-            regeneration: Regeneration {
-                released: nm(released.min(braking)),
-                braking: nm(released.max(braking)),
-                full_from: Speed::from_kmh(full),
-                zero_below: Speed::from_kmh(zero),
-            },
-            time_constants: TimeConstants {
-                growing: Duration::from_millis(growing),
-                falling: Duration::from_millis(falling),
-            },
-            losses: Losses {
-                efficiency: Fraction::from_percent(efficiency),
-                dcdc_current: Milliamperes::new(dcdc),
-            },
-        }
-    }
-}
-
-prop_compose! {
     fn any_drive()(
         forward in any::<bool>(),
         pedal in 0..=10_000u16,
@@ -464,7 +414,7 @@ proptest! {
     /// it, and a car that does not drive has none.
     #[test]
     fn no_accelerating_torque_with_the_brake_or_outside_drive(
-        parameters in parameters().prop_filter("a rule", |p| check(p).is_ok()),
+        parameters in common::torque_parameters().prop_filter("a rule", |p| check(p).is_ok()),
         steps in proptest::collection::vec(
             (proptest::option::weighted(0.9, any_drive()), 1..=20usize),
             1..40,

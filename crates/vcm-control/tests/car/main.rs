@@ -1,7 +1,12 @@
-//! The main application in a simulated car.
+//! The main application in a simulated car, with the real monitor and the real
+//! contactor rules of the BMS.
 
 #[allow(clippy::module_inception)]
 mod car;
+#[path = "../common/mod.rs"]
+mod common;
 mod contactors;
 mod drive;
+mod faults;
 mod pins;
+mod properties;

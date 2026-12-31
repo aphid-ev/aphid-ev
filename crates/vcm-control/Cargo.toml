@@ -14,10 +14,13 @@ serde = { version = "1.0.229", features = ["derive"], default-features = false, 
 vcm-common = { path = "../vcm-common" }
 
 [dev-dependencies]
+# The simulated car in `tests/car` runs the other two applications.
+bms-control = { path = "../bms-control" }
 postcard = { version = "1.2.0", features = ["alloc"] }
 proptest = "1.12.0"
 # Tests build with serde, so CI checks the derives and the replay test.
 vcm-control = { path = ".", features = ["serde"] }
+vcm-supervisor = { path = "../vcm-supervisor" }
 
 [features]
 # Serialize and deserialize `Inputs` and `Outputs`, to record a drive and
