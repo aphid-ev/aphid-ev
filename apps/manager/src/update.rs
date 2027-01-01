@@ -114,13 +114,16 @@ impl Image {
 /// How long each step may take.
 #[derive(Debug, Clone, Copy)]
 pub struct Timeouts {
-    /// Waiting for the node: for its application to reset and send a wakeup
-    /// frame, or for an answer to the probe from a node already in its
-    /// bootloader. The VCM shuts the car down before it resets, which takes
-    /// more than a second.
+    /// Waiting for the node to answer from its bootloader.
     pub catch: Duration,
-    /// Between probes while catching.
+    /// Between two **Catch bootloader**. Several have to fit in the wait after
+    /// a power-on, [`boot_protocol::POWER_ON_WINDOW_MS`].
+    pub catch_interval: Duration,
+    /// Between two reset requests, and between two probes.
     pub probe_interval: Duration,
+    /// When to report [`Step::NoAnswer`]. The VCM shuts the car down before it
+    /// resets, which takes up to 12 s.
+    pub no_answer: Duration,
     /// **Erase flash** over the whole application region.
     pub erase: Duration,
     /// One **Program block**, from its command to the response.
@@ -133,8 +136,10 @@ pub struct Timeouts {
 impl Default for Timeouts {
     fn default() -> Self {
         Self {
-            catch: Duration::from_secs(30),
+            catch: Duration::from_secs(60),
+            catch_interval: Duration::from_millis(10),
             probe_interval: Duration::from_millis(100),
+            no_answer: Duration::from_secs(15),
             // 252 pages of up to 40 ms each on the STM32G491 (RM0440 tERASE).
             erase: Duration::from_secs(15),
             block: Duration::from_secs(2),
@@ -148,6 +153,10 @@ impl Default for Timeouts {
 pub enum Step {
     /// Asking the application to reset, and probing for the node.
     Catching,
+    /// The node has not answered for a while, so its application may ignore the
+    /// reset request. The update keeps trying: a power-on leads through the
+    /// bootloader.
+    NoAnswer,
     /// The node answered from its bootloader. `wakeup` is what its wakeup
     /// frame reported, if the programmer saw one.
     Caught {
@@ -177,7 +186,8 @@ pub enum UpdateError {
     Bus(#[from] BusError),
     #[error(
         "node {0} did not answer from its bootloader. It may refuse to reset: take the car out of \
-         ready mode, with the contactors open. Or reset the node by hand while the update waits"
+         ready mode, with the contactors open. An application that ignores the request is caught at \
+         a power-on, see \"Rescuing a node\" on the bootloader wiki page"
     )]
     NotCaught(u8),
     #[error("no response to {0}")]
@@ -200,7 +210,7 @@ pub async fn update<B: Bus>(
     image.check_node(node)?;
 
     progress(Step::Catching);
-    let wakeup = catch(bus, node, timeouts).await?;
+    let wakeup = catch(bus, node, timeouts, &mut progress).await?;
     progress(Step::Caught { wakeup });
 
     progress(Step::Erasing);
@@ -223,49 +233,80 @@ pub async fn update<B: Bus>(
     Ok(())
 }
 
-/// Asks the application of the node to reset, probes until the node answers
-/// from its bootloader, and catches it when its wakeup frame shows it has just
-/// reset. The request goes out with every probe: an application that refuses
-/// one forgets it, and a bootloader ignores it. The catch goes out again with
-/// every probe after that: the node sends one wakeup frame per reset, so a
-/// single lost catch would otherwise miss it. The bootloader ignores a catch
-/// it does not need.
+/// Finds the node in its bootloader, or gets it there. The programmer cannot
+/// know which of these it takes, so it sends all three over and over:
+///
+/// - **Reset request**, for an application. One that refuses it forgets it,
+///   and a bootloader ignores it.
+/// - **Catch bootloader**, for a node that has just reset. It does not wait for
+///   the wakeup frame, which is sent only once and can get lost.
+/// - The probe, which a node answers once it takes commands.
 async fn catch<B: Bus>(
     bus: &mut B,
     node: NodeId,
     timeouts: &Timeouts,
+    progress: &mut impl FnMut(Step),
 ) -> Result<Option<Result<SemVer, ImageError>>, UpdateError> {
-    let deadline = Instant::now() + timeouts.catch;
+    let begin = Instant::now();
+    let deadline = begin + timeouts.catch;
+    let mut no_answer = Some(begin + timeouts.no_answer);
+    let mut next_probe = begin;
+    let mut wakeup = None;
+
+    let catch = Frame::catch(node);
     let probe = Frame::new(
         COMMAND_BASE_ID + node.get() as u16,
         &PROBE_KEY.to_be_bytes(),
     )
     .expect("a command identifier is a standard one");
-    let mut wakeup = None;
+    let with_probe = [catch, Frame::reset_request(node), probe];
 
-    while Instant::now() < deadline {
-        if wakeup.is_some() {
-            bus.send(&Frame::catch(node)).await?;
+    loop {
+        let now = Instant::now();
+        if now >= deadline {
+            return Err(UpdateError::NotCaught(node.get()));
         }
-        bus.send(&Frame::reset_request(node)).await?;
-        bus.send(&probe).await?;
-        let listen_until = (Instant::now() + timeouts.probe_interval).min(deadline);
+        if no_answer.is_some_and(|at| now >= at) {
+            no_answer = None;
+            progress(Step::NoAnswer);
+        }
+
+        let frames = if now >= next_probe {
+            next_probe = now + timeouts.probe_interval;
+            &with_probe[..]
+        } else {
+            &with_probe[..1]
+        };
+        let listen_until = (now + timeouts.catch_interval).min(deadline);
+        send_until(bus, listen_until, frames).await?;
 
         while let Some(frame) = receive_until(bus, listen_until).await? {
             if let Some((sender, image)) = frame.as_wakeup()
                 && sender == node
             {
-                bus.send(&Frame::catch(node)).await?;
                 wakeup = Some(image);
             }
 
             if frame.as_response() == Some(Err(Error::InvalidKey)) {
+                drop_late_answers(bus, timeouts.probe_interval).await?;
                 return Ok(wakeup);
             }
         }
     }
+}
 
-    Err(UpdateError::NotCaught(node.get()))
+/// Waits until no response has come for `quiet`. When the node was the only
+/// other one on the bus, the interface held several probes until it came up,
+/// and it answers each of them. The next command must not take such an answer
+/// for its own.
+async fn drop_late_answers<B: Bus>(bus: &mut B, quiet: Duration) -> Result<(), BusError> {
+    let mut quiet_at = Instant::now() + quiet;
+    while let Some(frame) = receive_until(bus, quiet_at).await? {
+        if frame.as_response().is_some() {
+            quiet_at = Instant::now() + quiet;
+        }
+    }
+    Ok(())
 }
 
 async fn program<B: Bus>(
@@ -281,12 +322,16 @@ async fn program<B: Bus>(
         len: data.len() as u16,
         crc: checksum(data),
     };
-    bus.send(&Frame::command(node, &command)).await?;
-
-    for (index, chunk) in data.chunks(SUB_BLOCK_LEN).enumerate() {
-        let sub_block = SubBlock::new(index as u8, chunk).expect("one to seven bytes");
-        bus.send(&Frame::block_data(node, &sub_block)).await?;
-    }
+    let mut frames = vec![Frame::command(node, &command)];
+    frames.extend(
+        data.chunks(SUB_BLOCK_LEN)
+            .enumerate()
+            .map(|(index, chunk)| {
+                let sub_block = SubBlock::new(index as u8, chunk).expect("one to seven bytes");
+                Frame::block_data(node, &sub_block)
+            }),
+    );
+    send_until(bus, deadline, &frames).await?;
 
     response(bus, deadline, "Program block").await
 }
@@ -313,6 +358,23 @@ async fn command<B: Bus>(
     bus.send(&Frame::command(node, command)).await?;
 
     response(bus, deadline, name).await
+}
+
+/// Sends `frames`, and gives up at `deadline`. When no node acknowledges, the
+/// interface soon takes no more frames, and a send would wait forever. The
+/// missing answer then tells what happened.
+async fn send_until<B: Bus>(
+    bus: &mut B,
+    deadline: Instant,
+    frames: &[Frame],
+) -> Result<(), BusError> {
+    let send = async {
+        for frame in frames {
+            bus.send(frame).await?;
+        }
+        Ok(())
+    };
+    timeout_at(deadline, send).await.unwrap_or(Ok(()))
 }
 
 /// Waits for the next **Command response**, ignoring every other frame.
@@ -400,6 +462,81 @@ mod tests {
         assert_eq!(steps.last(), Some(&Step::Done));
     }
 
+    /// An application that ignores the reset request can only be replaced after
+    /// a power-on, which leaves 50 ms. The power-on may come at any time
+    /// between two frames of the programmer.
+    #[tokio::test(start_paused = true)]
+    async fn catches_a_node_that_ignores_the_request_at_a_power_on() {
+        for lose_wakeup in [false, true] {
+            for ms in 0..110 {
+                let mut bus = bus(NodeState::Wakeup);
+                bus.node.install(&image_with_version(VERSION, 4000));
+                bus.node.power_on();
+                bus.node.let_window_close();
+                bus.node.refuse_reset();
+                bus.node.lose_wakeup(lose_wakeup);
+                bus.reconnect();
+                let now = Instant::now();
+                bus.node.switch_off_and_on(
+                    now + Duration::from_secs(18),
+                    now + Duration::from_millis(20_000 + ms),
+                );
+
+                let (result, steps) = run(&mut bus, &image(4000)).await;
+
+                result.unwrap_or_else(|error| panic!("after {ms} ms: {error}"));
+                assert_eq!(steps[..2], [Step::Catching, Step::NoAnswer]);
+                let wakeup = (!lose_wakeup).then_some(Ok(VERSION));
+                assert_eq!(steps[2], Step::Caught { wakeup });
+                assert_eq!(bus.node.erases(), 1);
+            }
+        }
+    }
+
+    /// Nobody acknowledges while the node is off, so the interface fills up and
+    /// then hands the node everything at once.
+    #[tokio::test(start_paused = true)]
+    async fn catches_a_node_that_is_alone_on_the_bus() {
+        let mut bus = bus(NodeState::Wakeup);
+        bus.node.install(&image_with_version(VERSION, 4000));
+        bus.hold_frames_while_off();
+        let now = Instant::now();
+        bus.node
+            .switch_off_and_on(now, now + Duration::from_secs(20));
+
+        run(&mut bus, &image(4000)).await.0.unwrap();
+
+        assert_eq!(bus.node.running(), Some(VERSION));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn gives_up_when_nobody_acknowledges() {
+        let mut bus = bus(NodeState::Off);
+        bus.hold_frames_while_off();
+        let begin = Instant::now();
+
+        let (result, _) = run(&mut bus, &image(4000)).await;
+
+        assert!(matches!(result, Err(UpdateError::NotCaught(0))));
+        assert_eq!(begin.elapsed().as_secs(), 60);
+    }
+
+    /// The same as above, when the node loses its supply in the middle of a
+    /// block.
+    #[tokio::test(start_paused = true)]
+    async fn reports_a_node_that_goes_away_alone_on_the_bus() {
+        let mut bus = bus(NodeState::Wakeup);
+        bus.hold_frames_while_off();
+        bus.node.lose_power_after_blocks(1);
+
+        let (result, _) = run(&mut bus, &image(8000)).await;
+
+        assert!(matches!(
+            result,
+            Err(UpdateError::NoResponse("Program block"))
+        ));
+    }
+
     /// The node sends one wakeup frame per reset, so the programmer cannot
     /// wait for another one when its catch is lost.
     #[tokio::test(start_paused = true)]
@@ -468,7 +605,6 @@ mod tests {
 
         bus.node.power_on();
         assert_eq!(bus.node.wakeup(), Some(Err(ImageError::Checksum)));
-        bus.node.let_window_close();
         assert_eq!(bus.node.state(), NodeState::Bootloader);
         bus.reconnect();
 

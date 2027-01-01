@@ -768,9 +768,10 @@ on the board has no supply while it sleeps.
 | MCU out of reset | 0.4 ms |
 
 The MCU runs about 3 ms after the first frame, plus the start of the 3.3 V
-regulator. The VCM needs a valid status within 500 ms. The bootloader waits 500 ms
-today, so the limit is only met when it
-[[bootloader#power-on|starts the application at once]].
+regulator. The VCM needs a valid status within 500 ms. The bootloader takes about 100 ms:
+50 ms for [[#pack-id|PACK ID]] and a [[bootloader#power-on|wait of 50 ms]] for an update. The
+application needs about [[contactors#waking|150 ms]] more, which leaves about 250 ms. All of this is
+by calculation.
 
 ## Low supply voltage
 

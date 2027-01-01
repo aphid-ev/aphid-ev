@@ -139,8 +139,8 @@ it with the CRC unit of the STM32G4.
 
 The image is valid when the magic matches, the length is at least `0x210`
 and fits in the application region, and the CRC matches. Without a valid
-image the node stays in the bootloader. It does not start the application
-when the wakeup window closes, and it refuses **Start application**.
+image the node stays in the bootloader after every reset, and it refuses
+**Start application**.
 
 An update that stops partway leaves part of the image erased, so its CRC
 does not match. **Erase flash** removes the header with the first page,
@@ -214,15 +214,7 @@ updated. Both are expected, and both end up in the [[main-firmware#fault-log|fau
 
 If an update stops halfway, run the same command again. The ECU waits in its bootloader.
 
-The monitor may not answer. Its application can ignore the reset request, or it can have taken the
-main MCU off CAN1 after a [[Monitor firmware#faults|fault]]. Catch its bootloader when the VCM wakes
-instead:
-
-1. Stop the manager and turn the key off. Wait at least 20 s, so that the VCM goes to sleep.
-2. Start the same command again, with the key still off.
-3. Turn the key to RUN within 30 s, before the manager gives up. The bootloader of the monitor
-   waits 500 ms after a wake. The main MCU waits [[#power-on|a shorter time]], and then forwards
-   the frames.
+An ECU that does not answer is [[#rescue|caught at a power-on]] instead.
 
 ## Without the emergency stop {#update-without-stop}
 
@@ -244,16 +236,34 @@ The monitor is on CAN1, which is not on the service socket. Its update still goe
 socket: the VCM main MCU forwards the reset request and the frames of the bootloader for node 4.
 Nobody has to connect to CAN1.
 
+## Rescuing a node {#rescue}
+
+The application of a node can ignore the reset request, for example because of a bug. The monitor can
+also have taken the main MCU off CAN1 after a [[Monitor firmware#faults|fault]]. The bootloader
+still starts first after every power-on, and it can be caught there:
+
+1. Stop the manager and turn the key off. Wait at least 20 s, so that the ECU goes to sleep.
+2. Run the same command again, with the key still off. A BMS or the display is woken by its first
+   frames, and the update starts.
+3. For one of the MCUs of the VCM, turn the key to RUN within 60 s, before the manager gives up.
+
+The manager has to be stopped first because most ECUs stay on while it sends. Its frames on CAN2
+keep a BMS and the display awake, and the VCM holds its supply while it forwards an update to the
+monitor. Only the main MCU of the VCM can also be switched off and on while the manager keeps trying.
+
+An application that does not go to sleep either needs its 12 V supply removed for a few seconds.
+An application that hangs needs none of this, because the [[#watchdog|watchdog]] resets it. Only a fault
+in the bootloader itself needs a debug probe.
+
 # Programming sequence
 
 1. The programming device asks the application to
    [[#reset-request|reset]].
-2. The node checks its image, sends **Wakeup** with the result, then
-   waits 500 ms.
-3. The programming device answers with **Catch bootloader** inside that
-   window. Otherwise the node starts its application if the image is
-   valid, and stays in the bootloader if it is not. A node that stays in
-   the bootloader takes commands without a catch.
+2. The node checks its image and sends **Wakeup** with the result. With a
+   valid image it then [[#power-on|waits]] before it starts the application.
+   Without one it stays in the bootloader and takes commands at once.
+3. The programming device sends **Catch bootloader** inside that wait, and
+   the node stays in the bootloader.
 4. The programming device sends **Erase flash** and waits for the
    **Command response**.
 5. For each block, the programming device sends **Program block**, then
@@ -315,17 +325,28 @@ and go. After the update the application starts as after any wake. With the
 key still in RUN it closes the contactors again, unless the monitor is in its
 [[Monitor firmware#states|Fault]] state. That takes a key cycle.
 
-## Planned: no wait after a power-on {#power-on}
+## Wait before the start {#power-on}
 
-The bootloader waits 500 ms at every start today. A BMS that wakes from
-sleep starts from a power-on, and the VCM gives it
-[[contactors#waking|500 ms]] to report. The wait will therefore be skipped
-after a power-on when the image is valid. It stays after a reset by
-software, a watchdog or the reset pin.
+With a valid image, the bootloader waits for **Catch bootloader** before it starts
+the application:
 
-A power cycle then no longer catches a node, and the [[#reset-request|reset request]]
-is the way in. A node without a valid image still stays in the bootloader after
-any reset.
+| ECU | After a power-on | After any other reset |
+| --- | --- | --- |
+| VCM main MCU, BMS, display | 50 ms | 500 ms |
+| VCM monitor MCU | 500 ms | 500 ms |
+
+- The wait after a power-on is short because others wait for the ECU. A BMS that
+  wakes from sleep starts from a power-on, and the VCM gives it
+  [[contactors#waking|500 ms]] to report.
+- The monitor is reached through the main MCU, which first has to pass its own
+  wait, start its application and open the gateway. It keeps the long wait, and
+  the main MCU gives it [[firmware#sequence|1 s]] to report.
+- Any other reset is one by software, a watchdog or the reset pin. A supply that
+  dips below the brown-out level counts as a power-on.
+
+The bootloader takes the cause from the reset flags of the MCU, and clears them so
+that the next reset is not taken for a power-on. An application can therefore
+not read why it was started.
 
 ## Watchdog {#watchdog}
 
@@ -359,15 +380,20 @@ The programming device does not know when the node resets, and a node
 left in the bootloader by an interrupted update sends no wakeup frame. To
 find the node in both cases, the programming device sends a probe every
 100 ms: an **Erase flash** with the wrong key. A node in the bootloader
-refuses it with error 5 and erases nothing. A node in its wakeup window
-or its application ignores it.
+refuses it with error 5 and erases nothing. A node that still waits for a catch
+or runs its application ignores it.
 
-When a **Wakeup** from the node arrives, the programming device answers
-with **Catch bootloader** at once. It repeats the frame before every probe
-until the node answers, because the node sends only one **Wakeup** per
-reset and the frame can get lost. The next probe after the catch gets error
+The programming device also sends **Catch bootloader** every 10 ms from the start.
+It does not wait for a **Wakeup**, which the node sends only once per reset and
+which can get lost. Several of the frames fit in the 50 ms that a node waits
+after a power-on. The next probe after the catch gets error
 5, and the node is ready for **Erase flash**. Running an interrupted update again
 therefore finds the node in its bootloader and starts over.
+
+After the first error 5 the programming device waits until no response has come
+for 100 ms. When the node is the only other one on the bus, nobody acknowledges
+the frames before it starts, and the [[can-usb]] holds them. The node
+then gets several probes at once and answers each of them.
 
 ## Programming tool {#tool}
 
@@ -381,7 +407,9 @@ cargo run -p manager -- flash --node 4 can-echo.bin
 It checks the image and its [[#image-header|ECU type]] before it sends
 anything. An image without a type is accepted for any node, and the tool
 says so in its output. It then asks the application to
-[[#reset-request|reset]], waits up to 30 seconds for the node, and skips blocks that are all `0xff`. For `can-echo`,
+[[#reset-request|reset]] and waits up to 60 seconds for the node. After
+15 seconds without an answer it says how to [[#rescue|rescue the node]] and
+keeps trying. It skips blocks that are all `0xff`. For `can-echo`,
 `just bootloader flash-echo-can` builds, seals and flashes it in one step.
 It is built for the STM32G431 and goes to node 4, unless another ID is given
 after the command.
@@ -404,8 +432,8 @@ same data, and sends every other frame back unchanged.
 
 ## `0x7ff` wakeup
 
-The node sends this frame once when it starts. It then waits 500 ms for
-**Catch bootloader** before it starts the application.
+The node sends this frame once when it starts, before the
+[[#power-on|wait]] for **Catch bootloader**.
 
 | Byte 0 | Byte 1 | Byte 2 | Byte 3 | Byte 4 |
 | --- | --- | --- | --- | --- |
@@ -416,14 +444,14 @@ not valid. The image status says why:
 
 | Status | Name | Meaning |
 | --- | --- | --- |
-| 0 | Valid | The image passed the check, and the node starts it when the window closes |
+| 0 | Valid | The image passed the check, and the node starts it after the wait |
 | 1 | Missing | No header magic. The region is erased, or the image was built without a header |
 | 2 | Length | The length is not sealed, is shorter than `0x210`, does not fit in the region or is not a multiple of 4 |
 | 3 | Checksum | The image does not match its CRC or has a flash word that cannot be read, usually after an interrupted update |
 
 ## `0x7f0 + node` catch bootloader
 
-An empty frame. A node that receives it during the wakeup window stays in
+An empty frame. A node that receives it during the [[#power-on|wait]] stays in
 the bootloader and waits for commands. A catch frame with a payload is
 ignored.
 

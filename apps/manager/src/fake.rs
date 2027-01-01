@@ -1,15 +1,18 @@
 //! A fake bus with one node that runs the bootloader's logic on the host,
 //! built from the same `boot-protocol` pieces as the real bootloader.
 //!
-//! Time does not pass for the node: it stays in its wakeup window until it
-//! is caught or the test calls [`FakeNode::let_window_close`].
+//! The node keeps time with tokio's clock. It catches up whenever a frame goes
+//! to it or is taken from it, so its wakeup window closes on time.
 
 use std::collections::VecDeque;
+use std::time::Duration;
 
 use boot_protocol::image::{self, SoftwareCrc32};
 use boot_protocol::{
-    Block, Command, Error, ImageError, MAX_BLOCK_LEN, NodeId, SemVer, check_program,
+    Block, Command, Error, ImageError, MAX_BLOCK_LEN, NodeId, POWER_ON_WINDOW_MS, ResetCause,
+    SemVer, Timeout, check_program,
 };
+use tokio::time::Instant;
 
 use crate::bus::{Bus, BusError, Frame};
 
@@ -17,7 +20,7 @@ use crate::bus::{Bus, BusError, Frame};
 pub enum NodeState {
     /// Without power: it neither sends nor hears anything.
     Off,
-    /// Just reset, waiting for **Catch bootloader**.
+    /// Just reset with a valid image, waiting for **Catch bootloader**.
     Wakeup,
     Bootloader,
     /// Running an application, which ignores the bootloader's frames but
@@ -40,11 +43,17 @@ pub struct FakeNode {
     fail_writes: bool,
     lost_catches: usize,
     refuses_reset: bool,
+    loses_wakeup: bool,
+    /// The wait for **Catch bootloader**, and the time it has counted up to.
+    window: Option<(Timeout, Instant)>,
+    /// When the supply goes off and comes back.
+    power_cycle: Option<(Instant, Instant)>,
 }
 
 impl FakeNode {
     /// A node with an erased application region of `region_len` bytes.
-    /// [`NodeState::Wakeup`] powers it on, so it has sent its wakeup frame.
+    /// [`NodeState::Wakeup`] powers it on, so it has sent its wakeup frame. It
+    /// has no valid image then, so it stays in its bootloader.
     pub fn new(id: NodeId, region_len: usize, state: NodeState) -> Self {
         let mut node = Self {
             id,
@@ -61,6 +70,9 @@ impl FakeNode {
             fail_writes: false,
             lost_catches: 0,
             refuses_reset: false,
+            loses_wakeup: false,
+            window: None,
+            power_cycle: None,
         };
 
         if state == NodeState::Wakeup {
@@ -70,24 +82,67 @@ impl FakeNode {
         node
     }
 
-    /// Resets the node: it checks its image and sends a wakeup frame.
     pub fn power_on(&mut self) {
+        self.reset(ResetCause::PowerOn, Instant::now());
+    }
+
+    /// Resets the node: it checks its image and sends a wakeup frame.
+    fn reset(&mut self, cause: ResetCause, at: Instant) {
         self.outbox.clear();
         self.block = None;
         self.running = None;
-        self.state = NodeState::Wakeup;
 
         let image = self.validate();
         self.wakeup = Some(image);
-        self.outbox.push_back(Frame::wakeup(self.id, &image));
+        if !self.loses_wakeup {
+            self.outbox.push_back(Frame::wakeup(self.id, &image));
+        }
+
+        self.window = cause
+            .wakeup_window(&image, POWER_ON_WINDOW_MS)
+            .map(|window| (window, at));
+        self.state = match self.window {
+            Some(_) => NodeState::Wakeup,
+            None => NodeState::Bootloader,
+        };
     }
 
     /// Ends the wakeup window without a catch.
     pub fn let_window_close(&mut self) {
-        if self.state == NodeState::Wakeup {
-            match self.validate() {
-                Ok(version) => self.start(version),
-                Err(_) => self.state = NodeState::Bootloader,
+        if self.state == NodeState::Wakeup
+            && let Ok(version) = self.validate()
+        {
+            self.start(version);
+        }
+    }
+
+    /// Takes the supply away at `off` and gives it back at `on`.
+    pub fn switch_off_and_on(&mut self, off: Instant, on: Instant) {
+        self.power_cycle = Some((off, on));
+    }
+
+    /// Does what the node has done on its own until now.
+    fn catch_up(&mut self) {
+        const TICK: Duration = Duration::from_millis(1);
+        let now = Instant::now();
+
+        if let Some((off, on)) = self.power_cycle {
+            if now >= on {
+                self.power_cycle = None;
+                self.reset(ResetCause::PowerOn, on);
+            } else if now >= off {
+                self.state = NodeState::Off;
+                self.running = None;
+            }
+        }
+
+        while self.state == NodeState::Wakeup
+            && let Some((window, counted)) = &mut self.window
+            && *counted + TICK <= now
+        {
+            *counted += TICK;
+            if window.tick() {
+                self.let_window_close();
             }
         }
     }
@@ -115,6 +170,11 @@ impl FakeNode {
     /// FIFO that is full.
     pub fn lose_catches(&mut self, count: usize) {
         self.lost_catches = count;
+    }
+
+    /// Makes the next wakeup frames get lost on the bus.
+    pub fn lose_wakeup(&mut self, lost: bool) {
+        self.loses_wakeup = lost;
     }
 
     /// Makes the application refuse **Reset request**, like a VCM that is
@@ -167,7 +227,7 @@ impl FakeNode {
             NodeState::Off => {}
             NodeState::Application => {
                 if frame.as_reset_request() == Some(self.id) && !self.refuses_reset {
-                    self.power_on();
+                    self.reset(ResetCause::Other, Instant::now());
                 }
             }
             NodeState::Wakeup => {
@@ -252,16 +312,44 @@ impl FakeNode {
     }
 }
 
+/// Frames the CAN/USB interface holds while nobody acknowledges.
+const HELD_FRAMES: usize = 64;
+
 /// A bus with one [`FakeNode`] on it. Frames reach the node at once, and
 /// its answers queue up for [`Bus::receive`].
 pub struct FakeBus {
     pub node: FakeNode,
     sent: usize,
+    /// The frames for a node that is off, when no other node acknowledges
+    /// them. They are lost when this is `None`.
+    held: Option<VecDeque<Frame>>,
 }
 
 impl FakeBus {
     pub fn new(node: FakeNode) -> Self {
-        Self { node, sent: 0 }
+        Self {
+            node,
+            sent: 0,
+            held: None,
+        }
+    }
+
+    /// Leaves the node alone on the bus. The interface then keeps the frames
+    /// it cannot send, and takes no more when it is full.
+    pub fn hold_frames_while_off(&mut self) {
+        self.held = Some(VecDeque::new());
+    }
+
+    /// Lets time pass for the node and gives it the frames it missed.
+    fn catch_up(&mut self) {
+        self.node.catch_up();
+        if self.node.state != NodeState::Off
+            && let Some(held) = &mut self.held
+        {
+            for frame in held.drain(..) {
+                self.node.handle(&frame);
+            }
+        }
     }
 
     /// How many frames the programmer has sent.
@@ -278,12 +366,22 @@ impl FakeBus {
 
 impl Bus for FakeBus {
     async fn send(&mut self, frame: &Frame) -> Result<(), BusError> {
+        self.catch_up();
+        match &mut self.held {
+            Some(held) if self.node.state == NodeState::Off => {
+                if held.len() == HELD_FRAMES {
+                    std::future::pending::<()>().await;
+                }
+                held.push_back(*frame);
+            }
+            _ => self.node.handle(frame),
+        }
         self.sent += 1;
-        self.node.handle(frame);
         Ok(())
     }
 
     async fn receive(&mut self) -> Result<Frame, BusError> {
+        self.catch_up();
         match self.node.outbox.pop_front() {
             Some(frame) => Ok(frame),
             None => std::future::pending().await,

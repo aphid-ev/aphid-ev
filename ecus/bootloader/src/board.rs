@@ -36,6 +36,16 @@ pub struct Board {
 }
 
 impl Board {
+    /// The wait for **Catch bootloader** after a power-on. The VCM gives a BMS
+    /// 500 ms to report after it wakes, so it has to be short.
+    #[cfg(not(feature = "vcm-monitor"))]
+    pub const POWER_ON_WINDOW_MS: u32 = boot_protocol::POWER_ON_WINDOW_MS;
+
+    /// The monitor is reached through the main MCU, which first has to pass
+    /// its own wait, start its application and open the gateway.
+    #[cfg(feature = "vcm-monitor")]
+    pub const POWER_ON_WINDOW_MS: u32 = boot_protocol::WAKEUP_WINDOW_MS;
+
     /// The main MCU holds its own supply on. Without POWER_HOLD, on PA8, the
     /// VCM switches off about 90 ms after a reset when the key is off, also in
     /// the middle of an update. See "Power" on the `vcm-electrical` wiki page.

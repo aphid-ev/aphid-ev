@@ -15,11 +15,13 @@
 mod block;
 mod frame;
 pub mod image;
+mod reset;
 mod timeout;
 
 pub use block::*;
 pub use frame::*;
 pub use image::{EcuType, ImageError, ImageHeader, UnknownEcu, parse_version_part};
+pub use reset::{POWER_ON_WINDOW_MS, ResetCause, WAKEUP_WINDOW_MS};
 pub use timeout::*;
 
 /// Sent by a node on startup. Carries no node ID in the identifier.
@@ -65,10 +67,6 @@ pub const fn echo_id(id: u16) -> u16 {
         id
     }
 }
-
-/// How long a node waits for **Catch bootloader** after its wakeup frame
-/// before it starts the application.
-pub const WAKEUP_WINDOW_MS: u32 = 500;
 
 /// Guards **Erase flash**, so a stray frame cannot wipe the application.
 pub const ERASE_KEY: u32 = 0x1234_5678;
