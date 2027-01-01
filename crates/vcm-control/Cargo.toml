@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 can2 = { path = "../can2" }
+crc = "3.4.0"
 ecu-core = { path = "../ecu-core" }
 embedded-storage = "0.3.1"
 ev-can = { path = "../ev-can" }

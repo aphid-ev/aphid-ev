@@ -3215,6 +3215,7 @@ version = "0.1.0"
 dependencies = [
  "bms-control",
  "can2",
+ "crc",
  "ecu-core",
  "embedded-storage",
  "ev-can",

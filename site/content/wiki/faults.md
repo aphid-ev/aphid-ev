@@ -7,7 +7,8 @@ created: 2027-01-01
 
 This page lists every fault that the [[vcm|VCM]] can find, with the most probable cause first. A
 fault stays latched until the next key cycle. [[safety#fault-reactions]] describes what the car does
-about each one, and [[main-firmware#fault-reports]] how the faults are sent on CAN2.
+about each one, and [[main-firmware#fault-reports]] how the faults are sent on CAN2. The VCM also keeps
+the last 128 faults in a [[main-firmware#fault-log|log]].
 
 The texts are the same as in
 [`crates/can2`](https://github.com/aphid-ev/aphid-ev/blob/main/crates/can2/src/fault.rs), where the

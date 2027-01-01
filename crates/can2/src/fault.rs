@@ -421,6 +421,19 @@ impl BmsReason {
         }
     }
 
+    /// The node ID of the BMS in bits 7 to 4 and its reason in bits 3 to 0, or 0
+    /// for none.
+    pub(crate) fn encode(bms: Option<(Bms, Self)>) -> u8 {
+        bms.map_or(0, |(bms, reason)| bms.node().get() << 4 | reason.code())
+    }
+
+    /// What [`BmsReason::encode`] made for the fault `code`.
+    pub(crate) fn decode(code: FaultCode, byte: u8) -> Option<(Bms, Self)> {
+        NodeId::new(byte >> 4)
+            .and_then(|node| Bms::try_from(node).ok())
+            .zip(Self::from_code(code, byte & 0x0f))
+    }
+
     /// `None` for a fault that has no reason from a BMS.
     const fn from_code(fault: FaultCode, code: u8) -> Option<Self> {
         match fault {
@@ -477,14 +490,10 @@ impl Content for FaultStatus {
         let Self::Latched(report) = self else {
             return [0; 6];
         };
-        let bms = report
-            .bms
-            .map_or(0, |(bms, reason)| bms.node().get() << 4 | reason.code());
-
         [
             report.code.get(),
             report.severity as u8,
-            bms,
+            BmsReason::encode(report.bms),
             report.position,
             report.count,
             0,
@@ -504,9 +513,7 @@ impl Content for FaultStatus {
         Ok(Self::Latched(FaultReport {
             code,
             severity: Severity::try_from(severity)?,
-            bms: NodeId::new(bms >> 4)
-                .and_then(|node| Bms::try_from(node).ok())
-                .zip(BmsReason::from_code(code, bms & 0x0f)),
+            bms: BmsReason::decode(code, bms),
             position,
             count,
         }))

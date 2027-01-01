@@ -7,6 +7,7 @@ mod car;
 mod common;
 mod contactors;
 mod drive;
+mod fault_log;
 mod faults;
 mod odometer;
 mod pins;

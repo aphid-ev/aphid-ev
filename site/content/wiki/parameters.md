@@ -118,6 +118,9 @@ command does not use are 0.
 | 4 | Restore defaults | | Sent when the defaults are in use |
 | 5 | Firmware version | | Bytes 4 to 6: major, minor and patch |
 | 6 | Measure | ID | The value that was measured, which is now in use |
+| 7 | Log info | | Bytes 1 to 2: how many entries the log can hold. Bytes 4 to 7: number of the newest entry, 0 for an empty log |
+| 8 | Read log entry | Byte 1: word of the entry. Byte 2: its place in the log | The word |
+| 9 | Clear log | | Sent when the log is empty |
 
 - **Write** changes the value in RAM. The application uses it from its next
   [[firmware#step|step]], and it is lost when the ECU sleeps or resets
@@ -132,8 +135,39 @@ command does not use are 0.
   the rest position of the pedal. It is the only way to change such a parameter,
   so a value that nobody has measured is never in use. Like a write it changes
   only the value in RAM. It needs the safe state.
+- **Log info**, **Read log entry** and **Clear log** are for the
+  [[main-firmware#fault-log|fault log]] of the VCM. Another ECU answers that it does
+  not know the command. Clear log is refused while the car moves or its speed is
+  not known.
 
 The protocol version is 1.
+
+## Reading the fault log {#read-log}
+
+The entries have numbers from 1, and a new one gets the next number. The log of the VCM holds 128
+entries. The place of an entry is its number modulo 128, so entry 300 is in place 44. An
+entry keeps its place, so a new fault does not move the others.
+
+An entry has five words of four bytes, and each request reads one:
+
+| Word | Content |
+| --- | --- |
+| 0 | Number of the entry |
+| 1 | Byte 4: code of the [[faults|fault]]. Byte 5: node ID of the BMS in bits 7 to 4 and its reason in bits 3 to 0, or 0 for none. Bytes 6 to 7: speed in 0.1 km/h, `0xffff` when it was not known |
+| 2 | Number of the wake |
+| 3 | Time since the wake in ms |
+| 4 | Odometer in metres, `0xffffffff` when it was not known |
+
+The bytes in the table are those of the answer.
+
+1. Ask for the log info. The log has the newest entry and up to 127 before it.
+2. Read the five words of each entry, the newest first.
+3. Read word 0 again after the other four. If the number is another one, a new fault has replaced the
+   entry during the reading.
+
+An entry that is damaged is refused with status 9, and the others can still be read. A word or a
+place that the log does not have is refused with status 3. The VCM answers at most one request in
+each step of 10 ms, so the 768 requests for a full log take 8 s or more.
 
 ## Status {#status}
 
@@ -151,7 +185,7 @@ A request that is refused changes nothing. The value in the answer is then
 | 6 | The value does not fit together with that of another parameter |
 | 7 | The parameter can only be measured |
 | 8 | The parameter cannot be measured, or not now |
-| 9 | The ECU does not know the value, such as an odometer that it could not load |
+| 9 | The ECU does not know the value, such as an odometer that it could not load or a damaged entry of the log |
 
 Each write is checked against the values in use, so the order can matter. To
 raise both ends of a speed limit, raise the end first. The app does not sort the
@@ -246,8 +280,15 @@ The FRAM of the VCM holds:
 | --- | --- | --- | --- |
 | Parameters | 0 to 1023 | On a save | See above |
 | [[main-firmware#odometer|Odometer]] | 1024 to 1055 | Each metre | The reading is unknown |
+| Number of the wake | 1056 to 1087 | At each start | The number goes on from the last entry of the log |
+| [[main-firmware#fault-log|Fault log]] | 2048 to 6143 | When a fault latches | The entry is skipped |
 
-The odometer has two copies of 16 bytes. ID 1 is the reading in metres.
+The odometer and the number of the wake have two copies of 16 bytes each. ID 1 is the reading in
+metres, or the number.
+
+The log has 128 places of 32 bytes. An entry is the five words under [[#read-log]] and a CRC-32 over
+them, all big-endian. The last 8 bytes of a place are not used. There is only one copy of an entry, so
+a loss of power during a write damages that entry and no other.
 
 The FRAM of a BMS also holds values that are not parameters. `bms-control` has their formats, but
 no firmware uses them yet.
@@ -261,7 +302,7 @@ no firmware uses them yet.
 Each value has its own place, which stays the same in every version of the firmware. The
 parameter commands do not read or write the broken lead or the state of charge.
 
-All of them use the same format as the parameters, so a loss of power during a write leaves the copy
+All of them except the fault log use the same format as the parameters, so a loss of power during a write leaves the copy
 before it.
 
 The broken lead has two copies of 32 bytes. ID 1 is 1 for an intact lead and 2 for a broken one. A

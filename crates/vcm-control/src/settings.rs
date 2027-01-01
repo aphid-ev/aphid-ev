@@ -19,11 +19,12 @@ use crate::config::Config;
 use crate::direction::STANDSTILL_SPEED;
 use crate::driver::{BRAKE_DISAGREEMENT_TIME, PEDAL_FULL, PEDAL_REST, PedalCalibration};
 use crate::fault::{Fault, Faults};
+use crate::fault_log::FaultLog;
 use crate::inputs::Inputs;
-use crate::odometer::OdometerStore;
 use crate::outputs::Outputs;
 use crate::speed::{Drivetrain, FINAL_DRIVE_RATIO, GEAR_RATIO, TYRE_CIRCUMFERENCE};
 use crate::stop_lamps::{DECELERATION, MEASURING_TIME, StopLampParameters};
+use crate::storage::{FAULT_LOG, OdometerStore, PARAMETERS, StoredNumber, WakeStore};
 use crate::torque::TorqueParameters;
 use crate::torque::battery::{DCDC_CURRENT, EFFICIENCY, Losses};
 use crate::torque::driving::{DrivingLimits, FORWARD, REVERSE};
@@ -31,13 +32,8 @@ use crate::torque::filter::{FALLING, GROWING, TimeConstants};
 use crate::torque::pedal_map::{DRIVE_START, PedalMap, SHAPE};
 use crate::torque::regeneration::{BRAKING, FULL_FROM, RELEASED, Regeneration, ZERO_BELOW};
 
-/// The parameters: two copies of 512 bytes from the start of the FRAM, which hold up to 83
-/// parameters each. The place stays the same in every version of the firmware,
-/// or a new version does not find what an old one saved.
-pub const STORE: Store<512> = Store::new(0);
-
-/// Where the odometer is in the FRAM, after the parameters.
-pub const ODOMETER_ADDRESS: u32 = 1_024;
+/// The saved parameters.
+pub const STORE: Store<512> = Store::new(PARAMETERS.start);
 
 /// A parameter with its ID on the bus and in the FRAM.
 struct Setting<T: 'static> {
@@ -405,7 +401,7 @@ impl FromValue for Acceleration {
 }
 
 /// What the FRAM holds: the parameters in use, with what the service tool may do
-/// with them, and the odometer.
+/// with them, the odometer and the log of the faults.
 #[derive(Debug)]
 pub struct Settings {
     server: Server<COUNT>,
@@ -415,11 +411,14 @@ pub struct Settings {
     odometer_store: OdometerStore,
     /// What was stored at start.
     odometer: Option<Distance>,
+    /// The number of this wake, for the log.
+    wake: u32,
+    log: FaultLog,
 }
 
 impl Settings {
-    /// Loads the parameters and the odometer at start. `firmware` is the version of the running
-    /// firmware.
+    /// Loads the parameters and the odometer at start, and counts this wake.
+    /// `firmware` is the version of the running firmware.
     ///
     /// A new FRAM is no fault, and the defaults are then in use. They are also
     /// in use for every value that cannot be loaded, with
@@ -436,14 +435,25 @@ impl Settings {
         let mut faults = Faults::new();
         faults.raise_if(Fault::ParametersNotLoaded, !is_complete);
 
-        let mut odometer_store = OdometerStore::new(ODOMETER_ADDRESS);
+        let mut odometer_store = OdometerStore::new();
+        let log = FaultLog::load(memory, FAULT_LOG.start);
+        let mut wake_store = WakeStore::new();
+        // The log goes on when the count is damaged.
+        let stored = wake_store.load(memory).map_or(0, |StoredNumber(wake)| wake);
+        let wake = stored.max(log.last_wake()).saturating_add(1);
+        // Without the FRAM there is no log that needs the number.
+        let _ = wake_store.save(memory, Some(StoredNumber(wake)));
 
         Self {
             config: Config::from(&values),
             server: Server::new(values, firmware),
             faults,
-            odometer: odometer_store.load(memory),
+            odometer: odometer_store
+                .load(memory)
+                .map(|StoredNumber(metres)| Distance::from_metres(metres)),
             odometer_store,
+            wake,
+            log,
         }
     }
 
@@ -465,10 +475,23 @@ impl Settings {
         self.odometer
     }
 
-    /// Stores what the last step has changed, which is the odometer. Call it
-    /// after every step. While the FRAM does not answer, each call tries again.
+    /// Stores the odometer and a new fault of the last step. Call it after every
+    /// step.
+    ///
+    /// While the FRAM does not answer, each call tries the odometer again, and a
+    /// fault is lost. An unknown odometer is not stored.
     pub fn store<M: Storage>(&mut self, outputs: &Outputs, memory: &mut M) {
-        let _ = self.odometer_store.save(memory, outputs.odometer);
+        let Outputs {
+            speed,
+            odometer,
+            new_fault,
+            ..
+        } = outputs;
+        let reading = odometer.map(|reading| StoredNumber(reading.as_metres()));
+        let _ = self.odometer_store.save(memory, reading);
+        if let Some(new) = new_fault {
+            self.log.append(memory, new, self.wake, *speed, *odometer);
+        }
     }
 
     /// Handles a request between two steps. `inputs` are those of the next step,
@@ -481,6 +504,17 @@ impl Settings {
         last: &Outputs,
         memory: &mut M,
     ) -> Answer {
+        let log = match request {
+            Request::LogInfo => Some(self.log.info()),
+            Request::ReadLog(word) => Some(self.log.word(memory, word)),
+            Request::ClearLog if last.is_standing() => Some(self.log.clear(memory)),
+            Request::ClearLog => Some(Err(Refusal::NotInSafeState)),
+            _ => None,
+        };
+        if let Some(answer) = log {
+            return answer.unwrap_or_else(|reason| Answer::refuse(request, reason));
+        }
+
         if let Some(reading) = last.odometer {
             let kilometres = Value::U32(reading.as_kilometres());
             // The table has this live parameter.
@@ -511,17 +545,18 @@ impl Settings {
         last: &Outputs,
         memory: &mut M,
     ) -> Answer {
-        if last.speed != Some(Speed::ZERO) {
+        if !last.is_standing() {
             let request = Request::write(write.id(), write.value());
             return Answer::refuse(request, Refusal::NotInSafeState);
         }
         let Value::U32(kilometres) = write.value() else {
             return self.server.finish_live_write(write, Err(()));
         };
-        let reading = Some(Distance::from_kilometres(kilometres));
-        let stored = self.odometer_store.save(memory, reading);
+        let reading = Distance::from_kilometres(kilometres);
+        let number = StoredNumber(reading.as_metres());
+        let stored = self.odometer_store.save(memory, Some(number));
         if stored.is_ok() {
-            inputs.new_odometer = reading;
+            inputs.new_odometer = Some(reading);
         }
         self.server.finish_live_write(write, stored)
     }

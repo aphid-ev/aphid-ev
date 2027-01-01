@@ -124,7 +124,11 @@ impl<const N: usize> Server<N> {
             }
             Request::FirmwareVersion => Answer::FirmwareVersion(self.firmware),
             Request::Measure(id) => return self.measure(id, state),
-            Request::Unknown { .. } => return Err(Refusal::UnknownCommand),
+            // An application with a log answers these itself.
+            Request::LogInfo
+            | Request::ReadLog(_)
+            | Request::ClearLog
+            | Request::Unknown { .. } => return Err(Refusal::UnknownCommand),
         };
 
         Ok(Action::Answer(answer))

@@ -1,12 +1,12 @@
 //! The bytes on the bus.
 
 use parameters::{
-    Answer, Error, Frame, Info, NodeId, ParameterId, Refusal, Request, SemVer, Value,
+    Answer, Error, Frame, Info, LogWord, NodeId, ParameterId, Refusal, Request, SemVer, Value,
 };
 
 const ID: ParameterId = ParameterId::new(0x1234);
 
-const REQUESTS: [(Request, [u8; 8]); 9] = [
+const REQUESTS: [(Request, [u8; 8]); 12] = [
     (Request::Info, [0, 0, 0, 0, 0, 0, 0, 0]),
     (Request::Read(ID), [1, 0x12, 0x34, 0, 0, 0, 0, 0]),
     (
@@ -25,9 +25,17 @@ const REQUESTS: [(Request, [u8; 8]); 9] = [
     (Request::RestoreDefaults, [4, 0, 0, 0, 0, 0, 0, 0]),
     (Request::FirmwareVersion, [5, 0, 0, 0, 0, 0, 0, 0]),
     (Request::Measure(ID), [6, 0x12, 0x34, 0, 0, 0, 0, 0]),
+    (Request::LogInfo, [7, 0, 0, 0, 0, 0, 0, 0]),
+    (Request::ReadLog(WORD), [8, 4, 127, 0, 0, 0, 0, 0]),
+    (Request::ClearLog, [9, 0, 0, 0, 0, 0, 0, 0]),
 ];
 
-const ANSWERS: [(Answer, [u8; 8]); 9] = [
+const WORD: LogWord = LogWord {
+    word: 4,
+    place: 127,
+};
+
+const ANSWERS: [(Answer, [u8; 8]); 12] = [
     (
         Answer::Info(Info {
             protocol_version: 1,
@@ -66,6 +74,21 @@ const ANSWERS: [(Answer, [u8; 8]); 9] = [
         Answer::Measured { id: ID, bits: 500 },
         [6, 0x12, 0x34, 0, 0, 0, 0x01, 0xf4],
     ),
+    (
+        Answer::LogInfo {
+            capacity: 128,
+            newest: 300,
+        },
+        [7, 0, 128, 0, 0, 0, 0x01, 0x2c],
+    ),
+    (
+        Answer::LogWord {
+            word: WORD,
+            bits: 0x0102_0304,
+        },
+        [8, 4, 127, 0, 1, 2, 3, 4],
+    ),
+    (Answer::LogCleared, [9, 0, 0, 0, 0, 0, 0, 0]),
     (
         Answer::Refused {
             command: 2,
@@ -125,22 +148,25 @@ fn refusals_have_these_codes() {
 fn a_request_with_an_unknown_command_is_decoded_to_be_refused() {
     let frame = Frame {
         id: 0x700,
-        data: [7, 0x12, 0x34, 0, 0, 0, 0, 0],
+        data: [10, 0x12, 0x34, 0, 0, 0, 0, 0],
     };
-    let request = Request::Unknown { command: 7, id: ID };
+    let request = Request::Unknown {
+        command: 10,
+        id: ID,
+    };
 
     assert_eq!(Request::from_frame(&frame), Ok((NodeId::VCM, request)));
     assert_eq!(
         Answer::refuse(request, Refusal::UnknownCommand)
             .to_frame(NodeId::VCM)
             .data,
-        [7, 0x12, 0x34, 1, 0, 0, 0, 0]
+        [10, 0x12, 0x34, 1, 0, 0, 0, 0]
     );
 }
 
 #[test]
 fn an_answer_with_an_unknown_command_or_status_is_an_error() {
-    for (command, status) in [(7, 0), (1, 10), (1, 0xff)] {
+    for (command, status) in [(10, 0), (1, 10), (1, 0xff)] {
         let frame = Frame {
             id: 0x710,
             data: [command, 0, 0, status, 0, 0, 0, 0],

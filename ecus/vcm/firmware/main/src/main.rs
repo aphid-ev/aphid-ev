@@ -66,8 +66,8 @@ impl Io<Vcm> for MainIo {
             received: RECEIVED.take(),
             new_odometer: None,
         };
-        // Between two steps, which all use one set of parameters. A save moves
-        // about 1.7 KB on SPI, which takes 0.8 ms.
+        // Between two steps, which all use one set of parameters. The longest
+        // request clears the log. It moves about 4.3 KB on SPI, which takes 2 ms.
         if let Some(request) = REQUEST.try_take() {
             let answer = self
                 .settings
@@ -89,8 +89,8 @@ impl Io<Vcm> for MainIo {
         }
         TO_BMS.signal(outputs.contactors);
         TO_MONITOR.signal(outputs.monitor);
-        // At most one short write, after everything that is urgent. An FRAM
-        // that does not answer takes no longer.
+        // At most the odometer and one fault, after everything that is urgent.
+        // An FRAM that does not answer takes no longer.
         self.settings.store(&outputs, &mut self.fram);
         self.log(&outputs);
         self.last = outputs;
