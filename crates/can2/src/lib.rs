@@ -51,6 +51,7 @@ pub use feed::{Feed, Numbered};
 pub use quantity::{CellVoltage, Celsius, CurrentLimit, PackVoltage, StateOfCharge, StringCurrent};
 
 use ecu_core::{Distance, Power, Speed};
+use strum::FromRepr;
 
 /// [`ContactorCommand`], VCM to both BMS controllers, every
 /// [`CONTACTOR_COMMAND_PERIOD_MS`]. The lowest identifier on the bus, so it
@@ -137,7 +138,7 @@ impl AliveCounter {
 }
 
 /// What the car is doing, as the driver sees it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, FromRepr)]
 #[repr(u8)]
 pub enum VehicleState {
     /// The VCM is awake and the car cannot drive.
@@ -155,18 +156,12 @@ impl TryFrom<u8> for VehicleState {
     type Error = Error;
 
     fn try_from(value: u8) -> Result<Self, Error> {
-        Ok(match value {
-            0 => Self::Standby,
-            1 => Self::Ready,
-            2 => Self::Charging,
-            3 => Self::Fault,
-            _ => return Err(Error::BadValue),
-        })
+        Self::from_repr(value).ok_or(Error::BadValue)
     }
 }
 
 /// The direction the VCM has selected.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, FromRepr)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(
@@ -185,12 +180,7 @@ impl TryFrom<u8> for Direction {
     type Error = Error;
 
     fn try_from(value: u8) -> Result<Self, Error> {
-        Ok(match value {
-            0 => Self::Neutral,
-            1 => Self::Drive,
-            2 => Self::Reverse,
-            _ => return Err(Error::BadValue),
-        })
+        Self::from_repr(value).ok_or(Error::BadValue)
     }
 }
 
