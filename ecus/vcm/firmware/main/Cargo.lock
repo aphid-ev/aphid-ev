@@ -1276,6 +1276,7 @@ dependencies = [
 name = "vcm-control"
 version = "0.1.0"
 dependencies = [
+ "boot-protocol",
  "can2",
  "crc",
  "ecu-core",
@@ -1303,6 +1304,7 @@ dependencies = [
  "embassy-stm32",
  "embassy-sync",
  "embassy-time",
+ "embedded-can",
  "embedded-hal-bus",
  "ev-can",
  "panic-probe",

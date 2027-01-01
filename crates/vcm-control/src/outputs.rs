@@ -45,6 +45,9 @@ pub struct Outputs {
     /// one. There is at most one, so that the contactor command of the next step
     /// does not wait.
     pub status: Option<Numbered<Message>>,
+    /// The MCU may reset into its bootloader, with the contactors open and the
+    /// EV relay off. The binary resets after it has applied everything else.
+    pub reset: bool,
 }
 
 impl Outputs {

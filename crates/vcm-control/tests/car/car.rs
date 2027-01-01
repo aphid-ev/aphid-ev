@@ -7,6 +7,7 @@ use bms_control::contactors::{Conditions, ContactorControl};
 use bms_control::inputs::PackVoltages;
 use bms_control::measurements::Freshness;
 use bms_control::protection::{CURRENT_TRIP_DELAY, OPEN_TIMEOUT, TRIP_CURRENT};
+use boot_protocol::Frame as BootFrame;
 use can2::{
     AliveCounter, Bms, BmsMeasurements, BmsState, BmsStatus, ContactorCommand, Contactors,
     CurrentLimit, FaultReport, FaultStatus, Numbered, OpenReason, PackVoltage, StringCurrent,
@@ -312,6 +313,10 @@ pub struct Car {
     pub main_hangs: bool,
     /// A software error in the main application: it changes what is sent.
     pub bug: Option<fn(&mut Outputs)>,
+    /// The programming device asks for a reset in every step.
+    pub reset_requested: bool,
+    /// The main MCU measures safe power whatever the monitor does.
+    pub safe_power_reading_stuck: bool,
     /// The packs do not get the safe power that the monitor switches on.
     pub safe_power_broken: bool,
     /// The contactor command does not reach the BMS controllers.
@@ -390,6 +395,8 @@ impl Car {
             monitor_hangs: false,
             main_hangs: false,
             bug: None,
+            reset_requested: false,
+            safe_power_reading_stuck: false,
             safe_power_broken: false,
             command_lost: false,
             serial_to_main_cut: false,
@@ -619,6 +626,10 @@ impl Car {
             new_odometer: self.inputs.new_odometer.take(),
             ..Inputs::default()
         };
+        if self.reset_requested {
+            let frame = BootFrame::reset_request(NodeId::VCM);
+            inputs.received.receive_boot(&frame);
+        }
         inputs.switches.ign = self.key;
         inputs.switches.interlock = self.interlock;
         inputs.switches.crank = self.start;
@@ -637,7 +648,7 @@ impl Car {
         inputs.analog.accel_supply = accelerator.supply;
         inputs.analog.pp = Millivolts::new(self.proximity);
         inputs.analog.b_plus = B_PLUS_DIVIDER.at_pin(B_PLUS);
-        if self.monitor_outputs.main.safe_power {
+        if self.monitor_outputs.main.safe_power || self.safe_power_reading_stuck {
             inputs.analog.safe_power = SAFE_POWER_DIVIDER.at_pin(B_PLUS);
         }
         inputs.analog.high_side_sense = *self.high_side_sense.get(self.outputs.high_side_select);

@@ -219,8 +219,8 @@ application, which resets into its bootloader. The request goes out together
 with the [[#probe|probe]] every 100 ms until the node answers. The bootloader
 ignores it.
 
-Only `can-echo` answers the request today. The ECU applications will refuse it
-when a reset would be unsafe:
+`can-echo` and the application of the VCM main MCU answer the request today. The
+other applications will. Each ECU refuses it when a reset would be unsafe:
 
 | ECU | Refuses the request |
 | --- | --- |
@@ -234,13 +234,26 @@ device cannot tell it from a node that is not there. To update an ECU, take
 the car out of the [[vcm#operating-states|Ready state]] first, with the
 contactors open.
 
-In the On state the VCM accepts the request, but it shuts the car down
-before it resets:
+In the Off and On states the VCM main MCU accepts the request, but it shuts the
+car down before it resets:
 
 1. It opens the contactors with the controlled
    [[contactors#opening|opening sequence]], which also releases safe power.
-2. It switches the EV relay off.
-3. It resets.
+2. It waits until the inverter has discharged the DC link, for at most 10 s, as
+   [[main-firmware#outputs|after the key is turned off]]. The inverter needs the
+   EV relay for this.
+3. It switches the EV relay off and keeps its own supply on.
+4. It resets.
+
+From the moment it accepts the request, it ignores the key, START and the gear
+lever. A step that fails gives the same fault as in any other open, and the
+shutdown goes on.
+
+In the Fault state it accepts the request too, and skips step 2. It then waits
+for no message from the monitor or a BMS. A monitor with another
+[[firmware#version|link version]] is a fault, and the update that repairs it
+must still be possible. If the contactors are still closed, a controlled open
+finishes first, which takes at most 1.1 s.
 
 A reset releases every output of the VCM at once. Without the shutdown the
 EV relay would drop out under load and pull in again when the application

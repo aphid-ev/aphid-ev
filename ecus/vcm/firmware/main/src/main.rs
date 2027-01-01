@@ -11,6 +11,7 @@ mod board;
 mod messages;
 
 use board::{AnalogPins, Board, Controls, Fram, SwitchPins};
+use cortex_m::peripheral::SCB;
 use defmt::{info, unwrap, warn};
 use ecu_common::{Clock, Io, StepLoop};
 use ecu_core::Instant;
@@ -93,6 +94,10 @@ impl Io<Vcm> for MainIo {
         // An FRAM that does not answer takes no longer.
         self.settings.store(&outputs, &mut self.fram);
         self.log(&outputs);
+        if outputs.reset {
+            info!("Resetting into the bootloader");
+            SCB::sys_reset();
+        }
         self.last = outputs;
     }
 }

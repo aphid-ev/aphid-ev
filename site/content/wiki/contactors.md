@@ -438,7 +438,7 @@ sequenceDiagram
 
 A controlled open is used for key off, the
 [[bms#charge-stop|end of a charge and its balancing]], a
-[[bootloader#power-on|reset for an update]] and the faults the
+[[bootloader#reset-request|reset for an update]] and the faults the
 [[safety#fault-reactions|fault table]] marks as controlled.
 
 1. The VCM commands zero torque from the inverter and zero current from the
@@ -449,7 +449,8 @@ A controlled open is used for key off, the
    both.
 4. In the same step it asks the monitor to release safe power, after a fault too. The coils
    then lose both of their switches, so a BMS that does not follow the command cannot hold a
-   contactor closed. After **100 ms** both BMS have to report safe power gone. Otherwise the
+   contactor closed. After **100 ms** both BMS have to report safe power gone, and the main MCU
+   has to measure less than **2 V** on it, a proposal. Otherwise the
    high-side switch is stuck on, which is a fault. A mismatch of the
    [[#aux-contacts|auxiliary contacts]] at that time means a welded contactor.
 

@@ -1,5 +1,6 @@
 //! The snapshot the main application takes each step.
 
+use boot_protocol::{Frame as BootFrame, NodeId};
 pub use can2::vcm::Switches;
 use can2::{AliveCounter, Bms, BmsMeasurements, BmsStatus, Numbered};
 use ecu_core::{Distance, Millivolts};
@@ -54,6 +55,9 @@ pub struct Received {
     pub front_bms: ReceivedBms,
     pub rear_bms: ReceivedBms,
     pub monitor: Option<MonitorToMain>,
+    /// The programming device has asked the main MCU to reset into its
+    /// bootloader.
+    pub reset_requested: bool,
 }
 
 /// The newest valid messages from one BMS since the last step.
@@ -86,6 +90,12 @@ impl Received {
             }
             _ => {}
         }
+    }
+
+    /// Takes a frame of the bootloader's protocol from CAN2. Only a **Reset
+    /// request** for the main MCU counts.
+    pub fn receive_boot(&mut self, frame: &BootFrame) {
+        self.reset_requested |= frame.as_reset_request() == Some(NodeId::VCM);
     }
 
     fn bms_mut(&mut self, bms: Bms) -> &mut ReceivedBms {
@@ -158,6 +168,22 @@ mod tests {
         );
 
         assert_eq!(received, Received::default());
+    }
+
+    #[test]
+    fn only_a_reset_request_for_the_main_mcu_counts() {
+        let mut received = Received::default();
+        for node in (1..16).filter_map(NodeId::new) {
+            received.receive_boot(&BootFrame::reset_request(node));
+        }
+        received.receive_boot(&BootFrame::catch(NodeId::VCM));
+        assert_eq!(received, Received::default());
+
+        received.receive_boot(&BootFrame::reset_request(NodeId::VCM));
+        assert!(received.reset_requested);
+        // A frame after it does not take it back.
+        received.receive_boot(&BootFrame::catch(NodeId::VCM));
+        assert!(received.reset_requested);
     }
 
     #[test]

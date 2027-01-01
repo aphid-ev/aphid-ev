@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+boot-protocol = { path = "../boot-protocol" }
 can2 = { path = "../can2" }
 crc = "3.4.0"
 ecu-core = { path = "../ecu-core" }

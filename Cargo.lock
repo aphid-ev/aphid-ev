@@ -3215,6 +3215,7 @@ name = "vcm-control"
 version = "0.1.0"
 dependencies = [
  "bms-control",
+ "boot-protocol",
  "can2",
  "crc",
  "ecu-core",

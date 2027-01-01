@@ -6,6 +6,7 @@
 //! that sends stops, the BMS controllers, the inverter or the monitor miss the
 //! VCM.
 
+use boot_protocol::Frame as BootFrame;
 use can2::{AliveCounter, ContactorCommand, Message as Can2Message, Numbered};
 use defmt::warn;
 use ecu_common::Mailbox;
@@ -14,6 +15,7 @@ use embassy_stm32::mode::Async;
 use embassy_stm32::usart::{RingBufferedUartRx, UartTx};
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
+use embedded_can::Id;
 use ev_can::Message as EvCanMessage;
 use parameters::{Answer, Frame, NodeId, Request};
 use vcm_common::link::{MainToMonitor, Message, MonitorToMainDecoder};
@@ -60,6 +62,10 @@ pub async fn receive_can2(mut can: CanRx<'static>) -> ! {
             && let Ok((NodeId::VCM, request)) = Request::from_frame(&frame)
         {
             REQUEST.signal(request);
+        } else if let Id::Standard(id) = envelope.frame.id()
+            && let Some(frame) = BootFrame::new(id.as_raw(), envelope.frame.data())
+        {
+            RECEIVED.put(|received| received.receive_boot(&frame));
         }
     }
 }

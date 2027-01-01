@@ -29,6 +29,7 @@ parts. All of them exist in `crates/vcm-control`, except the charge state.
 | Odometer | Adds up the distance and keeps the reading in the FRAM | [[#odometer]] |
 | Fault log | Keeps the last 128 faults in the FRAM | [[#fault-log]] |
 | Outputs | Stop and reverse lamps, the EV and fan relays, DCDC EN | [[#outputs]] |
+| Shutdown | Opens the contactors and switches the EV relay off before a reset for an update | [[bootloader#reset-request]] |
 | Faults | Latches each fault and picks the reaction | [[safety#fault-reactions]] |
 | Fault reports | Tells the other nodes which faults are latched | [[#fault-reports]] |
 | Live data | Tells the manager what the VCM reads, decides and sets | [[#live-data]] |
@@ -329,7 +330,8 @@ The car must not drive away with the charge cable plugged in. The VCM reads the
   charged, a key turned on soon after would give a fault for a welded contactor.
 - **Inverter.** The inverter goes silent when the EV relay opens. It is tracked again from its first
   message after the relay has closed.
-- Every output is off once the EV relay is.
+- Every output is off once the EV relay is. During the shutdown before a
+  [[bootloader#reset-request|reset for an update]] the VCM still holds its own supply.
 - **Overload.** The VCM reads the [[VCM electrical#current-sense|current]] of the stop lamps, the
   reverse lamp, the EV relay and the fan relay. An overload gives no warning and no reaction,
   because the switch protects itself. It is in the [[#live-data|live data]].
