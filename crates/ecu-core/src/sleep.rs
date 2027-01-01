@@ -4,10 +4,12 @@ use crate::filter::Timeout;
 use crate::time::{Duration, Instant};
 
 /// What a node on Aphid-CAN may do, from the time since something kept it awake.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SleepStatus {
     /// The node is in use and may send.
+    #[default]
     Awake,
     /// The node stays on but sends nothing.
     Quiet,

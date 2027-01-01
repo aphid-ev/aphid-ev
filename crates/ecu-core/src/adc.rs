@@ -5,14 +5,15 @@
 //! VREFINT, that does not follow the supply. A reading of it therefore tells
 //! what VREF+ is.
 
-use crate::units::Millivolts;
+use crate::units::{Microvolts, Millivolts};
 
 /// The reference of the ADC, as measured through VREFINT.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+///
+/// The default has no valid reading, so every voltage is zero.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct AdcReference {
     calibration: u16,
-    /// Never zero.
     reading: u16,
 }
 
@@ -30,8 +31,28 @@ impl AdcReference {
     pub const fn from_vrefint(calibration: u16, reading: u16) -> Self {
         Self {
             calibration,
-            reading: if reading == 0 { 1 } else { reading },
+            reading,
         }
+    }
+
+    /// A reference that is known to have `voltage`, such as the internal one
+    /// after a check against VREFINT. It is more exact than VREFINT. Above
+    /// 65 V it counts as 65 V.
+    pub const fn from_voltage(voltage: Millivolts) -> Self {
+        let voltage = voltage.get();
+        Self {
+            calibration: if voltage > u16::MAX as u32 {
+                u16::MAX
+            } else {
+                voltage as u16
+            },
+            reading: Self::CALIBRATED_AT.get() as u16,
+        }
+    }
+
+    /// The reading of VREFINT to divide by.
+    const fn divisor(self) -> u16 {
+        if self.reading == 0 { 1 } else { self.reading }
     }
 
     /// The voltage at VREF+.
@@ -45,8 +66,21 @@ impl AdcReference {
         // result is rounded. The product needs 44 bits, and the result of
         // the highest arguments still fits in 32.
         let numerator = Self::CALIBRATED_AT.get() as u64 * self.calibration as u64 * raw as u64;
-        let denominator = self.reading as u64 * Self::FULL_SCALE as u64;
+        let denominator = self.divisor() as u64 * Self::FULL_SCALE as u64;
         Millivolts::new(((numerator + denominator / 2) / denominator) as u32)
+    }
+
+    /// The voltage from the pin with the reading `negative` to the one with
+    /// the reading `positive`, rounded toward zero. It saturates at the limits
+    /// of the type, which only a failed VREFINT can reach. Two voltages from
+    /// [`pin_voltage`](Self::pin_voltage) would each be rounded to a millivolt.
+    pub fn voltage_between(self, positive: u16, negative: u16) -> Microvolts {
+        let calibrated = i64::from(Self::CALIBRATED_AT.get()) * 1_000;
+        let difference = i64::from(positive) - i64::from(negative);
+        let numerator = calibrated * i64::from(self.calibration) * difference;
+        let denominator = i64::from(self.divisor()) * i64::from(Self::FULL_SCALE);
+        let voltage = (numerator / denominator).clamp(i32::MIN.into(), i32::MAX.into());
+        Microvolts::new(i32::try_from(voltage).unwrap_or(i32::MAX))
     }
 }
 
@@ -105,6 +139,45 @@ mod tests {
             let pin = adc.pin_voltage(read(2.5, reference));
             assert!(pin.abs_diff(mv(2500)) <= mv(2), "{pin:?} at {reference} V");
         }
+    }
+
+    /// One step of the ADC is 733 µV at 3.0 V.
+    #[test]
+    fn a_difference_has_both_signs_and_is_finer_than_a_millivolt() {
+        let adc = AdcReference::from_vrefint(CALIBRATION, CALIBRATION);
+
+        assert_eq!(adc.voltage_between(1_001, 1_000), Microvolts::new(732));
+        assert_eq!(adc.voltage_between(1_000, 1_001), Microvolts::new(-732));
+        assert_eq!(adc.voltage_between(2_000, 2_000), Microvolts::new(0));
+        assert_eq!(adc.voltage_between(4_095, 0), Microvolts::new(3_000_000));
+        // The same reading is more at a higher reference.
+        let adc = AdcReference::from_vrefint(CALIBRATION, 1500);
+        assert_eq!(adc.voltage_between(0, 1365), Microvolts::new(-1_100_000));
+    }
+
+    #[test]
+    fn a_known_reference_is_exact() {
+        for voltage in [2_048, 2_500, 2_900, 65_535] {
+            let adc = AdcReference::from_voltage(mv(voltage));
+            assert_eq!(adc.voltage(), mv(voltage));
+            assert_eq!(adc.pin_voltage(4_095), mv(voltage));
+        }
+        let adc = AdcReference::from_voltage(mv(70_000));
+        assert_eq!(adc.voltage(), mv(65_535));
+    }
+
+    #[test]
+    fn a_difference_saturates() {
+        let adc = AdcReference::from_vrefint(u16::MAX, 0);
+        assert_eq!(adc.voltage_between(4_095, 0), Microvolts::new(i32::MAX));
+        assert_eq!(adc.voltage_between(0, 4_095), Microvolts::new(i32::MIN));
+    }
+
+    #[test]
+    fn the_default_reads_zero() {
+        let adc = AdcReference::default();
+        assert_eq!(adc.pin_voltage(4095), mv(0));
+        assert_eq!(adc.voltage_between(4095, 0), Microvolts::new(0));
     }
 
     #[test]
