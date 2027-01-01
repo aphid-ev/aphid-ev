@@ -4,7 +4,7 @@
 //! None of them is guarded by the watchdog. When one stops, its messages
 //! stop, and the application already treats that as a fault: the torque
 //! request and the main MCU both time out. The main MCU does the same when
-//! the monitor falls silent.
+//! the supervisor falls silent.
 
 use boot_protocol::Frame as BootFrame;
 use defmt::warn;
@@ -16,14 +16,14 @@ use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
 use embedded_can::Id;
 use ev_can::Message as EvCanMessage;
-use vcm_common::link::{MainToMonitorDecoder, Message, MonitorToMain};
+use vcm_common::link::{MainToSupervisorDecoder, Message, SupervisorToMain};
 use vcm_supervision::Inputs;
 
 /// What has arrived since the last step. Only the fields of [`Inputs`] that
 /// are messages are used.
 pub static RECEIVED: Mailbox<Inputs> = Mailbox::new();
 /// The newest message to the main MCU.
-pub static TO_MAIN: Signal<CriticalSectionRawMutex, MonitorToMain> = Signal::new();
+pub static TO_MAIN: Signal<CriticalSectionRawMutex, SupervisorToMain> = Signal::new();
 
 /// Receives EV-CAN. A bus error or a frame that does not decode is dropped.
 #[embassy_executor::task]
@@ -45,7 +45,7 @@ pub async fn receive_ev_can(mut can: CanRx<'static>) -> ! {
 /// Receives the main MCU's messages on the serial link.
 #[embassy_executor::task]
 pub async fn receive_main(mut uart: RingBufferedUartRx<'static>) -> ! {
-    let mut decoder = MainToMonitorDecoder::new();
+    let mut decoder = MainToSupervisorDecoder::new();
     let mut buffer = [0; 32];
     loop {
         let bytes = match uart.read(&mut buffer).await {
@@ -67,10 +67,10 @@ pub async fn receive_main(mut uart: RingBufferedUartRx<'static>) -> ! {
     }
 }
 
-/// Sends the monitor's message to the main MCU after each step.
+/// Sends the supervisor's message to the main MCU after each step.
 #[embassy_executor::task]
 pub async fn send_main(mut uart: UartTx<'static, Async>) -> ! {
-    let mut buffer = [0; MonitorToMain::FRAME_SIZE];
+    let mut buffer = [0; SupervisorToMain::FRAME_SIZE];
     loop {
         let message = TO_MAIN.wait().await;
         match message.encode(&mut buffer) {

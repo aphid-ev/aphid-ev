@@ -2,7 +2,7 @@
 
 use aphid_can::{Contactors, FaultCode};
 use proptest::prelude::*;
-use vcm_common::link::{MainState, MonitorState};
+use vcm_common::link::{MainState, SupervisorState};
 use vcm_control::contactors::State;
 use vcm_control::outputs::Pins;
 use vcm_control::vehicle::DISCHARGE_TIMEOUT;
@@ -74,7 +74,7 @@ fn a_request_in_on_opens_the_contactors_then_the_ev_relay_and_resets() {
     car.run_to(|state| state == State::Opening);
     assert!(car.is_open() && !car.requests_safe_power());
     car.run_to(|state| state == State::Open);
-    assert!(!car.monitor_outputs.safe_power);
+    assert!(!car.supervisor_outputs.safe_power);
 
     // The inverter discharges the link, which it can only do with the relay on.
     assert!(car.link > 200_000);
@@ -89,7 +89,7 @@ fn a_request_in_on_opens_the_contactors_then_the_ev_relay_and_resets() {
     assert!(car.outputs.reset);
 
     assert!(car.vcm.faults().is_empty());
-    assert_eq!(car.monitor_state(), MonitorState::Init);
+    assert_eq!(car.supervisor_state(), SupervisorState::Init);
 }
 
 /// The programming device repeats it every 100 ms or faster.
@@ -141,7 +141,10 @@ fn start_and_the_gear_lever_do_nothing_after_the_request() {
     request(&mut car);
     while !car.outputs.reset {
         assert_eq!(car.state(), MainState::Off);
-        assert_eq!(car.outputs.monitor.direction, aphid_can::Direction::Neutral);
+        assert_eq!(
+            car.outputs.supervisor.direction,
+            aphid_can::Direction::Neutral
+        );
         assert_eq!(car.torque(), 0);
         car.step();
     }
@@ -156,7 +159,7 @@ fn a_request_during_a_close_abandons_it() {
         car.run(asked);
         assert!(reset_after(&mut car) < 1_000, "{asked}");
         assert!(car.vcm.faults().is_empty(), "{asked}");
-        assert_eq!(car.monitor_state(), MonitorState::Init, "{asked}");
+        assert_eq!(car.supervisor_state(), SupervisorState::Init, "{asked}");
     }
 }
 
@@ -225,7 +228,7 @@ fn the_shutdown_ends_when_a_step_times_out() {
         assert!((least..=least + 400).contains(&time), "{index}: {time} ms");
         let faults = fault.map_or(Faults::new(), Faults::only);
         assert_eq!(car.vcm.faults(), faults, "{index}");
-        assert_eq!(car.monitor_state(), MonitorState::Init, "{index}");
+        assert_eq!(car.supervisor_state(), SupervisorState::Init, "{index}");
     }
 }
 
@@ -236,7 +239,7 @@ fn a_request_in_fault_waits_for_no_message() {
     car.interlock = false;
     car.run(500);
     assert_eq!(car.state(), MainState::Fault);
-    car.monitor_hangs = true;
+    car.supervisor_hangs = true;
     car.inverter_silent = true;
     car.link_decay = 100;
     for pack in &mut car.packs {
@@ -258,14 +261,14 @@ fn a_request_during_a_controlled_open_after_a_fault_lets_it_finish() {
     assert!((1_000..1_200).contains(&reset_after(&mut car)));
 }
 
-/// A monitor with another link version drops every message, and the main MCU
-/// drops those of the monitor.
+/// A supervisor with another link version drops every message, and the main MCU
+/// drops those of the supervisor.
 #[test]
-fn the_monitor_is_not_needed() {
-    let never_starts: fn(&mut Car) = |car| car.monitor_start = u32::MAX;
+fn the_supervisor_is_not_needed() {
+    let never_starts: fn(&mut Car) = |car| car.supervisor_start = u32::MAX;
     let other_version: fn(&mut Car) = |car| {
         car.serial_to_main_cut = true;
-        car.serial_to_monitor_cut = true;
+        car.serial_to_supervisor_cut = true;
     };
     for break_it in [never_starts, other_version] {
         // Before the main application gives up on it, and after.
@@ -285,14 +288,14 @@ fn the_monitor_is_not_needed() {
 
 /// The main MCU is silent for as long as an update takes.
 #[test]
-fn the_monitor_latches_no_fault_during_the_reset() {
+fn the_supervisor_latches_no_fault_during_the_reset() {
     let mut car = Car::closed();
     reset_after(&mut car);
     car.main_hangs = true;
     for _ in 0..1_000 {
         car.step();
-        assert_eq!(car.monitor_state(), MonitorState::Init);
-        assert!(!car.monitor_outputs.safe_power);
+        assert_eq!(car.supervisor_state(), SupervisorState::Init);
+        assert!(!car.supervisor_outputs.safe_power);
     }
 }
 
@@ -308,7 +311,7 @@ fn the_contactors_close_again_after_the_update() {
         car.run_to(|state| state == State::Closed);
         car.run(1_000);
         assert!(car.vcm.faults().is_empty(), "{awake}");
-        assert_eq!(car.monitor_state(), MonitorState::Active, "{awake}");
+        assert_eq!(car.supervisor_state(), SupervisorState::Active, "{awake}");
     }
 }
 
@@ -327,7 +330,7 @@ fn the_contactors_stay_open_with_the_emergency_stop_pressed() {
     for _ in 0..1_000 {
         car.step();
         assert!(car.is_open() && !car.requests_safe_power());
-        assert_eq!(car.monitor_state(), MonitorState::Init);
+        assert_eq!(car.supervisor_state(), SupervisorState::Init);
     }
     // Releasing it is not enough, the key has to be off as well.
     car.interlock = true;

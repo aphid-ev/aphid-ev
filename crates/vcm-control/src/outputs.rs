@@ -9,7 +9,7 @@ use ecu_core::{Distance, Duration, Speed};
 use ev_can::TorqueRequest;
 use parameters::{Answer, EcuState, Refusal, Request, SemVer};
 use vcm_common::high_side::{Channel, Channels, Load};
-use vcm_common::link::MainToMonitor;
+use vcm_common::link::MainToSupervisor;
 
 /// How often `0x50B` is sent, a published figure.
 pub const SLOW_KEEPALIVE_PERIOD: Duration = Duration::from_millis(100);
@@ -25,7 +25,7 @@ pub struct Outputs {
     pub contactors: ContactorCommand,
     /// Whether every contactor is commanded open and has had the time to open.
     pub contactors_open: bool,
-    pub monitor: MainToMonitor,
+    pub supervisor: MainToSupervisor,
     /// The output of high-side chip 1 to show on its sense pin until the
     /// next step.
     pub high_side_select: Channel,
@@ -52,17 +52,17 @@ pub struct Outputs {
     /// Which received frames go out on the other bus until the next step. No
     /// other frame may.
     pub gateway: Gateway,
-    /// The version that the monitor reports. `None` while none of its messages
+    /// The version that the supervisor reports. `None` while none of its messages
     /// counts, so also with another link version and during its update.
-    pub monitor_firmware: Option<SemVer>,
+    pub supervisor_firmware: Option<SemVer>,
 }
 
 impl Outputs {
-    /// Answers a request to the monitor, which is not on Aphid-CAN. Only its version is
-    /// known here, and the monitor has no parameters. `None` while the monitor
+    /// Answers a request to the supervisor, which is not on Aphid-CAN. Only its version is
+    /// known here, and the supervisor has no parameters. `None` while the supervisor
     /// is not there, as from any node that is missing.
-    pub fn answer_for_monitor(&self, request: Request) -> Option<Answer> {
-        let firmware = self.monitor_firmware?;
+    pub fn answer_for_supervisor(&self, request: Request) -> Option<Answer> {
+        let firmware = self.supervisor_firmware?;
         Some(match request {
             Request::FirmwareVersion => Answer::FirmwareVersion(firmware),
             _ => Answer::refuse(request, Refusal::UnknownCommand),

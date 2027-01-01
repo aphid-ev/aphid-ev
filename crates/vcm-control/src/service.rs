@@ -19,7 +19,7 @@ pub const SERVICE_TIMEOUT: Duration = Duration::from_secs(5);
 /// A CAN bus of the VCM.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Bus {
-    /// EV-CAN, with the inverter, the charger and the monitor.
+    /// EV-CAN, with the inverter, the charger and the supervisor.
     EvCan,
     /// With the service socket.
     AphidCan,
@@ -31,25 +31,25 @@ pub enum Bus {
 pub enum Job {
     /// The diagnostics of the inverter, for the resolver offset.
     Inverter,
-    /// An update of the monitor, through its bootloader.
-    Monitor,
+    /// An update of the supervisor, through its bootloader.
+    Supervisor,
 }
 
 impl Job {
     /// The job that a frame from `bus` with the standard identifier `id` belongs
     /// to. This is the whole list of what the gateway can pass.
     pub const fn of(bus: Bus, id: u16) -> Option<Self> {
-        const MONITOR: u16 = NodeId::VCM_MONITOR.get() as u16;
-        const CATCH: u16 = CATCH_BASE_ID + MONITOR;
-        const COMMAND: u16 = COMMAND_BASE_ID + MONITOR;
-        const BLOCK_DATA: u16 = BLOCK_DATA_BASE_ID + MONITOR;
-        const RESET_REQUEST: u16 = RESET_REQUEST_BASE_ID + MONITOR;
+        const SUPERVISOR: u16 = NodeId::VCM_SUPERVISOR.get() as u16;
+        const CATCH: u16 = CATCH_BASE_ID + SUPERVISOR;
+        const COMMAND: u16 = COMMAND_BASE_ID + SUPERVISOR;
+        const BLOCK_DATA: u16 = BLOCK_DATA_BASE_ID + SUPERVISOR;
+        const RESET_REQUEST: u16 = RESET_REQUEST_BASE_ID + SUPERVISOR;
 
         match (bus, id) {
             (Bus::AphidCan, INVERTER_DIAGNOSTIC_REQUEST_ID)
             | (Bus::EvCan, INVERTER_DIAGNOSTIC_ANSWER_ID) => Some(Self::Inverter),
             (Bus::AphidCan, CATCH | COMMAND | BLOCK_DATA | RESET_REQUEST)
-            | (Bus::EvCan, WAKEUP_ID | RESPONSE_ID) => Some(Self::Monitor),
+            | (Bus::EvCan, WAKEUP_ID | RESPONSE_ID) => Some(Self::Supervisor),
             _ => None,
         }
     }
@@ -151,12 +151,12 @@ impl ServiceMode {
 
     /// Whether the EV relay has to be on, where `key` decides outside a job.
     ///
-    /// The inverter needs it to answer. While the monitor is updated it is off, so
+    /// The inverter needs it to answer. While the supervisor is updated it is off, so
     /// that the inverter and the charger stay out of the update.
     pub const fn needs_ev_relay(self, key: bool) -> bool {
         match self.job() {
             Some(Job::Inverter) => true,
-            Some(Job::Monitor) => false,
+            Some(Job::Supervisor) => false,
             None => key,
         }
     }
@@ -192,12 +192,12 @@ mod tests {
         assert_eq!(passing(inverter, Bus::AphidCan), [0x784]);
         assert_eq!(passing(inverter, Bus::EvCan), [0x78c]);
 
-        let monitor = Gateway::Open(Job::Monitor);
+        let supervisor = Gateway::Open(Job::Supervisor);
         assert_eq!(
-            passing(monitor, Bus::AphidCan),
+            passing(supervisor, Bus::AphidCan),
             [0x7b4, 0x7d4, 0x7e4, 0x7f4]
         );
-        assert_eq!(passing(monitor, Bus::EvCan), [0x7ef, 0x7ff]);
+        assert_eq!(passing(supervisor, Bus::EvCan), [0x7ef, 0x7ff]);
 
         for bus in [Bus::EvCan, Bus::AphidCan] {
             assert_eq!(passing(Gateway::Closed, bus), []);
@@ -226,13 +226,13 @@ mod tests {
         service.step(ms(0), &asking(Job::Inverter), true, true);
         service.step(ms(4_000), &asking(Job::Inverter), true, true);
         // A frame of the other job does not count.
-        service.step(ms(8_990), &asking(Job::Monitor), true, true);
+        service.step(ms(8_990), &asking(Job::Supervisor), true, true);
         assert_eq!(service.job(), Some(Job::Inverter));
-        service.step(ms(9_000), &asking(Job::Monitor), true, true);
+        service.step(ms(9_000), &asking(Job::Supervisor), true, true);
         assert_eq!(service, ServiceMode::Ended);
         // Now it does.
-        service.step(ms(9_010), &asking(Job::Monitor), true, true);
-        assert_eq!(service.job(), Some(Job::Monitor));
+        service.step(ms(9_010), &asking(Job::Supervisor), true, true);
+        assert_eq!(service.job(), Some(Job::Supervisor));
     }
 
     #[test]
@@ -251,7 +251,7 @@ mod tests {
     #[test]
     fn a_refused_request_is_forgotten() {
         let mut service = ServiceMode::Off;
-        service.step(ms(0), &asking(Job::Monitor), false, true);
+        service.step(ms(0), &asking(Job::Supervisor), false, true);
         service.step(ms(10), &NOTHING, true, true);
         assert_eq!(service, ServiceMode::Off);
     }
@@ -259,7 +259,7 @@ mod tests {
     #[test]
     fn a_job_decides_over_the_ev_relay() {
         for key in [false, true] {
-            for (job, relay) in [(Job::Inverter, true), (Job::Monitor, false)] {
+            for (job, relay) in [(Job::Inverter, true), (Job::Supervisor, false)] {
                 let mut service = ServiceMode::Off;
                 service.step(ms(0), &asking(job), true, key);
                 assert_eq!(service.needs_ev_relay(key), relay);

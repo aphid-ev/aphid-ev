@@ -1,10 +1,10 @@
 ---
 id: gd8q.pm
 title: Rename the monitor to supervisor in the shared crates and their users
-status: open
+status: done
 priority: P1
 created: "2027-01-01T14:58:56.148424361Z"
-updated: "2027-01-01T14:58:56.148424361Z"
+updated: "2027-01-01T15:09:24.455547521Z"
 tags:
   - crates
   - vcm
@@ -12,6 +12,7 @@ tags:
   - safety
 depends_on:
   - gd8q.tu
+attempts: 1
 ---
 
 ## Summary

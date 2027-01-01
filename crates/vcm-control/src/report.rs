@@ -199,13 +199,13 @@ mod tests {
     fn the_messages_go_through_the_faults_in_turn() {
         let faults = Faults::only(Fault::GearLever)
             .with(Fault::InverterLost)
-            .with(Fault::MonitorMainLost);
+            .with(Fault::SupervisorMainLost);
         assert_eq!(
             Bench::new().rows(faults, 5),
             [
                 (Fault::InverterLost, None, 1, 3),
                 (Fault::GearLever, None, 2, 3),
-                (Fault::MonitorMainLost, None, 3, 3),
+                (Fault::SupervisorMainLost, None, 3, 3),
                 (Fault::InverterLost, None, 1, 3),
                 (Fault::GearLever, None, 2, 3),
             ]
@@ -218,9 +218,9 @@ mod tests {
         let faults = Faults::only(Fault::InverterLost).with(Fault::GearLever);
         assert_eq!(bench.rows(faults, 1), [(Fault::InverterLost, None, 1, 2)]);
         assert_eq!(
-            bench.rows(faults.with(Fault::MonitorLost), 3),
+            bench.rows(faults.with(Fault::SupervisorLost), 3),
             [
-                (Fault::MonitorLost, None, 1, 3),
+                (Fault::SupervisorLost, None, 1, 3),
                 (Fault::InverterLost, None, 2, 3),
                 (Fault::GearLever, None, 3, 3),
             ]

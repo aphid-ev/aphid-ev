@@ -84,8 +84,8 @@ pub const VCM_STATE_ID: u16 = 0x630;
 pub const VCM_MOTION_ID: u16 = 0x631;
 /// [`vcm::Accelerator`], every [`VCM_ACCELERATOR_PERIOD_MS`].
 pub const VCM_ACCELERATOR_ID: u16 = 0x632;
-/// [`vcm::Monitor`], every [`VCM_MONITOR_PERIOD_MS`].
-pub const VCM_MONITOR_ID: u16 = 0x633;
+/// [`vcm::Supervisor`], every [`VCM_SUPERVISOR_PERIOD_MS`].
+pub const VCM_SUPERVISOR_ID: u16 = 0x633;
 /// [`vcm::Voltages`], every [`VCM_VOLTAGES_PERIOD_MS`].
 pub const VCM_VOLTAGES_ID: u16 = 0x634;
 /// [`vcm::Loads`], every [`VCM_LOADS_PERIOD_MS`].
@@ -102,7 +102,7 @@ pub const FAULT_STATUS_PERIOD_MS: u32 = 200;
 pub const VCM_STATE_PERIOD_MS: u32 = 100;
 pub const VCM_MOTION_PERIOD_MS: u32 = 50;
 pub const VCM_ACCELERATOR_PERIOD_MS: u32 = 100;
-pub const VCM_MONITOR_PERIOD_MS: u32 = 100;
+pub const VCM_SUPERVISOR_PERIOD_MS: u32 = 100;
 pub const VCM_VOLTAGES_PERIOD_MS: u32 = 200;
 pub const VCM_LOADS_PERIOD_MS: u32 = 200;
 
@@ -311,7 +311,7 @@ enum Kind {
     VcmState,
     VcmMotion,
     VcmAccelerator,
-    VcmMonitor,
+    VcmSupervisor,
     VcmVoltages,
     VcmLoads,
 }
@@ -326,7 +326,7 @@ impl Kind {
             Self::VcmState => return VCM_STATE_ID,
             Self::VcmMotion => return VCM_MOTION_ID,
             Self::VcmAccelerator => return VCM_ACCELERATOR_ID,
-            Self::VcmMonitor => return VCM_MONITOR_ID,
+            Self::VcmSupervisor => return VCM_SUPERVISOR_ID,
             Self::VcmVoltages => return VCM_VOLTAGES_ID,
             Self::VcmLoads => return VCM_LOADS_ID,
             Self::BmsStatus(bms) => (BMS_STATUS_BASE_ID, bms),
@@ -350,7 +350,7 @@ impl TryFrom<u16> for Kind {
             VCM_STATE_ID => return Ok(Self::VcmState),
             VCM_MOTION_ID => return Ok(Self::VcmMotion),
             VCM_ACCELERATOR_ID => return Ok(Self::VcmAccelerator),
-            VCM_MONITOR_ID => return Ok(Self::VcmMonitor),
+            VCM_SUPERVISOR_ID => return Ok(Self::VcmSupervisor),
             VCM_VOLTAGES_ID => return Ok(Self::VcmVoltages),
             VCM_LOADS_ID => return Ok(Self::VcmLoads),
             id => match id & !0x0f {
@@ -382,8 +382,8 @@ pub enum Message {
     VcmState(vcm::State),
     VcmMotion(vcm::Motion),
     VcmAccelerator(vcm::Accelerator),
-    /// `None` while the monitor is silent.
-    VcmMonitor(Option<vcm::Monitor>),
+    /// `None` while the supervisor is silent.
+    VcmSupervisor(Option<vcm::Supervisor>),
     VcmVoltages(vcm::Voltages),
     VcmLoads(vcm::Loads),
 }
@@ -402,7 +402,7 @@ impl Message {
             Self::VcmState(_) => Kind::VcmState,
             Self::VcmMotion(_) => Kind::VcmMotion,
             Self::VcmAccelerator(_) => Kind::VcmAccelerator,
-            Self::VcmMonitor(_) => Kind::VcmMonitor,
+            Self::VcmSupervisor(_) => Kind::VcmSupervisor,
             Self::VcmVoltages(_) => Kind::VcmVoltages,
             Self::VcmLoads(_) => Kind::VcmLoads,
         }
@@ -422,7 +422,7 @@ impl Message {
             | Kind::VcmState
             | Kind::VcmMotion
             | Kind::VcmAccelerator
-            | Kind::VcmMonitor
+            | Kind::VcmSupervisor
             | Kind::VcmVoltages
             | Kind::VcmLoads => NodeId::VCM,
             Kind::BmsStatus(bms)
@@ -453,7 +453,7 @@ impl Message {
             Self::VcmState(state) => state.to_bytes(),
             Self::VcmMotion(motion) => motion.to_bytes(),
             Self::VcmAccelerator(accelerator) => accelerator.to_bytes(),
-            Self::VcmMonitor(monitor) => monitor.to_bytes(),
+            Self::VcmSupervisor(supervisor) => supervisor.to_bytes(),
             Self::VcmVoltages(voltages) => voltages.to_bytes(),
             Self::VcmLoads(loads) => loads.to_bytes(),
         };
@@ -485,7 +485,7 @@ impl Message {
             Kind::VcmState => Self::VcmState(Content::from_bytes(content)?),
             Kind::VcmMotion => Self::VcmMotion(Content::from_bytes(content)?),
             Kind::VcmAccelerator => Self::VcmAccelerator(Content::from_bytes(content)?),
-            Kind::VcmMonitor => Self::VcmMonitor(Content::from_bytes(content)?),
+            Kind::VcmSupervisor => Self::VcmSupervisor(Content::from_bytes(content)?),
             Kind::VcmVoltages => Self::VcmVoltages(Content::from_bytes(content)?),
             Kind::VcmLoads => Self::VcmLoads(Content::from_bytes(content)?),
         };

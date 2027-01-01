@@ -30,4 +30,4 @@ The [[Monitor firmware#faults|monitor]] finds these faults on its own and tells 
 open interlock loop normally gives one fault from each of them, because each reads the loop at an
 input of its own. If only one of the two appears, look at that input first.
 
-![[generated/faults-monitor.md]]
+![[generated/faults-supervisor.md]]

@@ -51,4 +51,4 @@ pub use fault::{Fault, Faults, Reaction};
 pub use inputs::Inputs;
 pub use outputs::Outputs;
 pub use settings::Settings;
-pub use vcm::{BMS_FIRST_STATUS, HEARTBEAT_TIMEOUT, MONITOR_FIRST_MESSAGE, Vcm};
+pub use vcm::{BMS_FIRST_STATUS, HEARTBEAT_TIMEOUT, SUPERVISOR_FIRST_MESSAGE, Vcm};

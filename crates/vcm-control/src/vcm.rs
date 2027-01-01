@@ -27,19 +27,19 @@ use ecu_core::{
 };
 use ev_can::{InverterStatus, TorqueRequest};
 use vcm_common::high_side::HighSideSense;
-use vcm_common::link::{Link, MainState, MainToMonitor, MonitorToMain};
+use vcm_common::link::{Link, MainState, MainToSupervisor, SupervisorToMain};
 use vcm_common::power::{B_PLUS_DIVIDER, SAFE_POWER_DIVIDER};
 
 /// How long a unit on CAN may be silent: each BMS and the inverter. The
-/// monitor has [`vcm_common::link::LINK_TIMEOUT`].
+/// supervisor has [`vcm_common::link::LINK_TIMEOUT`].
 pub const HEARTBEAT_TIMEOUT: Duration = Duration::from_millis(100);
 /// How long each BMS has after wake to send its first status and
 /// measurements.
 pub const BMS_FIRST_STATUS: Duration = WAKE_TIMEOUT;
-/// How long the monitor has after wake until its first message counts. Its
+/// How long the supervisor has after wake until its first message counts. Its
 /// bootloader waits longer than that of the main MCU. Nothing closes before
-/// that message, see [`Conditions::monitor_present`].
-pub const MONITOR_FIRST_MESSAGE: Duration = Duration::from_secs(1);
+/// that message, see [`Conditions::supervisor_present`].
+pub const SUPERVISOR_FIRST_MESSAGE: Duration = Duration::from_secs(1);
 /// How long the key has to be off before the contactors open, so that a worn
 /// key switch does not open them while the car drives.
 pub const KEY_OFF_DELAY: Duration = Duration::from_millis(100);
@@ -87,7 +87,7 @@ impl BmsLink {
 /// The main application. A new one is made at every wake, which is how a
 /// key cycle clears the latched faults.
 ///
-/// Each unit's heartbeat, and the link to the monitor, keeps its last
+/// Each unit's heartbeat, and the link to the supervisor, keeps its last
 /// message, which the step reads only while the unit is present.
 #[derive(Debug, Clone)]
 pub struct Vcm {
@@ -95,7 +95,7 @@ pub struct Vcm {
     faults: Faults,
     reporter: FaultReporter,
     status: StatusTurn,
-    monitor: Link<MonitorToMain>,
+    supervisor: Link<SupervisorToMain>,
     inverter: Heartbeat<InverterStatus>,
     front_bms: BmsLink,
     rear_bms: BmsLink,
@@ -133,7 +133,7 @@ impl Vcm {
             faults: Faults::new(),
             reporter: FaultReporter::new(),
             status: StatusTurn::new(),
-            monitor: Link::new(now, Some(MONITOR_FIRST_MESSAGE)),
+            supervisor: Link::new(now, Some(SUPERVISOR_FIRST_MESSAGE)),
             // The inverter is powered through the EV relay and is only
             // tracked from its first status.
             inverter: Self::untracked_inverter(now),
@@ -200,8 +200,8 @@ impl Vcm {
     }
 
     fn receive(&mut self, now: Instant, received: &Received) {
-        if let Some(monitor) = received.monitor {
-            self.monitor.receive(now, monitor);
+        if let Some(supervisor) = received.supervisor {
+            self.supervisor.receive(now, supervisor);
         }
         // An inverter that is switched off may send for a while. It is tracked
         // again when the relay is on.
@@ -250,7 +250,7 @@ impl Vcm {
     }
 
     /// The frames of this step. The counters advance from wake, also while the
-    /// torque is zero, because the monitor and the inverter need them.
+    /// torque is zero, because the supervisor and the inverter need them.
     fn ev_can_frames(&mut self, now: Instant, torque: MillinewtonMetres) -> EvCanFrames {
         let slow_keepalive = self
             .slow_keepalive
@@ -285,8 +285,8 @@ impl Vcm {
             Status::State => Message::VcmState(live::State {
                 switches: inputs.switches,
                 pins: outputs.pins,
-                state: outputs.monitor.state,
-                direction: outputs.monitor.direction,
+                state: outputs.supervisor.state,
+                direction: outputs.supervisor.direction,
                 contactors: self.contactors.state().into(),
             }),
             Status::Motion => Message::VcmMotion(live::Motion {
@@ -298,13 +298,13 @@ impl Vcm {
                 voltages: (&analog.accelerator()).into(),
                 position: config.pedal.position(&analog.accelerator()),
             }),
-            Status::Monitor => {
-                let monitor = self.monitor.latest(now);
-                Message::VcmMonitor(monitor.map(|monitor| live::Monitor {
-                    voltages: (&monitor.accelerator).into(),
-                    mode: monitor.state.into(),
-                    interlock: monitor.interlock,
-                    safe_power: monitor.safe_power,
+            Status::Supervisor => {
+                let supervisor = self.supervisor.latest(now);
+                Message::VcmSupervisor(supervisor.map(|supervisor| live::Supervisor {
+                    voltages: (&supervisor.accelerator).into(),
+                    mode: supervisor.state.into(),
+                    interlock: supervisor.interlock,
+                    safe_power: supervisor.safe_power,
                 }))
             }
             Status::Voltages => Message::VcmVoltages(live::Voltages {
@@ -317,10 +317,10 @@ impl Vcm {
         }
     }
 
-    /// Whether the monitor has not sent its first message in time, or has stopped.
-    fn is_monitor_lost(&self, now: Instant) -> bool {
+    /// Whether the supervisor has not sent its first message in time, or has stopped.
+    fn is_supervisor_lost(&self, now: Instant) -> bool {
         matches!(
-            self.monitor.status(now),
+            self.supervisor.status(now),
             HeartbeatStatus::Missing | HeartbeatStatus::Lost
         )
     }
@@ -329,11 +329,11 @@ impl Vcm {
     fn active_faults(&self, now: Instant, inputs: &Inputs) -> Faults {
         let mut active = Faults::new();
         active.raise_if(Fault::InterlockOpen, !inputs.switches.interlock);
-        active.raise_if(Fault::MonitorLost, self.is_monitor_lost(now));
+        active.raise_if(Fault::SupervisorLost, self.is_supervisor_lost(now));
         if let Some(fault) = self
-            .monitor
+            .supervisor
             .latest(now)
-            .and_then(|monitor| monitor.state.fault())
+            .and_then(|supervisor| supervisor.state.fault())
         {
             active.raise(fault.into());
         }
@@ -370,17 +370,17 @@ impl Application for Vcm {
         }
         self.service
             .step(now, &inputs.received.service, allowed, ign);
-        // A monitor that is updated is silent, and its new application begins its
+        // A supervisor that is updated is silent, and its new application begins its
         // numbers again. Safe power is off while the gateway is open.
-        if self.gateway == Gateway::Open(Job::Monitor) && self.is_monitor_lost(now) {
-            self.monitor.wait_again(now, None);
+        if self.gateway == Gateway::Open(Job::Supervisor) && self.is_supervisor_lost(now) {
+            self.supervisor.wait_again(now, None);
         }
         // What the contactors and the driver's controls see.
         let key = ign && !self.shutdown.is_active() && !self.service.is_active();
         let accelerator = inputs.analog.accelerator();
         let conditions = Conditions {
             close_requested: key,
-            monitor_present: self.monitor.latest(now).is_some(),
+            supervisor_present: self.supervisor.latest(now).is_some(),
             safe_power: SAFE_POWER_DIVIDER.at_input(inputs.analog.safe_power) >= SAFE_POWER_OFF,
             front: self.front_bms.pack(now),
             rear: self.rear_bms.pack(now),
@@ -481,7 +481,7 @@ impl Application for Vcm {
         } else {
             Pins {
                 // The bootloader takes the supply over after the reset. The
-                // monitor has no supply of its own.
+                // supervisor has no supply of its own.
                 keep_alive: self.shutdown.is_active() || self.service.job().is_some(),
                 ..Pins::default()
             }
@@ -495,12 +495,13 @@ impl Application for Vcm {
             }
             _ => Gateway::Closed,
         };
-        // After the update the monitor has as long as after a wake.
-        if self.gateway == Gateway::Open(Job::Monitor)
+        // After the update the supervisor has as long as after a wake.
+        if self.gateway == Gateway::Open(Job::Supervisor)
             && gateway == Gateway::Closed
-            && self.monitor.latest(now).is_none()
+            && self.supervisor.latest(now).is_none()
         {
-            self.monitor.wait_again(now, Some(MONITOR_FIRST_MESSAGE));
+            self.supervisor
+                .wait_again(now, Some(SUPERVISOR_FIRST_MESSAGE));
         }
         self.gateway = gateway;
 
@@ -529,8 +530,8 @@ impl Application for Vcm {
             high_side_loads: *self.high_side.loads(),
             contactors: contactors.command(),
             contactors_open: contactors.is_open(),
-            monitor: MainToMonitor {
-                header: self.monitor.send(),
+            supervisor: MainToSupervisor {
+                header: self.supervisor.send(),
                 state: self.vehicle.state(direction),
                 direction,
                 safe_power_request: contactors.needs_safe_power(),
@@ -544,7 +545,7 @@ impl Application for Vcm {
             // The reset clears the faults, so each one is in the log first.
             reset: self.shutdown.step(self.power.is_on()) && new_fault.is_none(),
             gateway: self.gateway,
-            monitor_firmware: self.monitor.latest(now).map(|message| message.firmware),
+            supervisor_firmware: self.supervisor.latest(now).map(|message| message.firmware),
         };
         outputs.status = self.status.next().map(|(status, counter)| Numbered {
             message: self.status_message(now, status, inputs, &outputs, config),
@@ -561,19 +562,19 @@ mod tests {
     use aphid_can::{AliveCounter, BmsState, Numbered, PackVoltage, StringCurrent};
     use core::ops::Deref;
     use ecu_core::Millivolts;
-    use vcm_common::link::{Accelerator, Header, MonitorToMain, Sequence};
+    use vcm_common::link::{Accelerator, Header, Sequence, SupervisorToMain};
 
     const fn ms(millis: u32) -> Instant {
         Instant::from_millis(millis)
     }
 
-    /// The main application with a monitor on the other end of the link.
-    /// The monitor answers each message it receives, as long as the inputs
-    /// say that a monitor message arrived.
+    /// The main application with a supervisor on the other end of the link.
+    /// The supervisor answers each message it receives, as long as the inputs
+    /// say that a supervisor message arrived.
     struct Bench {
         vcm: Vcm,
-        link: Link<MainToMonitor>,
-        to_monitor: Option<MainToMonitor>,
+        link: Link<MainToSupervisor>,
+        to_supervisor: Option<MainToSupervisor>,
         counter: AliveCounter,
     }
 
@@ -582,7 +583,7 @@ mod tests {
             Self {
                 vcm: Vcm::new(now),
                 link: Link::new(now, None),
-                to_monitor: None,
+                to_supervisor: None,
                 counter: AliveCounter::default(),
             }
         }
@@ -591,14 +592,14 @@ mod tests {
             let mut inputs = inputs.clone();
             self.counter = self.counter.next();
             set_counters(&mut inputs, self.counter);
-            if let Some(from_monitor) = &mut inputs.received.monitor {
-                if let Some(to_monitor) = self.to_monitor {
-                    self.link.receive(now, to_monitor);
+            if let Some(from_supervisor) = &mut inputs.received.supervisor {
+                if let Some(to_supervisor) = self.to_supervisor {
+                    self.link.receive(now, to_supervisor);
                 }
-                from_monitor.header = self.link.send();
+                from_supervisor.header = self.link.send();
             }
             let outputs = self.vcm.step(now, &inputs, &Config::default());
-            self.to_monitor = Some(outputs.monitor);
+            self.to_supervisor = Some(outputs.supervisor);
             outputs
         }
 
@@ -670,7 +671,7 @@ mod tests {
             inverter_status: Some(InverterStatus::default()),
             front_bms: reporting(),
             rear_bms: reporting(),
-            monitor: Some(MonitorToMain::default()),
+            supervisor: Some(SupervisorToMain::default()),
             reset_requested: false,
             service: ServiceFrames::default(),
         };
@@ -722,30 +723,30 @@ mod tests {
         assert_eq!(vcm.faults(), Faults::only(Fault::InterlockOpen));
     }
 
-    /// Inputs of a healthy car whose monitor sends nothing.
-    fn without_monitor() -> Inputs {
+    /// Inputs of a healthy car whose supervisor sends nothing.
+    fn without_supervisor() -> Inputs {
         let mut inputs = healthy();
-        inputs.received.monitor = None;
+        inputs.received.supervisor = None;
         inputs
     }
 
     #[test]
-    fn a_monitor_that_never_starts_is_lost_after_1_s() {
+    fn a_supervisor_that_never_starts_is_lost_after_1_s() {
         let mut vcm = Bench::new(ms(0));
-        vcm.run(0, 990, |_| without_monitor());
+        vcm.run(0, 990, |_| without_supervisor());
         assert!(vcm.faults().is_empty());
 
-        vcm.step(ms(1_000), &without_monitor());
-        assert_eq!(vcm.faults(), Faults::only(Fault::MonitorLost));
+        vcm.step(ms(1_000), &without_supervisor());
+        assert_eq!(vcm.faults(), Faults::only(Fault::SupervisorLost));
         assert_eq!(vcm.reaction(), Some(Reaction::ImmediateOpen));
     }
 
     /// Its messages are new, but they echo nothing, so none of them counts.
     #[test]
-    fn a_monitor_that_never_receives_is_lost_after_1_s() {
+    fn a_supervisor_that_never_receives_is_lost_after_1_s() {
         let mut vcm = Bench::new(ms(0));
         let deaf = |vcm: &mut Bench, now: u32| {
-            vcm.to_monitor = None;
+            vcm.to_supervisor = None;
             vcm.step(ms(now), &healthy());
         };
         for now in (0..1_000).step_by(10) {
@@ -754,39 +755,39 @@ mod tests {
         assert!(vcm.faults().is_empty());
 
         deaf(&mut vcm, 1_000);
-        assert_eq!(vcm.faults(), Faults::only(Fault::MonitorLost));
+        assert_eq!(vcm.faults(), Faults::only(Fault::SupervisorLost));
     }
 
     #[test]
-    fn a_monitor_that_stops_is_lost_100_ms_after_its_last_message() {
+    fn a_supervisor_that_stops_is_lost_100_ms_after_its_last_message() {
         // The message at 0 ms has no echo, so the one at 10 ms is the first
         // that counts.
         for last in [10, 500, 2_000] {
             let mut vcm = Bench::new(ms(0));
             vcm.run(0, last, |_| healthy());
-            vcm.run(last + 10, last + 90, |_| without_monitor());
+            vcm.run(last + 10, last + 90, |_| without_supervisor());
             assert!(vcm.faults().is_empty(), "{last}");
 
-            vcm.step(ms(last + 100), &without_monitor());
-            assert_eq!(vcm.faults(), Faults::only(Fault::MonitorLost), "{last}");
+            vcm.step(ms(last + 100), &without_supervisor());
+            assert_eq!(vcm.faults(), Faults::only(Fault::SupervisorLost), "{last}");
         }
     }
 
     #[test]
-    fn a_monitor_that_does_not_receive_is_lost() {
+    fn a_supervisor_that_does_not_receive_is_lost() {
         let mut vcm = Bench::new(ms(0));
         vcm.run(0, 500, |_| healthy());
 
-        // The monitor still sends, but echoes what it received at 500 ms.
+        // The supervisor still sends, but echoes what it received at 500 ms.
         let frozen = |now: u32| {
             let mut inputs = healthy();
             set_counters(&mut inputs, AliveCounter::new((now / 10) as u8));
-            inputs.received.monitor = Some(MonitorToMain {
+            inputs.received.supervisor = Some(SupervisorToMain {
                 header: Header {
                     sequence: Sequence::new(u16::try_from(now / 10).unwrap()),
                     echo: Some(Sequence::new(50)),
                 },
-                ..MonitorToMain::default()
+                ..SupervisorToMain::default()
             });
             inputs
         };
@@ -795,30 +796,30 @@ mod tests {
         }
         assert!(vcm.faults().is_empty());
         vcm.vcm.step(ms(610), &frozen(610), &Config::default());
-        assert_eq!(vcm.faults(), Faults::only(Fault::MonitorLost));
+        assert_eq!(vcm.faults(), Faults::only(Fault::SupervisorLost));
     }
 
     #[test]
-    fn every_step_numbers_its_message_and_echoes_the_monitor() {
+    fn every_step_numbers_its_message_and_echoes_the_supervisor() {
         let mut vcm = Bench::new(ms(0));
         let mut inputs = healthy();
-        inputs.received.monitor = Some(MonitorToMain {
+        inputs.received.supervisor = Some(SupervisorToMain {
             header: Header {
                 sequence: Sequence::new(7),
                 echo: None,
             },
-            ..MonitorToMain::default()
+            ..SupervisorToMain::default()
         });
         let first = vcm.vcm.step(ms(0), &inputs, &Config::default());
         let second = vcm.vcm.step(ms(10), &healthy(), &Config::default());
 
-        assert_eq!(first.monitor.header.sequence, Sequence::ZERO);
-        assert_eq!(first.monitor.header.echo, Some(Sequence::new(7)));
-        assert_eq!(second.monitor.header.sequence, Sequence::new(1));
+        assert_eq!(first.supervisor.header.sequence, Sequence::ZERO);
+        assert_eq!(first.supervisor.header.echo, Some(Sequence::new(7)));
+        assert_eq!(second.supervisor.header.sequence, Sequence::new(1));
     }
 
     #[test]
-    fn the_message_to_the_monitor_carries_the_accelerator() {
+    fn the_message_to_the_supervisor_carries_the_accelerator() {
         let mut vcm = Bench::new(ms(0));
         let mut inputs = healthy();
         inputs.analog.accel1 = Millivolts::new(600);
@@ -827,14 +828,14 @@ mod tests {
         let outputs = vcm.step(ms(0), &inputs);
 
         assert_eq!(
-            outputs.monitor.accelerator,
+            outputs.supervisor.accelerator,
             Accelerator {
                 signal1: Millivolts::new(600),
                 signal2: Millivolts::new(2400),
                 supply: Millivolts::new(2500),
             }
         );
-        assert!(!outputs.monitor.safe_power_request);
+        assert!(!outputs.supervisor.safe_power_request);
     }
 
     #[test]
@@ -916,7 +917,7 @@ mod tests {
         let mut vcm = Bench::new(ms(0));
         vcm.run(0, 1_000, |_| healthy());
         let mut frozen = healthy();
-        frozen.received.monitor = None;
+        frozen.received.supervisor = None;
         set_counters(&mut frozen, vcm.counter);
         for now in (1_010..=1_090).step_by(10) {
             vcm.vcm.step(ms(now), &frozen, &Config::default());
@@ -964,7 +965,9 @@ mod tests {
         let step = |vcm: &mut Bench, now: u32, ign: bool| {
             let mut inputs = healthy();
             inputs.switches.ign = ign;
-            let safe_power = vcm.to_monitor.is_some_and(|sent| sent.safe_power_request);
+            let safe_power = vcm
+                .to_supervisor
+                .is_some_and(|sent| sent.safe_power_request);
             for bms in [
                 &mut inputs.received.front_bms,
                 &mut inputs.received.rear_bms,

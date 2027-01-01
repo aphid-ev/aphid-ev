@@ -8,7 +8,9 @@ use ecu_core::{Application, Distance, Instant, Milliamperes, MillinewtonMetres, 
 use ev_can::InverterStatus;
 use parameters::SemVer;
 use proptest::prelude::*;
-use vcm_common::link::{Accelerator, Header, MonitorFault, MonitorState, MonitorToMain, Sequence};
+use vcm_common::link::{
+    Accelerator, Header, Sequence, SupervisorFault, SupervisorState, SupervisorToMain,
+};
 use vcm_control::inputs::{Analog, Received, Switches};
 use vcm_control::service::{Job, ServiceFrames};
 use vcm_control::{Config, Inputs, Vcm};
@@ -99,22 +101,22 @@ fn inverter_status() -> impl Strategy<Value = InverterStatus> {
         })
 }
 
-fn monitor() -> impl Strategy<Value = MonitorToMain> {
+fn supervisor() -> impl Strategy<Value = SupervisorToMain> {
     let fault = prop_oneof![
-        Just(MonitorFault::InterlockOpen),
-        Just(MonitorFault::MainLost),
-        Just(MonitorFault::TorqueRequestLost),
-        Just(MonitorFault::AcceleratorSignal),
-        Just(MonitorFault::AcceleratorSupply),
-        Just(MonitorFault::TorqueRequest),
-        Just(MonitorFault::DirectionChange),
-        Just(MonitorFault::StopIgnored),
+        Just(SupervisorFault::InterlockOpen),
+        Just(SupervisorFault::MainLost),
+        Just(SupervisorFault::TorqueRequestLost),
+        Just(SupervisorFault::AcceleratorSignal),
+        Just(SupervisorFault::AcceleratorSupply),
+        Just(SupervisorFault::TorqueRequest),
+        Just(SupervisorFault::DirectionChange),
+        Just(SupervisorFault::StopIgnored),
     ];
     let state = prop_oneof![
-        Just(MonitorState::Init),
-        Just(MonitorState::Active),
-        fault.clone().prop_map(MonitorState::Stopping),
-        fault.prop_map(MonitorState::Fault),
+        Just(SupervisorState::Init),
+        Just(SupervisorState::Active),
+        fault.clone().prop_map(SupervisorState::Stopping),
+        fault.prop_map(SupervisorState::Fault),
     ];
     let header =
         (any::<u16>(), proptest::option::of(any::<u16>())).prop_map(|(sequence, echo)| Header {
@@ -138,7 +140,7 @@ fn monitor() -> impl Strategy<Value = MonitorToMain> {
     )
         .prop_map(
             |(header, state, [safe_power, interlock], accelerator, [major, minor, patch])| {
-                MonitorToMain {
+                SupervisorToMain {
                     header,
                     state,
                     safe_power,
@@ -215,7 +217,7 @@ fn bms_message() -> impl Strategy<Value = Message> {
 }
 
 fn service_frames() -> impl Strategy<Value = ServiceFrames> {
-    let job = prop_oneof![Just(Job::Inverter), Just(Job::Monitor)];
+    let job = prop_oneof![Just(Job::Inverter), Just(Job::Supervisor)];
     proptest::option::weighted(0.05, job).prop_map(|requested| ServiceFrames { requested })
 }
 
@@ -223,15 +225,15 @@ fn received() -> impl Strategy<Value = Received> {
     (
         proptest::option::of(inverter_status()),
         proptest::collection::vec((bms_message(), any::<u8>()), 0..8),
-        proptest::option::of(monitor()),
+        proptest::option::of(supervisor()),
         proptest::bool::weighted(0.05),
         service_frames(),
     )
         .prop_map(
-            |(inverter_status, bms_messages, monitor, reset_requested, service)| {
+            |(inverter_status, bms_messages, supervisor, reset_requested, service)| {
                 let mut received = Received {
                     inverter_status,
-                    monitor,
+                    supervisor,
                     reset_requested,
                     service,
                     ..Received::default()

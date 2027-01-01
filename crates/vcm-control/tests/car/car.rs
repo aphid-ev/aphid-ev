@@ -1,4 +1,4 @@
-//! The car around the main application. The monitor is the real
+//! The car around the main application. The supervisor is the real
 //! `vcm-supervision`, and each simulated pack follows the contactor commands
 //! with the real rules of `bms-control`. The inverter is simulated. All of them
 //! exchange the encoded bytes of the serial link and the two CAN buses.
@@ -17,8 +17,8 @@ use ev_can::{INVERTER_DIAGNOSTIC_ANSWER_ID, INVERTER_DIAGNOSTIC_REQUEST_ID, INVE
 use parameters::{Answer, NodeId, Request};
 use vcm_common::high_side::Channels;
 use vcm_common::link::{
-    Accelerator, MainState, MainToMonitor, MainToMonitorDecoder, Message, MonitorState,
-    MonitorToMain, MonitorToMainDecoder,
+    Accelerator, MainState, MainToSupervisor, MainToSupervisorDecoder, Message, SupervisorState,
+    SupervisorToMain, SupervisorToMainDecoder,
 };
 use vcm_common::power::{B_PLUS_DIVIDER, SAFE_POWER_DIVIDER};
 use vcm_control::contactors::State;
@@ -82,7 +82,7 @@ pub struct Pack {
     pub state: Option<BmsState>,
     pub open_request: Option<OpenReason>,
     pub stack_voltage_fault: bool,
-    /// The BMS sees safe power whatever the monitor does.
+    /// The BMS sees safe power whatever the supervisor does.
     pub safe_power_stuck: bool,
 
     pub outputs: Contactors,
@@ -239,9 +239,9 @@ impl Pack {
 /// The voltage of the proximity pilot at the ADC pin with no cable, in mV.
 pub const NO_CABLE: u32 = 3_000;
 
-/// The bootloader of the monitor while its application does not run.
+/// The bootloader of the supervisor while its application does not run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MonitorBoot {
+pub enum SupervisorBoot {
     /// Waits for **Catch bootloader**, and then starts the application at this
     /// time.
     Waiting(u32),
@@ -249,15 +249,15 @@ pub enum MonitorBoot {
     Caught,
 }
 
-/// The version of the monitor's firmware. It is not that of the main MCU.
-pub const MONITOR_VERSION: SemVer = SemVer {
+/// The version of the supervisor's firmware. It is not that of the main MCU.
+pub const SUPERVISOR_VERSION: SemVer = SemVer {
     major: 2,
     minor: 3,
     patch: 4,
 };
 
-/// How long the bootloader of the monitor waits after a reset.
-pub const MONITOR_BOOT_WAIT: u32 = 500;
+/// How long the bootloader of the supervisor waits after a reset.
+pub const SUPERVISOR_BOOT_WAIT: u32 = 500;
 
 /// Where the driver holds the gear lever.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -310,8 +310,8 @@ pub struct Car {
     pub proximity: u32,
     /// The wire of ACCEL 1 is open.
     pub accelerator_open: bool,
-    /// Only the monitor reads ACCEL 1 as open.
-    pub monitor_accelerator_open: bool,
+    /// Only the supervisor reads ACCEL 1 as open.
+    pub supervisor_accelerator_open: bool,
     pub packs: [Pack; 2],
     /// The voltage of the DC link in mV.
     pub link: u32,
@@ -325,11 +325,11 @@ pub struct Car {
     pub inverter_silent: bool,
     /// The string current in 0.1 A while closed.
     pub current: i16,
-    /// When the monitor's application starts. Until then it sends and
+    /// When the supervisor's application starts. Until then it sends and
     /// receives nothing.
-    pub monitor_start: u32,
-    /// The monitor's application has stopped, and its pins stay as they are.
-    pub monitor_hangs: bool,
+    pub supervisor_start: u32,
+    /// The supervisor's application has stopped, and its pins stay as they are.
+    pub supervisor_hangs: bool,
     /// The same for the main application.
     pub main_hangs: bool,
     /// A software error in the main application: it changes what is sent.
@@ -341,27 +341,27 @@ pub struct Car {
     /// What the gateway put on each bus in the last step.
     pub to_ev_can: Vec<BootFrame>,
     pub to_aphid_can: Vec<BootFrame>,
-    /// `None` while the application of the monitor runs.
-    pub monitor_boot: Option<MonitorBoot>,
-    /// The application of the monitor runs, but ignores a request to reset.
-    pub monitor_ignores_reset: bool,
-    /// The main MCU measures safe power whatever the monitor does.
+    /// `None` while the application of the supervisor runs.
+    pub supervisor_boot: Option<SupervisorBoot>,
+    /// The application of the supervisor runs, but ignores a request to reset.
+    pub supervisor_ignores_reset: bool,
+    /// The main MCU measures safe power whatever the supervisor does.
     pub safe_power_reading_stuck: bool,
-    /// The packs do not get the safe power that the monitor switches on.
+    /// The packs do not get the safe power that the supervisor switches on.
     pub safe_power_broken: bool,
     /// The contactor command does not reach the BMS controllers.
     pub command_lost: bool,
     /// The two wires of the serial link.
     pub serial_to_main_cut: bool,
-    pub serial_to_monitor_cut: bool,
+    pub serial_to_supervisor_cut: bool,
     /// What the sense pin of high-side chip 1 reads for each output.
     pub high_side_sense: Channels<Millivolts>,
 
-    pub monitor: Option<Supervisor>,
-    /// The pins and the message as the monitor's last step left them.
-    pub monitor_outputs: vcm_supervision::Outputs,
-    main_decoder: MonitorToMainDecoder,
-    monitor_decoder: MainToMonitorDecoder,
+    pub supervisor: Option<Supervisor>,
+    /// The pins and the message as the supervisor's last step left them.
+    pub supervisor_outputs: vcm_supervision::Outputs,
+    main_decoder: SupervisorToMainDecoder,
+    supervisor_decoder: MainToSupervisorDecoder,
     /// What the main MCU sent in the last step.
     serial: Vec<u8>,
     ev_can: Vec<Frame>,
@@ -413,7 +413,7 @@ impl Car {
             interlock: true,
             proximity: NO_CABLE,
             accelerator_open: false,
-            monitor_accelerator_open: false,
+            supervisor_accelerator_open: false,
             packs: [Bms::Front, Bms::Rear].map(Pack::new),
             link: 0,
             link_decay: 90,
@@ -421,26 +421,26 @@ impl Car {
             link_error: 0,
             inverter_silent: false,
             current: 0,
-            monitor_start: 0,
-            monitor_hangs: false,
+            supervisor_start: 0,
+            supervisor_hangs: false,
             main_hangs: false,
             bug: None,
             reset_requested: false,
             tool: Vec::new(),
             to_ev_can: Vec::new(),
             to_aphid_can: Vec::new(),
-            monitor_boot: None,
-            monitor_ignores_reset: false,
+            supervisor_boot: None,
+            supervisor_ignores_reset: false,
             safe_power_reading_stuck: false,
             safe_power_broken: false,
             command_lost: false,
             serial_to_main_cut: false,
-            serial_to_monitor_cut: false,
+            serial_to_supervisor_cut: false,
             high_side_sense: Channels::default(),
-            monitor: None,
-            monitor_outputs: vcm_supervision::Outputs::default(),
-            main_decoder: MonitorToMainDecoder::new(),
-            monitor_decoder: MainToMonitorDecoder::new(),
+            supervisor: None,
+            supervisor_outputs: vcm_supervision::Outputs::default(),
+            main_decoder: SupervisorToMainDecoder::new(),
+            supervisor_decoder: MainToSupervisorDecoder::new(),
             serial: Vec::new(),
             ev_can: Vec::new(),
             aphid_can: Vec::new(),
@@ -572,21 +572,21 @@ impl Car {
         self.to_ev_can = self.forward(Bus::AphidCan, &self.tool);
         let mut answers = self.inverter_answers();
         answers.extend(self.step_bootloader());
-        let monitor = self.step_monitor(&ev_can, &main);
-        if self.monitor_outputs.reset && !self.monitor_ignores_reset {
-            answers.push(self.reset_monitor());
+        let supervisor = self.step_supervisor(&ev_can, &main);
+        if self.supervisor_outputs.reset && !self.supervisor_ignores_reset {
+            answers.push(self.reset_supervisor());
         }
         self.to_aphid_can = self.forward(Bus::EvCan, &answers);
 
         if !self.main_hangs {
-            self.step_main(inverter, &aphid_can, &monitor);
+            self.step_main(inverter, &aphid_can, &supervisor);
         }
         self.now += 10;
     }
 
     /// The frames from a bus that the gateway puts on the other one.
     fn forward(&self, from: Bus, frames: &[BootFrame]) -> Vec<BootFrame> {
-        if self.main_hangs || self.monitor_outputs.main_ev_can_standby {
+        if self.main_hangs || self.supervisor_outputs.main_ev_can_standby {
             return Vec::new();
         }
         frames
@@ -607,33 +607,33 @@ impl Car {
             .collect()
     }
 
-    /// The monitor enters its bootloader, and gives its wakeup frame.
-    pub fn reset_monitor(&mut self) -> BootFrame {
-        self.monitor = None;
-        self.monitor_outputs = vcm_supervision::Outputs::default();
-        self.monitor_boot = Some(MonitorBoot::Waiting(self.now + MONITOR_BOOT_WAIT));
-        BootFrame::wakeup(NodeId::VCM_MONITOR, &Ok(MONITOR_VERSION))
+    /// The supervisor enters its bootloader, and gives its wakeup frame.
+    pub fn reset_supervisor(&mut self) -> BootFrame {
+        self.supervisor = None;
+        self.supervisor_outputs = vcm_supervision::Outputs::default();
+        self.supervisor_boot = Some(SupervisorBoot::Waiting(self.now + SUPERVISOR_BOOT_WAIT));
+        BootFrame::wakeup(NodeId::VCM_SUPERVISOR, &Ok(SUPERVISOR_VERSION))
     }
 
-    /// The bootloader of the monitor. Gives its answers.
+    /// The bootloader of the supervisor. Gives its answers.
     fn step_bootloader(&mut self) -> Vec<BootFrame> {
         let mut answers = Vec::new();
         for frame in &self.to_ev_can {
-            let command = frame.as_command(NodeId::VCM_MONITOR);
-            self.monitor_boot = match self.monitor_boot {
-                Some(MonitorBoot::Waiting(_)) if frame.is_catch(NodeId::VCM_MONITOR) => {
+            let command = frame.as_command(NodeId::VCM_SUPERVISOR);
+            self.supervisor_boot = match self.supervisor_boot {
+                Some(SupervisorBoot::Waiting(_)) if frame.is_catch(NodeId::VCM_SUPERVISOR) => {
                     answers.push(BootFrame::response(Ok(())));
-                    Some(MonitorBoot::Caught)
+                    Some(SupervisorBoot::Caught)
                 }
-                Some(MonitorBoot::Caught) if command.is_some() => {
+                Some(SupervisorBoot::Caught) if command.is_some() => {
                     answers.push(BootFrame::response(Ok(())));
-                    (command != Some(Ok(Command::Start))).then_some(MonitorBoot::Caught)
+                    (command != Some(Ok(Command::Start))).then_some(SupervisorBoot::Caught)
                 }
                 boot => boot,
             };
         }
-        if matches!(self.monitor_boot, Some(MonitorBoot::Waiting(end)) if self.now >= end) {
-            self.monitor_boot = None;
+        if matches!(self.supervisor_boot, Some(SupervisorBoot::Waiting(end)) if self.now >= end) {
+            self.supervisor_boot = None;
         }
         answers
     }
@@ -655,7 +655,7 @@ impl Car {
         // The voltages from before the contactors move decide whether they may.
         let mut inputs = self.outputs().map(|output| PackInputs {
             command,
-            safe_power: self.monitor_outputs.safe_power && !self.safe_power_broken,
+            safe_power: self.supervisor_outputs.safe_power && !self.safe_power_broken,
             output,
             current: self.string_current(),
         });
@@ -674,9 +674,12 @@ impl Car {
             .collect()
     }
 
-    /// The monitor. Gives the bytes that it sends to the main MCU.
-    fn step_monitor(&mut self, ev_can: &[Frame], serial: &[u8]) -> Vec<u8> {
-        if self.now < self.monitor_start || self.monitor_hangs || self.monitor_boot.is_some() {
+    /// The supervisor. Gives the bytes that it sends to the main MCU.
+    fn step_supervisor(&mut self, ev_can: &[Frame], serial: &[u8]) -> Vec<u8> {
+        if self.now < self.supervisor_start
+            || self.supervisor_hangs
+            || self.supervisor_boot.is_some()
+        {
             return Vec::new();
         }
         let now = Instant::from_millis(self.now);
@@ -685,7 +688,7 @@ impl Car {
         let mut inputs = vcm_supervision::Inputs {
             interlock: self.interlock,
             accelerator: Accelerator {
-                signal1: if self.monitor_accelerator_open {
+                signal1: if self.supervisor_accelerator_open {
                     Millivolts::ZERO
                 } else {
                     accelerator.signal1
@@ -706,17 +709,17 @@ impl Car {
         for frame in &self.to_ev_can {
             inputs.receive_boot(frame);
         }
-        for &byte in serial.iter().filter(|_| !self.serial_to_monitor_cut) {
-            if let Some(message) = self.monitor_decoder.push(byte) {
+        for &byte in serial.iter().filter(|_| !self.serial_to_supervisor_cut) {
+            if let Some(message) = self.supervisor_decoder.push(byte) {
                 inputs.main = Some(message.unwrap());
             }
         }
-        let monitor = self
-            .monitor
-            .get_or_insert_with(|| Supervisor::new(now).with_firmware(MONITOR_VERSION));
-        self.monitor_outputs = monitor.step(now, &inputs, &());
-        let mut buffer = [0; MonitorToMain::FRAME_SIZE];
-        let bytes = self.monitor_outputs.main.encode(&mut buffer).unwrap();
+        let supervisor = self
+            .supervisor
+            .get_or_insert_with(|| Supervisor::new(now).with_firmware(SUPERVISOR_VERSION));
+        self.supervisor_outputs = supervisor.step(now, &inputs, &());
+        let mut buffer = [0; SupervisorToMain::FRAME_SIZE];
+        let bytes = self.supervisor_outputs.main.encode(&mut buffer).unwrap();
         bytes.to_vec()
     }
 
@@ -753,7 +756,7 @@ impl Car {
         inputs.analog.accel_supply = accelerator.supply;
         inputs.analog.pp = Millivolts::new(self.proximity);
         inputs.analog.b_plus = B_PLUS_DIVIDER.at_pin(B_PLUS);
-        if self.monitor_outputs.main.safe_power || self.safe_power_reading_stuck {
+        if self.supervisor_outputs.main.safe_power || self.safe_power_reading_stuck {
             inputs.analog.safe_power = SAFE_POWER_DIVIDER.at_pin(B_PLUS);
         }
         inputs.analog.high_side_sense = *self.high_side_sense.get(self.outputs.high_side_select);
@@ -780,7 +783,7 @@ impl Car {
             .chain(status.map(|status| (status.message, status.counter)))
             .map(|(message, counter)| (message.id(), message.encode(counter).to_vec()))
             .collect();
-        if !self.monitor_outputs.main_ev_can_standby {
+        if !self.supervisor_outputs.main_ev_can_standby {
             self.ev_can = self
                 .outputs
                 .ev_can
@@ -788,8 +791,13 @@ impl Car {
                 .map(|message| (message.id(), message.encode().unwrap().as_slice().to_vec()))
                 .collect();
         }
-        let mut buffer = [0; MainToMonitor::FRAME_SIZE];
-        self.serial = self.outputs.monitor.encode(&mut buffer).unwrap().to_vec();
+        let mut buffer = [0; MainToSupervisor::FRAME_SIZE];
+        self.serial = self
+            .outputs
+            .supervisor
+            .encode(&mut buffer)
+            .unwrap()
+            .to_vec();
     }
 
     /// Sends a request from the service tool to the VCM, and gives the answer.
@@ -816,7 +824,7 @@ impl Car {
     }
 
     /// The main MCU resets and its application starts after `silence`. The
-    /// monitor runs on.
+    /// supervisor runs on.
     pub fn reset_main(&mut self, silence: u32) {
         self.main_hangs = true;
         self.run(silence);
@@ -830,10 +838,10 @@ impl Car {
     }
 
     /// What the main MCU decodes in one step. It gets nothing from EV-CAN while
-    /// the monitor holds its transceiver in standby.
+    /// the supervisor holds its transceiver in standby.
     fn receive(&mut self, inverter: Option<Frame>, aphid_can: &[Frame], serial: &[u8]) -> Received {
         let mut received = Received::default();
-        let on_ev_can = !self.monitor_outputs.main_ev_can_standby;
+        let on_ev_can = !self.supervisor_outputs.main_ev_can_standby;
         if let Some((id, data)) = inverter.filter(|_| on_ev_can) {
             received.receive_ev_can(ev_can::Message::decode(id, &data).unwrap());
             self.reported_rpm = self.rpm;
@@ -844,7 +852,7 @@ impl Car {
         }
         for &byte in serial.iter().filter(|_| !self.serial_to_main_cut) {
             if let Some(message) = self.main_decoder.push(byte) {
-                received.monitor = Some(message.unwrap());
+                received.supervisor = Some(message.unwrap());
             }
         }
         received
@@ -972,9 +980,9 @@ impl Car {
         self.step();
     }
 
-    /// Whether the main application asks the monitor for safe power.
+    /// Whether the main application asks the supervisor for safe power.
     pub fn requests_safe_power(&self) -> bool {
-        self.outputs.monitor.safe_power_request
+        self.outputs.supervisor.safe_power_request
     }
 
     /// What the VCM sends on Aphid-CAN in the next 200 ms beside the contactor command.
@@ -1021,14 +1029,14 @@ impl Car {
         reports
     }
 
-    /// The state of the monitor after its last step.
-    pub fn monitor_state(&self) -> MonitorState {
-        self.monitor_outputs.main.state
+    /// The state of the supervisor after its last step.
+    pub fn supervisor_state(&self) -> SupervisorState {
+        self.supervisor_outputs.main.state
     }
 
-    /// The operating state that the VCM tells the monitor.
+    /// The operating state that the VCM tells the supervisor.
     pub fn state(&self) -> MainState {
-        self.outputs.monitor.state
+        self.outputs.supervisor.state
     }
 
     /// The torque request in mNm.

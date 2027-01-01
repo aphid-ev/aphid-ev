@@ -1,4 +1,4 @@
-//! The application of the VCM's monitor MCU, tested on the host.
+//! The application of the VCM's supervisor MCU, tested on the host.
 //!
 //! One [`Supervisor`] holds the application's state and implements
 //! [`ecu_core::Application`]. The binary calls its
@@ -11,7 +11,7 @@
 
 // Tests link the standard test harness, so std is only excluded otherwise.
 #![cfg_attr(not(test), no_std)]
-// The monitor's checks must not panic.
+// The supervisor's checks must not panic.
 #![cfg_attr(
     not(test),
     deny(

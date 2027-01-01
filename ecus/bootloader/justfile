@@ -61,7 +61,7 @@ flash-echo: build-echo
 # Needs the bootloader on the chip and the CAN/USB interface on this
 # computer. A board that runs can-echo resets by itself; reset any other one
 # when the tool has started. can-echo is built for the STM32G431, so the node
-# is by default the VCM monitor, 4.
+# is by default the VCM supervisor, 4.
 #
 # Flash the sealed can-echo over CAN with the manager's command line
 [working-directory('../..')]

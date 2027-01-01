@@ -30,7 +30,7 @@ check:
 # starts only a sealed image, so a plain `cargo run` after a change does not
 # start: cargo links the image again, without the seal.
 #
-# Flash and run one MCU's firmware through probe-rs (main or monitor)
+# Flash and run one MCU's firmware through probe-rs (main or supervisor)
 flash mcu: (_build mcu)
     cd firmware/{{ mcu }} && cargo run --release
 

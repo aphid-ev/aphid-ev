@@ -8,7 +8,7 @@ use vcm_common::accelerator::{RELEASED, SIGNAL_MAX, SIGNAL_MIN};
 use vcm_common::link::Accelerator;
 
 /// ACCEL 1 with the pedal released, as a share of the supply. Above
-/// [`RELEASED`] the monitor would never take the pedal as released, and below
+/// [`RELEASED`] the supervisor would never take the pedal as released, and below
 /// [`SIGNAL_MIN`] the signal is an open wire. The default is the rest stop
 /// planned on the `accelerator` wiki page.
 pub const PEDAL_REST: Bounds<Fraction> = Bounds {
@@ -78,7 +78,7 @@ impl PedalCalibration {
     ///
     /// ACCEL 2 falls as ACCEL 1 rises. Within the tolerance of their sum the
     /// two can give different positions, and the lower one counts. The position
-    /// is therefore never above the one that the monitor sees on ACCEL 1.
+    /// is therefore never above the one that the supervisor sees on ACCEL 1.
     pub fn position(&self, pins: &Accelerator) -> Option<Fraction> {
         if !pins.is_plausible() {
             return None;
@@ -400,7 +400,7 @@ mod tests {
     }
 
     proptest! {
-        /// Whatever the readings and the accepted calibration are. The monitor
+        /// Whatever the readings and the accepted calibration are. The supervisor
         /// takes the pedal position from ACCEL 1.
         #[test]
         fn the_position_is_never_above_that_of_accel_1(
@@ -511,7 +511,7 @@ mod tests {
         assert_eq!(refused, None);
     }
 
-    /// The monitor would never take the pedal as released at such a position.
+    /// The supervisor would never take the pedal as released at such a position.
     #[test]
     fn a_rest_position_that_is_not_accepted_is_not_taken() {
         let home = home_switch(true);

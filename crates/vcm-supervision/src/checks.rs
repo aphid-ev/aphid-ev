@@ -1,4 +1,4 @@
-//! Checks the monitor MCU runs on the main MCU's behaviour. Each check takes
+//! Checks the supervisor MCU runs on the main MCU's behaviour. Each check takes
 //! the time of the control cycle, so tests drive time by passing `now`.
 
 use aphid_can::Direction;
@@ -8,7 +8,7 @@ use vcm_common::torque::{
     CEILING, CREEP_ALLOWANCE, DIRECTION_CHANGE_RPM, LIMIT_DELAY, STANDSTILL_RPM,
 };
 
-/// How long the monitor waits for a torque request whose counter has
+/// How long the supervisor waits for a torque request whose counter has
 /// advanced, from the `monitor-firmware` wiki page.
 pub const TORQUE_REQUEST_TIMEOUT: Duration = Duration::from_millis(100);
 
@@ -59,7 +59,7 @@ impl Exceeded {
 ///
 /// A request counts only when its counter differs from the one before it,
 /// so a main MCU that resends one frame is found. A jump by more than one
-/// still counts, because the monitor misses a frame when two arrive in one
+/// still counts, because the supervisor misses a frame when two arrive in one
 /// step. The first request after reset has nothing to compare with and
 /// does not count.
 ///
@@ -79,7 +79,7 @@ pub struct TorqueCheck {
 }
 
 impl TorqueCheck {
-    /// A monitor that has seen no request yet.
+    /// A check that has seen no request yet.
     pub const fn new() -> Self {
         let limit = Debounce::new(false, LIMIT_DELAY, Duration::ZERO);
         Self {
@@ -149,7 +149,7 @@ pub struct DirectionCheck {
 }
 
 impl DirectionCheck {
-    /// A monitor that has seen neither D nor R yet.
+    /// A check that has seen neither D nor R yet.
     pub const fn new() -> Self {
         Self {
             last: Direction::Neutral,
@@ -250,7 +250,7 @@ mod tests {
         }
     }
 
-    /// The monitor reads the newest frame of a step, so a frame can be
+    /// The supervisor reads the newest frame of a step, so a frame can be
     /// skipped.
     #[test]
     fn a_skipped_counter_value_counts() {

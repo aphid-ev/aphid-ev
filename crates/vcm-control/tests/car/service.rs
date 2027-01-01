@@ -1,36 +1,36 @@
-//! The service mode: the inverter and the monitor are reached from the service
+//! The service mode: the inverter and the supervisor are reached from the service
 //! socket, with the contactors open.
 
 use aphid_can::Contactors;
 use boot_protocol::{Command, Frame, NodeId, SubBlock};
 use parameters::{Answer, LogWord, ParameterId, Refusal, Request, Value};
 use proptest::prelude::*;
-use vcm_common::link::{MainState, MonitorState};
+use vcm_common::link::{MainState, SupervisorState};
 use vcm_control::contactors::State;
 use vcm_control::service::{Gateway, Job, SERVICE_TIMEOUT};
 use vcm_control::{Fault, Faults};
 
-use crate::car::{Car, FRONT, Lever, MONITOR_VERSION, MonitorBoot};
+use crate::car::{Car, FRONT, Lever, SUPERVISOR_VERSION, SupervisorBoot};
 use crate::common::memory::VERSION;
 use crate::drive::Event;
 
-const MONITOR: NodeId = NodeId::VCM_MONITOR;
+const SUPERVISOR: NodeId = NodeId::VCM_SUPERVISOR;
 
 /// A diagnostic request to the inverter.
 fn diagnostics() -> Vec<Frame> {
     vec![Frame::new(0x784, &[0; 8]).unwrap()]
 }
 
-/// What the manager repeats until the bootloader of the monitor answers.
-fn catch_monitor() -> Vec<Frame> {
-    vec![Frame::reset_request(MONITOR), Frame::catch(MONITOR)]
+/// What the manager repeats until the bootloader of the supervisor answers.
+fn catch_supervisor() -> Vec<Frame> {
+    vec![Frame::reset_request(SUPERVISOR), Frame::catch(SUPERVISOR)]
 }
 
 /// The frames that start each job.
 fn jobs() -> [(Job, Vec<Frame>); 2] {
     [
         (Job::Inverter, diagnostics()),
-        (Job::Monitor, catch_monitor()),
+        (Job::Supervisor, catch_supervisor()),
     ]
 }
 
@@ -65,22 +65,22 @@ fn time_to_answer(car: &mut Car) -> u32 {
     }
 }
 
-/// Catches the bootloader of the monitor, and waits until the gateway is open for
+/// Catches the bootloader of the supervisor, and waits until the gateway is open for
 /// one that was caught before.
 fn catch(car: &mut Car) {
-    car.tool = catch_monitor();
-    while car.monitor_boot != Some(MonitorBoot::Caught)
-        || car.outputs.gateway != Gateway::Open(Job::Monitor)
+    car.tool = catch_supervisor();
+    while car.supervisor_boot != Some(SupervisorBoot::Caught)
+        || car.outputs.gateway != Gateway::Open(Job::Supervisor)
     {
         step(car);
     }
 }
 
-/// Updates the monitor as the manager does, with `millis` of block data.
-fn update_monitor(car: &mut Car, millis: u32) {
+/// Updates the supervisor as the manager does, with `millis` of block data.
+fn update_supervisor(car: &mut Car, millis: u32) {
     catch(car);
     car.tool = vec![Frame::block_data(
-        MONITOR,
+        SUPERVISOR,
         &SubBlock::new(0, &[0; 7]).unwrap(),
     )];
     let was_powered = car.outputs.pins.ev_ctrl;
@@ -89,10 +89,10 @@ fn update_monitor(car: &mut Car, millis: u32) {
         assert_eq!(car.to_ev_can.len(), 1);
         assert!(was_powered || !car.outputs.pins.ev_ctrl);
     }
-    car.tool = vec![Frame::command(MONITOR, &Command::Start)];
+    car.tool = vec![Frame::command(SUPERVISOR, &Command::Start)];
     time_to_answer(car);
     car.tool.clear();
-    assert_eq!(car.monitor_boot, None);
+    assert_eq!(car.supervisor_boot, None);
 }
 
 #[test]
@@ -131,20 +131,20 @@ fn the_inverter_answers_with_the_ev_relay_on() {
 }
 
 #[test]
-fn the_monitor_is_updated_with_the_ev_relay_off() {
+fn the_supervisor_is_updated_with_the_ev_relay_off() {
     let mut car = Car::closed();
-    car.tool = catch_monitor();
+    car.tool = catch_supervisor();
     // The inverter discharges the DC link first, which needs the relay.
     while car.outputs.pins.ev_ctrl {
         step(&mut car);
     }
     assert!(car.link < 40_000);
-    update_monitor(&mut car, 30_000);
+    update_supervisor(&mut car, 30_000);
     assert!(!car.outputs.pins.ev_ctrl && car.outputs.pins.keep_alive);
     run(&mut car, 10_000);
     // The new application is accepted, and the silence was no fault.
     assert!(car.vcm.faults().is_empty());
-    assert_eq!(car.monitor_state(), MonitorState::Init);
+    assert_eq!(car.supervisor_state(), SupervisorState::Init);
     assert!(car.is_open());
 
     car.key = false;
@@ -153,31 +153,31 @@ fn the_monitor_is_updated_with_the_ev_relay_off() {
     car.run_to(|state| state == State::Closed);
     car.run(1_000);
     assert!(car.vcm.faults().is_empty());
-    assert_eq!(car.monitor_state(), MonitorState::Active);
+    assert_eq!(car.supervisor_state(), SupervisorState::Active);
 }
 
-/// The monitor has another link version, or an update that stopped halfway has
+/// The supervisor has another link version, or an update that stopped halfway has
 /// left it in its bootloader. The main MCU starts the job before it gives up on
-/// the monitor, and after.
+/// the supervisor, and after.
 #[test]
 fn an_update_needs_nothing_from_the_serial_link() {
     let other_version: fn(&mut Car) = |car| {
         car.serial_to_main_cut = true;
-        car.serial_to_monitor_cut = true;
+        car.serial_to_supervisor_cut = true;
     };
-    let stopped_halfway: fn(&mut Car) = |car| car.monitor_boot = Some(MonitorBoot::Caught);
+    let stopped_halfway: fn(&mut Car) = |car| car.supervisor_boot = Some(SupervisorBoot::Caught);
     for break_it in [other_version, stopped_halfway] {
         for asked in [0, 600, 3_000] {
             let mut car = Car::new();
             break_it(&mut car);
             run(&mut car, asked);
             let lost = if asked > 1_000 {
-                Faults::only(Fault::MonitorLost)
+                Faults::only(Fault::SupervisorLost)
             } else {
                 Faults::new()
             };
             assert_eq!(car.vcm.faults(), lost);
-            update_monitor(&mut car, 10_000);
+            update_supervisor(&mut car, 10_000);
             // The silence of the update adds nothing.
             assert_eq!(car.vcm.faults(), lost, "{asked}");
         }
@@ -185,44 +185,44 @@ fn an_update_needs_nothing_from_the_serial_link() {
 }
 
 #[test]
-fn a_monitor_that_does_not_come_back_is_a_fault() {
+fn a_supervisor_that_does_not_come_back_is_a_fault() {
     let mut car = Car::closed();
     catch(&mut car);
     car.tool.clear();
     run(&mut car, SERVICE_TIMEOUT.as_millis());
     assert!(car.vcm.faults().is_empty());
     run(&mut car, 1_100);
-    assert_eq!(car.vcm.faults(), Faults::only(Fault::MonitorLost));
+    assert_eq!(car.vcm.faults(), Faults::only(Fault::SupervisorLost));
     assert!(car.is_open());
 
     // Running the update again resumes it.
-    car.tool = vec![Frame::command(MONITOR, &Command::Erase)];
+    car.tool = vec![Frame::command(SUPERVISOR, &Command::Erase)];
     time_to_answer(&mut car);
-    update_monitor(&mut car, 1_000);
+    update_supervisor(&mut car, 1_000);
 }
 
 /// It is lost while it may still have safe power on.
 #[test]
-fn a_monitor_that_stops_while_the_contactors_open_is_a_fault() {
+fn a_supervisor_that_stops_while_the_contactors_open_is_a_fault() {
     let mut car = Car::closed();
     car.current = 1_000;
-    car.tool = catch_monitor();
+    car.tool = catch_supervisor();
     step(&mut car);
-    car.monitor_hangs = true;
+    car.supervisor_hangs = true;
     run(&mut car, 2_000);
-    assert!(car.vcm.faults().contains(Fault::MonitorLost));
+    assert!(car.vcm.faults().contains(Fault::SupervisorLost));
     assert!(car.is_open());
 }
 
-/// A monitor that ignores the request, or that keeps the main MCU off EV-CAN. The
+/// A supervisor that ignores the request, or that keeps the main MCU off EV-CAN. The
 /// tool sends before the key is turned on, and so catches the bootloader.
 #[test]
-fn a_monitor_that_does_not_reset_is_caught_after_a_wake() {
+fn a_supervisor_that_does_not_reset_is_caught_after_a_wake() {
     let mut car = Car::closed();
-    car.monitor_ignores_reset = true;
-    car.tool = catch_monitor();
+    car.supervisor_ignores_reset = true;
+    car.tool = catch_supervisor();
     run(&mut car, 10_000);
-    assert_eq!(car.monitor_boot, None);
+    assert_eq!(car.supervisor_boot, None);
     // The VCM sleeps when the tool has stopped and the key is off.
     car.tool.clear();
     car.key = false;
@@ -233,11 +233,11 @@ fn a_monitor_that_does_not_reset_is_caught_after_a_wake() {
     assert!(car.now - start <= SERVICE_TIMEOUT.as_millis() + 20);
 
     let mut car = car.restarted();
-    car.reset_monitor();
-    car.monitor_ignores_reset = true;
-    car.tool = catch_monitor();
+    car.reset_supervisor();
+    car.supervisor_ignores_reset = true;
+    car.tool = catch_supervisor();
     assert!(time_to_answer(&mut car) < 100);
-    assert_eq!(car.monitor_boot, Some(MonitorBoot::Caught));
+    assert_eq!(car.supervisor_boot, Some(SupervisorBoot::Caught));
 }
 
 #[test]
@@ -278,7 +278,10 @@ fn start_and_the_gear_lever_do_nothing_in_the_service_mode() {
         for _ in 0..500 {
             step(&mut car);
             assert_eq!(car.state(), MainState::Off);
-            assert_eq!(car.outputs.monitor.direction, aphid_can::Direction::Neutral);
+            assert_eq!(
+                car.outputs.supervisor.direction,
+                aphid_can::Direction::Neutral
+            );
             assert_eq!(car.torque(), 0);
         }
         assert!(car.is_open());
@@ -308,8 +311,8 @@ fn the_contactors_stay_open_after_the_job_until_the_key_has_been_off() {
 #[test]
 fn the_other_job_starts_after_the_first_has_ended() {
     for [(first, first_frames), (second, second_frames)] in [jobs(), {
-        let [inverter, monitor] = jobs();
-        [monitor, inverter]
+        let [inverter, supervisor] = jobs();
+        [supervisor, inverter]
     }] {
         let mut car = Car::closed();
         car.tool = first_frames;
@@ -399,16 +402,16 @@ fn a_reset_of_the_main_mcu_ends_the_service_mode() {
     }
 }
 
-/// The version of the monitor as the service tool gets it.
-fn monitor_version(car: &mut Car) -> Option<Answer> {
-    car.ask_node(MONITOR, Request::FirmwareVersion)
+/// The version of the supervisor as the service tool gets it.
+fn supervisor_version(car: &mut Car) -> Option<Answer> {
+    car.ask_node(SUPERVISOR, Request::FirmwareVersion)
 }
 
 #[test]
-fn the_vcm_answers_for_the_version_of_its_monitor() {
+fn the_vcm_answers_for_the_version_of_its_supervisor() {
     let mut car = Car::closed();
-    let version = Some(Answer::FirmwareVersion(MONITOR_VERSION));
-    assert_eq!(monitor_version(&mut car), version);
+    let version = Some(Answer::FirmwareVersion(SUPERVISOR_VERSION));
+    assert_eq!(supervisor_version(&mut car), version);
     assert_eq!(
         car.ask(Request::FirmwareVersion),
         Answer::FirmwareVersion(VERSION)
@@ -417,27 +420,27 @@ fn the_vcm_answers_for_the_version_of_its_monitor() {
     // Not during its update, and again with the new application.
     catch(&mut car);
     run(&mut car, 200);
-    assert_eq!(monitor_version(&mut car), None);
-    update_monitor(&mut car, 1_000);
+    assert_eq!(supervisor_version(&mut car), None);
+    update_supervisor(&mut car, 1_000);
     run(&mut car, 200);
-    assert_eq!(monitor_version(&mut car), version);
+    assert_eq!(supervisor_version(&mut car), version);
 }
 
 #[test]
-fn a_monitor_that_is_not_there_has_no_answer() {
+fn a_supervisor_that_is_not_there_has_no_answer() {
     let other_version: fn(&mut Car) = |car| car.serial_to_main_cut = true;
-    let never_starts: fn(&mut Car) = |car| car.monitor_start = u32::MAX;
+    let never_starts: fn(&mut Car) = |car| car.supervisor_start = u32::MAX;
     for break_it in [other_version, never_starts] {
         let mut car = Car::new();
         break_it(&mut car);
         run(&mut car, 2_000);
-        assert_eq!(monitor_version(&mut car), None);
-        assert_eq!(car.ask_node(MONITOR, Request::Info), None);
+        assert_eq!(supervisor_version(&mut car), None);
+        assert_eq!(car.ask_node(SUPERVISOR, Request::Info), None);
     }
 }
 
 #[test]
-fn the_monitor_knows_no_other_command() {
+fn the_supervisor_knows_no_other_command() {
     let id = ParameterId::new(1);
     let word = LogWord { word: 0, place: 0 };
     let mut car = Car::closed();
@@ -455,7 +458,7 @@ fn the_monitor_knows_no_other_command() {
         Request::Unknown { command: 200, id },
     ] {
         let refusal = Answer::refuse(request, Refusal::UnknownCommand);
-        assert_eq!(car.ask_node(MONITOR, request), Some(refusal));
+        assert_eq!(car.ask_node(SUPERVISOR, request), Some(refusal));
     }
     assert_eq!(car.config, config);
 }
@@ -465,7 +468,7 @@ fn the_vcm_answers_for_no_other_node() {
     let mut car = Car::closed();
     for node in (0..=15).filter_map(NodeId::new) {
         let answers = car.ask_node(node, Request::FirmwareVersion).is_some();
-        assert_eq!(answers, [NodeId::VCM, MONITOR].contains(&node));
+        assert_eq!(answers, [NodeId::VCM, SUPERVISOR].contains(&node));
     }
 }
 

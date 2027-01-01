@@ -44,28 +44,28 @@ impl From<Fault> for Reaction {
     fn from(fault: Fault) -> Self {
         match fault {
             Fault::InterlockOpen
-            | Fault::MonitorLost
+            | Fault::SupervisorLost
             | Fault::FrontBmsLost
             | Fault::RearBmsLost
             | Fault::BmsBlocked
             | Fault::SafePowerLost
             | Fault::PrechargeFailed
             | Fault::BmsTrip
-            // The monitor cuts safe power by itself for these.
-            | Fault::MonitorInterlockOpen
-            | Fault::MonitorMainLost
-            | Fault::MonitorTorqueRequestLost
-            | Fault::MonitorStopIgnored => Self::ImmediateOpen,
+            // The supervisor cuts safe power by itself for these.
+            | Fault::SupervisorInterlockOpen
+            | Fault::SupervisorMainLost
+            | Fault::SupervisorTorqueRequestLost
+            | Fault::SupervisorStopIgnored => Self::ImmediateOpen,
             Fault::InverterLost
             | Fault::OutputBelowStack
             | Fault::VoltageUnknown
             | Fault::Accelerator
             | Fault::BmsOpenRequest
-            // The monitor asks for a stop for these.
-            | Fault::MonitorAcceleratorSignal
-            | Fault::MonitorAcceleratorSupply
-            | Fault::MonitorTorqueRequest
-            | Fault::MonitorDirectionChange => Self::ControlledOpen,
+            // The supervisor asks for a stop for these.
+            | Fault::SupervisorAcceleratorSignal
+            | Fault::SupervisorAcceleratorSupply
+            | Fault::SupervisorTorqueRequest
+            | Fault::SupervisorDirectionChange => Self::ControlledOpen,
             Fault::FrontBmsMissing
             | Fault::RearBmsMissing
             | Fault::SafePowerMissing
@@ -102,7 +102,7 @@ pub type Faults = ecu_core::FaultSet<Fault>;
 mod tests {
     use super::*;
     use ecu_core::Fault as _;
-    use vcm_common::link::MonitorFault;
+    use vcm_common::link::SupervisorFault;
 
     /// One row for each row of the table on the `safety` wiki page that the
     /// VCM main detects or reacts to.
@@ -110,7 +110,7 @@ mod tests {
     fn the_reactions_follow_the_safety_page() {
         let table = [
             (Fault::InterlockOpen, Reaction::ImmediateOpen),
-            (Fault::MonitorLost, Reaction::ImmediateOpen),
+            (Fault::SupervisorLost, Reaction::ImmediateOpen),
             (Fault::InverterLost, Reaction::ControlledOpen),
             (Fault::FrontBmsLost, Reaction::ImmediateOpen),
             (Fault::RearBmsLost, Reaction::ImmediateOpen),
@@ -135,14 +135,14 @@ mod tests {
             (Fault::BmsOpenRequest, Reaction::ControlledOpen),
             (Fault::BmsTrip, Reaction::ImmediateOpen),
             (Fault::ParametersNotLoaded, Reaction::NoClose),
-            (Fault::MonitorInterlockOpen, Reaction::ImmediateOpen),
-            (Fault::MonitorMainLost, Reaction::ImmediateOpen),
-            (Fault::MonitorTorqueRequestLost, Reaction::ImmediateOpen),
-            (Fault::MonitorAcceleratorSignal, Reaction::ControlledOpen),
-            (Fault::MonitorAcceleratorSupply, Reaction::ControlledOpen),
-            (Fault::MonitorTorqueRequest, Reaction::ControlledOpen),
-            (Fault::MonitorDirectionChange, Reaction::ControlledOpen),
-            (Fault::MonitorStopIgnored, Reaction::ImmediateOpen),
+            (Fault::SupervisorInterlockOpen, Reaction::ImmediateOpen),
+            (Fault::SupervisorMainLost, Reaction::ImmediateOpen),
+            (Fault::SupervisorTorqueRequestLost, Reaction::ImmediateOpen),
+            (Fault::SupervisorAcceleratorSignal, Reaction::ControlledOpen),
+            (Fault::SupervisorAcceleratorSupply, Reaction::ControlledOpen),
+            (Fault::SupervisorTorqueRequest, Reaction::ControlledOpen),
+            (Fault::SupervisorDirectionChange, Reaction::ControlledOpen),
+            (Fault::SupervisorStopIgnored, Reaction::ImmediateOpen),
         ];
 
         assert_eq!(table.len(), Fault::ALL.len());
@@ -151,18 +151,18 @@ mod tests {
         }
     }
 
-    /// Without load where the monitor waits for it, and at once where it does not.
+    /// Without load where the supervisor waits for it, and at once where it does not.
     #[test]
-    fn the_reaction_to_the_monitor_follows_what_the_monitor_does() {
+    fn the_reaction_to_the_supervisor_follows_what_the_supervisor_does() {
         for fault in [
-            MonitorFault::InterlockOpen,
-            MonitorFault::MainLost,
-            MonitorFault::TorqueRequestLost,
-            MonitorFault::AcceleratorSignal,
-            MonitorFault::AcceleratorSupply,
-            MonitorFault::TorqueRequest,
-            MonitorFault::DirectionChange,
-            MonitorFault::StopIgnored,
+            SupervisorFault::InterlockOpen,
+            SupervisorFault::MainLost,
+            SupervisorFault::TorqueRequestLost,
+            SupervisorFault::AcceleratorSignal,
+            SupervisorFault::AcceleratorSupply,
+            SupervisorFault::TorqueRequest,
+            SupervisorFault::DirectionChange,
+            SupervisorFault::StopIgnored,
         ] {
             let expected = if fault.allows_stop() {
                 Reaction::ControlledOpen
@@ -195,7 +195,7 @@ mod tests {
 
         assert_eq!(faults.reaction(), Some(Reaction::ControlledOpen));
         assert_eq!(
-            faults.with(Fault::MonitorLost).reaction(),
+            faults.with(Fault::SupervisorLost).reaction(),
             Some(Reaction::ImmediateOpen)
         );
     }

@@ -28,7 +28,7 @@ fn write(dir: &PathBuf) -> io::Result<()> {
     fs::create_dir_all(dir)?;
     for (name, table) in [
         ("faults-main", faults::faults(false).to_string()),
-        ("faults-monitor", faults::faults(true).to_string()),
+        ("faults-supervisor", faults::faults(true).to_string()),
         ("bootloader-frames", bootloader::frames().to_string()),
         ("bootloader-errors", bootloader::errors().to_string()),
         (

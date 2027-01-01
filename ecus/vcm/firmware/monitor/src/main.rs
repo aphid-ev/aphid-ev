@@ -1,4 +1,4 @@
-//! VCM firmware for the monitor MCU, STM32G431CB.
+//! VCM firmware for the supervisor MCU, STM32G431CB.
 //!
 //! It runs [`Supervisor`] every 10 ms on the board that [`board`] describes.
 //! Behaviour belongs in `vcm-supervision`, `vcm-common` and `ev-can`; this
@@ -19,25 +19,25 @@ use ecu_core::Instant;
 use embassy_executor::Spawner;
 use messages::{RECEIVED, TO_MAIN};
 use vcm_common::high_side::Load;
-use vcm_common::link::MonitorState;
+use vcm_common::link::SupervisorState;
 use vcm_supervision::{Inputs, Outputs, Supervisor};
 use {defmt_rtt as _, panic_probe as _};
 
 // The header that the bootloader checks before it starts this image. memory.x
 // reserves its place.
-boot_protocol::image_header!(Some(EcuType::VcmMonitor));
+boot_protocol::image_header!(Some(EcuType::VcmSupervisor));
 
 /// The pins and messages, as the step loop uses them.
-struct MonitorIo {
+struct SupervisorIo {
     controls: Controls,
     switches: Switches,
     analog: Analog,
     /// What was last logged.
-    state: MonitorState,
+    state: SupervisorState,
     overloaded: bool,
 }
 
-impl MonitorIo {
+impl SupervisorIo {
     fn log(&mut self, outputs: &Outputs) {
         if outputs.main.state != self.state {
             self.state = outputs.main.state;
@@ -51,7 +51,7 @@ impl MonitorIo {
     }
 }
 
-impl Io<Supervisor> for MonitorIo {
+impl Io<Supervisor> for SupervisorIo {
     fn inputs(&mut self, _now: Instant) -> Inputs {
         let samples = self.analog.sample();
         Inputs {
@@ -84,17 +84,17 @@ impl Io<Supervisor> for MonitorIo {
 async fn main(spawner: Spawner) {
     let board = Board::new(embassy_stm32::init(Clock::config()));
 
-    info!("VCM monitor MCU started");
+    info!("VCM supervisor MCU started");
 
     spawner.spawn(unwrap!(messages::receive_ev_can(board.ev_can)));
     spawner.spawn(unwrap!(messages::receive_main(board.from_main)));
     spawner.spawn(unwrap!(messages::send_main(board.to_main)));
 
-    let io = MonitorIo {
+    let io = SupervisorIo {
         controls: board.controls,
         switches: board.switches,
         analog: board.analog,
-        state: MonitorState::Init,
+        state: SupervisorState::Init,
         overloaded: false,
     };
     // No other task is guarded, see `messages`.

@@ -149,10 +149,10 @@ fn safe_power_that_does_not_come_refuses_the_close() {
 }
 
 #[test]
-fn the_close_waits_for_a_monitor_that_starts_late() {
+fn the_close_waits_for_a_supervisor_that_starts_late() {
     for start in [600, 950] {
         let mut car = Car::new();
-        car.monitor_start = start;
+        car.supervisor_start = start;
         while car.now < start {
             car.step();
             assert!(car.is_open(), "{} ms", car.now);
@@ -169,19 +169,19 @@ fn the_close_waits_for_a_monitor_that_starts_late() {
 }
 
 #[test]
-fn a_monitor_that_never_starts_refuses_the_close_after_1_s() {
+fn a_supervisor_that_never_starts_refuses_the_close_after_1_s() {
     let mut car = Car::new();
-    car.monitor_start = u32::MAX;
+    car.supervisor_start = u32::MAX;
     assert_eq!(car.run_to(|state| state == State::Fault), 1_000);
     assert!(car.log.iter().all(|(_, command)| command.is_open()));
-    car.assert_no_close(Fault::MonitorLost);
+    car.assert_no_close(Fault::SupervisorLost);
 }
 
-/// The longer time for the monitor does not give a BMS more time.
+/// The longer time for the supervisor does not give a BMS more time.
 #[test]
-fn a_silent_bms_is_missing_after_500_ms_while_the_monitor_starts() {
+fn a_silent_bms_is_missing_after_500_ms_while_the_supervisor_starts() {
     let mut car = Car::new();
-    car.monitor_start = 600;
+    car.supervisor_start = 600;
     car.packs[REAR].silent = true;
     assert_eq!(car.run_to(|state| state == State::Fault), 500);
     car.assert_no_close(Fault::RearBmsMissing);
@@ -482,7 +482,7 @@ fn an_open_request_reduces_the_current_first() {
     car.assert_no_close(Fault::BmsOpenRequest);
 }
 
-/// The monitor finds the same fault in the same step, and asks for the same.
+/// The supervisor finds the same fault in the same step, and asks for the same.
 #[test]
 fn a_faulty_accelerator_reduces_the_current_first() {
     let mut car = Car::closed();
@@ -491,7 +491,7 @@ fn a_faulty_accelerator_reduces_the_current_first() {
     car.run(100);
     assert!(car.vcm.faults().is_empty());
     car.step();
-    let faults = Faults::only(Fault::Accelerator).with(Fault::MonitorAcceleratorSignal);
+    let faults = Faults::only(Fault::Accelerator).with(Fault::SupervisorAcceleratorSignal);
     assert_eq!(car.vcm.faults(), faults);
     assert_eq!(car.vcm.contactor_state(), State::Unloading);
     assert!(!car.is_open());

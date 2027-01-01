@@ -3,7 +3,7 @@
 //!
 //! None of them is guarded by the watchdog. When one that receives stops, its
 //! messages stop, and the application already treats that as a fault. When one
-//! that sends stops, the BMS controllers, the inverter or the monitor miss the
+//! that sends stops, the BMS controllers, the inverter or the supervisor miss the
 //! VCM.
 
 use aphid_can::{AliveCounter, ContactorCommand, Message as AphidCanMessage, Numbered};
@@ -19,7 +19,7 @@ use embassy_sync::signal::Signal;
 use embedded_can::Id;
 use ev_can::Message as EvCanMessage;
 use parameters::{Answer, Frame, NodeId, Request};
-use vcm_common::link::{MainToMonitor, Message, MonitorToMainDecoder};
+use vcm_common::link::{MainToSupervisor, Message, SupervisorToMainDecoder};
 use vcm_control::inputs::Received;
 use vcm_control::outputs::EvCanFrames;
 use vcm_control::service::Bus;
@@ -40,7 +40,7 @@ pub static STATUS: Signal<CriticalSectionRawMutex, Numbered<AphidCanMessage>> = 
 pub static REQUEST: Signal<CriticalSectionRawMutex, (NodeId, Request)> = Signal::new();
 /// The answer, with the node that it is from.
 pub static ANSWER: Signal<CriticalSectionRawMutex, (NodeId, Answer)> = Signal::new();
-pub static TO_MONITOR: Signal<CriticalSectionRawMutex, MainToMonitor> = Signal::new();
+pub static TO_SUPERVISOR: Signal<CriticalSectionRawMutex, MainToSupervisor> = Signal::new();
 
 /// Receives EV-CAN. A bus error or a frame that does not decode is dropped.
 #[embassy_executor::task]
@@ -56,7 +56,7 @@ pub async fn receive_ev_can(mut can: CanRx<'static>) -> ! {
     }
 }
 
-/// Receives Aphid-CAN, as [`receive_ev_can`] does EV-CAN. An update of the monitor fills
+/// Receives Aphid-CAN, as [`receive_ev_can`] does EV-CAN. An update of the supervisor fills
 /// the bus, so the driver's interrupt takes the frames out of the controller.
 #[embassy_executor::task]
 pub async fn receive_aphid_can(can: BufferedCanReceiver) -> ! {
@@ -143,10 +143,10 @@ pub async fn send_aphid_can(mut can: BufferedCanSender) -> ! {
     }
 }
 
-/// Receives the monitor's messages on the serial link.
+/// Receives the supervisor's messages on the serial link.
 #[embassy_executor::task]
-pub async fn receive_monitor(mut uart: RingBufferedUartRx<'static>) -> ! {
-    let mut decoder = MonitorToMainDecoder::new();
+pub async fn receive_supervisor(mut uart: RingBufferedUartRx<'static>) -> ! {
+    let mut decoder = SupervisorToMainDecoder::new();
     let mut buffer = [0; 32];
     loop {
         let bytes = match uart.read(&mut buffer).await {
@@ -161,21 +161,21 @@ pub async fn receive_monitor(mut uart: RingBufferedUartRx<'static>) -> ! {
         for byte in bytes {
             match decoder.push(*byte) {
                 Some(Ok(message)) => {
-                    RECEIVED.put(|received| received.monitor = Some(message));
+                    RECEIVED.put(|received| received.supervisor = Some(message));
                 }
-                Some(Err(error)) => warn!("Dropped a frame from the monitor: {}", error),
+                Some(Err(error)) => warn!("Dropped a frame from the supervisor: {}", error),
                 None => {}
             }
         }
     }
 }
 
-/// Sends the message of each step to the monitor.
+/// Sends the message of each step to the supervisor.
 #[embassy_executor::task]
-pub async fn send_monitor(mut uart: UartTx<'static, Async>) -> ! {
-    let mut buffer = [0; MainToMonitor::FRAME_SIZE];
+pub async fn send_supervisor(mut uart: UartTx<'static, Async>) -> ! {
+    let mut buffer = [0; MainToSupervisor::FRAME_SIZE];
     loop {
-        let message = TO_MONITOR.wait().await;
+        let message = TO_SUPERVISOR.wait().await;
         match message.encode(&mut buffer) {
             Ok(frame) => {
                 if let Err(error) = uart.write(frame).await {

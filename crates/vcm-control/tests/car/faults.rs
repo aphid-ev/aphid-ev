@@ -8,7 +8,9 @@ use aphid_can::{
     OpenReason, Severity, TripReason,
 };
 use ecu_core::MillinewtonMetres;
-use vcm_common::link::{MainState, MonitorFault, MonitorState, STOP_TIMEOUT, STOP_TORQUE_TIMEOUT};
+use vcm_common::link::{
+    MainState, STOP_TIMEOUT, STOP_TORQUE_TIMEOUT, SupervisorFault, SupervisorState,
+};
 use vcm_control::contactors::State;
 use vcm_control::{Fault, Faults, Outputs};
 
@@ -43,17 +45,17 @@ fn an_open_interlock_loop_opens_everything_at_once() {
     car.interlock = false;
     car.step();
     assert_eq!(
-        car.monitor_state(),
-        MonitorState::Fault(MonitorFault::InterlockOpen)
+        car.supervisor_state(),
+        SupervisorState::Fault(SupervisorFault::InterlockOpen)
     );
-    assert!(!car.monitor_outputs.safe_power);
-    assert!(!car.monitor_outputs.main_ev_can_standby);
+    assert!(!car.supervisor_outputs.safe_power);
+    assert!(!car.supervisor_outputs.main_ev_can_standby);
     assert!(car.is_open());
     assert_eq!(car.torque(), 0);
     // Each MCU reads the loop at an input of its own.
     assert_eq!(
         car.vcm.faults(),
-        Faults::only(Fault::InterlockOpen).with(Fault::MonitorInterlockOpen)
+        Faults::only(Fault::InterlockOpen).with(Fault::SupervisorInterlockOpen)
     );
     car.step();
     assert!(packs_are_open(&car));
@@ -65,25 +67,25 @@ fn an_open_interlock_loop_opens_everything_at_once() {
 fn a_main_application_that_stops_loses_safe_power_after_100_ms() {
     let mut car = under_load();
     car.main_hangs = true;
-    let time = car.time_until(|car| !car.monitor_outputs.safe_power);
+    let time = car.time_until(|car| !car.supervisor_outputs.safe_power);
     assert!((90..=110).contains(&time), "{time}");
     assert_eq!(
-        car.monitor_state(),
-        MonitorState::Fault(MonitorFault::MainLost)
+        car.supervisor_state(),
+        SupervisorState::Fault(SupervisorFault::MainLost)
     );
-    assert!(car.monitor_outputs.main_ev_can_standby);
+    assert!(car.supervisor_outputs.main_ev_can_standby);
     car.step();
     assert!(packs_are_open(&car));
 }
 
-/// The main application still runs, but the monitor does not hear it.
+/// The main application still runs, but the supervisor does not hear it.
 #[test]
-fn a_main_application_that_the_monitor_does_not_hear_loses_safe_power_after_100_ms() {
+fn a_main_application_that_the_supervisor_does_not_hear_loses_safe_power_after_100_ms() {
     let mut car = under_load();
-    car.serial_to_monitor_cut = true;
-    let time = car.time_until(|car| !car.monitor_outputs.safe_power);
+    car.serial_to_supervisor_cut = true;
+    let time = car.time_until(|car| !car.supervisor_outputs.safe_power);
     assert!((90..=110).contains(&time), "{time}");
-    assert!(car.monitor_outputs.main_ev_can_standby);
+    assert!(car.supervisor_outputs.main_ev_can_standby);
     car.step();
     assert!(packs_are_open(&car));
     assert!(car.is_open());
@@ -93,17 +95,17 @@ fn a_main_application_that_the_monitor_does_not_hear_loses_safe_power_after_100_
 
 /// Its pins stay as they are, so safe power stays on.
 #[test]
-fn a_monitor_that_stops_is_an_immediate_open_after_100_ms() {
+fn a_supervisor_that_stops_is_an_immediate_open_after_100_ms() {
     let breaks: [Break; 2] = [
-        |car| car.monitor_hangs = true,
+        |car| car.supervisor_hangs = true,
         |car| car.serial_to_main_cut = true,
     ];
-    for break_monitor in breaks {
+    for break_supervisor in breaks {
         let mut car = under_load();
-        break_monitor(&mut car);
+        break_supervisor(&mut car);
         let time = car.time_until(Car::is_open);
         assert!((90..=110).contains(&time), "{time}");
-        assert_eq!(car.vcm.faults(), Faults::only(Fault::MonitorLost));
+        assert_eq!(car.vcm.faults(), Faults::only(Fault::SupervisorLost));
         assert_eq!(car.torque(), 0);
         car.step();
         assert!(packs_are_open(&car));
@@ -131,13 +133,13 @@ fn an_inverter_that_is_lost_is_a_controlled_open_after_100_ms() {
 fn torque_requests_that_do_not_advance_lose_safe_power_after_100_ms() {
     let mut car = under_load();
     car.bug = Some(|outputs| outputs.ev_can.torque_request.counter = 0);
-    let time = car.time_until(|car| !car.monitor_outputs.safe_power);
+    let time = car.time_until(|car| !car.supervisor_outputs.safe_power);
     assert!((90..=120).contains(&time), "{time}");
     assert_eq!(
-        car.monitor_state(),
-        MonitorState::Fault(MonitorFault::TorqueRequestLost)
+        car.supervisor_state(),
+        SupervisorState::Fault(SupervisorFault::TorqueRequestLost)
     );
-    assert!(car.monitor_outputs.main_ev_can_standby);
+    assert!(car.supervisor_outputs.main_ev_can_standby);
     car.step();
     assert!(packs_are_open(&car));
     assert!(car.is_open());
@@ -145,40 +147,40 @@ fn torque_requests_that_do_not_advance_lose_safe_power_after_100_ms() {
     car.assert_stays_open();
 }
 
-/// A fault that only the monitor finds, and the time until it does.
-struct MonitorOnly {
-    fault: MonitorFault,
+/// A fault that only the supervisor finds, and the time until it does.
+struct SupervisorOnly {
+    fault: SupervisorFault,
     time: u32,
     cause: Break,
 }
 
-const MONITOR_ONLY: [MonitorOnly; 3] = [
-    MonitorOnly {
-        fault: MonitorFault::TorqueRequest,
+const SUPERVISOR_ONLY: [SupervisorOnly; 3] = [
+    SupervisorOnly {
+        fault: SupervisorFault::TorqueRequest,
         time: 200,
         cause: miss_the_brake,
     },
-    MonitorOnly {
-        fault: MonitorFault::AcceleratorSignal,
+    SupervisorOnly {
+        fault: SupervisorFault::AcceleratorSignal,
         time: 100,
-        cause: |car| car.monitor_accelerator_open = true,
+        cause: |car| car.supervisor_accelerator_open = true,
     },
-    MonitorOnly {
-        fault: MonitorFault::DirectionChange,
+    SupervisorOnly {
+        fault: SupervisorFault::DirectionChange,
         time: 10,
-        cause: |car| car.bug = Some(|outputs| outputs.monitor.direction = Direction::Reverse),
+        cause: |car| car.bug = Some(|outputs| outputs.supervisor.direction = Direction::Reverse),
     },
 ];
 
 /// The torque goes first, and safe power stays on until the main application
 /// has opened the contactors without load.
 #[test]
-fn a_monitor_that_asks_for_a_stop_gets_a_controlled_open() {
-    for MonitorOnly { fault, time, cause } in MONITOR_ONLY {
+fn a_supervisor_that_asks_for_a_stop_gets_a_controlled_open() {
+    for SupervisorOnly { fault, time, cause } in SUPERVISOR_ONLY {
         let mut car = under_load();
         cause(&mut car);
-        let found = car.time_until(|car| car.monitor_state() != MonitorState::Active);
-        assert_eq!(car.monitor_state(), MonitorState::Stopping(fault));
+        let found = car.time_until(|car| car.supervisor_state() != SupervisorState::Active);
+        assert_eq!(car.supervisor_state(), SupervisorState::Stopping(fault));
         assert!((time..=time + 20).contains(&found), "{fault:?}: {found}");
         assert_eq!(car.torque(), 0);
         assert_eq!(car.state(), MainState::Fault);
@@ -186,48 +188,48 @@ fn a_monitor_that_asks_for_a_stop_gets_a_controlled_open() {
 
         car.run(500);
         assert_eq!(car.vcm.contactor_state(), State::Unloading);
-        assert_eq!(car.monitor_state(), MonitorState::Stopping(fault));
+        assert_eq!(car.supervisor_state(), SupervisorState::Stopping(fault));
         assert!(!packs_are_open(&car));
         car.current = 0;
         car.step();
         assert!(car.is_open());
-        assert!(car.monitor_outputs.safe_power);
+        assert!(car.supervisor_outputs.safe_power);
         car.step();
-        assert_eq!(car.monitor_state(), MonitorState::Fault(fault));
-        assert!(!car.monitor_outputs.main_ev_can_standby);
+        assert_eq!(car.supervisor_state(), SupervisorState::Fault(fault));
+        assert!(!car.supervisor_outputs.main_ev_can_standby);
         assert!(packs_are_open(&car));
         car.assert_no_close(fault.into());
     }
 }
 
-/// The main application is done well before the monitor cuts safe power, also
+/// The main application is done well before the supervisor cuts safe power, also
 /// when the current stays.
 #[test]
-fn a_stop_is_done_before_the_monitor_cuts_safe_power() {
+fn a_stop_is_done_before_the_supervisor_cuts_safe_power() {
     let mut car = under_load();
     miss_the_brake(&mut car);
-    car.time_until(|car| car.monitor_state() != MonitorState::Active);
+    car.time_until(|car| car.supervisor_state() != SupervisorState::Active);
     let time = car.time_until(|car| !car.requests_safe_power());
     assert!((1_000..STOP_TIMEOUT.as_millis() - 300).contains(&time));
     car.step();
     assert_eq!(
-        car.monitor_state(),
-        MonitorState::Fault(MonitorFault::TorqueRequest)
+        car.supervisor_state(),
+        SupervisorState::Fault(SupervisorFault::TorqueRequest)
     );
 }
 
 /// A close carries no load, so it is abandoned at once.
 #[test]
-fn a_monitor_that_asks_for_a_stop_during_a_close_abandons_it() {
+fn a_supervisor_that_asks_for_a_stop_during_a_close_abandons_it() {
     let mut car = Car::new();
     car.run_to(|state| state == State::CheckingNegatives);
-    car.monitor_accelerator_open = true;
-    car.time_until(|car| car.monitor_state() != MonitorState::Active);
+    car.supervisor_accelerator_open = true;
+    car.time_until(|car| car.supervisor_state() != SupervisorState::Active);
     assert!(car.is_open());
     assert!(!car.requests_safe_power());
     assert_eq!(car.vcm.contactor_state(), State::Opening);
     car.run(200);
-    car.assert_no_close(Fault::MonitorAcceleratorSignal);
+    car.assert_no_close(Fault::SupervisorAcceleratorSignal);
 }
 
 /// The torque stays, or the contactors do.
@@ -237,7 +239,7 @@ fn a_main_application_that_ignores_a_stop_loses_safe_power() {
         outputs.ev_can.torque_request.torque = MillinewtonMetres::from_newton_metres(250);
     };
     let holds_on = |outputs: &mut Outputs| {
-        outputs.monitor.safe_power_request = true;
+        outputs.supervisor.safe_power_request = true;
         outputs.contactors.front.negative = true;
         outputs.contactors.front.positive = true;
         outputs.contactors.rear.negative = true;
@@ -251,15 +253,15 @@ fn a_main_application_that_ignores_a_stop_loses_safe_power() {
         let mut car = under_load();
         car.bug = Some(bug);
         miss_the_brake(&mut car);
-        car.time_until(|car| car.monitor_state() != MonitorState::Active);
-        assert!(car.monitor_outputs.safe_power);
-        let time = car.time_until(|car| !car.monitor_outputs.safe_power);
+        car.time_until(|car| car.supervisor_state() != SupervisorState::Active);
+        assert!(car.supervisor_outputs.safe_power);
+        let time = car.time_until(|car| !car.supervisor_outputs.safe_power);
         assert_eq!(time, allowed);
         assert_eq!(
-            car.monitor_state(),
-            MonitorState::Fault(MonitorFault::StopIgnored)
+            car.supervisor_state(),
+            SupervisorState::Fault(SupervisorFault::StopIgnored)
         );
-        assert!(car.monitor_outputs.main_ev_can_standby);
+        assert!(car.supervisor_outputs.main_ev_can_standby);
         car.step();
         assert!(packs_are_open(&car));
     }
@@ -385,7 +387,7 @@ fn a_faulty_brake_switch_or_gear_lever_refuses_nothing() {
         car.run(1_000);
         assert_eq!(car.vcm.faults(), Faults::only(fault));
         assert_eq!(car.vcm.contactor_state(), State::Closed);
-        assert_eq!(car.monitor_state(), MonitorState::Active);
+        assert_eq!(car.supervisor_state(), SupervisorState::Active);
 
         car.key = false;
         car.run_to(|state| state == State::Open);
@@ -427,11 +429,11 @@ fn a_fault_of_the_main_application_is_reported_while_the_car_drives() {
 }
 
 #[test]
-fn the_fault_that_the_monitor_asks_for_a_stop_for_is_reported() {
-    for MonitorOnly { fault, cause, .. } in MONITOR_ONLY {
+fn the_fault_that_the_supervisor_asks_for_a_stop_for_is_reported() {
+    for SupervisorOnly { fault, cause, .. } in SUPERVISOR_ONLY {
         let mut car = under_load();
         cause(&mut car);
-        car.time_until(|car| car.monitor_state() != MonitorState::Active);
+        car.time_until(|car| car.supervisor_state() != SupervisorState::Active);
         car.current = 0;
         car.run(100);
         assert_eq!(car.reports(), [only_report(fault.into(), Severity::Stop)]);
@@ -439,25 +441,29 @@ fn the_fault_that_the_monitor_asks_for_a_stop_for_is_reported() {
 }
 
 /// The BMS controllers see that safe power is gone in the same step as the main
-/// application hears from the monitor why.
+/// application hears from the supervisor why.
 #[test]
-fn the_fault_that_the_monitor_cuts_safe_power_for_is_reported() {
+fn the_fault_that_the_supervisor_cuts_safe_power_for_is_reported() {
     let mut car = under_load();
     car.bug = Some(|outputs| outputs.ev_can.torque_request.counter = 0);
-    car.time_until(|car| !car.monitor_outputs.safe_power);
+    car.time_until(|car| !car.supervisor_outputs.safe_power);
     assert!(car.is_open());
-    assert!(car.vcm.faults().contains(Fault::MonitorTorqueRequestLost));
-    // The monitor has also taken the main MCU off EV-CAN, so the inverter is
+    assert!(
+        car.vcm
+            .faults()
+            .contains(Fault::SupervisorTorqueRequestLost)
+    );
+    // The supervisor has also taken the main MCU off EV-CAN, so the inverter is
     // lost a moment later.
     car.run(200);
     let codes: Vec<_> = car.reports().iter().map(|report| report.code).collect();
-    assert!(codes.contains(&FaultCode::Known(Fault::MonitorTorqueRequestLost)));
+    assert!(codes.contains(&FaultCode::Known(Fault::SupervisorTorqueRequestLost)));
 }
 
-/// The monitor takes none of the messages from the new start, because their
+/// The supervisor takes none of the messages from the new start, because their
 /// numbers begin again, and the main application hears no echo.
 #[test]
-fn a_main_application_that_resets_while_driving_reports_a_lost_monitor() {
+fn a_main_application_that_resets_while_driving_reports_a_lost_supervisor() {
     let mut car = under_load();
     car.reset_main(300);
     car.log.clear();
@@ -465,12 +471,12 @@ fn a_main_application_that_resets_while_driving_reports_a_lost_monitor() {
     assert_eq!(car.vcm.contactor_state(), State::Fault);
     assert_eq!(
         car.reports(),
-        [only_report(Fault::MonitorLost, Severity::Stop)]
+        [only_report(Fault::SupervisorLost, Severity::Stop)]
     );
     car.assert_stays_open();
 }
 
-/// It goes on where it was, so the monitor hears it again and can say what
+/// It goes on where it was, so the supervisor hears it again and can say what
 /// happened.
 #[test]
 fn a_main_application_that_pauses_while_driving_opens_when_it_goes_on() {
@@ -483,7 +489,7 @@ fn a_main_application_that_pauses_while_driving_opens_when_it_goes_on() {
     assert!(car.is_open());
     assert_eq!(car.torque(), 0);
     car.run(100);
-    assert!(car.vcm.faults().contains(Fault::MonitorMainLost));
+    assert!(car.vcm.faults().contains(Fault::SupervisorMainLost));
     car.assert_stays_open();
 }
 

@@ -38,7 +38,7 @@
 //! | `LINK_MAIN_TO_MON` | PA9, USART1 TX | |
 //! | `LINK_MON_TO_MAIN` | PA10, USART1 RX | |
 //! | `APHID_CAN_RX` / `APHID_CAN_TX` | PB8 / PB9, FDCAN1 | PB8 is also BOOT0, see the option bytes on the wiki |
-//! | `EV_CAN_RX` / `EV_CAN_TX` | PB12 / PB13, FDCAN2 | the monitor holds the transceiver in standby |
+//! | `EV_CAN_RX` / `EV_CAN_TX` | PB12 / PB13, FDCAN2 | the supervisor holds the transceiver in standby |
 //! | `FRAM_SCK` / `FRAM_MISO` / `FRAM_MOSI` | PC10 / PC11 / PC12, SPI3 | |
 //! | `FRAM_CS` | PD2 | low = selected |
 //! | `MAIN_LED` | PB4 | off, it has no use yet |
@@ -82,7 +82,7 @@ bind_interrupts!(struct Irqs {
 /// source of up to 33 kΩ. The sources above that have 100 nF at the pin.
 const SAMPLE_TIME: SampleTime = SampleTime::CYCLES640_5;
 
-/// Holds about four frames from the monitor.
+/// Holds about four frames from the supervisor.
 static LINK_BUFFER: ConstStaticCell<[u8; 128]> = ConstStaticCell::new([0; 128]);
 
 /// The clock of the FRAM, an eighth of the system clock. The chip allows
@@ -116,8 +116,8 @@ pub struct Board {
     pub from_ev_can: CanRx<'static>,
     pub to_aphid_can: BufferedCanSender,
     pub from_aphid_can: BufferedCanReceiver,
-    pub to_monitor: UartTx<'static, Async>,
-    pub from_monitor: RingBufferedUartRx<'static>,
+    pub to_supervisor: UartTx<'static, Async>,
+    pub from_supervisor: RingBufferedUartRx<'static>,
     pub fram: Fram,
     pub watchdog: Peri<'static, IWDG>,
 }
@@ -182,11 +182,11 @@ impl Board {
 
         let mut link = usart::Config::default();
         link.baudrate = BAUD_RATE;
-        // The monitor does not drive the line while it is in reset.
+        // The supervisor does not drive the line while it is in reset.
         link.rx_pull = Pull::Up;
         let link = Uart::new(p.USART1, p.PA10, p.PA9, p.DMA1_CH1, p.DMA1_CH2, Irqs, link);
         // Only a bit rate that the clock cannot give is an error.
-        let (to_monitor, from_monitor) = defmt::unwrap!(link).split();
+        let (to_supervisor, from_supervisor) = defmt::unwrap!(link).split();
 
         let aphid_can = CanConfigurator::new(p.FDCAN1, p.PB8, p.PB9, Irqs);
         let aphid_can = BusMode::Normal
@@ -209,8 +209,8 @@ impl Board {
             from_ev_can,
             to_aphid_can: aphid_can.writer(),
             from_aphid_can: aphid_can.reader(),
-            to_monitor,
-            from_monitor: from_monitor.into_ring_buffered(LINK_BUFFER.take()),
+            to_supervisor,
+            from_supervisor: from_supervisor.into_ring_buffered(LINK_BUFFER.take()),
             fram: Fram::new(fram),
             watchdog: p.IWDG,
         }
