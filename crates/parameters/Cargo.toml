@@ -11,3 +11,4 @@ boot-protocol = { path = "../boot-protocol" }
 crc = "3.4.0"
 embedded-can = "0.4.1"
 embedded-storage = "0.3.1"
+strum = { version = "0.28.0", default-features = false, features = ["derive"] }

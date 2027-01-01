@@ -850,6 +850,7 @@ dependencies = [
  "crc",
  "embedded-can",
  "embedded-storage",
+ "strum",
 ]
 
 [[package]]
