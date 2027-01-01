@@ -4345,7 +4345,7 @@
 		)
 		(uuid "486c411a-5ec6-447c-a3d7-08be5c9d10af")
 	)
-	(hierarchical_label "CAN1_MON_TX"
+	(hierarchical_label "EV_CAN_MON_TX"
 		(shape output)
 		(at 116.84 105.41 180)
 		(effects
@@ -4422,7 +4422,7 @@
 		)
 		(uuid "99a61760-80f8-438d-a279-e8041fdbf5a7")
 	)
-	(hierarchical_label "CAN1_STB"
+	(hierarchical_label "EV_CAN_STB"
 		(shape output)
 		(at 116.84 100.33 180)
 		(effects
@@ -4499,7 +4499,7 @@
 		)
 		(uuid "cc521f00-b67c-4a02-924f-81327ef1e7ec")
 	)
-	(hierarchical_label "CAN1_MON_RX"
+	(hierarchical_label "EV_CAN_MON_RX"
 		(shape input)
 		(at 116.84 102.87 180)
 		(effects

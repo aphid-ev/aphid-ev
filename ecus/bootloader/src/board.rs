@@ -74,7 +74,7 @@ impl Board {
         ports.a.bsrr().write(|w| w.bs8().set_bit());
     }
 
-    /// The monitor holds the main MCU off EV-CAN with CAN1_STB, on PB7, which a
+    /// The monitor holds the main MCU off EV-CAN with EV_CAN_STB, on PB7, which a
     /// pull-up keeps high in reset. The monitor is updated through the main
     /// MCU, so its bootloader drives the pin low to let the main MCU send.
     ///

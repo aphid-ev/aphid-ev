@@ -2556,7 +2556,7 @@
 		)
 		(uuid "f94646fd-78e2-4986-8150-76b23b6b0f40")
 	)
-	(hierarchical_label "CAN1_MON_TX"
+	(hierarchical_label "EV_CAN_MON_TX"
 		(shape input)
 		(at 123.19 30.48 180)
 		(effects
@@ -2567,7 +2567,7 @@
 		)
 		(uuid "22571568-52fb-4516-a201-19bf7ce23bd3")
 	)
-	(hierarchical_label "CAN1_TX"
+	(hierarchical_label "EV_CAN_TX"
 		(shape input)
 		(at 123.19 74.93 180)
 		(effects
@@ -2578,7 +2578,7 @@
 		)
 		(uuid "47acaf8c-4692-4e6a-ab51-8a9fbf851e3f")
 	)
-	(hierarchical_label "CAN2_LOW"
+	(hierarchical_label "APHID_CAN_LOW"
 		(shape bidirectional)
 		(at 223.52 130.81 0)
 		(effects
@@ -2589,7 +2589,7 @@
 		)
 		(uuid "4ae84d1c-c399-4255-b981-1a7112e18bcb")
 	)
-	(hierarchical_label "CAN1_HIGH"
+	(hierarchical_label "EV_CAN_HIGH"
 		(shape bidirectional)
 		(at 223.52 77.47 0)
 		(effects
@@ -2600,7 +2600,7 @@
 		)
 		(uuid "629ce7b2-28f3-4730-82f6-a262ed5fa1d1")
 	)
-	(hierarchical_label "CAN2_HIGH"
+	(hierarchical_label "APHID_CAN_HIGH"
 		(shape bidirectional)
 		(at 223.52 125.73 0)
 		(effects
@@ -2611,7 +2611,7 @@
 		)
 		(uuid "77a89030-ac23-4bf4-9e97-98ebca3c7f66")
 	)
-	(hierarchical_label "CAN2_TX"
+	(hierarchical_label "APHID_CAN_TX"
 		(shape input)
 		(at 123.19 123.19 180)
 		(effects
@@ -2622,7 +2622,7 @@
 		)
 		(uuid "9e4ff3e6-ebf9-49a7-bc8f-2ea846101a3f")
 	)
-	(hierarchical_label "CAN1_STB"
+	(hierarchical_label "EV_CAN_STB"
 		(shape input)
 		(at 87.63 85.09 180)
 		(effects
@@ -2633,7 +2633,7 @@
 		)
 		(uuid "ba67758f-33ab-451a-be9a-7d996b55bcdb")
 	)
-	(hierarchical_label "CAN1_RX"
+	(hierarchical_label "EV_CAN_RX"
 		(shape output)
 		(at 123.19 77.47 180)
 		(effects
@@ -2644,7 +2644,7 @@
 		)
 		(uuid "ce32286c-4e75-459f-89e2-9c7824df5f19")
 	)
-	(hierarchical_label "CAN1_LOW"
+	(hierarchical_label "EV_CAN_LOW"
 		(shape bidirectional)
 		(at 223.52 82.55 0)
 		(effects
@@ -2655,7 +2655,7 @@
 		)
 		(uuid "de642cb5-5f47-4803-943b-90cc99bbd7cc")
 	)
-	(hierarchical_label "CAN1_MON_RX"
+	(hierarchical_label "EV_CAN_MON_RX"
 		(shape output)
 		(at 123.19 33.02 180)
 		(effects
@@ -2666,7 +2666,7 @@
 		)
 		(uuid "e245b9e2-1fdd-467a-b5de-c684472bb490")
 	)
-	(hierarchical_label "CAN2_RX"
+	(hierarchical_label "APHID_CAN_RX"
 		(shape output)
 		(at 123.19 125.73 180)
 		(effects

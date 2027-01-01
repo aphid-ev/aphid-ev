@@ -23,8 +23,8 @@
 //! | `ACCEL2_MON_AIN` | PB15, ADC2 | |
 //! | `MON_LED` | PA15 | off, it has no use yet |
 //! | `MAIN_NRST_CMD` | PB5 | open drain, low = main MCU in reset |
-//! | `CAN1_STB` | PB7 | high = main MCU off EV-CAN, pulled up on the board |
-//! | `CAN1_MON_RX` / `CAN1_MON_TX` | PB8 / PB9, FDCAN1 | PB8 is also BOOT0, see the option bytes on the wiki |
+//! | `EV_CAN_STB` | PB7 | high = main MCU off EV-CAN, pulled up on the board |
+//! | `EV_CAN_MON_RX` / `EV_CAN_MON_TX` | PB8 / PB9, FDCAN1 | PB8 is also BOOT0, see the option bytes on the wiki |
 //! | HSE | PF0 / PF1 | 16 MHz crystal |
 
 use ecu_common::BusMode;
