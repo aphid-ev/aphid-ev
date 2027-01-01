@@ -30,7 +30,7 @@ drawings needed to build the looms are collected here:
 | Battery packs and cell modules | [[batteries]] |
 | Interlock loop and safe power | [[safety]] |
 | 12 V supply, fuse boxes, grounds and lights | [[LV system]] |
-| CAN buses | [[EV-CAN]] |
+| CAN buses | [[Aphid-CAN]] |
 | VCM signals and driver inputs | [[vcm]] |
 | BMS signals | [[bms]] |
 | Gear lever and parking brake switch | [[direction]] |

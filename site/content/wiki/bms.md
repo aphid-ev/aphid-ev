@@ -10,22 +10,22 @@ cell-monitoring front ends measure cell voltages and temperatures and
 communicate with the local BMS controller over an isoSPI daisy chain.
 Both BMS controllers switch the low side of their main contactor coils;
 the front BMS also controls the precharge contactor. Each BMS reports pack
-status over CAN2.
+status over Aphid-CAN.
 
 The BMS does not decide when the contactors close or open. It drives its
-outputs as the VCM commands on CAN2 and opens them on its own only when the
+outputs as the VCM commands on Aphid-CAN and opens them on its own only when the
 command or safe power is lost, or to protect its cells.
 [[contactors#roles]] describes how the BMS and VCM share contactor
 control, [[safety#cell-protection]] the limits the BMS acts on, and
-[[EV-CAN#vehicle-buses]] the CAN2 topology.
+[[Aphid-CAN#topology]] the order of the nodes on the bus.
 
 Both BMS controllers have an always-on 12 V supply from the primary
 distribution box in the [[LV system#primary-distribution|LV system]]. A
 controller sleeps with only the wake receiver of its CAN transceiver
-alive. Traffic on CAN2 wakes it: the transceiver switches the board's
+alive. Traffic on Aphid-CAN wakes it: the transceiver switches the board's
 supply on, and the controller then keeps itself alive from the always-on
 feed and decides when to sleep again, by the rule under
-[[EV-CAN#sleep]]. The VCM can therefore reach a
+[[Aphid-CAN#sleep]]. The VCM can therefore reach a
 BMS without the contactor coil supply being on, and so can the
 [[can-usb|CAN/USB interface]] during service.
 
@@ -42,7 +42,7 @@ reach the VCM, see [[#outputs]].
 
 # I/O
 
-CAN2 passes both controllers on its way from the VCM to the
+Aphid-CAN passes both controllers on its way from the VCM to the
 [[display|driver display]]. Neither of them is an end of the bus, so the
 120 Ω termination on the board is not fitted.
 
@@ -65,7 +65,7 @@ The front and the rear pack have the same board and the same connectors.
 | Positive contactor | COIL+, COIL-, auxiliary contact pair | Molex Micro-Fit 3.0, 4-way |
 | Negative contactor | COIL+, COIL-, auxiliary contact pair | Molex Micro-Fit 3.0, 4-way |
 | Precharge contactor | COIL+, COIL- | Molex Micro-Fit 3.0, 2-way |
-| Main | B+, ground, safe power, CAN2, PACK ID | Molex Micro-Fit 3.0, 10-way |
+| Main | B+, ground, safe power, Aphid-CAN, PACK ID | Molex Micro-Fit 3.0, 10-way |
 
 GMSTB is rated 630 V (III/2). The drawings above show the pins. The main connector
 has a short stub to the pack's MX-150 signal connector on the battery case.
@@ -119,7 +119,7 @@ them with Molex before ordering.
 
 ## Measurements
 
-The BMS reports both voltages on CAN2. They agree once precharge is
+The BMS reports both voltages on Aphid-CAN. They agree once precharge is
 complete, and the VCM takes that decision from them; see
 [[contactors#closing]]. A voltage on the output terminals while only one
 contactor of the pack is closed shows that the other one has welded.
@@ -127,7 +127,7 @@ contactor of the pack is closed shows that the other one has welded.
 Each BMS measures the two voltages and the string current of its own pack. The
 packs are in series, so both measure the same current, each with its own
 [[#shunt|shunt]] and its own error. A BMS uses no measurement from the other pack,
-and reports its current on CAN2.
+and reports its current on Aphid-CAN.
 
 The precharge contactor is in the front pack, on the front BMS's third
 output. Every board has the third output, and the rear BMS leaves it
@@ -300,7 +300,7 @@ trip.
   still above 575 A.
 - SHUNT+ is on the contactor side of the shunt and SHUNT- on the side of the cell modules. The
   reading is therefore positive for a current out of the battery, as in the firmware and on
-  CAN2.
+  Aphid-CAN.
 - The shunt pair has no fuses. Its two leads are at the same potential within
   millivolts, and every other pack potential on the board is behind resistors, apart
   from the pins of the connector.
@@ -321,7 +321,7 @@ I = gain * (reading - offset)
 | Kept in | RAM | A parameter of each BMS |
 
 Each BMS corrects its current before anything uses it. Its charge counter, its current on
-CAN2, its current limits and its trips therefore all have the same value.
+Aphid-CAN, its current limits and its trips therefore all have the same value.
 
 The manufacturer measures each shunt and prints the result in a data matrix code on it, to
 ±0.1 % (4 σ). The gain comes from that value:
@@ -712,7 +712,7 @@ datasheet, revision 7.0.
 
 One bit at 500 kbit/s is 2 µs, so each part of the pattern needs two equal bits in a
 row. Whether a frame has the pattern depends on its content. This was calculated for
-the frames on CAN2 with their stuff bits:
+the frames on Aphid-CAN with their stuff bits:
 
 - The contactor command with every contactor open always has it, for all 16 values of
   the alive counter. The VCM sends this command first.
@@ -782,7 +782,7 @@ converter on. After the reset the BMS is blocked, as after every start, and clos
 nothing before the conditions under [[contactors#bms-rules]] hold.
 
 If the 5 V stays below 3 to 4.3 V for 100 to 350 ms, the transceiver goes to sleep and
-switches the converter off. The contactors are then open. The next traffic on CAN2
+switches the converter off. The contactors are then open. The next traffic on Aphid-CAN
 starts the board again.
 
 Between the reset level and 3.135 V the MCU runs, but its ADC reference is not
@@ -828,7 +828,7 @@ Each BMS counts the charge out of its own pack.
 
 The counter is positive out of the battery and starts from zero when the board starts. Only
 the difference between two values has a meaning. The 64 bits last for 450 years at 640 A.
-The counter is not sent on CAN2.
+The counter is not sent on Aphid-CAN.
 
 Only the state of charge uses the counter. The limits and trips under
 [[safety#cell-protection]] use the mean string current of each step of 10 ms.
@@ -1010,7 +1010,7 @@ has read every cell.
 
 ## What the BMS reports
 
-The state of charge on CAN2 is that of the lowest cell, on a scale between two resting
+The state of charge on Aphid-CAN is that of the lowest cell, on a scale between two resting
 voltages that are parameters. 100 % is **4.10 V**, which is also the default where
 [[#charge-stop|charging stops]]. 0 % is **3.40 V**, a proposal.
 
@@ -1200,7 +1200,7 @@ The BMS balances only when the VCM asks for it. If each BMS balanced to the lowe
 of its own pack, the two packs could drift apart.
 
 While the charge cable is connected, the VCM takes the lowest cell of both packs from
-the cell extremes on CAN2. It sends that voltage to both BMS controllers in the
+the cell extremes on Aphid-CAN. It sends that voltage to both BMS controllers in the
 contactor command. Zero means no balancing.
 
 A BMS discharges a cell only while all of these hold:
@@ -1406,7 +1406,7 @@ The pins and their functions are from ST DS13122 Rev 4, table 12.
 | L9963T: NCS, SCK, MISO, MOSI | PA4, PA5, PA6, PA7 | SPI1 |
 | L9963T: BNE, TXEN, DIS | PC4, PC5, PB0 | Input, output, open-drain output |
 | Second L9963T, not populated: NCS, BNE, TXEN, DIS | PA3, PB11, PA11, PA12 | Output, input, output, open-drain output |
-| CAN2: RXD, TXD | PB8, PB9 | FDCAN1, the pins of the [[bootloader]] |
+| Aphid-CAN: RXD, TXD | PB8, PB9 | FDCAN1, the pins of the [[bootloader]] |
 | CAN transceiver: EN, STB_N, ERR_N | PB6, PB7, PD2 | Output, output, input |
 | FRAM: NCS, SCK, MISO, MOSI | PB12, PB13, PB14, PB15 | SPI2 |
 | Auxiliary contacts: positive, negative | PC9, PA8 | Input |
@@ -1495,7 +1495,7 @@ charges through 100 kΩ. Both leave the internal pull-up and pull-down off.
 The BMS reads PACK ID once, when it starts, and keeps the value until it sleeps. A
 wire that breaks while the car drives then changes nothing. If the wire is
 broken or shorted at the start, both boards take the same identity. One pack's
-status is then missing on CAN2, so the VCM does not start to close the contactors,
+status is then missing on Aphid-CAN, so the VCM does not start to close the contactors,
 see [[contactors#waking]].
 
 # Main components {#parts}

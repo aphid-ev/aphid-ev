@@ -62,7 +62,7 @@ Each battery has its own shunt. It sits on the negative leg, between the last ce
 module and the negative contactor, with its sense pair on the
 [[bms#measurement|BMS controller]] of the same battery. The batteries are in series,
 so one shunt would be enough to measure the current. With two, each BMS protects its
-cells without a measurement over CAN2, and the two boards are the same. At 250 A each
+cells without a measurement over Aphid-CAN, and the two boards are the same. At 250 A each
 shunt takes 6 W.
 
 - Shunt resistor: Isabellenhütte **BSS-L100-001**, 100 µΩ. Its measured resistance is in

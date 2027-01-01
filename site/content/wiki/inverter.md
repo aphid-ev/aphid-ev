@@ -11,8 +11,8 @@ three-phase drive current for the [[motor]].
 
 The 80 kW inverter comes from another Nissan Leaf. It controls the motor
 and receives torque commands from the Vehicle Control Module (VCM) over
-CAN1. The inverter measures HV bus voltage and traction current and
-publishes both over CAN1. The VCM compares its DC-link voltage with the
+EV-CAN. The inverter measures HV bus voltage and traction current and
+publishes both over EV-CAN. The VCM compares its DC-link voltage with the
 BMS measurements when it decides that
 [[contactors#precharge|precharge]] is complete.
 
@@ -95,9 +95,8 @@ inverter finds an interlock circuit, it goes into the loop.
 # CAN interface
 
 The inverter is on the EV-CAN network — a standard ISO 11898-1 CAN bus
-with 11-bit identifiers at 500 kbit/s. In the Aphid this is CAN1, where
-the inverter is the terminated end opposite the VCM; see
-[[EV-CAN#vehicle-buses]].
+with 11-bit identifiers at 500 kbit/s. In the Aphid
+the inverter is the terminated end opposite the VCM; see [[EV-CAN#topology]].
 
 To keep the inverter happy, three CAN frames need to be sent periodically:
 

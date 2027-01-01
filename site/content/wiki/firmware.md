@@ -12,7 +12,7 @@ This page describes the split and the crates. [[Main firmware]] and
 [[Monitor firmware]] describe what the two [[vcm|VCM]] applications do.
 
 Most of this is planned. Today `crates/ecu-core`, `crates/ev-can`,
-`crates/can2`, `crates/parameters`, `crates/drivers`, `crates/boot-protocol`,
+`crates/aphid-can`, `crates/parameters`, `crates/drivers`, `crates/boot-protocol`,
 `crates/vcm-common`, `crates/vcm-control`, `crates/vcm-supervisor`,
 `crates/bms-control`, `crates/display-control` and `crates/display-ui` exist.
 `bms-control` so far follows the [[contactors#bms-rules|contactor command]], corrects the
@@ -23,7 +23,7 @@ current, counts the [[bms#charge-counter|charge]], tracks the
 [[contactors#aux-contacts|auxiliary contacts]], and makes the
 [[safety#cell-protection|open requests and trips]]. It also estimates the
 [[bms#soc|state of charge]], [[bms#balancing|balances]] the cells and makes all the
-[[contactors#can2|messages of a BMS]]. `ecus/common` has the clocks, the CAN
+[[contactors#aphid-can|messages of a BMS]]. `ecus/common` has the clocks, the CAN
 setup, the mailbox for received messages and the step loop. Both VCM binaries run
 their application in that loop, connected to the pins of the board. Neither has run on
 a board. The [[display]] binary shows the dial with
@@ -33,9 +33,9 @@ simulated messages on a development kit.
 
 | Crate | Used by | Holds |
 | --- | --- | --- |
-| `crates/ecu-core` | Every ECU | Units, the scaling of ADC readings, time, debounce and timeout filters, the latched fault set, the tasks the watchdog guards, the bounds of a parameter, the rule for sleep on CAN2, see [[EV-CAN#sleep]] |
-| `crates/ev-can` | VCM main and monitor | The [[EV-CAN]] messages on CAN1 |
-| `crates/can2` | VCM main, BMS, display, manager | The messages between the DIY ECUs, with their alive counter and CRC, the check for repeated or missing messages, see [[EV-CAN#can2-messages]], and the list of the VCM's faults with their texts, see [[main-firmware#fault-reports]] |
+| `crates/ecu-core` | Every ECU | Units, the scaling of ADC readings, time, debounce and timeout filters, the latched fault set, the tasks the watchdog guards, the bounds of a parameter, the rule for sleep on Aphid-CAN, see [[Aphid-CAN#sleep]] |
+| `crates/ev-can` | VCM main and monitor | The messages on [[EV-CAN]] |
+| `crates/aphid-can` | VCM main, BMS, display, manager | The messages between the DIY ECUs, with their alive counter and CRC, the check for repeated or missing messages, see [[Aphid-CAN#messages]], and the list of the VCM's faults with their texts, see [[main-firmware#fault-reports]] |
 | `crates/parameters` | Every ECU that has parameters, manager | The parameter model, the protocol and the storage format, see [[Parameters]] |
 | `crates/drivers` | VCM main, later the BMS and the display | The drivers for the chips around the MCU. So far that is the FRAM that stores the parameters, see [[parameters#storage]] |
 | `crates/boot-protocol` | Bootloader, every application, manager | The [[bootloader]] protocol and the image header |
@@ -43,7 +43,7 @@ simulated messages on a development kit.
 | `crates/vcm-control` | VCM main | The main application |
 | `crates/vcm-supervisor` | VCM monitor | The monitor application |
 | `crates/bms-control` | BMS | The BMS application |
-| `crates/display-control` | Display | The display application: what to show from the messages on CAN2, and a demo that makes such messages without a bus |
+| `crates/display-control` | Display | The display application: what to show from the messages on Aphid-CAN, and a demo that makes such messages without a bus |
 | `crates/display-ui` | Display | The graphics of the display and the code that draws them, see [[display#graphics]] |
 | `ecus/common` | The binaries of the VCM and the BMS | Clock setup, CAN controller setup, the mailbox for received messages, the step loop and its watchdog |
 
@@ -210,7 +210,7 @@ battery. It knows the true state of every cell, so the tests check the
   resistance rises in the cold, and the losses warm the cell.
 - **Measurements.** Each BMS gets a current from its own shunt every millisecond, and its
   cells every 100 ms, 77 ms after the conversion.
-- **CAN2.** The units exchange encoded frames, which arrive in the next step of 10 ms.
+- **Aphid-CAN.** The units exchange encoded frames, which arrive in the next step of 10 ms.
 - **Errors.** A run can have an offset, a gain error and noise on the current of each shunt,
   the cell voltages and the temperatures. It can lose messages and readings of the cell boards.
   For a set time the bus or a cell board can be silent, a shunt lead can be broken, or a BMS can

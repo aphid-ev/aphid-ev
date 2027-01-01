@@ -58,8 +58,8 @@ loom.
 # Display branch
 
 The branch to the [[display|driver display]] does not start at the cab loom.
-It is only the CAN2 pair, which continues from the front battery pack to the
-dash, through the OBD-2 [[EV-CAN#service-socket|service socket]] and on to the
+It is only the Aphid-CAN pair, which continues from the front battery pack to the
+dash, through the OBD-2 [[Aphid-CAN#service-socket|service socket]] and on to the
 display. The display takes its 12 V from the Beetle's own fuse box and grounds
 to the body at the dash, and the lead of the
 [[display#turn-signal|turn signal lamp]] is already there, so it adds no wires

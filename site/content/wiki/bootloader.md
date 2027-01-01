@@ -61,7 +61,7 @@ driven while it is in the bootloader:
 | Build | Pin | Level | Reason |
 | --- | --- | --- | --- |
 | `vcm-main` | `POWER_HOLD`, PA8 | High | Holds the supply of the VCM on with the key off |
-| `vcm-monitor` | `CAN1_STB`, PB7 | Low | Lets the main MCU send on CAN1, which the monitor is updated through |
+| `vcm-monitor` | `EV_CAN_STB`, PB7 | Low | Lets the main MCU send on EV-CAN, which the monitor is updated through |
 | `bms` | EN and STB_N of the CAN transceiver, PB6 and PB7 | High | Puts the transceiver in normal mode, so the node can use the bus |
 
 [[VCM electrical#power]], [[VCM electrical#can]] and [[bms#transceiver]] have the
@@ -70,8 +70,8 @@ circuits.
 - `POWER_HOLD` stays high through the jump, and GPIOA is not reset. The
   application takes the pin over by setting it high and then to an output. If
   the pin is released, a capacitor holds the supply for about 90 ms.
-- `CAN1_STB` is released at the jump, with the reset of GPIOB. A pull-up then
-  keeps the main MCU off CAN1 until the monitor application drives the pin low.
+- `EV_CAN_STB` is released at the jump, with the reset of GPIOB. A pull-up then
+  keeps the main MCU off EV-CAN until the monitor application drives the pin low.
 - The monitor's bootloader never drives SAFE PWR, so the contactors cannot
   close. It also leaves the reset pin of the main MCU alone, because a main MCU
   in reset could not forward an update to the monitor.
@@ -89,7 +89,7 @@ of the supply:
 | --- | --- | --- |
 | `vcm-main` | `POWER_HOLD` low | The key or a charge cable |
 | `vcm-monitor` | Nothing, the main MCU holds its supply | The main MCU |
-| `bms` | Puts the CAN transceiver to sleep | Traffic on CAN2 |
+| `bms` | Puts the CAN transceiver to sleep | Traffic on Aphid-CAN |
 
 When the node still has its supply one second later, something else keeps it
 on. For the VCM that is the key, and for a BMS a frame on the bus. The node
@@ -188,7 +188,7 @@ The same procedure works for every ECU:
 2. Press the emergency stop. It opens the [[safety#interlock|interlock loop]], so the contactors
    cannot close.
 3. Turn the key to RUN. Do not turn it to START.
-4. Connect the [[can-usb]] to the [[EV-CAN#service-socket|service socket]] under the dash.
+4. Connect the [[can-usb]] to the [[Aphid-CAN#service-socket|service socket]] under the dash.
 5. Flash the ECU with its [[#node-ids|node ID]]:
    `cargo run -p manager -- flash --node <id> <image>`. To update several ECUs, repeat this step.
    The order does not matter unless the release notes give one. Leave the key in RUN until the last
@@ -213,21 +213,21 @@ the ECU:
 | ECU | Key | What happens |
 | --- | --- | --- |
 | VCM main MCU | RUN | The VCM opens the contactors before it resets. After the update it closes them again by itself. |
-| VCM monitor MCU | RUN | The VCM opens the contactors and forwards the update to CAN1 in its [[main-firmware#service-mode|service mode]]. The contactors stay open until the key has been off. |
+| VCM monitor MCU | RUN | The VCM opens the contactors and forwards the update to EV-CAN in its [[main-firmware#service-mode|service mode]]. The contactors stay open until the key has been off. |
 | BMS | Off | With the key in RUN the contactors are closed, and the BMS refuses the request. With the key off it sleeps, and the request wakes it. |
 | Display | RUN, with the car standing still | The contactors stay closed. |
 
-The VCM sleeps with the key off and does not wake on CAN2, so neither of its MCUs can be updated
+The VCM sleeps with the key off and does not wake on Aphid-CAN, so neither of its MCUs can be updated
 then. In Ready, after START, the VCM refuses the request.
 
-The monitor is on CAN1, which is not on the service socket. Its update still goes through the
+The monitor is on EV-CAN, which is not on the service socket. Its update still goes through the
 socket: the VCM main MCU forwards the reset request and the frames of the bootloader for node 4.
-Nobody has to connect to CAN1.
+Nobody has to connect to EV-CAN.
 
 ## Rescuing a node {#rescue}
 
 The application of a node can ignore the reset request, for example because of a bug. The monitor can
-also have taken the main MCU off CAN1 after a [[Monitor firmware#faults|fault]]. The bootloader
+also have taken the main MCU off EV-CAN after a [[Monitor firmware#faults|fault]]. The bootloader
 still starts first after every power-on, and it can be caught there:
 
 1. Stop the manager and turn the key off. Wait at least 20 s, so that the ECU goes to sleep.
@@ -235,7 +235,7 @@ still starts first after every power-on, and it can be caught there:
    frames, and the update starts.
 3. For one of the MCUs of the VCM, turn the key to RUN within 60 s, before the manager gives up.
 
-The manager has to be stopped first because most ECUs stay on while it sends. Its frames on CAN2
+The manager has to be stopped first because most ECUs stay on while it sends. Its frames on Aphid-CAN
 keep a BMS and the display awake, and the VCM holds its supply while it forwards an update to the
 monitor. Only the main MCU of the VCM can also be switched off and on while the manager keeps trying.
 

@@ -503,8 +503,8 @@ input.
 # CAN {#can}
 
 Each bus has one common-mode choke, one NUP2105L and a split 120 Ω
-termination. The two CAN1 transceivers share those of CAN1. The VCM is an
-end node of both buses; see [[EV-CAN#vehicle-buses]].
+termination. The two transceivers of EV-CAN share one set of these. The VCM is an
+end node of both buses; see [[EV-CAN#topology]] and [[Aphid-CAN#topology]].
 
 From the header inwards, each bus has these parts:
 
@@ -513,28 +513,28 @@ From the header inwards, each bus has these parts:
    4.7 nF capacitor goes from their midpoint to ground. The resistors are
    1206, for the power they take when a bus line is shorted to the battery.
 3. The choke, a TDK ACT1210D of 100 µH.
-4. The transceiver, or the two transceivers of CAN1.
+4. The transceiver, or the two transceivers of EV-CAN.
 
-The TJA1042 works without a choke at 500 kbit/s. CAN1 runs to the inverter
+The TJA1042 works without a choke at 500 kbit/s. EV-CAN runs to the inverter
 and the charger, and the choke attenuates their common-mode noise before it
 reaches the transceiver. A fitted choke can be bridged with two wires, and
 a missing one needs a new board.
 
 | Transceiver | Bus | MCU | Standby pin |
 | --- | --- | --- | --- |
-| 1 | CAN1 | Main | Monitor MCU |
-| 2 | CAN2 | Main | Tied low |
-| 3 | CAN1 | Monitor | Tied low |
+| 1 | EV-CAN | Main | Monitor MCU |
+| 2 | Aphid-CAN | Main | Tied low |
+| 3 | EV-CAN | Monitor | Tied low |
 
 The STM32G431 has one CAN controller, so the monitor has its own
-transceiver on CAN1. The monitor application keeps the controller in
+transceiver on EV-CAN. The monitor application keeps the controller in
 restricted operation mode. It acknowledges frames, but the controller cannot
 send a data frame or an error frame, so an error in the application cannot
-become a torque request. The acknowledgement lets the main MCU send on CAN1
+become a torque request. The acknowledgement lets the main MCU send on EV-CAN
 when the inverter and the charger are off, which an
 [[main-firmware#service-mode|update of the monitor]] needs.
 
-The monitor MCU drives the standby pin of the main MCU's CAN1 transceiver.
+The monitor MCU drives the standby pin of the main MCU's EV-CAN transceiver.
 A transceiver in standby cannot transmit, which is how the monitor takes
 the main MCU off the [[EV-CAN]] bus. A 10 kΩ pull-up holds the pin high
 while the monitor does not drive it, so the main MCU is also off the bus
@@ -569,8 +569,8 @@ the bus that it is updated over on those pins:
 
 | MCU | PB8 and PB9, FDCAN1 | PB12 and PB13, FDCAN2 |
 | --- | --- | --- |
-| Main | CAN2 | CAN1 |
-| Monitor | CAN1 | No FDCAN2 |
+| Main | Aphid-CAN | EV-CAN |
+| Monitor | EV-CAN | No FDCAN2 |
 
 PB8 is also the BOOT0 pin, and the receive line of an idle bus is high. The
 option bytes of each MCU have to take the boot selection off the pin when
@@ -623,7 +623,7 @@ SWDIO, SWCLK, SWO, NRST, 3.3 V and ground are connected. The two pins of the
 virtual COM port are open.
 
 After the [[bootloader]] is flashed once through this connector, firmware updates go
-over CAN2.
+over Aphid-CAN.
 
 # Placement {#placement}
 
@@ -646,7 +646,7 @@ parts fill at most about three quarters of an area, counted by their courtyards.
   the side of its own MCU.
 - **Monitor supply.** The clamps of BRAKE 1, BRAKE 2 and INTLK for the monitor MCU are
   in the same area. The 3.3 V rail of the monitor is then one island in the power
-  layer. Its CAN1 transceiver is outside the island and gets the rail through a track.
+  layer. Its EV-CAN transceiver is outside the island and gets the rail through a track.
 - **Debug.** The two debug headers are on the underside, so they take no space on
   the top side. The drawing does not show them.
 - **CAN.** The CAN pins of both MCUs face away from the transceivers. The signals go
