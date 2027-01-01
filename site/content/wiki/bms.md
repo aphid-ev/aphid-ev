@@ -1441,6 +1441,21 @@ of a contactor switch. No output of the board is on PA15 or PB4.
 
 The bootloader drives only the CAN pins, EN and STB_N, see [[#transceiver]].
 
+## Reset for an update {#reset}
+
+An [[bootloader#reset-request|update]] starts with a request on Aphid-CAN that the BMS
+resets into its bootloader. Each BMS only listens to the request for its own node, which
+is 1 for the front pack and 2 for the rear.
+
+- The BMS refuses the request while it has any contactor output on, because a reset could
+  open the contactors under load. A refused request has no effect later.
+- With every output off it resets at once, also when it is blocked or has tripped. It needs
+  no message from the VCM, which sleeps with the key off.
+- If a command to close arrives in the same 10 ms step, the BMS ignores the command and
+  resets.
+
+After the update the BMS starts [[contactors#bms-rules|blocked]], as after any other reset.
+
 ## Auxiliary contacts {#aux-contacts}
 
 The auxiliary contact of the DCNHE250 needs at least 100 mA at 8 V, and carries at

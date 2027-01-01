@@ -4,7 +4,8 @@ use crate::auxiliary::MainContacts;
 use crate::current::RawCurrent;
 use crate::state_of_charge::ChargeEstimate;
 use crate::voltages::LeadState;
-use aphid_can::{AliveCounter, CellVoltage, Celsius, ContactorCommand, Numbered};
+use aphid_can::{AliveCounter, Bms, CellVoltage, Celsius, ContactorCommand, Numbered};
+use boot_protocol::Frame as BootFrame;
 use ecu_core::{Instant, Millivolts};
 
 /// How many milliseconds of current one step can take. Twice the period of
@@ -92,6 +93,9 @@ pub struct BoardReading {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Received {
     pub contactor_command: Option<Numbered<ContactorCommand>>,
+    /// The programming device has asked this BMS to reset into its
+    /// bootloader.
+    pub reset_requested: bool,
 }
 
 impl Received {
@@ -103,12 +107,18 @@ impl Received {
             self.contactor_command = Some(Numbered { message, counter });
         }
     }
+
+    /// Takes a frame of the bootloader's protocol from Aphid-CAN. Only a
+    /// **Reset request** for the node of `bms`, which is this one, counts.
+    pub fn receive_boot(&mut self, bms: Bms, frame: &BootFrame) {
+        self.reset_requested |= frame.as_reset_request() == Some(bms.node());
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aphid_can::Bms;
+    use boot_protocol::NodeId;
 
     #[test]
     fn the_newest_contactor_command_wins_with_its_counter() {
@@ -143,5 +153,28 @@ mod tests {
         }
 
         assert_eq!(received, Received::default());
+    }
+
+    #[test]
+    fn only_a_reset_request_for_this_pack_counts() {
+        for (bms, own) in [
+            (Bms::Front, NodeId::FRONT_BMS),
+            (Bms::Rear, NodeId::REAR_BMS),
+        ] {
+            let mut received = Received::default();
+            for node in (0..16).filter_map(NodeId::new) {
+                received.receive_boot(bms, &BootFrame::catch(node));
+                if node != own {
+                    received.receive_boot(bms, &BootFrame::reset_request(node));
+                }
+            }
+            assert_eq!(received, Received::default());
+
+            received.receive_boot(bms, &BootFrame::reset_request(own));
+            assert!(received.reset_requested);
+            // A later frame in the same step does not take it back.
+            received.receive_boot(bms, &BootFrame::catch(own));
+            assert!(received.reset_requested);
+        }
     }
 }

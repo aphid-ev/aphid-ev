@@ -167,9 +167,13 @@ impl Application for BmsController {
             short_circuit: verdict.short_circuit,
             open_overdue: verdict.overdue,
         };
-        let contactors = self
-            .contactors
-            .step(now, inputs.received.contactor_command, conditions);
+        // With an output on, the request is refused and forgotten. It needs
+        // nothing from the VCM, which sleeps with the key off.
+        let reset = inputs.received.reset_requested && before.is_open();
+        // Every output is off before a reset, and only a new command can
+        // switch one on.
+        let command = inputs.received.contactor_command.filter(|_| !reset);
+        let contactors = self.contactors.step(now, command, conditions);
 
         // Both limits are zero while the BMS keeps its contactors open or
         // wants them open.
@@ -223,6 +227,7 @@ impl Application for BmsController {
             balancing,
             read_contacts: contacts.read,
             output_lead: self.output_lead.state(),
+            reset,
         }
     }
 }
@@ -291,6 +296,7 @@ mod tests {
                     },
                     counter: AliveCounter::default(),
                 }),
+                reset_requested: false,
             },
             ..Inputs::default()
         };
@@ -454,6 +460,106 @@ mod tests {
         }
         bus.run(1, inputs(CLOSED, 0));
         assert_eq!(bus.outputs[0].contactors, CLOSED);
+    }
+
+    /// The `inputs` with a request to reset the BMS.
+    fn with_reset(inputs: Inputs) -> Inputs {
+        Inputs {
+            received: Received {
+                reset_requested: true,
+                ..inputs.received
+            },
+            ..inputs
+        }
+    }
+
+    /// With the key off the VCM sleeps. The BMS hears no command, has no safe
+    /// power and stays blocked.
+    #[test]
+    fn a_reset_request_needs_nothing_from_the_vcm() {
+        let mut bus = Bus::new();
+        for steps in [0, 100] {
+            bus.run(steps, Inputs::default());
+            assert!(bus.outputs.iter().all(|outputs| !outputs.reset));
+            bus.run(1, with_reset(Inputs::default()));
+            for outputs in bus.outputs {
+                assert!(outputs.reset);
+                assert_eq!(outputs.contactors, Contactors::OPEN);
+                let blocked = BmsState::Blocked(BlockReason::Started);
+                assert_eq!(outputs.status.state, blocked);
+            }
+        }
+    }
+
+    #[test]
+    fn a_reset_request_with_any_output_on_is_refused_and_forgotten() {
+        for contactors in [
+            CLOSED,
+            Contactors {
+                negative: true,
+                ..Contactors::OPEN
+            },
+            Contactors {
+                positive: true,
+                ..Contactors::OPEN
+            },
+            Contactors {
+                precharge: true,
+                ..Contactors::OPEN
+            },
+        ] {
+            let mut front = BmsController::new(Instant::ZERO, Bms::Front, INTACT);
+            let config = Config::default();
+            let mut now = Instant::ZERO;
+            let mut step = |inputs| {
+                now = now + Duration::from_millis(10);
+                let outputs = step(&mut front, now, inputs, &config);
+                (outputs.reset, outputs.contactors)
+            };
+            step(inputs(Contactors::OPEN, 0));
+            step(inputs(contactors, 0));
+
+            let closed = with_reset(inputs(contactors, 0));
+            assert_eq!(step(closed), (false, contactors));
+            // Also in the step that switches the outputs off.
+            let open = inputs(Contactors::OPEN, 0);
+            assert_eq!(step(with_reset(open)), (false, Contactors::OPEN));
+            for _ in 0..100 {
+                assert_eq!(step(open), (false, Contactors::OPEN));
+            }
+            assert_eq!(step(with_reset(open)), (true, Contactors::OPEN));
+        }
+    }
+
+    #[test]
+    fn a_reset_request_wins_over_a_close_in_the_same_step() {
+        let mut bus = Bus::new();
+        bus.run(50, inputs(Contactors::OPEN, 0));
+        bus.run(1, with_reset(inputs(CLOSED, 0)));
+        for outputs in bus.outputs {
+            assert!(outputs.reset);
+            assert_eq!(outputs.contactors, Contactors::OPEN);
+            assert_eq!(outputs.status.contactors, Contactors::OPEN);
+        }
+        // Without the request this is the step that closes.
+        bus.run(1, inputs(CLOSED, 0));
+        assert_eq!(bus.outputs.map(|outputs| outputs.contactors), [CLOSED; 2]);
+    }
+
+    /// An update may be what repairs the fault.
+    #[test]
+    fn a_reset_request_is_accepted_after_a_trip() {
+        let mut bus = Bus::new();
+        bus.close_after(50, 0);
+        bus.run(11, inputs(CLOSED, 640_000));
+        // The VCM still commands the contactors closed.
+        bus.run(1, with_reset(inputs(CLOSED, 0)));
+        for outputs in bus.outputs {
+            let tripped = BmsState::Tripped(TripReason::CurrentHigh);
+            assert_eq!(outputs.status.state, tripped);
+            assert!(outputs.reset);
+            assert_eq!(outputs.contactors, Contactors::OPEN);
+        }
     }
 
     /// The first command and the first answer of the cell boards release it.

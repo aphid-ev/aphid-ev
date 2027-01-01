@@ -29,4 +29,7 @@ pub struct Outputs {
     /// To keep in the FRAM. The binary writes it when it differs from what is
     /// there. `None` when the FRAM had no valid copy, and nothing is written.
     pub output_lead: Option<LeadState>,
+    /// The BMS resets into its bootloader, after the binary has applied
+    /// everything else. Never with an output to a contactor on.
+    pub reset: bool,
 }

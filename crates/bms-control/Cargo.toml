@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 aphid-can = { path = "../aphid-can" }
+boot-protocol = { path = "../boot-protocol" }
 ecu-core = { path = "../ecu-core" }
 embedded-storage = "0.3.1"
 parameters = { path = "../parameters" }
