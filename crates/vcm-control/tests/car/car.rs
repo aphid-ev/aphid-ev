@@ -19,6 +19,7 @@ use vcm_common::link::{
     Accelerator, MainState, MainToMonitor, MainToMonitorDecoder, Message, MonitorState,
     MonitorToMain, MonitorToMainDecoder,
 };
+use vcm_common::power::{B_PLUS_DIVIDER, SAFE_POWER_DIVIDER};
 use vcm_control::contactors::State;
 use vcm_control::inputs::Received;
 use vcm_control::outputs::Pins;
@@ -245,6 +246,9 @@ pub enum Lever {
     /// Toward R.
     Pushed,
 }
+
+/// The 12 V supply of the VCM.
+pub const B_PLUS: Millivolts = Millivolts::new(13_200);
 
 /// The car around the VCM. Every message takes one step.
 pub struct Car {
@@ -632,6 +636,10 @@ impl Car {
         inputs.analog.accel2 = accelerator.signal2;
         inputs.analog.accel_supply = accelerator.supply;
         inputs.analog.pp = Millivolts::new(self.proximity);
+        inputs.analog.b_plus = B_PLUS_DIVIDER.at_pin(B_PLUS);
+        if self.monitor_outputs.main.safe_power {
+            inputs.analog.safe_power = SAFE_POWER_DIVIDER.at_pin(B_PLUS);
+        }
         inputs.analog.high_side_sense = *self.high_side_sense.get(self.outputs.high_side_select);
 
         let now = Instant::from_millis(self.now);
@@ -651,10 +659,10 @@ impl Car {
         self.outputs = outputs;
 
         let command = can2::Message::ContactorCommand(self.command);
-        let status = self.outputs.fault_status.map(can2::Message::FaultStatus);
-        self.can2 = std::iter::once(command)
-            .chain(status)
-            .map(|message| (message.id(), message.encode(self.counter).to_vec()))
+        let status = self.outputs.status;
+        self.can2 = std::iter::once((command, self.counter))
+            .chain(status.map(|status| (status.message, status.counter)))
+            .map(|(message, counter)| (message.id(), message.encode(counter).to_vec()))
             .collect();
         if !self.monitor_outputs.main_can1_standby {
             self.ev_can = self
@@ -834,6 +842,24 @@ impl Car {
     /// Whether the main application asks the monitor for safe power.
     pub fn requests_safe_power(&self) -> bool {
         self.outputs.monitor.safe_power_request
+    }
+
+    /// What the VCM sends on CAN2 in the next 200 ms beside the contactor command.
+    /// The command is first in each step, with at most one message after it.
+    pub fn statuses(&mut self) -> Vec<can2::Message> {
+        let mut statuses = Vec::new();
+        for _ in 0..20 {
+            self.step();
+            let mut messages = self
+                .can2
+                .iter()
+                .map(|(id, data)| can2::Message::decode(*id, data).unwrap().0);
+            let command = messages.next();
+            assert_eq!(command, Some(can2::Message::ContactorCommand(self.command)));
+            statuses.extend(messages.next());
+            assert_eq!(messages.next(), None);
+        }
+        statuses
     }
 
     /// What the VCM tells about its faults on CAN2 in the next second.

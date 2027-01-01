@@ -14,6 +14,7 @@ embedded-storage = "0.3.1"
 ev-can = { path = "../ev-can" }
 parameters = { path = "../parameters" }
 serde = { version = "1.0.229", features = ["derive"], default-features = false, optional = true }
+strum = { version = "0.28.0", default-features = false, features = ["derive"] }
 vcm-common = { path = "../vcm-common" }
 
 [dev-dependencies]

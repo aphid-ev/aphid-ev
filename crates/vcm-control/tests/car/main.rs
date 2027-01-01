@@ -9,6 +9,7 @@ mod contactors;
 mod drive;
 mod fault_log;
 mod faults;
+mod live;
 mod odometer;
 mod pins;
 mod properties;

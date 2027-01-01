@@ -60,7 +60,8 @@ the display are on
 CAN2 runs classic CAN at 500 kbit/s with standard 11-bit identifiers. The
 messages are defined in
 [`crates/can2`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/can2), which has the layout of each one.
-An identifier is a base plus the node ID of the sender in the low four bits:
+An identifier is a base plus the node ID of the sender in the low four bits. Only the live data of the
+VCM, from `0x630`, uses those bits for the message:
 
 | Identifier | Message | Sender | Period |
 | --- | --- | --- | --- |
@@ -72,10 +73,17 @@ An identifier is a base plus the node ID of the sender in the low four bits:
 | `0x600` | Vehicle status | VCM | 50 ms |
 | `0x610` | Trip status | VCM | 200 ms |
 | `0x620` | Fault status | VCM | 200 ms |
+| `0x630` | VCM state | VCM | 100 ms |
+| `0x631` | VCM motion | VCM | 50 ms |
+| `0x632` | VCM accelerator | VCM | 100 ms |
+| `0x633` | VCM monitor | VCM | 100 ms |
+| `0x634` | VCM voltages | VCM | 200 ms |
+| `0x635` | VCM loads | VCM | 200 ms |
 
 [[contactors#can2]] says what the contactor command and the BMS messages
 carry, [[display#can]] describes the vehicle and the trip status, and
-[[main-firmware#fault-reports]] the fault status. The identifiers `0x700`
+[[main-firmware#fault-reports]] the fault status. [[main-firmware#live-data]] has the content of the
+live data. The identifiers `0x700`
 to `0x71f` are for the [[parameters#protocol|parameter protocol]]. The [[bootloader]] and the bus tests use `0x7b0` to `0x7be` and those from `0x7ce`. The lower
 identifier goes first when two nodes start to send at the same time, so the
 contactor command goes before everything else.
@@ -92,7 +100,8 @@ The node IDs are the ones the [[bootloader#node-ids|bootloader]] uses:
 
 Every message is eight bytes. Byte 6 has an alive counter that runs from 0
 to 15, and byte 7 a CRC-8/AUTOSAR over the identifier and the bytes before
-it. All the messages together take about 17 % of the bus.
+it. All the messages together take about 19 % of the bus, of which the live data of the
+VCM is 1.6 %. This is calculated and not measured.
 
 ## Sleep and wake on CAN2 {#sleep}
 

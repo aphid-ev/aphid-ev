@@ -37,6 +37,7 @@ pub mod proximity;
 mod report;
 pub mod settings;
 pub mod speed;
+mod status;
 pub mod stop_lamps;
 pub mod storage;
 pub mod torque;

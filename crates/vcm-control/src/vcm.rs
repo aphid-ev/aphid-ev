@@ -11,11 +11,14 @@ use crate::odometer::Odometer;
 use crate::outputs::{EvCanFrames, Outputs, Pins, SLOW_KEEPALIVE_PERIOD};
 use crate::proximity::ProximityPilot;
 use crate::report::FaultReporter;
+use crate::status::{Status, StatusTurn};
 use crate::stop_lamps::{Braking, StopLamps};
 use crate::torque::battery::BatteryLimits;
 use crate::torque::{Drive, TorqueControl};
 use crate::vehicle::{PowerHold, Vehicle, VehicleConditions};
-use can2::{BmsMeasurements, BmsStatus, CurrentLimit, Direction, Feed};
+use can2::{
+    BmsMeasurements, BmsStatus, CurrentLimit, Direction, Feed, Message, Numbered, vcm as live,
+};
 use ecu_core::{
     Application, Debounce, Distance, Duration, Fraction, Heartbeat, HeartbeatStatus, Instant,
     Milliamperes, MillinewtonMetres, Timeout,
@@ -23,6 +26,7 @@ use ecu_core::{
 use ev_can::{InverterStatus, TorqueRequest};
 use vcm_common::high_side::HighSideSense;
 use vcm_common::link::{Link, MainState, MainToMonitor, MonitorToMain};
+use vcm_common::power::{B_PLUS_DIVIDER, SAFE_POWER_DIVIDER};
 
 /// How long a unit on CAN may be silent: each BMS and the inverter. The
 /// monitor has [`vcm_common::link::LINK_TIMEOUT`].
@@ -88,6 +92,7 @@ pub struct Vcm {
     woke: Instant,
     faults: Faults,
     reporter: FaultReporter,
+    status: StatusTurn,
     monitor: Link<MonitorToMain>,
     inverter: Heartbeat<InverterStatus>,
     front_bms: BmsLink,
@@ -120,6 +125,7 @@ impl Vcm {
             woke: now,
             faults: Faults::new(),
             reporter: FaultReporter::new(),
+            status: StatusTurn::new(),
             monitor: Link::new(now, Some(MONITOR_FIRST_MESSAGE)),
             // The inverter is powered through the EV relay and is only
             // tracked from its first status.
@@ -251,6 +257,53 @@ impl Vcm {
             },
             keepalive_counter: counter,
             slow_keepalive,
+        }
+    }
+
+    /// What this step tells the display and the manager. `outputs` has everything
+    /// else that the step returns.
+    fn status_message(
+        &mut self,
+        now: Instant,
+        status: Status,
+        inputs: &Inputs,
+        outputs: &Outputs,
+        config: &Config,
+    ) -> Message {
+        let analog = &inputs.analog;
+        match status {
+            Status::State => Message::VcmState(live::State {
+                switches: inputs.switches,
+                pins: outputs.pins,
+                state: outputs.monitor.state,
+                direction: outputs.monitor.direction,
+                contactors: self.contactors.state().into(),
+            }),
+            Status::Motion => Message::VcmMotion(live::Motion {
+                motor_rpm: self.inverter.latest(now).and_then(|status| status.rpm),
+                speed: outputs.speed,
+                torque: outputs.ev_can.torque_request.torque,
+            }),
+            Status::Accelerator => Message::VcmAccelerator(live::Accelerator {
+                voltages: (&analog.accelerator()).into(),
+                position: config.pedal.position(&analog.accelerator()),
+            }),
+            Status::Monitor => {
+                let monitor = self.monitor.latest(now);
+                Message::VcmMonitor(monitor.map(|monitor| live::Monitor {
+                    voltages: (&monitor.accelerator).into(),
+                    mode: monitor.state.into(),
+                    interlock: monitor.interlock,
+                    safe_power: monitor.safe_power,
+                }))
+            }
+            Status::Voltages => Message::VcmVoltages(live::Voltages {
+                b_plus: B_PLUS_DIVIDER.at_input(analog.b_plus),
+                safe_power: SAFE_POWER_DIVIDER.at_input(analog.safe_power),
+                proximity: analog.pp,
+            }),
+            Status::Loads => Message::VcmLoads((&outputs.high_side_loads).into()),
+            Status::Fault => Message::FaultStatus(self.reporter.next_message(self.faults)),
         }
     }
 
@@ -399,15 +452,14 @@ impl Application for Vcm {
 
         let high_side_select =
             self.high_side
-                .step(now, pins.high_side(), inputs.analog.high_side_sense);
+                .step(now, (&pins).into(), inputs.analog.high_side_sense);
 
-        let fault_status = self.reporter.step(
-            now,
+        self.reporter.update(
             self.faults,
             self.front_bms.status.latest(now),
             self.rear_bms.status.latest(now),
         );
-        // After the step of the reporter, which takes the reasons of the BMS.
+        // After the update, which takes the reasons of the BMS.
         let new_fault = self
             .reporter
             .next_new(self.faults)
@@ -417,7 +469,7 @@ impl Application for Vcm {
                 since_wake: now - self.woke,
             });
 
-        Outputs {
+        let mut outputs = Outputs {
             pins,
             high_side_select,
             high_side_loads: *self.high_side.loads(),
@@ -434,8 +486,13 @@ impl Application for Vcm {
             speed,
             odometer,
             new_fault,
-            fault_status,
-        }
+            status: None,
+        };
+        outputs.status = self.status.next().map(|(status, counter)| Numbered {
+            message: self.status_message(now, status, inputs, &outputs, config),
+            counter,
+        });
+        outputs
     }
 }
 

@@ -1282,6 +1282,7 @@ dependencies = [
  "embedded-storage",
  "ev-can",
  "parameters",
+ "strum",
  "vcm-common",
 ]
 

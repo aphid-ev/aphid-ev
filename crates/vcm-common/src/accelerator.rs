@@ -6,6 +6,7 @@
 //! the sensor supply may each have their own divider.
 
 use crate::link::Accelerator;
+use can2::vcm::AcceleratorVoltages;
 use ecu_core::{Fraction, Millivolts};
 
 /// The reference of both MCUs' ADCs, VADC. A pin at or above it reads full
@@ -119,6 +120,23 @@ impl Accelerator {
     /// are within their limits.
     pub fn is_plausible(&self) -> bool {
         !self.signal_implausible() && !self.supply_out_of_range()
+    }
+}
+
+/// The voltages at the sensor for readings at the ADC pins, as the VCM sends them
+/// in its live data.
+impl From<&Accelerator> for AcceleratorVoltages {
+    fn from(pins: &Accelerator) -> Self {
+        let Accelerator {
+            signal1,
+            signal2,
+            supply,
+        } = pins.at_sensor();
+        Self {
+            signal1,
+            signal2,
+            supply,
+        }
     }
 }
 

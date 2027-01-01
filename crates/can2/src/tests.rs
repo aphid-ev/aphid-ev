@@ -199,7 +199,7 @@ fn the_alive_counter_wraps_after_15() {
 }
 
 /// One message of each kind from each sender.
-fn every_message() -> [Message; 12] {
+fn every_message() -> [Message; 18] {
     let values = CellValues::Voltages(VoltageGroup::default(), [None; 2]);
 
     [
@@ -215,6 +215,12 @@ fn every_message() -> [Message; 12] {
         Message::VehicleStatus(VehicleStatus::default()),
         Message::TripStatus(TripStatus::default()),
         Message::FaultStatus(FaultStatus::default()),
+        Message::VcmState(vcm::State::default()),
+        Message::VcmMotion(vcm::Motion::default()),
+        Message::VcmAccelerator(vcm::Accelerator::default()),
+        Message::VcmMonitor(None),
+        Message::VcmVoltages(vcm::Voltages::default()),
+        Message::VcmLoads(vcm::Loads::default()),
     ]
 }
 
@@ -223,29 +229,33 @@ fn every_message_has_its_own_identifier() {
     assert_eq!(
         every_message().map(|message| message.id()),
         [
-            0x100, 0x111, 0x112, 0x121, 0x122, 0x201, 0x202, 0x301, 0x302, 0x600, 0x610, 0x620
+            0x100, 0x111, 0x112, 0x121, 0x122, 0x201, 0x202, 0x301, 0x302, 0x600, 0x610, 0x620,
+            0x630, 0x631, 0x632, 0x633, 0x634, 0x635
         ]
     );
 }
 
+/// The VCM has the identifiers 0x631 to 0x635 for itself.
 #[test]
 fn the_low_bits_of_an_identifier_are_the_sender() {
     for message in every_message() {
-        assert_eq!(message.id() & 0x0f, u16::from(message.sender().get()));
+        if !(VCM_MOTION_ID..=VCM_LOADS_ID).contains(&message.id()) {
+            assert_eq!(message.id() & 0x0f, u16::from(message.sender().get()));
+        }
     }
 }
 
 #[test]
 fn only_messages_from_the_vcm_keep_a_node_awake() {
     for message in every_message() {
-        let from_vcm = matches!(
+        let from_bms = matches!(
             message,
-            Message::ContactorCommand(_)
-                | Message::VehicleStatus(_)
-                | Message::TripStatus(_)
-                | Message::FaultStatus(_)
+            Message::BmsStatus(..)
+                | Message::BmsMeasurements(..)
+                | Message::CellExtremes(..)
+                | Message::CellValues(..)
         );
-        assert_eq!(message.keeps_awake(), from_vcm);
+        assert_eq!(message.keeps_awake(), !from_bms);
     }
 }
 

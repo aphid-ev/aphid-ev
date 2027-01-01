@@ -2,7 +2,8 @@
 //! every time.
 
 use crate::fault_log::NewFault;
-use can2::{ContactorCommand, FaultStatus};
+pub use can2::vcm::{InletLock, Pins};
+use can2::{ContactorCommand, Message, Numbered};
 use ecu_core::{Distance, Duration, Speed};
 use ev_can::TorqueRequest;
 use parameters::EcuState;
@@ -28,7 +29,7 @@ pub struct Outputs {
     /// next step.
     pub high_side_select: Channel,
     /// What the outputs of high-side chip 1 carry, in the order of
-    /// [`Pins::high_side`]. For the service tool. An overload has no
+    /// the conversion from [`Pins`]. For the service tool. An overload has no
     /// reaction, because the chip protects itself.
     pub high_side_loads: Channels<Load>,
     /// The speed of the car, without a direction. `None` while the inverter
@@ -41,8 +42,9 @@ pub struct Outputs {
     /// When several latch at once, each step has the next one.
     pub new_fault: Option<NewFault>,
     /// Sent on CAN2 for the display and the manager, in the steps that have
-    /// one.
-    pub fault_status: Option<FaultStatus>,
+    /// one. There is at most one, so that the contactor command of the next step
+    /// does not wait.
+    pub status: Option<Numbered<Message>>,
 }
 
 impl Outputs {
@@ -58,62 +60,6 @@ impl Outputs {
             EcuState::Safe
         } else {
             EcuState::NotSafe
-        }
-    }
-}
-
-/// The level of each output pin, true for on. The inlet lock's two pins
-/// are set through [`InletLock`].
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct Pins {
-    /// Holds the buck converter on after the key or the cable is gone.
-    pub keep_alive: bool,
-    pub stop: bool,
-    pub reverse: bool,
-    pub dcdc_en: bool,
-    pub ev_ctrl: bool,
-    pub fan_ctrl: bool,
-    pub inlet_lock: InletLock,
-    pub led_red: bool,
-    pub led_grn: bool,
-}
-
-impl Pins {
-    /// Which outputs of high-side chip 1 are switched on: the stop lamps,
-    /// the reverse lamp, the EV relay and the fan relay.
-    pub const fn high_side(&self) -> Channels<bool> {
-        Channels {
-            out0: self.stop,
-            out1: self.reverse,
-            out2: self.ev_ctrl,
-            out3: self.fan_ctrl,
-        }
-    }
-}
-
-/// The drive of the inlet lock motor. The motor sits across LOCK A and
-/// LOCK B of an H-bridge, which reverses the polarity to lock and unlock.
-/// Both pins on at once is not a drive, so the pins have no field each.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub enum InletLock {
-    /// Both pins off.
-    #[default]
-    Off,
-    /// LOCK A on, LOCK B off.
-    Lock,
-    /// LOCK B on, LOCK A off.
-    Unlock,
-}
-
-impl InletLock {
-    /// The levels of LOCK A and LOCK B.
-    pub const fn pins(self) -> (bool, bool) {
-        match self {
-            Self::Off => (false, false),
-            Self::Lock => (true, false),
-            Self::Unlock => (false, true),
         }
     }
 }
@@ -171,13 +117,6 @@ mod tests {
         assert!(!rear.negative && !rear.positive);
         assert!(!fault_clear);
         assert_eq!(balance_to, None);
-    }
-
-    #[test]
-    fn the_inlet_lock_drives_at_most_one_pin() {
-        assert_eq!(InletLock::default().pins(), (false, false));
-        assert_eq!(InletLock::Lock.pins(), (true, false));
-        assert_eq!(InletLock::Unlock.pins(), (false, true));
     }
 
     #[test]

@@ -15,7 +15,7 @@ use defmt::{info, unwrap, warn};
 use ecu_common::{Clock, Io, StepLoop};
 use ecu_core::Instant;
 use embassy_executor::Spawner;
-use messages::{ANSWER, RECEIVED, REQUEST, TO_BMS, TO_DISPLAY, TO_EV_CAN, TO_MONITOR};
+use messages::{ANSWER, RECEIVED, REQUEST, STATUS, TO_BMS, TO_EV_CAN, TO_MONITOR};
 use vcm_common::high_side::{Channels, Load};
 use vcm_common::link::MainState;
 use vcm_control::{Config, Inputs, Outputs, Settings, Vcm};
@@ -84,8 +84,8 @@ impl Io<Vcm> for MainIo {
     fn apply(&mut self, outputs: Outputs) {
         self.controls.apply(&outputs.pins, outputs.high_side_select);
         TO_EV_CAN.signal(outputs.ev_can);
-        if let Some(status) = outputs.fault_status {
-            TO_DISPLAY.signal(status);
+        if let Some(status) = outputs.status {
+            STATUS.signal(status);
         }
         TO_BMS.signal(outputs.contactors);
         TO_MONITOR.signal(outputs.monitor);

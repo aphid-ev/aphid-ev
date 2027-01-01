@@ -4,7 +4,7 @@
 //! of more than one byte are big-endian.
 //!
 //! An identifier is a base plus the [`NodeId`] of the sender in the low four
-//! bits:
+//! bits. Only the live data of the VCM uses those bits for the message:
 //!
 //! | Identifier | Message | Sender |
 //! | --- | --- | --- |
@@ -16,6 +16,7 @@
 //! | 0x600 | [`VehicleStatus`] | VCM |
 //! | 0x610 | [`TripStatus`] | VCM |
 //! | 0x620 | [`FaultStatus`] | VCM |
+//! | 0x630 to 0x635 | The live data in [`vcm`] | VCM |
 //!
 //! 0x700 to 0x71f belong to the parameter protocol, in `parameters`.
 //! 0x7b0 to 0x7be and those from 0x7ce belong to `boot-protocol`.
@@ -38,6 +39,7 @@ mod fault;
 mod fault_record;
 mod feed;
 mod quantity;
+pub mod vcm;
 
 pub use bms::{
     BlockReason, Bms, BmsMeasurements, BmsState, BmsStatus, CellExtremes, CellValues,
@@ -76,6 +78,18 @@ pub const TRIP_STATUS_ID: u16 = 0x610;
 /// [`FaultStatus`], VCM to the display and the manager, every
 /// [`FAULT_STATUS_PERIOD_MS`].
 pub const FAULT_STATUS_ID: u16 = 0x620;
+/// [`vcm::State`], VCM to the manager, every [`VCM_STATE_PERIOD_MS`].
+pub const VCM_STATE_ID: u16 = 0x630;
+/// [`vcm::Motion`], every [`VCM_MOTION_PERIOD_MS`].
+pub const VCM_MOTION_ID: u16 = 0x631;
+/// [`vcm::Accelerator`], every [`VCM_ACCELERATOR_PERIOD_MS`].
+pub const VCM_ACCELERATOR_ID: u16 = 0x632;
+/// [`vcm::Monitor`], every [`VCM_MONITOR_PERIOD_MS`].
+pub const VCM_MONITOR_ID: u16 = 0x633;
+/// [`vcm::Voltages`], every [`VCM_VOLTAGES_PERIOD_MS`].
+pub const VCM_VOLTAGES_ID: u16 = 0x634;
+/// [`vcm::Loads`], every [`VCM_LOADS_PERIOD_MS`].
+pub const VCM_LOADS_ID: u16 = 0x635;
 
 pub const CONTACTOR_COMMAND_PERIOD_MS: u32 = 10;
 pub const BMS_STATUS_PERIOD_MS: u32 = 10;
@@ -85,6 +99,12 @@ pub const CELL_VALUES_PERIOD_MS: u32 = 20;
 pub const VEHICLE_STATUS_PERIOD_MS: u32 = 50;
 pub const TRIP_STATUS_PERIOD_MS: u32 = 200;
 pub const FAULT_STATUS_PERIOD_MS: u32 = 200;
+pub const VCM_STATE_PERIOD_MS: u32 = 100;
+pub const VCM_MOTION_PERIOD_MS: u32 = 50;
+pub const VCM_ACCELERATOR_PERIOD_MS: u32 = 100;
+pub const VCM_MONITOR_PERIOD_MS: u32 = 100;
+pub const VCM_VOLTAGES_PERIOD_MS: u32 = 200;
+pub const VCM_LOADS_PERIOD_MS: u32 = 200;
 
 const CRC: crc::Crc<u8, crc::NoTable> = crc::Crc::<u8, crc::NoTable>::new(&crc::CRC_8_AUTOSAR);
 
@@ -139,6 +159,7 @@ impl AliveCounter {
 
 /// What the car is doing, as the driver sees it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, FromRepr)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
 pub enum VehicleState {
     /// The VCM is awake and the car cannot drive.
@@ -193,6 +214,7 @@ impl TryFrom<u8> for Direction {
 /// | 4 | State of charge, 0.5 % per bit, `0xff` while it is not known |
 /// | 5 | [`VehicleState`] in bits 7 to 4, [`Direction`] in bits 3 to 2 |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct VehicleStatus {
     /// Never negative. `direction` says which way the car goes.
     pub speed: Speed,
@@ -236,6 +258,7 @@ impl Content for VehicleStatus {
 /// | 0 to 1 | Power, signed, 10 W per bit |
 /// | 2 to 5 | Odometer in metres, `0xffffffff` while it is not known |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TripStatus {
     /// Positive out of the battery, negative while charging.
     pub power: Power,
@@ -285,6 +308,12 @@ enum Kind {
     VehicleStatus,
     TripStatus,
     FaultStatus,
+    VcmState,
+    VcmMotion,
+    VcmAccelerator,
+    VcmMonitor,
+    VcmVoltages,
+    VcmLoads,
 }
 
 impl Kind {
@@ -294,6 +323,12 @@ impl Kind {
             Self::VehicleStatus => return VEHICLE_STATUS_ID,
             Self::TripStatus => return TRIP_STATUS_ID,
             Self::FaultStatus => return FAULT_STATUS_ID,
+            Self::VcmState => return VCM_STATE_ID,
+            Self::VcmMotion => return VCM_MOTION_ID,
+            Self::VcmAccelerator => return VCM_ACCELERATOR_ID,
+            Self::VcmMonitor => return VCM_MONITOR_ID,
+            Self::VcmVoltages => return VCM_VOLTAGES_ID,
+            Self::VcmLoads => return VCM_LOADS_ID,
             Self::BmsStatus(bms) => (BMS_STATUS_BASE_ID, bms),
             Self::BmsMeasurements(bms) => (BMS_MEASUREMENTS_BASE_ID, bms),
             Self::CellExtremes(bms) => (CELL_EXTREMES_BASE_ID, bms),
@@ -312,6 +347,12 @@ impl TryFrom<u16> for Kind {
             VEHICLE_STATUS_ID => return Ok(Self::VehicleStatus),
             TRIP_STATUS_ID => return Ok(Self::TripStatus),
             FAULT_STATUS_ID => return Ok(Self::FaultStatus),
+            VCM_STATE_ID => return Ok(Self::VcmState),
+            VCM_MOTION_ID => return Ok(Self::VcmMotion),
+            VCM_ACCELERATOR_ID => return Ok(Self::VcmAccelerator),
+            VCM_MONITOR_ID => return Ok(Self::VcmMonitor),
+            VCM_VOLTAGES_ID => return Ok(Self::VcmVoltages),
+            VCM_LOADS_ID => return Ok(Self::VcmLoads),
             id => match id & !0x0f {
                 BMS_STATUS_BASE_ID => Self::BmsStatus,
                 BMS_MEASUREMENTS_BASE_ID => Self::BmsMeasurements,
@@ -328,6 +369,7 @@ impl TryFrom<u16> for Kind {
 
 /// The content of a CAN2 message, and the BMS that sent it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Message {
     ContactorCommand(ContactorCommand),
     BmsStatus(Bms, BmsStatus),
@@ -337,6 +379,13 @@ pub enum Message {
     VehicleStatus(VehicleStatus),
     TripStatus(TripStatus),
     FaultStatus(FaultStatus),
+    VcmState(vcm::State),
+    VcmMotion(vcm::Motion),
+    VcmAccelerator(vcm::Accelerator),
+    /// `None` while the monitor is silent.
+    VcmMonitor(Option<vcm::Monitor>),
+    VcmVoltages(vcm::Voltages),
+    VcmLoads(vcm::Loads),
 }
 
 impl Message {
@@ -350,6 +399,12 @@ impl Message {
             Self::VehicleStatus(_) => Kind::VehicleStatus,
             Self::TripStatus(_) => Kind::TripStatus,
             Self::FaultStatus(_) => Kind::FaultStatus,
+            Self::VcmState(_) => Kind::VcmState,
+            Self::VcmMotion(_) => Kind::VcmMotion,
+            Self::VcmAccelerator(_) => Kind::VcmAccelerator,
+            Self::VcmMonitor(_) => Kind::VcmMonitor,
+            Self::VcmVoltages(_) => Kind::VcmVoltages,
+            Self::VcmLoads(_) => Kind::VcmLoads,
         }
     }
 
@@ -360,9 +415,16 @@ impl Message {
     /// The node that sends this message.
     pub const fn sender(&self) -> NodeId {
         match self.kind() {
-            Kind::ContactorCommand | Kind::VehicleStatus | Kind::TripStatus | Kind::FaultStatus => {
-                NodeId::VCM
-            }
+            Kind::ContactorCommand
+            | Kind::VehicleStatus
+            | Kind::TripStatus
+            | Kind::FaultStatus
+            | Kind::VcmState
+            | Kind::VcmMotion
+            | Kind::VcmAccelerator
+            | Kind::VcmMonitor
+            | Kind::VcmVoltages
+            | Kind::VcmLoads => NodeId::VCM,
             Kind::BmsStatus(bms)
             | Kind::BmsMeasurements(bms)
             | Kind::CellExtremes(bms)
@@ -388,6 +450,12 @@ impl Message {
             Self::VehicleStatus(status) => status.to_bytes(),
             Self::TripStatus(status) => status.to_bytes(),
             Self::FaultStatus(status) => status.to_bytes(),
+            Self::VcmState(state) => state.to_bytes(),
+            Self::VcmMotion(motion) => motion.to_bytes(),
+            Self::VcmAccelerator(accelerator) => accelerator.to_bytes(),
+            Self::VcmMonitor(monitor) => monitor.to_bytes(),
+            Self::VcmVoltages(voltages) => voltages.to_bytes(),
+            Self::VcmLoads(loads) => loads.to_bytes(),
         };
         let mut data = [a, b, c, d, e, f, counter.get(), 0];
         data[7] = Self::checksum(self.id(), &data);
@@ -414,6 +482,12 @@ impl Message {
             Kind::VehicleStatus => Self::VehicleStatus(Content::from_bytes(content)?),
             Kind::TripStatus => Self::TripStatus(Content::from_bytes(content)?),
             Kind::FaultStatus => Self::FaultStatus(Content::from_bytes(content)?),
+            Kind::VcmState => Self::VcmState(Content::from_bytes(content)?),
+            Kind::VcmMotion => Self::VcmMotion(Content::from_bytes(content)?),
+            Kind::VcmAccelerator => Self::VcmAccelerator(Content::from_bytes(content)?),
+            Kind::VcmMonitor => Self::VcmMonitor(Content::from_bytes(content)?),
+            Kind::VcmVoltages => Self::VcmVoltages(Content::from_bytes(content)?),
+            Kind::VcmLoads => Self::VcmLoads(Content::from_bytes(content)?),
         };
 
         Ok((message, AliveCounter::new(counter)))

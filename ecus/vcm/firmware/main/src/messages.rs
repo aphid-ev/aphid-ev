@@ -6,7 +6,7 @@
 //! that sends stops, the BMS controllers, the inverter or the monitor miss the
 //! VCM.
 
-use can2::{AliveCounter, ContactorCommand, FaultStatus, Message as Can2Message};
+use can2::{AliveCounter, ContactorCommand, Message as Can2Message, Numbered};
 use defmt::warn;
 use ecu_common::Mailbox;
 use embassy_stm32::can::{CanRx, CanTx};
@@ -26,8 +26,9 @@ pub static RECEIVED: Mailbox<Received> = Mailbox::new();
 /// been sent by then.
 pub static TO_EV_CAN: Signal<CriticalSectionRawMutex, EvCanFrames> = Signal::new();
 pub static TO_BMS: Signal<CriticalSectionRawMutex, ContactorCommand> = Signal::new();
-/// Has something only in the steps with a message for the display.
-pub static TO_DISPLAY: Signal<CriticalSectionRawMutex, FaultStatus> = Signal::new();
+/// Has something only in the steps with a message for the display or the
+/// manager.
+pub static STATUS: Signal<CriticalSectionRawMutex, Numbered<Can2Message>> = Signal::new();
 /// The last request of the service tool, until the next step answers it. The
 /// tool sends the next one after the answer.
 pub static REQUEST: Signal<CriticalSectionRawMutex, Request> = Signal::new();
@@ -90,18 +91,16 @@ pub async fn send_ev_can(mut can: CanTx<'static>) -> ! {
 #[embassy_executor::task]
 pub async fn send_can2(mut can: CanTx<'static>) -> ! {
     let mut commands = AliveCounter::default();
-    let mut statuses = AliveCounter::default();
     loop {
         let command = Can2Message::ContactorCommand(TO_BMS.wait().await);
         if let Some(frame) = command.to_can(commands) {
             can.write(&frame).await;
         }
         commands = commands.next();
-        if let Some(status) = TO_DISPLAY.try_take() {
-            if let Some(frame) = Can2Message::FaultStatus(status).to_can(statuses) {
-                can.write(&frame).await;
-            }
-            statuses = statuses.next();
+        if let Some(Numbered { message, counter }) = STATUS.try_take()
+            && let Some(frame) = message.to_can(counter)
+        {
+            can.write(&frame).await;
         }
         if let Some(answer) = ANSWER.try_take()
             && let Some(frame) = answer.to_frame(NodeId::VCM).to_can()
