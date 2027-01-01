@@ -7,7 +7,7 @@ Applies to everything under `ecus/`. The bootloader has additional rules in
 
 - Each firmware is its own cargo workspace with its own `Cargo.lock` and
   `.cargo/config.toml` (target, runner). It sits in `firmware/`, except on
-  the VCM, which has one per MCU in `firmware/main` and `firmware/monitor`.
+  the VCM, which has one per MCU in `firmware/main` and `firmware/supervisor`.
   Run cargo from inside the workspace, or use `just <ecu> build | check`. Do
   not add firmware crates to the root workspace.
 - The VCM firmwares run behind the bootloader, and so will that of the BMS. Such

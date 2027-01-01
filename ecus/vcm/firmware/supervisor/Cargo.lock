@@ -1249,7 +1249,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "vcm-monitor"
+name = "vcm-supervision"
+version = "0.1.0"
+dependencies = [
+ "aphid-can",
+ "boot-protocol",
+ "ecu-core",
+ "ev-can",
+ "vcm-common",
+]
+
+[[package]]
+name = "vcm-supervisor"
 version = "0.1.0"
 dependencies = [
  "boot-protocol",
@@ -1269,17 +1280,6 @@ dependencies = [
  "static_cell",
  "vcm-common",
  "vcm-supervision",
-]
-
-[[package]]
-name = "vcm-supervision"
-version = "0.1.0"
-dependencies = [
- "aphid-can",
- "boot-protocol",
- "ecu-core",
- "ev-can",
- "vcm-common",
 ]
 
 [[package]]

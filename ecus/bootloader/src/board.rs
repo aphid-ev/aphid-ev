@@ -7,20 +7,20 @@
 use crate::pac::{GPIOA, GPIOB, GPIOC, RCC};
 use crate::ticks::Ticks;
 use boot_protocol::NodeId;
-#[cfg(not(feature = "vcm-monitor"))]
+#[cfg(not(feature = "vcm-supervisor"))]
 use boot_protocol::Timeout;
 
 const BOARDS: usize = cfg!(feature = "vcm-main") as usize
-    + cfg!(feature = "vcm-monitor") as usize
+    + cfg!(feature = "vcm-supervisor") as usize
     + cfg!(feature = "bms") as usize;
 const _: () = assert!(
     BOARDS == 1,
-    "select exactly one board feature: vcm-main, vcm-monitor or bms"
+    "select exactly one board feature: vcm-main, vcm-supervisor or bms"
 );
 
 /// How long `Board::sleep` lets go of the supply. The supply is gone well
 /// before this: a capacitor holds that of the VCM for about 90 ms.
-#[cfg(not(feature = "vcm-monitor"))]
+#[cfg(not(feature = "vcm-supervisor"))]
 const SLEEP_MS: u32 = 1000;
 
 /// The GPIO ports. Each board uses some of them.
@@ -38,12 +38,12 @@ pub struct Board {
 impl Board {
     /// The wait for **Catch bootloader** after a power-on. The VCM gives a BMS
     /// 500 ms to report after it wakes, so it has to be short.
-    #[cfg(not(feature = "vcm-monitor"))]
+    #[cfg(not(feature = "vcm-supervisor"))]
     pub const POWER_ON_WINDOW_MS: u32 = boot_protocol::POWER_ON_WINDOW_MS;
 
     /// The supervisor is reached through the main MCU, which first has to pass
     /// its own wait, start its application and open the gateway.
-    #[cfg(feature = "vcm-monitor")]
+    #[cfg(feature = "vcm-supervisor")]
     pub const POWER_ON_WINDOW_MS: u32 = boot_protocol::WAKEUP_WINDOW_MS;
 
     /// The main MCU holds its own supply on. Without POWER_HOLD, on PA8, the
@@ -86,7 +86,7 @@ impl Board {
     ///
     /// `Can::reset` resets GPIOB before the jump, so the main MCU is off EV-CAN
     /// again until the application lets it on.
-    #[cfg(feature = "vcm-monitor")]
+    #[cfg(feature = "vcm-supervisor")]
     pub fn new(ports: &Ports, rcc: &mut RCC, _ticks: &mut Ticks) -> Self {
         rcc.ahb2enr().modify(|_, w| w.gpioben().enabled());
         Self::wait_for_port(rcc);
@@ -100,7 +100,7 @@ impl Board {
 
     /// The main MCU holds the supply of the supervisor, so there is nothing to
     /// let go of.
-    #[cfg(feature = "vcm-monitor")]
+    #[cfg(feature = "vcm-supervisor")]
     pub fn sleep(&self, _ports: &Ports, _ticks: &mut Ticks) {}
 
     /// Both packs have the same board and the same bootloader. PACK ID, on
@@ -152,7 +152,7 @@ impl Board {
         ports.b.bsrr().write(|w| w.bs7().set_bit());
     }
 
-    #[cfg(not(feature = "vcm-monitor"))]
+    #[cfg(not(feature = "vcm-supervisor"))]
     fn wait(ticks: &mut Ticks, ms: u32) {
         let mut timeout = Timeout::new(ms);
         while !ticks.poll(&mut timeout) {}

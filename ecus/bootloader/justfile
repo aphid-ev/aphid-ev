@@ -5,13 +5,13 @@
 
 # Space-separated boards to build, each a cargo feature. .cargo/config.toml
 # has the target, which is the same for all of them.
-boards := 'vcm-main vcm-monitor bms'
+boards := 'vcm-main vcm-supervisor bms'
 
 import '../seal.just'
 
 # Every board is built to the same file, so flash one before building the next.
 #
-# Build the bootloader for one board: vcm-main, vcm-monitor or bms
+# Build the bootloader for one board: vcm-main, vcm-supervisor or bms
 build board:
     cargo build --release --features {{ board }}
 
@@ -19,7 +19,7 @@ build board:
 # each board: later updates go over CAN.
 #
 # Flash the bootloader for one board through probe-rs, and leave the application
-flash board: (build board) (_flash if board == 'vcm-monitor' { 'STM32G431CBTx' } else { 'STM32G491RETx' })
+flash board: (build board) (_flash if board == 'vcm-supervisor' { 'STM32G431CBTx' } else { 'STM32G491RETx' })
 
 _flash chip:
     probe-rs download --chip {{ chip }} --connect-under-reset target/thumbv7em-none-eabi/release/bootloader

@@ -1,16 +1,16 @@
 # Vehicle control module. Two MCUs, each a standalone cargo workspace under
 # ./firmware with its own target and probe-rs runner: `main` (STM32G491) and
-# `monitor` (STM32G431). The shared firmware.just assumes one workspace, so
+# `supervisor` (STM32G431). The shared firmware.just assumes one workspace, so
 # the firmware recipes are defined here.
 
 ecu := 'vcm'
-mcus := 'main monitor'
+mcus := 'main supervisor'
 
 import '../hardware.just'
 import '../seal.just'
 
 # Build and seal the release firmware for both MCUs
-build: (_build 'main') (_build 'monitor')
+build: (_build 'main') (_build 'supervisor')
 
 # The image for flashing over CAN is next to the ELF, as vcm-<mcu>.bin
 _build mcu: (_link mcu) (_seal source_directory() / 'firmware' / mcu / 'target/thumbv7em-none-eabihf/release/vcm-' + mcu)
