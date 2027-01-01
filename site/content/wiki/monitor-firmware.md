@@ -160,6 +160,22 @@ stays on the bus.
 The monitor can also reset the main MCU. It does not use that output
 yet, and keeps it released in every state.
 
+## Reset for an update {#reset}
+
+The monitor is updated over CAN1, through the main MCU. It accepts the
+[[bootloader#reset-request|reset request]] for its own node in `Init` and in `Fault`, where the
+high side output is off. In `Active` and `Stopping` it refuses the request, which then has no
+effect later. A request in the same step as an activation request wins, and the output stays
+off.
+
+It needs no message from the main application for this, so it can be updated whatever version
+the main application has. In `Init` it also keeps the main MCU on CAN1 without waiting for a
+message. After a fault that takes the main MCU off CAN1, no request can arrive until the next
+key cycle.
+
+The application decides this in `crates/vcm-supervisor`. The binary does not receive the
+request yet.
+
 # Faults {#faults}
 
 The following conditions take the application out of the active state.

@@ -1268,6 +1268,7 @@ dependencies = [
 name = "vcm-supervisor"
 version = "0.1.0"
 dependencies = [
+ "boot-protocol",
  "can2",
  "ecu-core",
  "ev-can",
