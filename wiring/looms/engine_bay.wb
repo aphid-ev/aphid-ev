@@ -38,7 +38,7 @@ view harness "Main HV harness" {
 view harness "CAN harness" {
     grid: 20;
 
-    // CAN2 (self-built): VCM → rear BMS → front BMS. The hop to the
+    // Aphid-CAN (self-built): VCM → rear BMS → front BMS. The hop to the
     // display is in looms/display_branch.wb.
     include front.bms_signals at (0, 4);
     include rear.bms_signals  at (42, 4);
@@ -46,7 +46,7 @@ view harness "CAN harness" {
     // Both buses land on the VCM's plug A.
     include vcm.a at (0, 16);
 
-    // CAN1 (OEM): VCM → OBC → inverter.
+    // EV-CAN (OEM): VCM → OBC → inverter.
     include charger.sig at (42, 22);
     include inv.control at (0, 32);
 
@@ -79,7 +79,7 @@ view harness "Rear LV harness" {
 }
 
 // --- View: powertrain signal harness ---
-// The leads between the VCM, the OBC/DC-DC and the inverter: CAN1 from the
+// The leads between the VCM, the OBC/DC-DC and the inverter: EV-CAN from the
 // VCM through the OBC to the inverter, the ground of each of the three
 // units on its own lead to the body's ground stud, and the EV-signal leads
 // from their splice to the inverter's ignition input and the OBC's IGCT.

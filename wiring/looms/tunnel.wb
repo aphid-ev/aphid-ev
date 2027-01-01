@@ -2,7 +2,7 @@
 //
 // The physical bundle running the length of the central tunnel between
 // the two battery packs. It carries signals owned by several systems —
-// safe power (lv), the CAN2 front → rear hop (can), the interlock link
+// safe power (lv), the Aphid-CAN front → rear hop (can), the interlock link
 // (safety), and the front pack's ground lead (lv) — which is why the
 // cable lives here, with the loom, rather than in any one system file.
 // Safe power comes from the VCM to the rear pack and reaches the front
@@ -16,8 +16,8 @@ extend Vehicle {
 
         wire red 2.5 "SAFE PWR" [front.safe_pwr, rear.safe_pwr];
         twisted {
-            wire white/blue 0.5 "CAN2 H" [front.can_h, rear.can_h];
-            wire white/red  0.5 "CAN2 L" [front.can_l, rear.can_l];
+            wire white/blue 0.5 "Aphid-CAN H" [front.can_h, rear.can_h];
+            wire white/red  0.5 "Aphid-CAN L" [front.can_l, rear.can_l];
         }
         wire green 0.5 "INTLK" [front.interlock_out, rear.interlock_in];
         wire black 6.0 "GND"   [front.gnd,           rear.gnd];
@@ -29,7 +29,7 @@ extend Vehicle {
 // the interlock leads rear pack → junction box → VCM. The lead from the e-stop
 // into the front pack is on the primary fuse box harness
 // (looms/power_feeds.wb). The ground stud shows the rear pack's ground
-// lead, and the VCM's plug A the CAN2 hop from the rear pack. The safe power lead from the VCM to the
+// lead, and the VCM's plug A the Aphid-CAN hop from the rear pack. The safe power lead from the VCM to the
 // rear pack is on the rear LV harness (looms/engine_bay.wb).
 
 view harness "Battery signal harness" {

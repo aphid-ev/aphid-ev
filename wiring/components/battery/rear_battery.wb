@@ -94,7 +94,7 @@ component RearBattery {
 
     // --- HV voltage sense ---
     // The BMS measures the cell stack between the contactors and the pack's
-    // output behind them, and reports both on CAN2. The two agree once the
+    // output behind them, and reports both on Aphid-CAN. The two agree once the
     // contactors have closed, and a voltage on the output with the
     // contactors open shows a welded contactor.
 

@@ -1,6 +1,6 @@
 // Aphid EV — display loom.
 //
-// The branch to the driver display in the dash. CAN2 continues from the
+// The branch to the driver display in the dash. Aphid-CAN continues from the
 // front battery pack through the OBD-2 service socket under the dash to the
 // display, which is the end of the bus. Only the
 // CAN pair comes from the pack. The display takes its always-on 12 V from
@@ -28,12 +28,12 @@ extend Vehicle {
 
     // Main loom side. The front pack's CAN pins take two conductors each,
     // like the rear pack's.
-    cable can2_front_display "CAN2 · front–display" {
+    cable aphid_can_front_display "Aphid-CAN · front–display" {
         type: "Twisted pair";
 
         twisted {
-            wire white/blue 0.5 "CAN2 H" [front.can_h, ic_display.can_h];
-            wire white/red  0.5 "CAN2 L" [front.can_l, ic_display.can_l];
+            wire white/blue 0.5 "Aphid-CAN H" [front.can_h, ic_display.can_h];
+            wire white/red  0.5 "Aphid-CAN L" [front.can_l, ic_display.can_l];
         }
     }
 
@@ -44,8 +44,8 @@ extend Vehicle {
         type: "Twisted pair";
 
         twisted {
-            wire white/blue 0.5 "CAN2 H" [ic_display.can_h, obd.can_h];
-            wire white/red  0.5 "CAN2 L" [ic_display.can_l, obd.can_l];
+            wire white/blue 0.5 "Aphid-CAN H" [ic_display.can_h, obd.can_h];
+            wire white/red  0.5 "Aphid-CAN L" [ic_display.can_l, obd.can_l];
         }
     }
 
@@ -53,8 +53,8 @@ extend Vehicle {
         type: "Twisted pair";
 
         twisted {
-            wire white/blue 0.5 "CAN2 H" [obd.can_h, display.can_h];
-            wire white/red  0.5 "CAN2 L" [obd.can_l, display.can_l];
+            wire white/blue 0.5 "Aphid-CAN H" [obd.can_h, display.can_h];
+            wire white/red  0.5 "Aphid-CAN L" [obd.can_l, display.can_l];
         }
     }
 
@@ -63,7 +63,7 @@ extend Vehicle {
 }
 
 // --- View: driver display ---
-// CAN2 from the front pack through the service socket, and the grounds to
+// Aphid-CAN from the front pack through the service socket, and the grounds to
 // the body. The 12 V feed and the turn signal come from the original
 // harness, which is not modelled.
 
