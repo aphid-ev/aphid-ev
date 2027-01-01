@@ -66,7 +66,7 @@ flash-echo: build-echo
 # Flash the sealed can-echo over CAN with the manager's command line
 [working-directory('../..')]
 flash-echo-can node='4': build-echo
-    cargo run --quiet -p manager -- flash --node {{ node }} "{{ echo }}.bin"
+    cargo run --quiet -p manager-cli -- flash --node {{ node }} "{{ echo }}.bin"
 
 # Format check, lint, build and seal can-echo
 ci-echo: _ci-echo (_seal echo)

@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use boot_protocol::{EcuType, ImageError, NodeId, SemVer, UnknownEcu};
 use clap::{Parser, Subcommand};
-use manager::update::{self, BadImage, Image, Step, Timeouts};
-use manager::usb::UsbBus;
+use manager_core::update::{self, BadImage, Image, Step, Timeouts};
+use manager_core::usb::UsbBus;
 
 /// Manage the ECUs over CAN through the CAN/USB interface.
 #[derive(Parser)]
@@ -47,7 +47,7 @@ async fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
-            eprintln!("manager: {message}");
+            eprintln!("manager-cli: {message}");
             ExitCode::FAILURE
         }
     }

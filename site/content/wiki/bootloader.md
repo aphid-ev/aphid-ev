@@ -14,7 +14,7 @@ protocol between the bootloader and the programming device.
 The protocol is implemented once, in
 [`crates/boot-protocol`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/boot-protocol).
 The bootloader in `ecus/bootloader` uses it, and so does the programming
-device's side in `apps/manager`. The tables of frames, codes and node IDs
+device's side in `apps/manager-core`. The tables of frames, codes and node IDs
 below are generated from that crate.
 
 A bootloader that is already in an ECU can only be replaced with a debug
@@ -190,7 +190,7 @@ The same procedure works for every ECU:
 3. Turn the key to RUN. Do not turn it to START.
 4. Connect the [[can-usb]] to the [[Aphid-CAN#service-socket|service socket]] under the dash.
 5. Flash the ECU with its [[#node-ids|node ID]]:
-   `cargo run -p manager -- flash --node <id> <image>`. To update several ECUs, repeat this step.
+   `just manager cli flash --node <id> <image>`. To update several ECUs, repeat this step.
    The order does not matter unless the release notes give one. Leave the key in RUN until the last
    one is done.
 6. Turn the key off and release the emergency stop. Wait at least 10 s, so that the VCM goes to
@@ -389,7 +389,7 @@ The manager's command line flashes a sealed image into a node through
 the [[can-usb]]:
 
 ```sh
-cargo run -p manager -- flash --node 4 can-echo.bin
+just manager cli flash --node 4 can-echo.bin
 ```
 
 It checks the image and its [[#image-header|ECU type]] before it sends

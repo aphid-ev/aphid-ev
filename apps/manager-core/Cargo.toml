@@ -1,7 +1,7 @@
 [package]
-name = "manager"
+name = "manager-core"
 version = "0.1.0"
-description = "Core library and CLI of the desktop app that manages the ECUs over CAN"
+description = "Everything the manager does on the CAN bus, without drawing or printing"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -10,9 +10,8 @@ repository.workspace = true
 boot-protocol = { path = "../../crates/boot-protocol" }
 can-usb-host = { path = "../../ecus/can-usb/host" }
 can-usb-protocol = { path = "../../crates/can-usb-protocol" }
-clap = { version = "4.6.9", features = ["derive"] }
 thiserror = "2.0.21"
-tokio = { version = "1.54.1", features = ["macros", "rt", "time"] }
+tokio = { version = "1.54.1", features = ["time"] }
 
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["macros", "rt", "time", "test-util"] }
