@@ -33,6 +33,9 @@ impl Ecu {
         let answer = match self.server.handle(request, EcuState::Safe) {
             Action::Answer(answer) => answer,
             Action::Save => self.server.save(&STORE, &mut self.memory),
+            Action::Measure(measurement) => self
+                .server
+                .finish_measurement(measurement, Some(Value::U32(600))),
             Action::WriteLive(write) => self.server.finish_live_write(write, Ok::<(), ()>(())),
         };
         Some(answer.to_frame(self.node))

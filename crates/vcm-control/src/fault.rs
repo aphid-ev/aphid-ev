@@ -71,7 +71,8 @@ impl From<Fault> for Reaction {
             | Fault::SafePowerMissing
             | Fault::SafePowerStuck
             | Fault::StackVoltage
-            | Fault::WeldedContactor => Self::NoClose,
+            | Fault::WeldedContactor
+            | Fault::ParametersNotLoaded => Self::NoClose,
             Fault::MeasurementDisagreement
             | Fault::AuxiliaryContactOpen
             | Fault::PedalHomeClosed
@@ -133,6 +134,7 @@ mod tests {
             (Fault::GearLever, Reaction::RecordedOnly),
             (Fault::BmsOpenRequest, Reaction::ControlledOpen),
             (Fault::BmsTrip, Reaction::ImmediateOpen),
+            (Fault::ParametersNotLoaded, Reaction::NoClose),
             (Fault::MonitorInterlockOpen, Reaction::ImmediateOpen),
             (Fault::MonitorMainLost, Reaction::ImmediateOpen),
             (Fault::MonitorTorqueRequestLost, Reaction::ImmediateOpen),

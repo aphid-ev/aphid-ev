@@ -9,7 +9,8 @@ A parameter is a value that can be changed without new firmware, such as
 the pedal calibration of the [[vcm|VCM]] or the cell limits of the
 [[bms|BMS]]. This page specifies how the ECUs define and store their
 parameters, and the protocol that the manager app uses to read and write
-them on CAN2. `crates/parameters` implements it. No ECU uses the crate yet.
+them on CAN2. `crates/parameters` implements it. The VCM main application is the
+only one that uses it so far, and the manager cannot write parameters yet.
 
 The VCM main application, both BMS controllers and the [[display]] have
 parameters. The VCM monitor has none, see [[Monitor firmware#fixed-limits]].
@@ -26,8 +27,11 @@ and the manager app are built from the same table. It gives each parameter:
 | Unit | Such as mV, mA or 0.01 % |
 | Type | `bool`, `u32` or `i32` |
 | Default, minimum and maximum | In the type of the parameter |
-| Write access | Always, or only in the safe state |
+| Write access | Always, only in the safe state, or never because the ECU measures the value |
 | Storage | Saved, or live |
+
+A table can also have a rule for values that have to fit together, such as a
+speed limit that has to start below its end.
 
 Only IDs and values go over the bus. The app takes the name, the unit and
 the bounds from its own copy of the table. The ECU checks every write
@@ -43,14 +47,21 @@ it alone.
 
 ## Safe state {#safe-state}
 
-A parameter that affects safety can only be written in the safe state of
-the ECU. The other parameters can be written at any time.
+Some parameters can only be written in the safe state of the ECU. The table of
+the ECU says which. The other parameters can be written at any time.
 
 | ECU | Safe state |
 | --- | --- |
 | VCM | Every contactor open |
 | BMS | Every contactor of its pack open |
 | Display | Speed known and zero |
+
+## Parameters of the VCM {#vcm-parameters}
+
+[[main-firmware#driving-parameters]] lists them. Most of them can be written
+while the car drives, so that a passenger can tune how it feels. The pedal
+calibration and the restore of the defaults need the safe state, see
+[[main-firmware#tuning]].
 
 ## Parameters of the BMS {#bms-parameters}
 
@@ -102,6 +113,7 @@ command does not use are 0.
 | 3 | Save | | Sent when the values are stored |
 | 4 | Restore defaults | | Sent when the defaults are in use |
 | 5 | Firmware version | | Bytes 4 to 6: major, minor and patch |
+| 6 | Measure | ID | The value that was measured, which is now in use |
 
 - **Write** changes the value in RAM. The application uses it from its next
   [[firmware#step|step]], and it is lost when the ECU sleeps or resets
@@ -112,6 +124,10 @@ command does not use are 0.
 - **Firmware version** is the version in the image header of the running
   application. It is a command and not a parameter, so an app with any
   table can read it, and a release does not change the fingerprint.
+- **Measure** sets a parameter to what the ECU measures at that moment, such as
+  the rest position of the pedal. It is the only way to change such a parameter,
+  so a value that nobody has measured is never in use. Like a write it changes
+  only the value in RAM. It needs the safe state.
 
 The protocol version is 1.
 
@@ -128,6 +144,13 @@ A request that is refused changes nothing. The value in the answer is then
 | 3 | Outside the bounds |
 | 4 | Not in the safe state |
 | 5 | The values could not be stored |
+| 6 | The value does not fit together with that of another parameter |
+| 7 | The parameter can only be measured |
+| 8 | The parameter cannot be measured, or not now |
+
+Each write is checked against the values in use, so the order can matter. To
+raise both ends of a speed limit, raise the end first. The app does not sort the
+writes.
 
 ## App and firmware of different versions {#versions}
 
@@ -146,8 +169,10 @@ each parameter, in ascending order of the IDs:
 | 1 | Length of the unit in bytes |
 | Length | Unit, in UTF-8 |
 | 4, 4 and 4 | Default, minimum and maximum. A `bool` has the bounds 0 and 1 |
-| 1 | Write access: 0 for always, 1 for only in the safe state |
+| 1 | Write access: 0 for always, 1 for only in the safe state, 2 for only measured |
 | 1 | Storage: 0 for saved, 1 for live |
+
+A rule between parameters is not part of the fingerprint.
 
 The app can still be used. A parameter that the firmware does not have
 answers with status 2. A parameter that only the firmware has does not show
@@ -192,17 +217,26 @@ At start the ECU loads the newest valid copy:
 - A parameter that is not in the copy gets its default.
 - A stored value outside the bounds is replaced by the default, and the ECU
   reports it.
+- Stored values that do not fit together are all replaced by the defaults, and
+  the ECU reports it.
 
 An FRAM is blank when both copies are only `0x00` or only `0xff`. That is
 normal on a new board, and the ECU runs on its defaults. When the FRAM does
 not answer, or holds only damaged copies, the ECU also runs on its defaults
-and reports a fault. The VCM then refuses to become Ready, so the car never
-drives on the wrong pedal calibration.
+and reports a fault.
+
+The VCM closes no contactor after any of these reports, so the car never drives
+with a wrong pedal calibration or a wrong speed. The driver sees the
+[[faults#main|fault]] "Parameters not loaded". Check every value with the service
+tool, save, and let the VCM sleep and wake again.
 
 When the power fails during the very first save, the FRAM is damaged and not
 blank. The ECU reports the fault until the values are saved again.
 
 ## Other stored values {#stored-values}
+
+The parameters of the VCM are in the bytes 0 to 1023 of its FRAM. The rest of it is
+not used yet.
 
 The FRAM of a BMS also holds values that are not parameters. `bms-control` has their formats, but
 no firmware uses them yet.
@@ -232,4 +266,5 @@ state of charge or a variance outside 0 to 1, or a value that is not a number co
 The FRAM is specified for 10^14 cycles of reading or writing. One write a second, with the reads
 that belong to it, uses each byte at most four times a second, so this limit does not matter. A write
 moves about 2,500 bytes on SPI, which takes 2 ms at 10 MHz. That fits in a step of 10 ms. The
-clock of the SPI is not decided, and the time for the CRC has not been measured.
+clock of the SPI in the BMS is not decided, and the time for the CRC has not been measured.
+The VCM runs its FRAM at 18 MHz.

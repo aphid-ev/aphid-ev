@@ -10,7 +10,7 @@ The firmware that runs on the main microcontroller of the [[vcm]].
 The binary is in
 [`ecus/vcm/firmware/main`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/firmware/main). Its
 behaviour is in `crates/vcm-control`, built as [[firmware]] describes. The binary supports
-revision A of the board and has not run on one. It uses the default of every parameter.
+revision A of the board and has not run on one. It loads its [[parameters]] from the FRAM.
 
 # Modules
 
@@ -56,10 +56,9 @@ is a fault, and the main application makes a
 [[safety#fault-reactions|controlled open]]. The monitor finds the same fault, and
 [[Monitor firmware#stopping|waits]] until the main application has stopped.
 
-A new rest position is taken from the pedal only on request, and only while the
-[[accelerator#home-switch|home switch]] is closed. The main application never learns it by itself,
-because that would hide a lever that has moved on the sensor shaft. The request over CAN2 is
-planned.
+A new rest position is taken from the pedal only on [[parameters#commands|request]], and only while
+the [[accelerator#home-switch|home switch]] is closed. The main application never learns it by itself,
+because that would hide a lever that has moved on the sensor shaft. [[#tuning]] has the steps.
 
 # Torque {#torque}
 
@@ -321,6 +320,29 @@ the [[Monitor firmware#torque|monitor]].
 | Time before the brake switches disagree | 1 s | 0.2 to 5 s |
 | Pedal at rest, share of the supply on ACCEL 1 | 13.6 %, from the planned [[accelerator#angles|mount]] | 5 to 20 % |
 | Pedal at full, share of the supply on ACCEL 1 | 82.8 %, from the planned mount | 50 to 95 % |
+
+## Change the parameters {#tuning}
+
+Connect the service tool to CAN2. A passenger can change most parameters while someone else
+drives. The new value is used from the next step of the application, and more torque still comes
+through the time constant for growing torque. A host test changes random parameters in a
+simulated car that drives, and the monitor never trips.
+
+A new value is lost when the VCM sleeps, unless it is saved. After a change that makes the car
+hard to drive, stop, turn the key off and wait 15 s. The VCM then starts with the saved
+values.
+
+The two pedal positions and the restore of the defaults need open contactors, because the pedal
+has to be at the floor for its full position. A healthy car closes its contactors with the key in
+RUN, so use the [[safety#interlock|emergency switch]]:
+
+1. Press the emergency switch and turn the key to RUN. The VCM is awake, and the contactors stay
+   open.
+2. Leave the pedal alone and measure its rest position.
+3. Press the pedal to the floor, and write the full position a little below the share of the
+   supply on ACCEL 1.
+4. Save the parameters.
+5. Turn the key off and wait 15 s. Then release the emergency switch.
 
 These rules are not parameters, because they protect against unintended torque: no driving torque
 with a brake switch closed, no torque outside drive, and zero torque without a valid pedal signal,

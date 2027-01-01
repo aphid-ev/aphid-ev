@@ -7,6 +7,10 @@ These crates are compiled into firmware, the bootloader and desktop code.
 - No dependency on a HAL, `cortex-m` or anything MCU-specific. Hardware is
   reached through traits (`embedded-hal`, `embedded-can`) or passed in by the
   firmware, so every crate here builds and tests on the host.
+- `drivers` holds the drivers for the chips around the MCU, one module per
+  chip. A driver uses the `embedded-hal` traits and decides nothing about the
+  car. A chip whose signals pass through an interface without such a trait,
+  such as DSI, has that part in the firmware.
 - The bootloader links some of these crates and has a tight size budget. Keep
   dependencies minimal and gate anything it does not need behind a feature.
 - A crate here is the single definition of what it describes. CAN IDs, message

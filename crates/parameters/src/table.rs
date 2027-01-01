@@ -36,6 +36,7 @@ use crate::{CRC, Parameter, ParameterId, Persistence, Range, Value};
 #[derive(Debug)]
 pub struct Table<const N: usize> {
     parameters: [Parameter; N],
+    rule: fn(&Values<N>) -> bool,
 }
 
 impl<const N: usize> Table<N> {
@@ -59,7 +60,21 @@ impl<const N: usize> Table<N> {
             rest = tail;
         }
 
-        Self { parameters }
+        Self {
+            parameters,
+            rule: |_| true,
+        }
+    }
+
+    /// This table with a rule between its parameters, such as a start that has
+    /// to be below an end. `rule` says whether values fit together. Each of
+    /// them is within its bounds.
+    ///
+    /// The defaults have to follow the rule. Test that, because it is not
+    /// checked here. The rule is not part of the fingerprint.
+    pub const fn with_rule(mut self, rule: fn(&Values<N>) -> bool) -> Self {
+        self.rule = rule;
+        self
     }
 
     pub const fn parameters(&self) -> &[Parameter; N] {
@@ -132,6 +147,11 @@ impl<const N: usize> Values<N> {
 
     pub fn iter(&self) -> impl Iterator<Item = (&'static Parameter, Value)> {
         self.table.parameters.iter().zip(self.values)
+    }
+
+    /// Whether the values follow the rule of the table.
+    pub(crate) fn fit_together(&self) -> bool {
+        (self.table.rule)(self)
     }
 
     /// The parameters that a save stores.

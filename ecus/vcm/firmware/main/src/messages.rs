@@ -15,6 +15,7 @@ use embassy_stm32::usart::{RingBufferedUartRx, UartTx};
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
 use ev_can::Message as EvCanMessage;
+use parameters::{Answer, Frame, NodeId, Request};
 use vcm_common::link::{MainToMonitor, Message, MonitorToMainDecoder};
 use vcm_control::inputs::Received;
 use vcm_control::outputs::EvCanFrames;
@@ -27,6 +28,10 @@ pub static TO_EV_CAN: Signal<CriticalSectionRawMutex, EvCanFrames> = Signal::new
 pub static TO_BMS: Signal<CriticalSectionRawMutex, ContactorCommand> = Signal::new();
 /// Has something only in the steps with a message for the display.
 pub static TO_DISPLAY: Signal<CriticalSectionRawMutex, FaultStatus> = Signal::new();
+/// The last request of the service tool, until the next step answers it. The
+/// tool sends the next one after the answer.
+pub static REQUEST: Signal<CriticalSectionRawMutex, Request> = Signal::new();
+pub static ANSWER: Signal<CriticalSectionRawMutex, Answer> = Signal::new();
 pub static TO_MONITOR: Signal<CriticalSectionRawMutex, MainToMonitor> = Signal::new();
 
 /// Receives EV-CAN. A bus error or a frame that does not decode is dropped.
@@ -45,10 +50,15 @@ pub async fn receive_ev_can(mut can: CanRx<'static>) -> ! {
 #[embassy_executor::task]
 pub async fn receive_can2(mut can: CanRx<'static>) -> ! {
     loop {
-        if let Ok(envelope) = can.read().await
-            && let Ok((message, counter)) = Can2Message::from_can(&envelope.frame)
-        {
+        let Ok(envelope) = can.read().await else {
+            continue;
+        };
+        if let Ok((message, counter)) = Can2Message::from_can(&envelope.frame) {
             RECEIVED.put(|received| received.receive_can2(message, counter));
+        } else if let Ok(frame) = Frame::from_can(&envelope.frame)
+            && let Ok((NodeId::VCM, request)) = Request::from_frame(&frame)
+        {
+            REQUEST.signal(request);
         }
     }
 }
@@ -75,8 +85,8 @@ pub async fn send_ev_can(mut can: CanTx<'static>) -> ! {
 /// command closes a contactor.
 ///
 /// The controller sends in the order of the writes. The contactor command of a
-/// step is written first, and at most one other frame after it, so that a
-/// command has at most that one ahead of it.
+/// step is written first, and at most two other frames after it, so that a
+/// command has at most those two ahead of it.
 #[embassy_executor::task]
 pub async fn send_can2(mut can: CanTx<'static>) -> ! {
     let mut commands = AliveCounter::default();
@@ -92,6 +102,11 @@ pub async fn send_can2(mut can: CanTx<'static>) -> ! {
                 can.write(&frame).await;
             }
             statuses = statuses.next();
+        }
+        if let Some(answer) = ANSWER.try_take()
+            && let Some(frame) = answer.to_frame(NodeId::VCM).to_can()
+        {
+            can.write(&frame).await;
         }
     }
 }

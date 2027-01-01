@@ -10,15 +10,16 @@
 mod board;
 mod messages;
 
-use board::{AnalogPins, Board, Controls, SwitchPins};
-use defmt::{info, unwrap};
+use board::{AnalogPins, Board, Controls, Fram, SwitchPins};
+use defmt::{info, unwrap, warn};
 use ecu_common::{Clock, Io, StepLoop};
 use ecu_core::Instant;
 use embassy_executor::Spawner;
-use messages::{RECEIVED, TO_BMS, TO_DISPLAY, TO_EV_CAN, TO_MONITOR};
+use messages::{ANSWER, RECEIVED, REQUEST, TO_BMS, TO_DISPLAY, TO_EV_CAN, TO_MONITOR};
+use parameters::EcuState;
 use vcm_common::high_side::{Channels, Load};
 use vcm_common::link::MainState;
-use vcm_control::{Config, Inputs, Outputs, Vcm};
+use vcm_control::{Config, Inputs, Outputs, Settings, Vcm};
 use {defmt_rtt as _, panic_probe as _};
 
 /// The pins and messages, as the step loop uses them.
@@ -26,8 +27,10 @@ struct MainIo {
     controls: Controls,
     switches: SwitchPins,
     analog: AnalogPins,
-    /// The defaults, until the parameters are read from the FRAM.
-    config: Config,
+    fram: Fram,
+    settings: Settings,
+    /// After the last step.
+    ecu_state: EcuState,
     /// What was last logged.
     state: MainState,
     overloaded: Channels<bool>,
@@ -58,19 +61,29 @@ impl MainIo {
 
 impl Io<Vcm> for MainIo {
     fn inputs(&mut self, _now: Instant) -> Inputs {
-        Inputs {
+        let inputs = Inputs {
             switches: self.switches.read(),
             analog: self.analog.sample(),
             received: RECEIVED.take(),
+        };
+        // Between two steps, which all use one set of parameters. A save moves
+        // about 1.7 KB on SPI, which takes 0.8 ms.
+        if let Some(request) = REQUEST.try_take() {
+            let answer = self
+                .settings
+                .answer(request, &inputs, self.ecu_state, &mut self.fram);
+            ANSWER.signal(answer);
         }
+        inputs
     }
 
     fn config(&self) -> &Config {
-        &self.config
+        self.settings.config()
     }
 
     fn apply(&mut self, outputs: Outputs) {
         self.controls.apply(&outputs.pins, outputs.high_side_select);
+        self.ecu_state = outputs.ecu_state();
         TO_EV_CAN.signal(outputs.ev_can);
         if let Some(status) = outputs.fault_status {
             TO_DISPLAY.signal(status);
@@ -83,7 +96,7 @@ impl Io<Vcm> for MainIo {
 
 #[embassy_executor::main]
 async fn main(spawner: Spawner) {
-    let board = Board::new(embassy_stm32::init(Clock::config()));
+    let mut board = Board::new(embassy_stm32::init(Clock::config()));
 
     info!("VCM main MCU started");
 
@@ -94,16 +107,23 @@ async fn main(spawner: Spawner) {
     spawner.spawn(unwrap!(messages::send_can2(board.to_can2)));
     spawner.spawn(unwrap!(messages::send_monitor(board.to_monitor)));
 
+    let settings = Settings::load(&mut board.fram, boot_protocol::package_version!());
+    let faults = settings.faults();
+    if !faults.is_empty() {
+        warn!("The parameters could not be loaded");
+    }
+
     let io = MainIo {
         controls: board.controls,
         switches: board.switches,
         analog: board.analog,
-        config: Config::default(),
+        fram: board.fram,
+        settings,
+        ecu_state: EcuState::NotSafe,
         state: MainState::Off,
         overloaded: Channels::default(),
     };
     // No other task is guarded, see `messages`.
-    StepLoop::new(board.watchdog, Vcm::new(Clock::now()), io, [])
-        .run()
-        .await
+    let vcm = Vcm::new(Clock::now()).with_faults(faults);
+    StepLoop::new(board.watchdog, vcm, io, []).run().await
 }

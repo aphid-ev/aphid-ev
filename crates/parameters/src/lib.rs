@@ -35,7 +35,7 @@
 //!
 //! fn start(fram: &mut impl Storage, version: SemVer) -> Server<1> {
 //!     let (values, loaded) = STORE.load(fram, &TABLE);
-//!     if matches!(loaded, Loaded::Damaged | Loaded::Unavailable) {
+//!     if !matches!(loaded, Loaded::Saved { .. } | Loaded::Blank) {
 //!         // Raise a fault.
 //!     }
 //!     Server::new(values, version)
@@ -66,7 +66,7 @@ pub use parameter::{Access, Parameter, ParameterId, Persistence, Range, Value};
 pub use protocol::{
     ANSWER_BASE_ID, Answer, Error, Frame, Info, PROTOCOL_VERSION, REQUEST_BASE_ID, Refusal, Request,
 };
-pub use server::{Action, EcuState, LiveWrite, NotLive, Server};
+pub use server::{Action, EcuState, LiveWrite, Measurement, NotLive, Server};
 pub use store::{Loaded, Store, StoreError};
 pub use table::{Table, Values};
 

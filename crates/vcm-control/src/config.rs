@@ -2,8 +2,8 @@
 //!
 //! Every parameter has a [`Bounds`](ecu_core::Bounds) with its default, and
 //! [`Config::check`] is the one place they are checked. A `Config` reaches the
-//! step function only after that check; the parameter store calls it on load
-//! and on every write.
+//! step function only after that check: [`Settings`](crate::Settings) makes it
+//! on load and on every write.
 
 use ecu_core::{Duration, OutOfBounds, Speed};
 

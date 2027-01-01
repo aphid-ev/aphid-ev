@@ -39,7 +39,8 @@
 //! | `LINK_MON_TO_MAIN` | PA10, USART1 RX | |
 //! | `CAN2_RX` / `CAN2_TX` | PB8 / PB9, FDCAN1 | PB8 is also BOOT0, see the option bytes on the wiki |
 //! | `CAN1_RX` / `CAN1_TX` | PB12 / PB13, FDCAN2 | the monitor holds the transceiver in standby |
-//! | `FRAM_*` | PC10 to PC12, PD2, SPI3 | not used yet, a pull-up keeps the FRAM deselected |
+//! | `FRAM_SCK` / `FRAM_MISO` / `FRAM_MOSI` | PC10 / PC11 / PC12, SPI3 | |
+//! | `FRAM_CS` | PD2 | low = selected |
 //! | `MAIN_LED` | PB4 | off, it has no use yet |
 //! | HSE | PF0 / PF1 | 16 MHz crystal |
 
@@ -48,13 +49,16 @@ use ecu_core::AdcReference;
 use embassy_stm32::adc::{Adc, AdcConfig, SampleTime, VrefInt};
 use embassy_stm32::can::{self, CanConfigurator, CanRx, CanTx};
 use embassy_stm32::gpio::{AnyPin, Input, Level, Output, Pull, Speed};
-use embassy_stm32::mode::Async;
+use embassy_stm32::mode::{Async, Blocking};
 use embassy_stm32::peripherals::{
     ADC1, ADC2, DMA1_CH1, DMA1_CH2, FDCAN1, FDCAN2, IWDG, PA4, PA6, PA7, PB15, PC0, PC2, PC3,
     USART1,
 };
+use embassy_stm32::spi::{self, Spi};
+use embassy_stm32::time::Hertz;
 use embassy_stm32::usart::{self, RingBufferedUartRx, Uart, UartTx};
 use embassy_stm32::{Peri, Peripherals, bind_interrupts, dma};
+use embedded_hal_bus::spi::{ExclusiveDevice, NoDelay};
 use static_cell::ConstStaticCell;
 use vcm_common::high_side::Channel;
 use vcm_common::link::BAUD_RATE;
@@ -79,6 +83,15 @@ const SAMPLE_TIME: SampleTime = SampleTime::CYCLES640_5;
 /// Holds about four frames from the monitor.
 static LINK_BUFFER: ConstStaticCell<[u8; 128]> = ConstStaticCell::new([0; 128]);
 
+/// The clock of the FRAM, an eighth of the system clock. The chip allows
+/// 40 MHz, but 36 MHz would leave only 5 ns to read its answer.
+const FRAM_CLOCK: Hertz = Hertz(18_000_000);
+
+/// The FRAM, alone on its bus.
+pub type Fram = drivers::fram::Fram<
+    ExclusiveDevice<Spi<'static, Blocking, spi::mode::Master>, Output<'static>, NoDelay>,
+>;
+
 /// The peripherals of the board, set up and named by what they do.
 pub struct Board {
     pub controls: Controls,
@@ -90,6 +103,7 @@ pub struct Board {
     pub from_can2: CanRx<'static>,
     pub to_monitor: UartTx<'static, Async>,
     pub from_monitor: RingBufferedUartRx<'static>,
+    pub fram: Fram,
     pub watchdog: Peri<'static, IWDG>,
 }
 
@@ -164,6 +178,12 @@ impl Board {
         let ev_can = CanConfigurator::new(p.FDCAN2, p.PB12, p.PB13, Irqs);
         let (to_ev_can, from_ev_can, _) = BusMode::Normal.start(ev_can).split();
 
+        let mut spi = spi::Config::default();
+        spi.frequency = FRAM_CLOCK;
+        let spi = Spi::new_blocking(p.SPI3, p.PC10, p.PC12, p.PC11, spi);
+        let select = Output::new(p.PD2, Level::High, Speed::VeryHigh);
+        let Ok(fram) = ExclusiveDevice::new_no_delay(spi, select);
+
         Self {
             controls,
             switches,
@@ -174,6 +194,7 @@ impl Board {
             from_can2,
             to_monitor,
             from_monitor: from_monitor.into_ring_buffered(LINK_BUFFER.take()),
+            fram: Fram::new(fram),
             watchdog: p.IWDG,
         }
     }

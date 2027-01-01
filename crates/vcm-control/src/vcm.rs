@@ -138,6 +138,14 @@ impl Vcm {
         }
     }
 
+    /// This application with faults that were found before its first step.
+    /// They stay latched as any other.
+    #[must_use]
+    pub fn with_faults(mut self, faults: Faults) -> Self {
+        self.faults.latch(faults);
+        self
+    }
+
     /// The heartbeat of an inverter that has not reported yet.
     const fn untracked_inverter(now: Instant) -> Heartbeat<InverterStatus> {
         Heartbeat::new(now, None, HEARTBEAT_TIMEOUT)
@@ -384,6 +392,7 @@ impl Application for Vcm {
             high_side_select,
             high_side_loads: *self.high_side.loads(),
             contactors: contactors.command(),
+            contactors_open: contactors.is_open(),
             monitor: MainToMonitor {
                 header: self.monitor.send(),
                 state: self.vehicle.state(direction),

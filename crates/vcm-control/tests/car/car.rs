@@ -13,6 +13,7 @@ use can2::{
 };
 use ecu_core::{Application, Debounce, Duration, Fraction, Instant, Milliamperes, Millivolts};
 use ev_can::INVERTER_STATUS_ID;
+use parameters::{Answer, NodeId, Request};
 use vcm_common::high_side::Channels;
 use vcm_common::link::{
     Accelerator, MainState, MainToMonitor, MainToMonitorDecoder, Message, MonitorState,
@@ -21,8 +22,10 @@ use vcm_common::link::{
 use vcm_control::contactors::State;
 use vcm_control::inputs::Received;
 use vcm_control::outputs::Pins;
-use vcm_control::{Config, Fault, Faults, Inputs, Outputs, Vcm};
+use vcm_control::{Config, Fault, Faults, Inputs, Outputs, Settings, Vcm};
 use vcm_supervisor::Supervisor;
+
+use crate::common::memory::{Memory, VERSION};
 
 /// The voltage of each pack in mV.
 pub const PACK: u32 = 180_000;
@@ -248,6 +251,12 @@ pub struct Car {
     pub now: u32,
     pub vcm: Vcm,
     pub config: Config,
+    /// The FRAM of the VCM, and the parameters from it. They are in use from
+    /// the first request.
+    memory: Memory,
+    settings: Settings,
+    /// What the main MCU read in its last step.
+    inputs: Inputs,
     pub key: bool,
     /// The key is in START.
     pub start: bool,
@@ -333,9 +342,21 @@ impl Car {
 
     pub fn with_config(config: Config) -> Self {
         Self {
-            now: 0,
-            vcm: Vcm::new(Instant::ZERO),
             config,
+            ..Self::with_memory(Memory::filled(0))
+        }
+    }
+
+    /// A car that wakes with the parameters in `memory`.
+    pub fn with_memory(mut memory: Memory) -> Self {
+        let settings = Settings::load(&mut memory, VERSION);
+        Self {
+            now: 0,
+            vcm: Vcm::new(Instant::ZERO).with_faults(settings.faults()),
+            config: settings.config().clone(),
+            memory,
+            settings,
+            inputs: Inputs::default(),
             key: true,
             start: false,
             brake: false,
@@ -612,6 +633,7 @@ impl Car {
 
         let now = Instant::from_millis(self.now);
         let mut outputs = self.vcm.step(now, &inputs, &self.config);
+        self.inputs = inputs;
         if let Some(bug) = self.bug {
             bug(&mut outputs);
         }
@@ -637,6 +659,27 @@ impl Car {
         }
         let mut buffer = [0; MainToMonitor::FRAME_SIZE];
         self.serial = self.outputs.monitor.encode(&mut buffer).unwrap().to_vec();
+    }
+
+    /// Sends a request from the service tool, and gives the answer. Both go over
+    /// the bus as frames.
+    pub fn ask(&mut self, request: Request) -> Answer {
+        let frame = request.to_frame(NodeId::VCM);
+        let (node, request) = Request::from_frame(&frame).unwrap();
+        assert_eq!(node, NodeId::VCM);
+        let state = self.outputs.ecu_state();
+        let answer = self
+            .settings
+            .answer(request, &self.inputs, state, &mut self.memory);
+        self.config = self.settings.config().clone();
+        let frame = answer.to_frame(NodeId::VCM);
+        assert_eq!(Answer::from_frame(&frame), Ok((NodeId::VCM, answer)));
+        answer
+    }
+
+    /// The same car after the VCM has slept and woken again.
+    pub fn restarted(&self) -> Self {
+        Self::with_memory(self.memory.clone())
     }
 
     /// What the main MCU decodes in one step. It gets nothing from EV-CAN while

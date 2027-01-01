@@ -82,7 +82,7 @@ impl<T: Record<N>, const N: usize, const COPY: usize> RecordStore<T, N, COPY> {
         self.stored = match loaded {
             Loaded::Saved { .. } => T::decode(&values),
             Loaded::Blank => T::BLANK,
-            Loaded::Damaged | Loaded::Unavailable => None,
+            Loaded::Conflict | Loaded::Damaged | Loaded::Unavailable => None,
         };
         self.stored
     }

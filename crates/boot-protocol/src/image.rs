@@ -311,6 +311,19 @@ pub const fn parse_version_part(text: &str) -> u8 {
     value as u8
 }
 
+/// The version in the `Cargo.toml` of the application that uses this, which
+/// [`image_header!`](crate::image_header) puts in its image header.
+#[macro_export]
+macro_rules! package_version {
+    () => {
+        $crate::SemVer {
+            major: $crate::parse_version_part(env!("CARGO_PKG_VERSION_MAJOR")),
+            minor: $crate::parse_version_part(env!("CARGO_PKG_VERSION_MINOR")),
+            patch: $crate::parse_version_part(env!("CARGO_PKG_VERSION_PATCH")),
+        }
+    };
+}
+
 /// Reserves the image header in an application, with the version from the
 /// application's `Cargo.toml`.
 ///
@@ -327,14 +340,8 @@ macro_rules! image_header {
     ($ecu:expr) => {
         #[unsafe(link_section = ".image_header")]
         #[used]
-        static IMAGE_HEADER: $crate::ImageHeader = $crate::ImageHeader::unsealed(
-            $crate::SemVer {
-                major: $crate::parse_version_part(env!("CARGO_PKG_VERSION_MAJOR")),
-                minor: $crate::parse_version_part(env!("CARGO_PKG_VERSION_MINOR")),
-                patch: $crate::parse_version_part(env!("CARGO_PKG_VERSION_PATCH")),
-            },
-            $ecu,
-        );
+        static IMAGE_HEADER: $crate::ImageHeader =
+            $crate::ImageHeader::unsealed($crate::package_version!(), $ecu);
     };
 }
 
