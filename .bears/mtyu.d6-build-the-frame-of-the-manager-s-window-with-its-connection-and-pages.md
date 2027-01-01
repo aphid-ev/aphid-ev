@@ -28,10 +28,11 @@ The window that every page lives in: connecting and disconnecting, the state of 
 - [ ] A page is added in one place, with its name, its icon and the ECU it belongs to. M7 and M10 add theirs this way.
 - [ ] Received frames change the state at once, but the window draws at most once per frame of the screen.
 - [ ] Closing the window or disconnecting during a firmware update asks first.
-- [ ] The light and the dark theme follow the system, and the user can choose one.
+- [ ] The window has the dark theme of the design, whatever the system uses. The colours are in one place, so that a light theme can be added later.
 - [ ] Tests on GPUI's headless platform: connect to the simulated car, disconnect, and an interface that goes away.
 
 ## Implementation notes
+- The mockups are on the `manager` wiki page, and they are a proposal. Deviate from them when there is a good reason, such as complexity or bad usability, and say so in the pull request.
 - The session of `mtyu.zy` runs on its own thread. Logic that is not about drawing belongs in `manager-core`.
 
 ## Verification

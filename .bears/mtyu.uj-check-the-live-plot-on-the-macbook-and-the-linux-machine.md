@@ -17,7 +17,7 @@ Look at the live plot on both computers before the pages are built on GPUI.
 
 ## Steps
 1. Start the example with its recipe from `mtyu.j8` on the Linux machine, and let it run for a few minutes.
-2. Resize the window, and switch between the light and the dark theme.
+2. Resize the window.
 3. Do the same on the MacBook, on battery.
 
 ## Expected result

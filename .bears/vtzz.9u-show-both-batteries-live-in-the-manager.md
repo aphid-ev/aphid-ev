@@ -27,6 +27,7 @@ A page in the manager with the front and the rear pack beside each other: curren
 - [ ] Host tests against the fake bus: both packs, one silent pack, an unknown cell and a tripped BMS.
 
 ## Implementation notes
+- The mockups are on the `manager` wiki page, and they are a proposal. Deviate from them when there is a good reason, such as complexity or bad usability, and say so in the pull request.
 - The data is already on Aphid-CAN, in `BmsStatus`, `BmsMeasurements`, the cell extremes and the cell values of `crates/aphid-can`. All groups of cell values take 540 ms.
 
 ## Verification

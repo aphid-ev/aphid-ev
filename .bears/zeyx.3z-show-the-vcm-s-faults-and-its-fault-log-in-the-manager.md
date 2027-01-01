@@ -28,6 +28,7 @@ The manager shows the faults that the VCM has latched now, and the log of earlie
 - [ ] Host tests against the fake bus: no fault, several faults, an empty log, a full log, a damaged entry, a refused clear and no answer.
 
 ## Implementation notes
+- The mockups are on the `manager` wiki page, and they are a proposal. Deviate from them when there is a good reason, such as complexity or bad usability, and say so in the pull request.
 - The texts come from the shared definitions of `6y59.8u` and are not repeated here.
 - `mtyu.49` has the core that finds the ECUs and reads their parameters.
 

@@ -27,5 +27,8 @@ A page with every message on the bus, to see what is there and what is missing.
 - [ ] It stays usable on a full bus, about 4000 frames per second.
 - [ ] Headless tests with the simulated car and with a log.
 
+## Implementation notes
+- The mockups are on the `manager` wiki page, and they are a proposal. Deviate from them when there is a good reason, such as complexity or bad usability, and say so in the pull request.
+
 ## Verification
 `just host ci`, and a look at the page with the simulated car.

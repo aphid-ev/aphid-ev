@@ -30,6 +30,7 @@ The window runs the same updates as the command line, and shows what the user ha
 - [ ] Headless tests with the simulated car: one ECU, the whole car, an interruption followed by a second run, and an ECU that refuses to reset.
 
 ## Implementation notes
+- The mockups are on the `manager` wiki page, and they are a proposal. Deviate from them when there is a good reason, such as complexity or bad usability, and say so in the pull request.
 - The procedure stays in `manager-core`. Texts that both programs show, such as `rescue` in the command line, move there.
 
 ## Safety

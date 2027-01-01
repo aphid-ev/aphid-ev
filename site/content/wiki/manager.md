@@ -1,0 +1,121 @@
+---
+title: Manager
+category: Software
+tags: [software, canbus]
+created: 2027-01-01
+---
+
+The manager is the program on the computer that talks to the ECUs of the car over
+[[Aphid-CAN]], through the [[can-usb]]. Today it is a command line that
+[[bootloader#tool|flashes one ECU]]. It will also be a window for firmware updates, parameters and
+live data. The window is not built yet, and this page describes its design.
+
+# Design of the window {#design}
+
+> The design is a proposal from 2027-01-01. The window may deviate from it when there is a good reason, such
+> as complexity or bad usability.
+
+The pictures are mockups. Their fault names, parameter names and limits come from the firmware.
+Their readings, versions and serial numbers are made up.
+
+The window is used on a laptop at the bench, and in the passenger seat while someone else drives. The
+live values and the buttons for tuning are therefore large.
+
+## Layout {#layout}
+
+The icons at the left edge choose one of five areas: Car, Drive, Batteries, Faults and Bus. The settings
+are at the bottom. The sidebar beside the icons changes with the area. The Car area has a list of the ECUs
+there, each with its parameters and its firmware. Some pages open a panel on the right with the details of
+the selected row.
+
+The top of the sidebar says what the window is connected to, and has the Disconnect button. The bottom
+shows the state and the load of the bus. Both are visible on every page while the window is connected.
+
+![The page with the ECUs of the car, with their states, versions and actions, and the details of the front BMS on the right](/static/images/manager_ecus.webp "The ECUs of the car")
+
+## Colours and marks {#marks}
+
+The window has the colours and the fonts of this site, in a dark theme only. Colour is never the only
+sign, so a mark also has an icon, a word or both.
+
+| What | How it looks |
+| --- | --- |
+| Selected, or in order | Green |
+| Needs attention, such as a change that is not saved | Amber |
+| Fault, refusal or failure | Red |
+| Unknown value | A question mark in a dashed frame, the word "Unknown" in a table, or a gap in a plot |
+| Old value, whose message has stopped | Struck through. On the bus page the row is red, with the word "Stopped" and the time since the last message |
+| Simulated car or recorded log | An amber strip across the top of the window, with the reason in words |
+
+![The page with the ECUs under an amber strip that says that the car is simulated](/static/images/manager_simulated.webp "The strip that marks a simulated car")
+
+## Connecting {#connecting}
+
+The window starts without a connection. The user chooses the interface, the simulated car or a recorded
+log. When a connection is lost, this page says why.
+
+![The page for choosing the interface, the simulated car or a recorded log, with a message that the interface was unplugged](/static/images/manager_connect.webp "Not connected")
+
+## Parameters {#parameters}
+
+- The window shows each value in the unit that is most convenient for the user, such as Nm, % or km/h.
+  The [[parameters#table|table]] of the ECU may use another, such as mNm. The window rounds an entered
+  value to the nearest one that the protocol can carry, and then shows the value that the ECU uses.
+- A change goes to the ECU at once. Saving it in the ECU is always a separate step. A bar at the bottom
+  counts the changes that are not saved, and each changed row shows the saved value.
+- The limits and the default are beside the value. When the ECU refuses a value, the row says why.
+- A value that can only be changed in the safe state has a lock. A value that the ECU measures has a
+  button for that and no field.
+
+![The parameters of the VCM, with two changes that are not saved, one refused value and one locked value](/static/images/manager_parameters.webp "Parameters")
+
+## Drive {#drive}
+
+The speed, the torque request and the motor speed are large enough to read in a moving car. The plots show
+the last 30 s. The torque parameters are in the sidebar, so that a change and its effect are seen together.
+They follow the same rules as the [[#parameters|other parameters]].
+
+![Live speed, torque and motor speed with plots, and the torque parameters in the sidebar](/static/images/manager_drive.webp "Drive")
+
+## Batteries {#batteries}
+
+The two packs are beside each other. One row of cells is one module, with its two temperatures at the end.
+The highest and the lowest value of each pack are marked with a word.
+
+![The front and the rear pack with their state, every cell voltage and every temperature](/static/images/manager_batteries.webp "Batteries")
+
+## Faults {#faults}
+
+The page shows the [[faults]] that the VCM has latched now, and below them its
+[[main-firmware#fault-log|fault log]]. Each fault has its meaning for the driver in words: stop, no restart,
+or check later. The panel on the right has the probable causes.
+
+![Three latched faults, the fault log and the probable causes of the selected fault](/static/images/manager_faults.webp "Faults")
+
+## Bus {#bus}
+
+Each message has one row, which stays in its place while the values change. The panel on the right shows the
+decoded values of the selected message. The page only listens and cannot send a frame.
+
+![The messages on Aphid-CAN with their rate, age and bytes, and the decoded motion message](/static/images/manager_bus.webp "Bus")
+
+## Firmware update {#update}
+
+Before an update the window shows the old and the new versions and the steps from
+[[bootloader#update|updating an ECU in the car]]. It sends nothing until the user presses the button.
+
+![The ECUs that will be updated and the steps to do at the car](/static/images/manager_update_start.webp "Before an update of the car")
+
+While it runs, the sidebar shows the progress on every page.
+
+![The rear BMS at 62 percent, with the front BMS done and the display waiting](/static/images/manager_update_running.webp "An update that runs")
+
+After a failure the window says which ECUs are updated, which are not, and what to do when the ECU does not
+answer. The update continues from the ECU that failed.
+
+![An update that stopped at the rear BMS, with the steps to continue](/static/images/manager_update_failed.webp "An update that failed")
+
+A single ECU can also be updated from an image file. An image that is older than the installed firmware
+needs its own confirmation.
+
+![The firmware of the front BMS with an older image file chosen and a question whether to install it](/static/images/manager_update_one.webp "One ECU, with an older image")
