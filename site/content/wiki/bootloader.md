@@ -327,16 +327,31 @@ A power cycle then no longer catches a node, and the [[#reset-request|reset requ
 is the way in. A node without a valid image still stays in the bootloader after
 any reset.
 
-## Planned: watchdog {#watchdog}
+## Watchdog {#watchdog}
 
-A valid image that hangs would start again at every power-on, with no wait
-in which to catch the node. The bootloader will therefore start the
-independent watchdog of the MCU before it starts the application. An
-application that hangs is reset by the watchdog, and the bootloader then
-waits for a catch.
+The bootloader starts the independent watchdog of the MCU as the last step
+before the jump. An application that hangs is reset by the watchdog, and the
+bootloader then waits 500 ms for a catch. An image that hangs can therefore
+always be replaced over CAN.
 
-The watchdog cannot be stopped once it runs, so every application has to
-feed it. The [[firmware#binary|step loop]] that all ECUs share does that.
+The watchdog cannot be stopped once it runs, so every application has to feed
+it:
+
+- The application must feed it within 480 ms of the jump. The bootloader leaves
+  the watchdog at its reset values, a prescaler of 4 and a reload of `0xfff`.
+  They give 512 ms at 32 kHz. The LSI oscillator runs at 29.5 to 34 kHz over the
+  whole temperature range, which gives 482 to 555 ms.
+- After that the application may set a shorter time. The
+  [[firmware#binary|step loop]] that the ECUs share sets 100 ms and feeds the
+  watchdog every 10 ms. `can-echo` sets 500 ms.
+
+The VCM needs only a small part of the 480 ms. Its main MCU has the most to do
+before its first step: it starts the peripherals and loads the parameters, the
+odometer and the fault log. Reading all 32 KiB of the FRAM at 18 MHz would take
+about 15 ms.
+
+The bootloader never runs the watchdog while it waits, erases or writes. A reset
+stops the watchdog, also one that the application asks for.
 
 ## Finding the node {#probe}
 

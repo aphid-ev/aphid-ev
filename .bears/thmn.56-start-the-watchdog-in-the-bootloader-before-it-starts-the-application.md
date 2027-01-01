@@ -1,15 +1,16 @@
 ---
 id: thmn.56
 title: Start the watchdog in the bootloader before it starts the application
-status: open
+status: done
 priority: P1
 created: "2026-12-21T23:29:49.808789579Z"
-updated: "2026-12-21T23:29:49.808789579Z"
+updated: "2027-01-01T13:22:14.998774590Z"
 tags:
   - bootloader
   - crates
 depends_on:
   - 6y59.85
+attempts: 1
 ---
 
 ## Summary
@@ -19,11 +20,11 @@ The bootloader starts the independent watchdog before the jump, so an applicatio
 `ecus/bootloader`, `ecus/bootloader/can-echo`, every firmware that starts behind the bootloader, the `bootloader` wiki page.
 
 ## Acceptance criteria
-- [ ] The bootloader starts the watchdog as the last step before the jump, and never while it erases or programs flash.
-- [ ] The time is long enough for the slowest application to start and reach its step loop. The wiki has the value and what it is based on.
-- [ ] `can-echo` and every firmware in `ecus/` feed the watchdog. A firmware that does not would be reset over and over.
-- [ ] A watchdog reset gives the 500 ms wait.
-- [ ] The size of the bootloader is reported before and after.
+- [x] The bootloader starts the watchdog as the last step before the jump, and never while it erases or programs flash.
+- [x] The time is long enough for the slowest application to start and reach its step loop. The wiki has the value and what it is based on.
+- [x] `can-echo` and every firmware in `ecus/` feed the watchdog. A firmware that does not would be reset over and over.
+- [x] A watchdog reset gives the 500 ms wait.
+- [x] The size of the bootloader is reported before and after.
 
 ## Implementation notes
 - The independent watchdog cannot be stopped once it runs. The application may only change its time.
