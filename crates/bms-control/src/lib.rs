@@ -2,7 +2,7 @@
 //!
 //! One [`BmsController`] holds the application's state and implements
 //! [`ecu_core::Application`]. Both controllers run the same code, and
-//! [`can2::Bms`] says which pack it is. The binary calls its
+//! [`aphid_can::Bms`] says which pack it is. The binary calls its
 //! [`step`](ecu_core::Application::step) every 10 ms with the inputs it
 //! gathered, and applies the outputs it returns. The `firmware` wiki page
 //! describes the structure, and the `bms` page the behaviour.

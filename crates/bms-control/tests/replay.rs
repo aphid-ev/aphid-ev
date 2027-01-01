@@ -1,6 +1,10 @@
 //! A recorded drive is the parameters and a list of inputs with their times,
 //! serialised with serde. Replaying it gives the same outputs and charge as the drive did.
 
+use aphid_can::{
+    AliveCounter, Bms, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors, CurrentLimit,
+    Numbered, RearContactors,
+};
 use bms_control::auxiliary::MainContacts;
 use bms_control::charge::ChargeCounter;
 use bms_control::current::RawCurrent;
@@ -9,10 +13,6 @@ use bms_control::measurements::Freshness;
 use bms_control::state_of_charge::ChargeEstimate;
 use bms_control::voltages::LeadState;
 use bms_control::{BmsController, Config, Inputs, Outputs};
-use can2::{
-    AliveCounter, Bms, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors, CurrentLimit,
-    Numbered, RearContactors,
-};
 use ecu_core::{Application, Fraction, Instant, Milliamperes, Millivolts};
 
 /// A short drive: the offset is measured, then a current that changes. The

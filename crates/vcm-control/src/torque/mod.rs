@@ -9,7 +9,7 @@
 //! without a valid pedal signal, motor speed or battery limit there is no
 //! torque at all. The filter delays none of these.
 
-use can2::Direction;
+use aphid_can::Direction;
 use ecu_core::{Fraction, Instant, MillinewtonMetres, OutOfBounds, Speed};
 use vcm_common::accelerator::RELEASED;
 use vcm_common::torque::STANDSTILL_RPM;

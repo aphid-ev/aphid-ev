@@ -1,8 +1,8 @@
 //! The service mode: the inverter and the monitor are reached from the service
 //! socket, with the contactors open.
 
+use aphid_can::Contactors;
 use boot_protocol::{Command, Frame, NodeId, SubBlock};
-use can2::Contactors;
 use parameters::{Answer, LogWord, ParameterId, Refusal, Request, Value};
 use proptest::prelude::*;
 use vcm_common::link::{MainState, MonitorState};
@@ -43,7 +43,7 @@ fn step(car: &mut Car) {
     }
     car.step();
     if gateway == Gateway::Closed {
-        assert_eq!((car.to_can1.len(), car.to_can2.len()), (0, 0));
+        assert_eq!((car.to_ev_can.len(), car.to_aphid_can.len()), (0, 0));
     }
 }
 
@@ -53,12 +53,12 @@ fn run(car: &mut Car, millis: u32) {
     }
 }
 
-/// Steps until the tool gets an answer on CAN2, and gives the time.
+/// Steps until the tool gets an answer on Aphid-CAN, and gives the time.
 fn time_to_answer(car: &mut Car) -> u32 {
     let start = car.now;
     loop {
         step(car);
-        if !car.to_can2.is_empty() {
+        if !car.to_aphid_can.is_empty() {
             return car.now - start;
         }
         assert!(car.now - start < 20_000, "no answer");
@@ -86,7 +86,7 @@ fn update_monitor(car: &mut Car, millis: u32) {
     let was_powered = car.outputs.pins.ev_ctrl;
     for _ in 0..millis / 10 {
         step(car);
-        assert_eq!(car.to_can1.len(), 1);
+        assert_eq!(car.to_ev_can.len(), 1);
         assert!(was_powered || !car.outputs.pins.ev_ctrl);
     }
     car.tool = vec![Frame::command(MONITOR, &Command::Start)];
@@ -122,8 +122,8 @@ fn the_inverter_answers_with_the_ev_relay_on() {
     time_to_answer(&mut car);
     for _ in 0..6_000 {
         step(&mut car);
-        assert_eq!(car.to_can1, diagnostics());
-        assert_eq!(car.to_can2.len(), 1);
+        assert_eq!(car.to_ev_can, diagnostics());
+        assert_eq!(car.to_aphid_can.len(), 1);
         assert!(car.outputs.pins.ev_ctrl && !car.outputs.pins.dcdc_en);
         assert_eq!(car.torque(), 0);
     }
@@ -214,7 +214,7 @@ fn a_monitor_that_stops_while_the_contactors_open_is_a_fault() {
     assert!(car.is_open());
 }
 
-/// A monitor that ignores the request, or that keeps the main MCU off CAN1. The
+/// A monitor that ignores the request, or that keeps the main MCU off EV-CAN. The
 /// tool sends before the key is turned on, and so catches the bootloader.
 #[test]
 fn a_monitor_that_does_not_reset_is_caught_after_a_wake() {
@@ -278,7 +278,7 @@ fn start_and_the_gear_lever_do_nothing_in_the_service_mode() {
         for _ in 0..500 {
             step(&mut car);
             assert_eq!(car.state(), MainState::Off);
-            assert_eq!(car.outputs.monitor.direction, can2::Direction::Neutral);
+            assert_eq!(car.outputs.monitor.direction, aphid_can::Direction::Neutral);
             assert_eq!(car.torque(), 0);
         }
         assert!(car.is_open());
@@ -318,7 +318,7 @@ fn the_other_job_starts_after_the_first_has_ended() {
         for _ in 0..SERVICE_TIMEOUT.as_millis() / 10 - 1 {
             step(&mut car);
             assert_eq!(car.outputs.gateway, Gateway::Open(first));
-            assert!(car.to_can1.is_empty());
+            assert!(car.to_ev_can.is_empty());
         }
         time_to_answer(&mut car);
         assert_eq!(car.outputs.gateway, Gateway::Open(second));
@@ -498,8 +498,8 @@ proptest! {
             for _ in 0..steps {
                 let was_driving = matches!(car.state(), MainState::Ready | MainState::Drive);
                 step(&mut car);
-                prop_assert!(!was_driving || car.to_can1.is_empty());
-                for frame in &car.to_can1 {
+                prop_assert!(!was_driving || car.to_ev_can.is_empty());
+                for frame in &car.to_ev_can {
                     let listed = [0x784, 0x7b4, 0x7d4, 0x7e4, 0x7f4];
                     prop_assert!(listed.contains(&frame.id()));
                 }

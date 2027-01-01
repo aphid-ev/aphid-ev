@@ -1,6 +1,7 @@
 //! One BMS controller: the application of `bms-control`, and the board
 //! around it with the timing of its measurements.
 
+use aphid_can::{Bms, CellVoltage, Celsius, Message, Numbered};
 use bms_control::current::RawCurrent;
 use bms_control::inputs::{
     BOARDS, BoardReading, CELLS_PER_BOARD, CellReading, MAX_CURRENTS, PackVoltages,
@@ -9,7 +10,6 @@ use bms_control::inputs::{
 use bms_control::state_of_charge::ChargeEstimate;
 use bms_control::voltages::LeadState;
 use bms_control::{BmsController, Config, Inputs, Outputs};
-use can2::{Bms, CellVoltage, Celsius, Message, Numbered};
 use ecu_core::{Application, Duration, Instant, Milliamperes};
 
 use crate::bus::{Bus, Sender};
@@ -145,7 +145,7 @@ impl Controller {
             running
                 .inputs
                 .received
-                .receive_can2(received.message, received.counter);
+                .receive_aphid_can(received.message, received.counter);
         }
     }
 

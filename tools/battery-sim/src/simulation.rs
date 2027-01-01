@@ -1,9 +1,9 @@
 //! The battery, the two BMS controllers, the VCM and the car together.
 
+use aphid_can::Bms;
 use bms_control::Config;
 use bms_control::inputs::{BOARDS, CELLS_PER_BOARD, PackVoltages};
 use bms_control::state_of_charge::{CellEstimate, ChargeEstimate};
-use can2::Bms;
 use ecu_core::{Duration, Instant, Millivolts};
 
 use crate::bus::Bus;

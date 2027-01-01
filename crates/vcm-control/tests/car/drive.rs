@@ -1,6 +1,6 @@
 //! From the key to the torque request, and back to sleep.
 
-use can2::{BmsState, Direction, OpenReason, TripReason};
+use aphid_can::{BmsState, Direction, OpenReason, TripReason};
 use ecu_core::{Millimetres, Ratio, Speed};
 use proptest::prelude::*;
 use vcm_common::link::{MainState, MonitorState};

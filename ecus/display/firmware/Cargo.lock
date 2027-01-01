@@ -27,6 +27,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "aphid-can"
+version = "0.1.0"
+dependencies = [
+ "boot-protocol",
+ "crc",
+ "ecu-core",
+ "embedded-can",
+ "strum",
+]
+
+[[package]]
 name = "arrayref"
 version = "0.3.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -122,17 +133,6 @@ name = "byteorder"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
-
-[[package]]
-name = "can2"
-version = "0.1.0"
-dependencies = [
- "boot-protocol",
- "crc",
- "ecu-core",
- "embedded-can",
- "strum",
-]
 
 [[package]]
 name = "cfg-if"
@@ -277,7 +277,7 @@ dependencies = [
 name = "display"
 version = "0.1.0"
 dependencies = [
- "can2",
+ "aphid-can",
  "cortex-m",
  "cortex-m-rt",
  "defmt",
@@ -297,7 +297,7 @@ dependencies = [
 name = "display-control"
 version = "0.1.0"
 dependencies = [
- "can2",
+ "aphid-can",
  "ecu-core",
 ]
 
@@ -305,8 +305,8 @@ dependencies = [
 name = "display-ui"
 version = "0.1.0"
 dependencies = [
+ "aphid-can",
  "bytemuck",
- "can2",
  "display-control",
  "libm",
  "resvg",

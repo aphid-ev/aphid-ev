@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-can2 = { path = "../can2" }
+aphid-can = { path = "../aphid-can" }
 bytemuck = { version = "1.25.0", features = ["derive", "min_const_generics", "must_cast"] }
 display-control = { path = "../display-control" }
 libm = "0.2.16"

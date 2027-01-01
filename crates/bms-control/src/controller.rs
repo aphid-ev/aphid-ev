@@ -14,7 +14,7 @@ use crate::outputs::Outputs;
 use crate::protection::Protection;
 use crate::state_of_charge::{ChargeEstimate, ChargeEstimator};
 use crate::voltages::{OutputLead, StackCheck};
-use can2::{Bms, BmsMeasurements, BmsState, BmsStatus};
+use aphid_can::{Bms, BmsMeasurements, BmsState, BmsStatus};
 use ecu_core::{Application, Fraction, Instant, Milliamperes};
 
 /// Measures the string current and the charge out of the battery with the
@@ -241,7 +241,7 @@ mod tests {
     use crate::state_of_charge::CellEstimate;
     use crate::storage::{LeadStore, tests::Memory};
     use crate::voltages::LeadState;
-    use can2::{
+    use aphid_can::{
         AliveCounter, BlockReason, CellVoltage, Celsius, ContactorCommand, Contactors,
         CurrentLimit, Numbered, OpenReason, RearContactors, StateOfCharge, StringCurrent,
         TripReason,
@@ -979,7 +979,7 @@ mod tests {
     #[test]
     fn a_command_with_a_wrong_crc_does_not_release_the_block() {
         let mut front = BmsController::new(Instant::ZERO, Bms::Front, INTACT);
-        let command = can2::Message::ContactorCommand(ContactorCommand::default());
+        let command = aphid_can::Message::ContactorCommand(ContactorCommand::default());
         let frame = command.encode(AliveCounter::new(1));
         let mut wrong = frame;
         wrong[7] ^= 1;
@@ -992,9 +992,10 @@ mod tests {
                 received: Received::default(),
                 ..inputs(Contactors::OPEN, 0)
             };
-            if let Ok((message, counter)) = can2::Message::decode(can2::CONTACTOR_COMMAND_ID, &data)
+            if let Ok((message, counter)) =
+                aphid_can::Message::decode(aphid_can::CONTACTOR_COMMAND_ID, &data)
             {
-                inputs.received.receive_can2(message, counter);
+                inputs.received.receive_aphid_can(message, counter);
             }
             let outputs = front.step(Instant::from_millis(millis), &inputs, &Config::default());
             assert_eq!(outputs.status.state, expected);

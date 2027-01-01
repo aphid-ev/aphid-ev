@@ -8,7 +8,7 @@ repository.workspace = true
 
 [dependencies]
 boot-protocol = { path = "../boot-protocol" }
-can2 = { path = "../can2" }
+aphid-can = { path = "../aphid-can" }
 crc = "3.4.0"
 ecu-core = { path = "../ecu-core" }
 embedded-storage = "0.3.1"
@@ -30,4 +30,4 @@ vcm-supervisor = { path = "../vcm-supervisor" }
 [features]
 # Serialize and deserialize `Inputs` and `Outputs`, to record a drive and
 # replay it in a test.
-serde = ["dep:serde", "can2/serde", "ecu-core/serde", "ev-can/serde"]
+serde = ["dep:serde", "aphid-can/serde", "ecu-core/serde", "ev-can/serde"]

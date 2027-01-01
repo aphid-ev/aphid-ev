@@ -18,7 +18,7 @@ use crate::stop_lamps::{Braking, StopLamps};
 use crate::torque::battery::BatteryLimits;
 use crate::torque::{Drive, TorqueControl};
 use crate::vehicle::{PowerHold, Vehicle, VehicleConditions};
-use can2::{
+use aphid_can::{
     BmsMeasurements, BmsStatus, CurrentLimit, Direction, Feed, Message, Numbered, vcm as live,
 };
 use ecu_core::{
@@ -558,7 +558,7 @@ impl Application for Vcm {
 mod tests {
     use super::*;
     use crate::service::ServiceFrames;
-    use can2::{AliveCounter, BmsState, Numbered, PackVoltage, StringCurrent};
+    use aphid_can::{AliveCounter, BmsState, Numbered, PackVoltage, StringCurrent};
     use core::ops::Deref;
     use ecu_core::Millivolts;
     use vcm_common::link::{Accelerator, Header, MonitorToMain, Sequence};

@@ -1,7 +1,7 @@
 [package]
 name = "parameters"
 version = "0.1.0"
-description = "Parameter tables of the DIY ECUs, their protocol on CAN2 and their storage"
+description = "Parameter tables of the DIY ECUs, their protocol on Aphid-CAN and their storage"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

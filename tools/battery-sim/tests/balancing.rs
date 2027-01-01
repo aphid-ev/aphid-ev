@@ -1,9 +1,9 @@
 //! The balancing after a charge, on the simulated battery.
 
+use aphid_can::Bms;
 use battery_sim::{ChannelError, Errors, Profile, Scenario, Simulation, Spread};
 use bms_control::Config;
 use bms_control::inputs::{BOARDS, CELLS_PER_BOARD, PerCell};
-use can2::Bms;
 use ecu_core::Millivolts;
 
 /// The difference that the VCM counts as balanced, in V.

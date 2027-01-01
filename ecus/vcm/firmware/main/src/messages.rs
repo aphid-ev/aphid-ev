@@ -6,8 +6,8 @@
 //! that sends stops, the BMS controllers, the inverter or the monitor miss the
 //! VCM.
 
+use aphid_can::{AliveCounter, ContactorCommand, Message as AphidCanMessage, Numbered};
 use boot_protocol::Frame as BootFrame;
-use can2::{AliveCounter, ContactorCommand, Message as Can2Message, Numbered};
 use defmt::warn;
 use ecu_common::Mailbox;
 use embassy_futures::select::{Either, select};
@@ -34,7 +34,7 @@ pub static TO_EV_CAN: Signal<CriticalSectionRawMutex, EvCanFrames> = Signal::new
 pub static TO_BMS: Signal<CriticalSectionRawMutex, ContactorCommand> = Signal::new();
 /// Has something only in the steps with a message for the display or the
 /// manager.
-pub static STATUS: Signal<CriticalSectionRawMutex, Numbered<Can2Message>> = Signal::new();
+pub static STATUS: Signal<CriticalSectionRawMutex, Numbered<AphidCanMessage>> = Signal::new();
 /// The last request of the service tool, with the node it is for, until the next
 /// step answers it. The tool sends the next one after the answer.
 pub static REQUEST: Signal<CriticalSectionRawMutex, (NodeId, Request)> = Signal::new();
@@ -49,24 +49,24 @@ pub async fn receive_ev_can(mut can: CanRx<'static>) -> ! {
         let Ok(envelope) = can.read().await else {
             continue;
         };
-        FORWARDER.pass(Bus::Can1, &envelope.frame);
+        FORWARDER.pass(Bus::EvCan, &envelope.frame);
         if let Ok(message) = EvCanMessage::from_can(&envelope.frame) {
             RECEIVED.put(|received| received.receive_ev_can(message));
         }
     }
 }
 
-/// Receives CAN2, as [`receive_ev_can`] does EV-CAN. An update of the monitor fills
+/// Receives Aphid-CAN, as [`receive_ev_can`] does EV-CAN. An update of the monitor fills
 /// the bus, so the driver's interrupt takes the frames out of the controller.
 #[embassy_executor::task]
-pub async fn receive_can2(can: BufferedCanReceiver) -> ! {
+pub async fn receive_aphid_can(can: BufferedCanReceiver) -> ! {
     loop {
         let Ok(envelope) = can.receive().await else {
             continue;
         };
-        FORWARDER.pass(Bus::Can2, &envelope.frame);
-        if let Ok((message, counter)) = Can2Message::from_can(&envelope.frame) {
-            RECEIVED.put(|received| received.receive_can2(message, counter));
+        FORWARDER.pass(Bus::AphidCan, &envelope.frame);
+        if let Ok((message, counter)) = AphidCanMessage::from_can(&envelope.frame) {
+            RECEIVED.put(|received| received.receive_aphid_can(message, counter));
         } else if let Ok(frame) = Frame::from_can(&envelope.frame)
             && let Ok(request) = Request::from_frame(&frame)
         {
@@ -77,7 +77,7 @@ pub async fn receive_can2(can: BufferedCanReceiver) -> ! {
             // No message of the car has the identifier of a job.
             RECEIVED.put(|received| {
                 received.receive_boot(&frame);
-                received.service.receive_can2(frame.id());
+                received.service.receive_aphid_can(frame.id());
             });
         }
     }
@@ -91,7 +91,7 @@ pub async fn receive_can2(can: BufferedCanReceiver) -> ! {
 #[embassy_executor::task]
 pub async fn send_ev_can(mut can: CanTx<'static>) -> ! {
     loop {
-        let frames = match select(TO_EV_CAN.wait(), FORWARDER.next(Bus::Can1)).await {
+        let frames = match select(TO_EV_CAN.wait(), FORWARDER.next(Bus::EvCan)).await {
             Either::First(frames) => frames,
             Either::Second(frame) => {
                 can.write(&frame).await;
@@ -107,20 +107,20 @@ pub async fn send_ev_can(mut can: CanTx<'static>) -> ! {
     }
 }
 
-/// Sends the contactor command of each step on CAN2. It waits off the bus as
+/// Sends the contactor command of each step on Aphid-CAN. It waits off the bus as
 /// [`send_ev_can`] does. The BMS controllers are then blocked, and no old
 /// command closes a contactor.
 ///
 /// The controller sends in the order of the writes. The contactor command of a
 /// step is written first, then at most two other frames, and then those that the
 /// gateway passes. A command waits behind at most the three frames in the
-/// controller and the [`CAN2_SEND_BUFFER`](crate::board::CAN2_SEND_BUFFER).
+/// controller and the [`APHID_CAN_SEND_BUFFER`](crate::board::APHID_CAN_SEND_BUFFER).
 #[embassy_executor::task]
-pub async fn send_can2(mut can: BufferedCanSender) -> ! {
+pub async fn send_aphid_can(mut can: BufferedCanSender) -> ! {
     let mut commands = AliveCounter::default();
     loop {
-        let command = match select(TO_BMS.wait(), FORWARDER.next(Bus::Can2)).await {
-            Either::First(command) => Can2Message::ContactorCommand(command),
+        let command = match select(TO_BMS.wait(), FORWARDER.next(Bus::AphidCan)).await {
+            Either::First(command) => AphidCanMessage::ContactorCommand(command),
             Either::Second(frame) => {
                 can.write(frame).await;
                 continue;

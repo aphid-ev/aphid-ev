@@ -1,7 +1,7 @@
 //! VCM firmware for the main MCU, STM32G491RE.
 //!
 //! It runs [`Vcm`] every 10 ms on the board that [`board`] describes.
-//! Behaviour belongs in `vcm-control`, `vcm-common`, `can2` and `ev-can`; this
+//! Behaviour belongs in `vcm-control`, `vcm-common`, `aphid-can` and `ev-can`; this
 //! binary only connects their logic to the peripherals.
 
 #![no_std]
@@ -119,10 +119,10 @@ async fn main(spawner: Spawner) {
     info!("VCM main MCU started");
 
     spawner.spawn(unwrap!(messages::receive_ev_can(board.from_ev_can)));
-    spawner.spawn(unwrap!(messages::receive_can2(board.from_can2)));
+    spawner.spawn(unwrap!(messages::receive_aphid_can(board.from_aphid_can)));
     spawner.spawn(unwrap!(messages::receive_monitor(board.from_monitor)));
     spawner.spawn(unwrap!(messages::send_ev_can(board.to_ev_can)));
-    spawner.spawn(unwrap!(messages::send_can2(board.to_can2)));
+    spawner.spawn(unwrap!(messages::send_aphid_can(board.to_aphid_can)));
     spawner.spawn(unwrap!(messages::send_monitor(board.to_monitor)));
 
     let settings = Settings::load(&mut board.fram, boot_protocol::package_version!());

@@ -1,6 +1,6 @@
 //! The snapshot the application takes each step.
 
-use can2::{AliveCounter, Message, Numbered, TripStatus, VehicleStatus};
+use aphid_can::{AliveCounter, Message, Numbered, TripStatus, VehicleStatus};
 
 /// The newest valid message of each kind received since the last step, or
 /// `None` when none arrived, and what does not come from a message.
@@ -37,7 +37,7 @@ impl Inputs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use can2::{Bms, BmsStatus, ContactorCommand};
+    use aphid_can::{Bms, BmsStatus, ContactorCommand};
     use ecu_core::{Power, Speed};
 
     #[test]

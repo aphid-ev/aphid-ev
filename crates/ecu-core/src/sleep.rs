@@ -1,9 +1,9 @@
-//! When a node on CAN2 stops sending and goes to sleep.
+//! When a node on Aphid-CAN stops sending and goes to sleep.
 
 use crate::filter::Timeout;
 use crate::time::{Duration, Instant};
 
-/// What a node on CAN2 may do, from the time since something kept it awake.
+/// What a node on Aphid-CAN may do, from the time since something kept it awake.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum SleepStatus {

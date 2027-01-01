@@ -1,7 +1,7 @@
 //! The log of the faults in the FRAM, from the `main-firmware` wiki page under
 //! "Fault log".
 
-use can2::{Bms, BmsReason, Fault, FaultCode, FaultRecord};
+use aphid_can::{Bms, BmsReason, Fault, FaultCode, FaultRecord};
 use ecu_core::{Distance, Duration, Speed};
 use embedded_storage::Storage;
 use parameters::{Answer, LogWord, Refusal};

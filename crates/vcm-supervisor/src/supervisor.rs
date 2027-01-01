@@ -67,7 +67,7 @@ impl Inputs {
         }
     }
 
-    /// Takes a frame of the bootloader's protocol from CAN1. Only a **Reset
+    /// Takes a frame of the bootloader's protocol from EV-CAN. Only a **Reset
     /// request** for the monitor counts.
     pub fn receive_boot(&mut self, frame: &BootFrame) {
         self.reset_requested |= frame.as_reset_request() == Some(NodeId::VCM_MONITOR);
@@ -80,10 +80,10 @@ pub struct Outputs {
     /// SAFE PWR, the high side of the contactor coils. On only in Active and
     /// Stopping.
     pub safe_power: bool,
-    /// The standby pin of the main MCU's CAN1 transceiver, true for
+    /// The standby pin of the main MCU's EV-CAN transceiver, true for
     /// standby. Set in Fault when the fault blames the main MCU, see
     /// [`MonitorFault::blames_main`].
-    pub main_can1_standby: bool,
+    pub main_ev_can_standby: bool,
     /// The reset pin of the main MCU, true to hold it in reset. The monitor
     /// does not use it yet, so it stays released.
     pub main_reset: bool,
@@ -273,7 +273,7 @@ impl Application for Supervisor {
         let high_side_select = self.high_side.step(now, on, inputs.high_side_sense);
         Outputs {
             safe_power,
-            main_can1_standby: matches!(self.state, MonitorState::Fault(fault) if fault.blames_main()),
+            main_ev_can_standby: matches!(self.state, MonitorState::Fault(fault) if fault.blames_main()),
             main_reset: false,
             high_side_select,
             safe_power_load: self.high_side.loads().out0,
@@ -293,7 +293,7 @@ impl Application for Supervisor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use can2::Direction;
+    use aphid_can::Direction;
     use ecu_core::{MillinewtonMetres, Millivolts};
     use proptest::prelude::*;
     use vcm_common::link::MainState;
@@ -470,7 +470,7 @@ mod tests {
 
         assert_eq!(bench.state(), MonitorState::Init);
         assert!(!outputs.safe_power);
-        assert!(!outputs.main_can1_standby);
+        assert!(!outputs.main_ev_can_standby);
         assert!(!outputs.main_reset);
     }
 
@@ -590,7 +590,7 @@ mod tests {
 
         assert_eq!(bench.state(), MonitorState::Init);
         assert!(!outputs.safe_power);
-        assert!(!outputs.main_can1_standby);
+        assert!(!outputs.main_ev_can_standby);
 
         bench.step(120, REQUESTING, true, pedal(0));
         assert_eq!(bench.state(), MonitorState::Active);
@@ -616,7 +616,7 @@ mod tests {
             MonitorState::Fault(MonitorFault::InterlockOpen)
         );
         assert!(!outputs.safe_power);
-        assert!(!outputs.main_can1_standby);
+        assert!(!outputs.main_ev_can_standby);
     }
 
     #[test]
@@ -628,7 +628,7 @@ mod tests {
         let outputs = bench.step(200, SILENT, true, pedal(0));
         assert_eq!(bench.state(), MonitorState::Fault(MonitorFault::MainLost));
         assert!(!outputs.safe_power);
-        assert!(outputs.main_can1_standby);
+        assert!(outputs.main_ev_can_standby);
     }
 
     /// The main MCU still sends, but no longer receives: its echo stays at
@@ -690,7 +690,7 @@ mod tests {
         );
         assert_eq!(outputs.main.state, bench.state());
         assert!(outputs.safe_power);
-        assert!(!outputs.main_can1_standby);
+        assert!(!outputs.main_ev_can_standby);
     }
 
     #[test]
@@ -747,7 +747,7 @@ mod tests {
             MonitorState::Fault(MonitorFault::TorqueRequestLost)
         );
         assert!(!outputs.safe_power);
-        assert!(outputs.main_can1_standby);
+        assert!(outputs.main_ev_can_standby);
     }
 
     #[test]
@@ -792,7 +792,7 @@ mod tests {
         let outputs = bench.step(310, REQUESTING, true, pedal(0));
         assert_eq!(bench.state(), TORQUE_FAULT);
         assert!(outputs.safe_power);
-        assert!(!outputs.main_can1_standby);
+        assert!(!outputs.main_ev_can_standby);
     }
 
     /// ACCEL 1 says that the pedal is pressed, but the lever is at its stop.
@@ -1056,12 +1056,12 @@ mod tests {
             let outputs = bench.run(at + 100, at + 1_490, REQUESTING, true, pedal);
             assert_eq!(bench.state(), MonitorState::Stopping(fault));
             assert!(outputs.safe_power);
-            assert!(!outputs.main_can1_standby);
+            assert!(!outputs.main_ev_can_standby);
 
             let outputs = bench.step(at + 1_500, RELEASING, true, pedal);
             assert_eq!(bench.state(), MonitorState::Fault(fault));
             assert!(!outputs.safe_power);
-            assert!(!outputs.main_can1_standby);
+            assert!(!outputs.main_ev_can_standby);
 
             let outputs = bench.run(at + 1_510, at + 5_000, REQUESTING, true, pedal);
             assert_eq!(bench.state(), MonitorState::Fault(fault));
@@ -1082,7 +1082,7 @@ mod tests {
                 let outputs = bench.step(at + 100, REQUESTING, true, pedal);
                 assert_eq!(bench.state(), STOP_IGNORED, "{fault:?} {torque}");
                 assert!(!outputs.safe_power);
-                assert!(outputs.main_can1_standby);
+                assert!(outputs.main_ev_can_standby);
             }
         }
     }
@@ -1108,7 +1108,7 @@ mod tests {
             let outputs = bench.step(at + 1_500, REQUESTING, true, pedal);
             assert_eq!(bench.state(), STOP_IGNORED);
             assert!(!outputs.safe_power);
-            assert!(outputs.main_can1_standby);
+            assert!(outputs.main_ev_can_standby);
         }
     }
 
@@ -1149,7 +1149,7 @@ mod tests {
                 let outputs = bench.step(at + 100, main, true, pedal);
                 assert_eq!(bench.state(), MonitorState::Fault(fault));
                 assert!(!outputs.safe_power);
-                assert!(outputs.main_can1_standby);
+                assert!(outputs.main_ev_can_standby);
             }
         }
     }
@@ -1237,7 +1237,7 @@ mod tests {
         let outputs = bench.run(1_010, 2_000, REQUESTING, true, pedal(0));
         assert_eq!(bench.state(), MonitorState::Fault(MonitorFault::MainLost));
         assert!(!outputs.safe_power);
-        assert!(outputs.main_can1_standby);
+        assert!(outputs.main_ev_can_standby);
         assert_eq!(
             outputs.main.state,
             MonitorState::Fault(MonitorFault::MainLost)
@@ -1313,18 +1313,18 @@ mod tests {
 
     /// The decoder drops the messages of a main application with another link
     /// version, so the monitor sees the same as from one that never sends. The
-    /// main MCU is on CAN1 from the first step, to forward the update.
+    /// main MCU is on EV-CAN from the first step, to forward the update.
     #[test]
     fn an_update_needs_nothing_from_the_serial_link() {
         let mut bench = Bench::new();
         for now in (0..2_000).step_by(10) {
             let outputs = bench.step(now, SILENT, true, pedal(0));
-            assert!(!outputs.main_can1_standby);
+            assert!(!outputs.main_ev_can_standby);
             assert!(!outputs.main_reset);
         }
         let outputs = request_reset(&mut bench, 2_000, SILENT, true);
         assert!(outputs.reset);
-        assert!(!outputs.main_can1_standby);
+        assert!(!outputs.main_ev_can_standby);
     }
 
     #[test]

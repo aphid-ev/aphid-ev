@@ -1,6 +1,6 @@
 //! The log of the faults, from a fault in the simulated car to the service tool.
 
-use can2::{Bms, BmsReason, BmsState, FaultCode, FaultRecord, OpenReason, TripReason};
+use aphid_can::{Bms, BmsReason, BmsState, FaultCode, FaultRecord, OpenReason, TripReason};
 use ecu_core::Speed;
 use parameters::{Answer, LogWord, Refusal, Request};
 use vcm_common::link::MainState;

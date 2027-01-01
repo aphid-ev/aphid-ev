@@ -8,5 +8,5 @@ repository.workspace = true
 
 [dependencies]
 boot-protocol = { path = "../../crates/boot-protocol" }
-can2 = { path = "../../crates/can2" }
+aphid-can = { path = "../../crates/aphid-can" }
 strum = { version = "0.28.0", default-features = false }

@@ -1,8 +1,8 @@
 //! What goes wrong in a run: errors of the measurements, and faults that
 //! last for a time.
 
+use aphid_can::Bms;
 use bms_control::inputs::BOARDS;
-use can2::Bms;
 
 use crate::random::Random;
 
@@ -32,7 +32,7 @@ impl ChannelError {
 /// Something that is broken for a time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Fault {
-    /// Every message on CAN2 is lost.
+    /// Every message on Aphid-CAN is lost.
     BusSilent,
     /// The cell board with this index, from 0, does not answer.
     BoardSilent { bms: Bms, board: usize },
@@ -61,7 +61,7 @@ pub struct Errors {
     pub cells: ChannelError,
     /// In °C.
     pub temperatures: ChannelError,
-    /// The part of the messages on CAN2 that is lost, from 0 to 1.
+    /// The part of the messages on Aphid-CAN that is lost, from 0 to 1.
     pub lost_messages: f64,
     /// The part of the readings of a cell board that is lost, from 0 to 1.
     pub lost_readings: f64,

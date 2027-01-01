@@ -2,7 +2,7 @@
 
 mod common;
 
-use can2::Direction;
+use aphid_can::Direction;
 use ecu_core::{Fraction, Instant, Milliamperes, Millivolts, OutOfBounds};
 use proptest::prelude::*;
 use vcm_common::torque::{CREEP_ALLOWANCE, LIMIT_DELAY, STANDSTILL_RPM};

@@ -8,7 +8,7 @@ repository.workspace = true
 
 [dependencies]
 boot-protocol = { path = "../boot-protocol" }
-can2 = { path = "../can2" }
+aphid-can = { path = "../aphid-can" }
 ecu-core = { path = "../ecu-core" }
 ev-can = { path = "../ev-can" }
 vcm-common = { path = "../vcm-common" }

@@ -2,7 +2,7 @@
 //! `direction` wiki page.
 
 use crate::inputs::Switches;
-use can2::Direction;
+use aphid_can::Direction;
 use ecu_core::{Bounds, Debounce, Duration, Instant, Speed};
 
 /// How long the lever's switches have to give an impossible reading before it

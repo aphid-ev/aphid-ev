@@ -1,8 +1,8 @@
 //! Both BMS applications on the simulated battery.
 
+use aphid_can::{BlockReason, Bms, BmsState, OpenReason, TripReason};
 use battery_sim::{ChannelError, Errors, Fault, Profile, Report, Scenario, Simulation, TimedFault};
 use bms_control::measurements::Freshness;
-use can2::{BlockReason, Bms, BmsState, OpenReason, TripReason};
 
 const BOTH: [Bms; 2] = [Bms::Front, Bms::Rear];
 

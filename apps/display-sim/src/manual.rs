@@ -1,6 +1,6 @@
 //! A car whose state is set by hand.
 
-use can2::{
+use aphid_can::{
     AliveCounter, Direction, Message, StateOfCharge, TRIP_STATUS_PERIOD_MS, TripStatus,
     VEHICLE_STATUS_PERIOD_MS, VehicleState, VehicleStatus,
 };

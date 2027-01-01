@@ -1,5 +1,9 @@
 //! The step function does not panic, whatever it is given.
 
+use aphid_can::{
+    AliveCounter, Bms, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors, CurrentLimit,
+    Numbered, RearContactors,
+};
 use bms_control::auxiliary::MainContacts;
 use bms_control::balancing::BalancingConfig;
 use bms_control::config::CURRENT_GAIN;
@@ -13,10 +17,6 @@ use bms_control::protection::{ProtectionConfig, TRIP_CURRENT};
 use bms_control::state_of_charge::{CellEstimate, ChargeConfig, ChargeEstimate};
 use bms_control::voltages::LeadState;
 use bms_control::{BmsController, Config, Inputs, Outputs};
-use can2::{
-    AliveCounter, Bms, BmsState, CellVoltage, Celsius, ContactorCommand, Contactors, CurrentLimit,
-    Numbered, RearContactors,
-};
 use ecu_core::{Application, Fraction, Instant, Milliamperes, Millivolts};
 use proptest::prelude::*;
 

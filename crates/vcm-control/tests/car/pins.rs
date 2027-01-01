@@ -1,6 +1,6 @@
 //! The lamps, the relays and DCDC EN.
 
-use can2::OpenReason;
+use aphid_can::OpenReason;
 use ecu_core::{Milliamperes, Millivolts};
 use vcm_common::high_side::{Channels, Load};
 use vcm_common::link::MainState;

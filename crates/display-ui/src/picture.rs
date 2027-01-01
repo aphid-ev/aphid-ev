@@ -3,7 +3,7 @@
 use crate::assets::{Area, Assets, Font, Lamp, Needle};
 use crate::color::{Channels, Rgb565};
 use crate::rotation::Rotation;
-use can2::{Direction, StateOfCharge};
+use aphid_can::{Direction, StateOfCharge};
 use display_control::{Distance, NeedleSpeed, View};
 
 /// A frame buffer that holds a drawn view.

@@ -1,6 +1,6 @@
 //! The movement of the speedometer needle.
 
-use can2::VEHICLE_STATUS_PERIOD_MS;
+use aphid_can::VEHICLE_STATUS_PERIOD_MS;
 use ecu_core::{Duration, Instant, Speed};
 
 /// The speed the needle points at, in metres per hour. It is finer than the

@@ -103,7 +103,7 @@ fn report(node: NodeId, step: Step) {
 
 /// How to switch an ECU off and on that ignores the reset request. Only the VCM
 /// main MCU switches off while this program sends. The VCM holds its supply
-/// while the monitor is updated, and traffic on CAN2 keeps the others awake.
+/// while the monitor is updated, and traffic on Aphid-CAN keeps the others awake.
 fn rescue(node: NodeId) -> &'static str {
     match node.ecu() {
         Some(EcuType::VcmMain) => {

@@ -7,7 +7,7 @@
 use core::ops::Add;
 
 use crate::inputs::{BOARDS, BoardReading, CELLS_PER_BOARD, PerCell, SENSORS_PER_BOARD};
-use can2::{CellExtremes, CellVoltage, Celsius, TemperatureGroup, VoltageGroup};
+use aphid_can::{CellExtremes, CellVoltage, Celsius, TemperatureGroup, VoltageGroup};
 use ecu_core::{Duration, Instant, Milliamperes, Millivolts};
 
 /// The age from which a value is stale. The cells are read every 100 ms, so
@@ -289,7 +289,7 @@ impl Measurements {
         Measured::range(self.temperatures(now))
     }
 
-    /// The lowest and the highest cell and temperature, to send on CAN2. The
+    /// The lowest and the highest cell and temperature, to send on Aphid-CAN. The
     /// voltages are `None` unless every cell is valid, because one that is
     /// missing may be the lowest or the highest. The same holds for the
     /// temperatures.

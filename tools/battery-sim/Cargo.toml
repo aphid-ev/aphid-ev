@@ -8,7 +8,7 @@ repository.workspace = true
 
 [dependencies]
 bms-control = { path = "../../crates/bms-control" }
-can2 = { path = "../../crates/can2" }
+aphid-can = { path = "../../crates/aphid-can" }
 clap = { version = "4.6.9", features = ["derive"] }
 ecu-core = { path = "../../crates/ecu-core" }
 fastrand = "2.5.0"

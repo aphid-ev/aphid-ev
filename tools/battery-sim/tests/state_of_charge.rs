@@ -2,11 +2,11 @@
 //! have two time constants and their own table of the open-circuit voltage, so
 //! the filter does not get cells that follow its own model.
 
+use aphid_can::Bms;
 use battery_sim::{ChannelError, Errors, Fault, Profile, Scenario, Simulation, Spread, TimedFault};
 use bms_control::Config;
 use bms_control::limits::Microohms;
 use bms_control::state_of_charge::{AmpereSeconds, ChargeConfig};
-use can2::Bms;
 
 const BOTH: [Bms; 2] = [Bms::Front, Bms::Rear];
 

@@ -1,10 +1,10 @@
-//! The turn of the messages on CAN2 that no reaction depends on: those for the
+//! The turn of the messages on Aphid-CAN that no reaction depends on: those for the
 //! display and for the manager.
 //!
 //! The VCM sends at most one of them in each step. The contactor command of a step
 //! then has at most this one and an answer to the service tool ahead of it.
 
-use can2::AliveCounter;
+use aphid_can::AliveCounter;
 use strum::EnumCount;
 
 /// A message of the turn.
@@ -93,13 +93,13 @@ mod tests {
     #[test]
     fn each_message_has_its_period_and_its_own_counter() {
         for (status, period) in [
-            (Status::State, can2::VCM_STATE_PERIOD_MS),
-            (Status::Motion, can2::VCM_MOTION_PERIOD_MS),
-            (Status::Accelerator, can2::VCM_ACCELERATOR_PERIOD_MS),
-            (Status::Monitor, can2::VCM_MONITOR_PERIOD_MS),
-            (Status::Voltages, can2::VCM_VOLTAGES_PERIOD_MS),
-            (Status::Loads, can2::VCM_LOADS_PERIOD_MS),
-            (Status::Fault, can2::FAULT_STATUS_PERIOD_MS),
+            (Status::State, aphid_can::VCM_STATE_PERIOD_MS),
+            (Status::Motion, aphid_can::VCM_MOTION_PERIOD_MS),
+            (Status::Accelerator, aphid_can::VCM_ACCELERATOR_PERIOD_MS),
+            (Status::Monitor, aphid_can::VCM_MONITOR_PERIOD_MS),
+            (Status::Voltages, aphid_can::VCM_VOLTAGES_PERIOD_MS),
+            (Status::Loads, aphid_can::VCM_LOADS_PERIOD_MS),
+            (Status::Fault, aphid_can::FAULT_STATUS_PERIOD_MS),
         ] {
             let steps = steps(status);
             assert_eq!(

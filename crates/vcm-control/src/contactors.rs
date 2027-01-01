@@ -4,8 +4,8 @@
 //! is charged welds, and so may one that opens under load. The `contactors`
 //! wiki page has every step with its wait and its check.
 
-use can2::vcm::ContactorStep;
-use can2::{
+use aphid_can::vcm::ContactorStep;
+use aphid_can::{
     BlockReason, BmsMeasurements, BmsState, BmsStatus, ContactorCommand, Contactors, RearContactors,
 };
 use ecu_core::{Debounce, Duration, Fraction, Instant, Milliamperes, Millivolts, Timeout};

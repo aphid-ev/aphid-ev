@@ -20,10 +20,10 @@ pub use frame::{
 };
 pub use sequence::Sequence;
 
+use aphid_can::Direction;
+pub use aphid_can::vcm::MainState;
+use aphid_can::vcm::MonitorMode;
 use boot_protocol::SemVer;
-use can2::Direction;
-pub use can2::vcm::MainState;
-use can2::vcm::MonitorMode;
 use ecu_core::{Duration, Millivolts};
 use postcard::experimental::max_size::MaxSize;
 use serde::{Deserialize, Serialize};
@@ -121,8 +121,8 @@ impl MonitorFault {
     }
 }
 
-/// The fault as the VCM reports it on CAN2.
-impl From<MonitorFault> for can2::Fault {
+/// The fault as the VCM reports it on Aphid-CAN.
+impl From<MonitorFault> for aphid_can::Fault {
     fn from(fault: MonitorFault) -> Self {
         match fault {
             MonitorFault::InterlockOpen => Self::MonitorInterlockOpen,
@@ -198,6 +198,6 @@ pub struct MonitorToMain {
     pub interlock: bool,
     pub accelerator: Accelerator,
     /// The version of the monitor's firmware, for the service tool. The monitor
-    /// is not on CAN2, so the main application answers for it.
+    /// is not on Aphid-CAN, so the main application answers for it.
     pub firmware: SemVer,
 }

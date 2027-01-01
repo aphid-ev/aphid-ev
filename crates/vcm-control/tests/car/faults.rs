@@ -3,7 +3,7 @@
 //! looks at what a BMS or the inverter reports are in `contactors`, and those of
 //! the pedal's home switch in `drive`.
 
-use can2::{
+use aphid_can::{
     BlockReason, Bms, BmsReason, BmsState, Contactors, Direction, FaultCode, FaultReport,
     OpenReason, Severity, TripReason,
 };
@@ -47,7 +47,7 @@ fn an_open_interlock_loop_opens_everything_at_once() {
         MonitorState::Fault(MonitorFault::InterlockOpen)
     );
     assert!(!car.monitor_outputs.safe_power);
-    assert!(!car.monitor_outputs.main_can1_standby);
+    assert!(!car.monitor_outputs.main_ev_can_standby);
     assert!(car.is_open());
     assert_eq!(car.torque(), 0);
     // Each MCU reads the loop at an input of its own.
@@ -71,7 +71,7 @@ fn a_main_application_that_stops_loses_safe_power_after_100_ms() {
         car.monitor_state(),
         MonitorState::Fault(MonitorFault::MainLost)
     );
-    assert!(car.monitor_outputs.main_can1_standby);
+    assert!(car.monitor_outputs.main_ev_can_standby);
     car.step();
     assert!(packs_are_open(&car));
 }
@@ -83,7 +83,7 @@ fn a_main_application_that_the_monitor_does_not_hear_loses_safe_power_after_100_
     car.serial_to_monitor_cut = true;
     let time = car.time_until(|car| !car.monitor_outputs.safe_power);
     assert!((90..=110).contains(&time), "{time}");
-    assert!(car.monitor_outputs.main_can1_standby);
+    assert!(car.monitor_outputs.main_ev_can_standby);
     car.step();
     assert!(packs_are_open(&car));
     assert!(car.is_open());
@@ -137,7 +137,7 @@ fn torque_requests_that_do_not_advance_lose_safe_power_after_100_ms() {
         car.monitor_state(),
         MonitorState::Fault(MonitorFault::TorqueRequestLost)
     );
-    assert!(car.monitor_outputs.main_can1_standby);
+    assert!(car.monitor_outputs.main_ev_can_standby);
     car.step();
     assert!(packs_are_open(&car));
     assert!(car.is_open());
@@ -194,7 +194,7 @@ fn a_monitor_that_asks_for_a_stop_gets_a_controlled_open() {
         assert!(car.monitor_outputs.safe_power);
         car.step();
         assert_eq!(car.monitor_state(), MonitorState::Fault(fault));
-        assert!(!car.monitor_outputs.main_can1_standby);
+        assert!(!car.monitor_outputs.main_ev_can_standby);
         assert!(packs_are_open(&car));
         car.assert_no_close(fault.into());
     }
@@ -259,7 +259,7 @@ fn a_main_application_that_ignores_a_stop_loses_safe_power() {
             car.monitor_state(),
             MonitorState::Fault(MonitorFault::StopIgnored)
         );
-        assert!(car.monitor_outputs.main_can1_standby);
+        assert!(car.monitor_outputs.main_ev_can_standby);
         car.step();
         assert!(packs_are_open(&car));
     }

@@ -3,7 +3,7 @@
 use crate::inputs::Inputs;
 use crate::needle::Needle;
 use crate::outputs::{Charging, Driving, Outputs, View};
-use can2::{Feed, TripStatus, VehicleState, VehicleStatus};
+use aphid_can::{Feed, TripStatus, VehicleState, VehicleStatus};
 use ecu_core::{Application, Distance, Duration, Instant, SleepRule, SleepStatus};
 
 /// How long the last [`VehicleStatus`] is shown.
@@ -111,7 +111,7 @@ impl Application for Display {
 mod tests {
     use super::*;
     use crate::needle::NeedleSpeed;
-    use can2::{AliveCounter, Direction, Message, StateOfCharge};
+    use aphid_can::{AliveCounter, Direction, Message, StateOfCharge};
     use ecu_core::{Power, Speed};
 
     const fn ms(millis: u32) -> Instant {

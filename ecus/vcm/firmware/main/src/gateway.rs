@@ -1,4 +1,4 @@
-//! The queues between CAN1 and CAN2. `vcm-control` decides in every step what
+//! The queues between EV-CAN and Aphid-CAN. `vcm-control` decides in every step what
 //! passes, and nothing else in this binary sends a received frame on the other
 //! bus.
 
@@ -12,7 +12,7 @@ use embassy_sync::channel::Channel;
 use embedded_can::Id;
 use vcm_control::service::{Bus, Gateway};
 
-/// A whole block of the bootloader with its command, in case CAN1 is busy.
+/// A whole block of the bootloader with its command, in case EV-CAN is busy.
 const QUEUE: usize = 1 + boot_protocol::MAX_BLOCK_LEN / boot_protocol::SUB_BLOCK_LEN;
 
 pub static FORWARDER: Forwarder = Forwarder::new();
@@ -20,16 +20,16 @@ pub static FORWARDER: Forwarder = Forwarder::new();
 /// Passes frames from the tasks that receive to those that send.
 pub struct Forwarder {
     gateway: Mutex<CriticalSectionRawMutex, Cell<Gateway>>,
-    to_can1: Channel<CriticalSectionRawMutex, Frame, QUEUE>,
-    to_can2: Channel<CriticalSectionRawMutex, Frame, QUEUE>,
+    to_ev_can: Channel<CriticalSectionRawMutex, Frame, QUEUE>,
+    to_aphid_can: Channel<CriticalSectionRawMutex, Frame, QUEUE>,
 }
 
 impl Forwarder {
     const fn new() -> Self {
         Self {
             gateway: Mutex::new(Cell::new(Gateway::Closed)),
-            to_can1: Channel::new(),
-            to_can2: Channel::new(),
+            to_ev_can: Channel::new(),
+            to_aphid_can: Channel::new(),
         }
     }
 
@@ -37,8 +37,8 @@ impl Forwarder {
     /// none goes out after the gateway has closed.
     pub fn set(&self, gateway: Gateway) {
         if self.gateway.lock(|cell| cell.replace(gateway)) != gateway {
-            self.to_can1.clear();
-            self.to_can2.clear();
+            self.to_ev_can.clear();
+            self.to_aphid_can.clear();
         }
     }
 
@@ -64,8 +64,8 @@ impl Forwarder {
 
     fn queue(&self, to: Bus) -> &Channel<CriticalSectionRawMutex, Frame, QUEUE> {
         match to {
-            Bus::Can1 => &self.to_can1,
-            Bus::Can2 => &self.to_can2,
+            Bus::EvCan => &self.to_ev_can,
+            Bus::AphidCan => &self.to_aphid_can,
         }
     }
 }

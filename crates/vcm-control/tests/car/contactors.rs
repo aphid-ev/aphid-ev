@@ -1,6 +1,6 @@
 //! The contactor sequence, step by step and with every fault.
 
-use can2::{
+use aphid_can::{
     BlockReason, BmsState, ContactorCommand, Contactors, OpenReason, RearContactors, TripReason,
 };
 use proptest::prelude::*;

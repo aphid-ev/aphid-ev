@@ -2,8 +2,8 @@
 //! cells are read every 100 ms, a reading takes 77 ms and the inverter
 //! follows in 50 ms.
 
+use aphid_can::Bms;
 use battery_sim::{ChannelError, Errors, Profile, Report, Scenario, Simulation};
-use can2::Bms;
 
 /// What a run did after its first seconds, where the limits rise.
 struct Settled {

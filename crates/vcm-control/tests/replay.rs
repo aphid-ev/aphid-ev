@@ -1,7 +1,7 @@
 //! A recorded drive is a list of inputs with their times, serialised with
 //! serde. Replaying it gives the same outputs and faults as the drive did.
 
-use can2::{AliveCounter, BmsMeasurements, BmsStatus, Numbered};
+use aphid_can::{AliveCounter, BmsMeasurements, BmsStatus, Numbered};
 use ecu_core::{Application, Instant, Millivolts};
 use ev_can::InverterStatus;
 use vcm_control::inputs::{Received, ReceivedBms};

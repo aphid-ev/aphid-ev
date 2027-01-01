@@ -1,6 +1,6 @@
 //! The shutdown before the main MCU resets into its bootloader.
 
-use can2::{Contactors, FaultCode};
+use aphid_can::{Contactors, FaultCode};
 use proptest::prelude::*;
 use vcm_common::link::{MainState, MonitorState};
 use vcm_control::contactors::State;
@@ -22,7 +22,7 @@ const SUPPLY_ONLY: Pins = Pins {
     reverse: false,
     led_red: false,
     led_grn: false,
-    inlet_lock: can2::vcm::InletLock::Off,
+    inlet_lock: aphid_can::vcm::InletLock::Off,
 };
 
 /// Asks once for a reset.
@@ -141,7 +141,7 @@ fn start_and_the_gear_lever_do_nothing_after_the_request() {
     request(&mut car);
     while !car.outputs.reset {
         assert_eq!(car.state(), MainState::Off);
-        assert_eq!(car.outputs.monitor.direction, can2::Direction::Neutral);
+        assert_eq!(car.outputs.monitor.direction, aphid_can::Direction::Neutral);
         assert_eq!(car.torque(), 0);
         car.step();
     }

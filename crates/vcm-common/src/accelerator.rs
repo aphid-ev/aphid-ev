@@ -6,7 +6,7 @@
 //! the sensor supply may each have their own divider.
 
 use crate::link::Accelerator;
-use can2::vcm::AcceleratorVoltages;
+use aphid_can::vcm::AcceleratorVoltages;
 use ecu_core::{Fraction, Millivolts};
 
 /// The reference of both MCUs' ADCs, VADC. A pin at or above it reads full
