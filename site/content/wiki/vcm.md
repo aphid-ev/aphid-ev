@@ -22,7 +22,7 @@ The hardware and firmware are in the
 in [`ecus/vcm/hardware`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/hardware), the firmware for both
 microcontrollers in [`ecus/vcm/firmware`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/firmware), and their
 logic in [`crates/vcm-control`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-control) for the main MCU,
-[`crates/vcm-supervisor`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-supervisor) for the monitor, and
+[`crates/vcm-supervision`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-supervision) for the monitor, and
 [`crates/vcm-common`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-common) and
 [`crates/ev-can`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/ev-can) for both. [[firmware]] describes the
 split.

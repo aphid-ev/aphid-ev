@@ -31,7 +31,7 @@ allow it, as described under [[contactors#roles]].
 
 The firmware is written in Rust. The binary is in
 [`ecus/vcm/firmware/monitor`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/firmware/monitor), and the
-checks it runs are in [`crates/vcm-supervisor`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-supervisor). So far
+checks it runs are in [`crates/vcm-supervision`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-supervision). So far
 it has not run on a board.
 
 # Fixed limits {#fixed-limits}

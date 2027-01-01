@@ -25,7 +25,7 @@ postcard = { version = "1.2.0", features = ["alloc"] }
 proptest = "1.12.0"
 # Tests build with serde, so CI checks the derives and the replay test.
 vcm-control = { path = ".", features = ["serde"] }
-vcm-supervisor = { path = "../vcm-supervisor" }
+vcm-supervision = { path = "../vcm-supervision" }
 
 [features]
 # Serialize and deserialize `Inputs` and `Outputs`, to record a drive and

@@ -41,7 +41,7 @@ use embassy_stm32::{Peri, Peripherals, bind_interrupts, dma};
 use static_cell::ConstStaticCell;
 use vcm_common::high_side::Channel;
 use vcm_common::link::{Accelerator, BAUD_RATE};
-use vcm_supervisor::Outputs;
+use vcm_supervision::Outputs;
 
 bind_interrupts!(struct Irqs {
     FDCAN1_IT0 => can::IT0InterruptHandler<FDCAN1>;

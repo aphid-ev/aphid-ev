@@ -1,14 +1,15 @@
 ---
 id: gd8q.tu
 title: Rename the crate vcm-supervisor to vcm-supervision
-status: open
+status: done
 priority: P1
 created: "2027-01-01T14:58:56.125931696Z"
-updated: "2027-01-01T14:58:56.125931696Z"
+updated: "2027-01-01T15:07:28.160499620Z"
 tags:
   - crates
   - vcm
   - safety
+attempts: 1
 ---
 
 ## Summary

@@ -3233,11 +3233,11 @@ dependencies = [
  "strum",
  "vcm-common",
  "vcm-control",
- "vcm-supervisor",
+ "vcm-supervision",
 ]
 
 [[package]]
-name = "vcm-supervisor"
+name = "vcm-supervision"
 version = "0.1.0"
 dependencies = [
  "aphid-can",

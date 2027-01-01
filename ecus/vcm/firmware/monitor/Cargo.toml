@@ -30,7 +30,7 @@ ev-can = { path = "../../../../crates/ev-can" }
 panic-probe = { version = "1.0.0", features = ["print-defmt"] }
 static_cell = "2.1.1"
 vcm-common = { path = "../../../../crates/vcm-common", features = ["defmt"] }
-vcm-supervisor = { path = "../../../../crates/vcm-supervisor" }
+vcm-supervision = { path = "../../../../crates/vcm-supervision" }
 
 # A standalone workspace, not part of the host workspace at the root.
 [workspace]

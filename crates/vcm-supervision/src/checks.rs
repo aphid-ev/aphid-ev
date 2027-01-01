@@ -66,7 +66,7 @@ impl Exceeded {
 /// The limits are checked on every request, whether it counts or not: the
 /// inverter may follow either.
 #[derive(Debug, Clone)]
-pub struct TorqueMonitor {
+pub struct TorqueCheck {
     /// The counter of the last request received, counted or not.
     counter: Option<u8>,
     /// When a request last counted. `None` until one has.
@@ -78,7 +78,7 @@ pub struct TorqueMonitor {
     ceiling: Debounce,
 }
 
-impl TorqueMonitor {
+impl TorqueCheck {
     /// A monitor that has seen no request yet.
     pub const fn new() -> Self {
         let limit = Debounce::new(false, LIMIT_DELAY, Duration::ZERO);
@@ -134,7 +134,7 @@ impl TorqueMonitor {
     }
 }
 
-impl Default for TorqueMonitor {
+impl Default for TorqueCheck {
     fn default() -> Self {
         Self::new()
     }
@@ -142,13 +142,13 @@ impl Default for TorqueMonitor {
 
 /// Watches the direction the main application has selected.
 #[derive(Debug, Clone, Default)]
-pub struct DirectionMonitor {
+pub struct DirectionCheck {
     /// The last direction that was not N, and N until there has been one. A
     /// change by way of N is found against it.
     last: Direction,
 }
 
-impl DirectionMonitor {
+impl DirectionCheck {
     /// A monitor that has seen neither D nor R yet.
     pub const fn new() -> Self {
         Self {
@@ -194,8 +194,8 @@ mod tests {
     /// How long it takes until `torque` is a fault under `conditions`, or
     /// `None` when it is not one after a second.
     fn trips_after(torque: i32, conditions: DriveConditions) -> Option<u32> {
-        let mut monitor = TorqueMonitor::new();
-        monitor.receive(
+        let mut check = TorqueCheck::new();
+        check.receive(
             ms(0),
             TorqueRequest {
                 torque: mnm(torque),
@@ -204,7 +204,7 @@ mod tests {
         );
         (0..=1_000)
             .step_by(10)
-            .find(|now| monitor.update(ms(*now), &conditions))
+            .find(|now| check.update(ms(*now), &conditions))
     }
 
     const PRESSED: DriveConditions = DriveConditions {
@@ -223,29 +223,29 @@ mod tests {
 
     #[test]
     fn it_starts_without_a_fresh_request() {
-        let monitor = TorqueMonitor::new();
-        assert!(!monitor.is_fresh(ms(0)));
+        let check = TorqueCheck::new();
+        assert!(!check.is_fresh(ms(0)));
     }
 
     #[test]
     fn the_first_request_does_not_count() {
-        let mut monitor = TorqueMonitor::new();
-        monitor.receive(ms(0), request(0));
-        assert!(!monitor.is_fresh(ms(0)));
+        let mut check = TorqueCheck::new();
+        check.receive(ms(0), request(0));
+        assert!(!check.is_fresh(ms(0)));
 
-        monitor.receive(ms(10), request(1));
-        assert!(monitor.is_fresh(ms(10)));
+        check.receive(ms(10), request(1));
+        assert!(check.is_fresh(ms(10)));
     }
 
     /// Several rounds of the counter, through the wrap from 3 to 0.
     #[test]
     fn an_advancing_counter_keeps_the_requests_fresh() {
-        let mut monitor = TorqueMonitor::new();
+        let mut check = TorqueCheck::new();
         for step in 0..20u8 {
             let now = ms(u32::from(step) * 10);
-            monitor.receive(now, request(step % 4));
+            check.receive(now, request(step % 4));
             if step > 0 {
-                assert!(monitor.is_fresh(now), "step {step}");
+                assert!(check.is_fresh(now), "step {step}");
             }
         }
     }
@@ -254,34 +254,34 @@ mod tests {
     /// skipped.
     #[test]
     fn a_skipped_counter_value_counts() {
-        let mut monitor = TorqueMonitor::new();
-        monitor.receive(ms(0), request(3));
-        monitor.receive(ms(10), request(1));
-        assert!(monitor.is_fresh(ms(10)));
+        let mut check = TorqueCheck::new();
+        check.receive(ms(0), request(3));
+        check.receive(ms(10), request(1));
+        assert!(check.is_fresh(ms(10)));
     }
 
     #[test]
     fn a_repeated_counter_times_out() {
-        let mut monitor = TorqueMonitor::new();
-        monitor.receive(ms(0), request(2));
-        monitor.receive(ms(10), request(3));
+        let mut check = TorqueCheck::new();
+        check.receive(ms(0), request(2));
+        check.receive(ms(10), request(3));
         for now in (20..=100).step_by(10) {
-            monitor.receive(ms(now), request(3));
-            assert!(monitor.is_fresh(ms(now)), "{now} ms");
+            check.receive(ms(now), request(3));
+            assert!(check.is_fresh(ms(now)), "{now} ms");
         }
 
-        monitor.receive(ms(110), request(3));
-        assert!(!monitor.is_fresh(ms(110)));
+        check.receive(ms(110), request(3));
+        assert!(!check.is_fresh(ms(110)));
     }
 
     #[test]
     fn missing_requests_time_out() {
-        let mut monitor = TorqueMonitor::new();
-        monitor.receive(ms(0), request(0));
-        monitor.receive(ms(10), request(1));
+        let mut check = TorqueCheck::new();
+        check.receive(ms(0), request(0));
+        check.receive(ms(10), request(1));
 
-        assert!(monitor.is_fresh(ms(100)));
-        assert!(!monitor.is_fresh(ms(110)));
+        assert!(check.is_fresh(ms(100)));
+        assert!(!check.is_fresh(ms(110)));
     }
 
     #[test]
@@ -368,8 +368,8 @@ mod tests {
 
     #[test]
     fn a_limit_exceeded_for_less_than_200_ms_is_no_fault() {
-        let mut monitor = TorqueMonitor::new();
-        monitor.receive(
+        let mut check = TorqueCheck::new();
+        check.receive(
             ms(0),
             TorqueRequest {
                 torque: mnm(50_000),
@@ -379,17 +379,17 @@ mod tests {
         for round in 0..5 {
             let start = round * 1_000;
             for now in (start..start + 200).step_by(10) {
-                assert!(!monitor.update(ms(now), &RELEASED), "{now} ms");
+                assert!(!check.update(ms(now), &RELEASED), "{now} ms");
             }
-            assert!(!monitor.update(ms(start + 200), &PRESSED));
+            assert!(!check.update(ms(start + 200), &PRESSED));
         }
     }
 
     #[test]
     fn a_request_that_does_not_count_is_checked_too() {
-        let mut monitor = TorqueMonitor::new();
+        let mut check = TorqueCheck::new();
         for _ in 0..2 {
-            monitor.receive(
+            check.receive(
                 ms(0),
                 TorqueRequest {
                     torque: mnm(50_000),
@@ -398,9 +398,9 @@ mod tests {
             );
         }
 
-        assert!(!monitor.is_fresh(ms(0)));
-        assert!(!monitor.is_within_limits(&RELEASED));
-        assert!(monitor.is_within_limits(&PRESSED));
+        assert!(!check.is_fresh(ms(0)));
+        assert!(!check.is_within_limits(&RELEASED));
+        assert!(check.is_within_limits(&PRESSED));
     }
 
     const D: Direction = Direction::Drive;
@@ -410,12 +410,12 @@ mod tests {
     /// Whether the last of `directions` is a fault at `rpm`. None of those
     /// before it is one, at a standstill.
     fn direction_trips(directions: &[Direction], rpm: Option<i16>) -> bool {
-        let mut monitor = DirectionMonitor::new();
+        let mut check = DirectionCheck::new();
         let (last, before) = directions.split_last().unwrap();
         for direction in before {
-            assert!(!monitor.update(*direction, Some(0)));
+            assert!(!check.update(*direction, Some(0)));
         }
-        monitor.update(*last, rpm)
+        check.update(*last, rpm)
     }
 
     #[test]
@@ -451,9 +451,9 @@ mod tests {
     #[test]
     fn rolling_against_the_direction_is_no_fault() {
         for direction in [D, R] {
-            let mut monitor = DirectionMonitor::new();
+            let mut check = DirectionCheck::new();
             for rpm in [0, 600, 3_000, -600, -3_000] {
-                assert!(!monitor.update(direction, Some(rpm)), "{direction:?} {rpm}");
+                assert!(!check.update(direction, Some(rpm)), "{direction:?} {rpm}");
             }
         }
     }

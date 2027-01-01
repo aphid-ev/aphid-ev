@@ -12,7 +12,7 @@ board, with their pins in `src/board.rs`. Neither has run on a board yet, and no
 revision has been tagged. The clocks and the step loop are in
 [`ecus/common`](../common/). The main MCU's logic lives in
 [`crates/vcm-control`](../../crates/vcm-control/), the monitor's in
-[`crates/vcm-supervisor`](../../crates/vcm-supervisor/), and what both use in
+[`crates/vcm-supervision`](../../crates/vcm-supervision/), and what both use in
 [`crates/vcm-common`](../../crates/vcm-common/) and
 [`crates/ev-can`](../../crates/ev-can/).
 
