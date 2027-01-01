@@ -18,7 +18,7 @@ component BmsMaster {
     // pack before precharge.
     //
     // The stack pair is on the cell stack and the output pair on the pack's
-    // terminals, past the contactors. The BMS reports both voltages on CAN2.
+    // terminals, past the contactors. The BMS reports both voltages on Aphid-CAN.
     // They agree once precharge is complete, and the VCM takes that decision
     // from them. They also show a welded contactor. The output voltage can be
     // negative, which the BMS reports as 0 V.
@@ -69,7 +69,7 @@ component BmsMaster {
 
     // Short stub to the pack's signal connector on the battery case.
     connector main "Molex Micro-Fit 3.0 10p" {
-        // B+ is always live. The board sleeps until traffic on CAN2 wakes
+        // B+ is always live. The board sleeps until traffic on Aphid-CAN wakes
         // it through its transceiver, then holds itself on from B+.
         pub port b_pos "B+"  pin 1;
         pub port gnd   "GND" pins [2, 6];
@@ -80,9 +80,9 @@ component BmsMaster {
         // past the VCM's monitor. Two pins carry the inrush of two coils.
         pub port safe_pwr "SAFE PWR" pins [5, 10];
 
-        // CAN2. Bus traffic also wakes the board from sleep.
-        pub port can_h "CAN2 H" pin 4;
-        pub port can_l "CAN2 L" pin 9;
+        // Aphid-CAN. Bus traffic also wakes the board from sleep.
+        pub port can_h "CAN H" pin 4;
+        pub port can_l "CAN L" pin 9;
 
         // Tells the board which pack it is in: tied to ground in the front
         // pack, open in the rear pack. The input has to stand 12 V.
