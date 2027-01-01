@@ -8,6 +8,7 @@
 #![no_main]
 
 mod board;
+mod gateway;
 mod messages;
 
 use board::{AnalogPins, Board, Controls, Fram, SwitchPins};
@@ -16,6 +17,7 @@ use defmt::{info, unwrap, warn};
 use ecu_common::{Clock, Io, StepLoop};
 use ecu_core::Instant;
 use embassy_executor::Spawner;
+use gateway::FORWARDER;
 use messages::{ANSWER, RECEIVED, REQUEST, STATUS, TO_BMS, TO_EV_CAN, TO_MONITOR};
 use vcm_common::high_side::{Channels, Load};
 use vcm_common::link::MainState;
@@ -84,6 +86,8 @@ impl Io<Vcm> for MainIo {
 
     fn apply(&mut self, outputs: Outputs) {
         self.controls.apply(&outputs.pins, outputs.high_side_select);
+        // Before the command that could close a contactor.
+        FORWARDER.set(outputs.gateway);
         TO_EV_CAN.signal(outputs.ev_can);
         if let Some(status) = outputs.status {
             STATUS.signal(status);

@@ -11,6 +11,7 @@ mod board;
 mod messages;
 
 use board::{Analog, Board, Controls, Switches};
+use cortex_m::peripheral::SCB;
 use defmt::{info, unwrap};
 use ecu_common::{Clock, Io, StepLoop};
 use ecu_core::Instant;
@@ -67,6 +68,10 @@ impl Io<Supervisor> for MonitorIo {
         self.controls.apply(&outputs);
         TO_MAIN.signal(outputs.main);
         self.log(&outputs);
+        if outputs.reset {
+            info!("Resetting into the bootloader");
+            SCB::sys_reset();
+        }
     }
 }
 

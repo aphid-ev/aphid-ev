@@ -21,6 +21,7 @@ embassy-executor = { version = "0.10.0", features = [
     "executor-thread",
     "defmt",
 ] }
+embassy-futures = "0.1.2"
 embassy-stm32 = { version = "0.6.0", features = [
     "defmt",
     "time-driver-any",

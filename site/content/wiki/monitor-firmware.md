@@ -173,9 +173,6 @@ the main application has. In `Init` it also keeps the main MCU on CAN1 without w
 message. After a fault that takes the main MCU off CAN1, no request can arrive until the next
 key cycle.
 
-The application decides this in `crates/vcm-supervisor`. The binary does not receive the
-request yet.
-
 # Faults {#faults}
 
 The following conditions take the application out of the active state.

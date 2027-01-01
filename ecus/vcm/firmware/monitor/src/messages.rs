@@ -6,6 +6,7 @@
 //! request and the main MCU both time out. The main MCU does the same when
 //! the monitor falls silent.
 
+use boot_protocol::Frame as BootFrame;
 use defmt::warn;
 use ecu_common::Mailbox;
 use embassy_stm32::can::CanRx;
@@ -13,6 +14,7 @@ use embassy_stm32::mode::Async;
 use embassy_stm32::usart::{RingBufferedUartRx, UartTx};
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
+use embedded_can::Id;
 use ev_can::Message as EvCanMessage;
 use vcm_common::link::{MainToMonitorDecoder, Message, MonitorToMain};
 use vcm_supervisor::Inputs;
@@ -27,10 +29,15 @@ pub static TO_MAIN: Signal<CriticalSectionRawMutex, MonitorToMain> = Signal::new
 #[embassy_executor::task]
 pub async fn receive_ev_can(mut can: CanRx<'static>) -> ! {
     loop {
-        if let Ok(envelope) = can.read().await
-            && let Ok(message) = EvCanMessage::from_can(&envelope.frame)
-        {
+        let Ok(envelope) = can.read().await else {
+            continue;
+        };
+        if let Ok(message) = EvCanMessage::from_can(&envelope.frame) {
             RECEIVED.put(|inputs| inputs.receive_ev_can(message));
+        } else if let Id::Standard(id) = envelope.frame.id()
+            && let Some(frame) = BootFrame::new(id.as_raw(), envelope.frame.data())
+        {
+            RECEIVED.put(|inputs| inputs.receive_boot(&frame));
         }
     }
 }
