@@ -11,9 +11,8 @@ sense, the plan is to design a custom version of what Nissan call a VCM
 VCM is the control unit that manages all the main functions of the
 vehicle and coordinates the other components.
 
-The DIY VCM is the main vehicle ECU. It uses two processors: a primary
-processor for vehicle control and a secondary safety processor for
-independent supervision. The VCM handles driver inputs, torque requests,
+The DIY VCM is the main vehicle ECU. It uses two processors: a main
+processor for vehicle control and a supervisor that checks it independently. The VCM handles driver inputs, torque requests,
 inverter and charger communication, contactor power authorization, cooling,
 and brake-light control.
 
@@ -22,7 +21,7 @@ The hardware and firmware are in the
 in [`ecus/vcm/hardware`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/hardware), the firmware for both
 microcontrollers in [`ecus/vcm/firmware`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/firmware), and their
 logic in [`crates/vcm-control`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-control) for the main MCU,
-[`crates/vcm-supervision`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-supervision) for the monitor, and
+[`crates/vcm-supervision`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-supervision) for the supervisor, and
 [`crates/vcm-common`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-common) and
 [`crates/ev-can`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/ev-can) for both. [[firmware]] describes the
 split.
@@ -57,15 +56,15 @@ executing as expected. The two communicate over a serial link.
 
 - Both MCUs read and cross-check the dual-channel input from the
   accelerator pedal.
-- The monitor MCU has read access to the EV-CAN bus and verifies the
+- The supervisor MCU has read access to the EV-CAN bus and verifies the
   torque request from the main application is reasonable.
-- The monitor MCU controls the high-side switch for the precharge and
+- The supervisor MCU controls the high-side switch for the precharge and
   main contactors, enabled only while the
   [[safety#interlock|HV interlock loop]] is valid.
 - The [[bms|BMS]] controllers, not the VCM, switch the low side of the
   contactor coils. See [[contactors#roles]].
 - The main MCU sends watchdog counters over the serial port.
-- The monitor MCU can disable the EV-CAN transceiver and, as a final
+- The supervisor MCU can disable the EV-CAN transceiver and, as a final
   option, reset the main MCU.
 
 # Operating states {#operating-states}
@@ -145,7 +144,7 @@ not use it.
 ## Microcontrollers
 
 The main firmware runs on an STM32G491RE, which has 512 KB of flash and
-64 pins, with a separate 48-pin STM32G431CB monitoring it. Every DIY ECU
+64 pins, with a separate 48-pin STM32G431CB as its supervisor. Every DIY ECU
 except the [[display#mcu|display]] uses the STM32G4 family, so one
 bootloader and one HAL cover nearly the whole car.
 The main MCU is the same part as in the [[bms]] controllers, so they share one
@@ -158,7 +157,7 @@ bootloader until it is flashed again, so bank swap is not worth a second
 part. The G474's other extras, such as the high-resolution timer and the
 extra ADCs, are for power conversion, which the VCM does not do.
 
-The monitor is a separate chip, with its own supply and clock, rather than
+The supervisor is a separate chip, with its own supply and clock, rather than
 a second core on the main MCU's die. Two cores on one die share the supply,
 the clock, the reset and the CAN peripheral, so a single hardware fault
 could stop both the controller and its supervisor.
@@ -220,7 +219,7 @@ The harness drawings of the branches to these inputs are on the
 
 Used to communicate with [[EV-CAN]] nodes: the Nissan Leaf inverter and
 the [[obc|Mitsubishi OBC/DC-DC]]. Available to both the main and the
-monitor microcontroller.
+supervisor microcontroller.
 
 ### Aphid-CAN (high/low)
 
@@ -332,17 +331,17 @@ pleasant to work with.
 Both microcontrollers run the [[bootloader|CAN bootloader]] that the other
 DIY ECUs use, so the firmware is updated without opening the enclosure. The
 main MCU is updated over Aphid-CAN, which is on the
-[[Aphid-CAN#service-socket|service socket]]. The monitor is only on EV-CAN. It is
+[[Aphid-CAN#service-socket|service socket]]. The supervisor is only on EV-CAN. It is
 updated through the main MCU, which forwards the frames in its
 [[main-firmware#service-mode|service mode]]. Each has its own build of the bootloader, with its
 own [[bootloader#node-ids|node ID]]. [[VCM electrical#mcu-link]] has the CAN pins and the option
 bytes that keep an MCU out of ST's ROM bootloader.
 
-## Monitor application
+## Supervisor application
 
-The monitoring microcontroller runs a fairly simple application that
+The supervisor MCU runs a fairly simple application that
 monitors the main application and can disable the high voltage contactors
-if something goes wrong. See [[Monitor firmware]].
+if something goes wrong. See [[Supervisor firmware]].
 
 ## Main application
 

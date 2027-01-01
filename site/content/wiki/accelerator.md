@@ -25,7 +25,7 @@ too, unless both outputs drive the short equally: then both read half the
 supply, as at half travel. A signal below 0.5 V or above 4.5 V means an
 open or shorted wire.
 
-The [[Monitor firmware#faults|monitor]] checks each signal against its
+The [[Supervisor firmware#faults|supervisor]] checks each signal against its
 window and the sum of the two against the supply.
 
 # Sensor options
@@ -102,7 +102,7 @@ count from its start, and the voltages are for a 5 V supply.
 | --- | --- | --- |
 | Start of the electrical angle | 0° | 0.50 V |
 | Rest stop | 4° | 0.68 V |
-| Released limit of the monitor, 20 % | 11.25° | 1.00 V |
+| Released limit of the supervisor, 20 % | 11.25° | 1.00 V |
 | Full pedal | 82° | 4.14 V |
 | End stop | 86° | 4.32 V |
 | End of the electrical angle | 90° | 4.50 V |
@@ -190,7 +190,7 @@ The switch closes to ground at rest. A broken wire then reads as a pressed
 pedal and a wire shorted to the chassis as a released one. These rules
 make both safe:
 
-- The monitor allows safe power only when the switch is closed and APPS1 is
+- The supervisor allows safe power only when the switch is closed and APPS1 is
   below the released limit.
 - While driving, the pedal counts as released when either of them says so, in both MCUs. A broken
   wire therefore does not stop the car on the road, only the next start.

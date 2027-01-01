@@ -26,8 +26,8 @@ gives R.
   [[main-firmware#car-speed|speed]] from the motor. A car whose motor speed is not
   known does not count as stopped.
 - At 400 rpm or more at the motor, about 5.3 km/h in second gear, D and R are never
-  accepted. The VCM refuses parameters that would allow it. The monitor
-  [[Monitor firmware#direction-change|trips]] above 500 rpm.
+  accepted. The VCM refuses parameters that would allow it. The supervisor
+  [[Supervisor firmware#direction-change|trips]] above 500 rpm.
 - The lever has to return to centre before the next step counts.
 - A step that is refused is not remembered. If the driver presses the brake after
   the pull, the lever has to return to centre and be pulled again. The same goes for a cable that

@@ -10,7 +10,7 @@ components. In the Aphid it is the OEM powertrain bus, which the
 [[vcm|DIY VCM]] uses to talk to the [[inverter|traction inverter]] and the
 [[obc|Mitsubishi OBC/DC-DC]]. The DIY ECUs use a second bus, [[Aphid-CAN]].
 
-The VCM's secondary safety processor monitors EV-CAN, including outgoing torque requests.
+The supervisor of the VCM also listens to EV-CAN and checks the torque requests that the main MCU sends.
 
 # Electrical
 

@@ -70,7 +70,7 @@ pub struct Accelerator {
     pub supply: Millivolts,
 }
 
-/// A fault that the supervisor has found, from the `monitor-firmware` wiki
+/// A fault that the supervisor has found, from the `supervisor-firmware` wiki
 /// page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -137,7 +137,7 @@ impl From<SupervisorFault> for aphid_can::Fault {
     }
 }
 
-/// The supervisor's state, from the `monitor-firmware` wiki page.
+/// The supervisor's state, from the `supervisor-firmware` wiki page.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum SupervisorState {

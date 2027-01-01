@@ -13,8 +13,8 @@ them on Aphid-CAN. `crates/parameters` implements it. The VCM main application i
 only one that uses it so far, and the manager cannot write parameters yet.
 
 The VCM main application and both BMS controllers have parameters. The
-[[display]] has none, and neither has the VCM monitor, see
-[[Monitor firmware#fixed-limits]].
+[[display]] has none, and neither has the VCM supervisor, see
+[[Supervisor firmware#fixed-limits]].
 
 # Parameter table {#table}
 
@@ -131,9 +131,9 @@ command does not use are 0.
 - **Firmware version** is the version in the image header of the running
   application. It is a command and not a parameter, so an app with any
   table can read it, and a release does not change the fingerprint.
-  The monitor of the VCM is not on Aphid-CAN, so the main MCU answers for its node ID.
-  It answers this command with the version that the monitor reports, and refuses
-  every other as unknown. It gives no answer while it does not hear the monitor,
+  The supervisor of the VCM is not on Aphid-CAN, so the main MCU answers for its node ID.
+  It answers this command with the version that the supervisor reports, and refuses
+  every other as unknown. It gives no answer while it does not hear the supervisor,
   for example because the two have different [[firmware#version|link versions]].
 - **Measure** sets a parameter to what the ECU measures at that moment, such as
   the rest position of the pedal. It is the only way to change such a parameter,

@@ -1,11 +1,11 @@
 ---
-title: VCM monitor firmware
+title: VCM supervisor firmware
 category: Firmware
 tags: [vcm, software, safety]
 created: 2024-05-25
 ---
 
-The firmware of the [[vcm]] monitor microcontroller is
+The firmware of the [[vcm]] supervisor microcontroller is
 intentionally very simple for two reasons:
 
 - Less code → fewer bugs.
@@ -23,24 +23,24 @@ The application monitors a few different things:
 
 Its only task is to control the high side output of the VCM and disable
 it in case of any faults. This output supplies the coils of the high
-voltage contactors. The monitor enables it only while the
+voltage contactors. The supervisor enables it only while the
 [[safety#interlock|HV interlock loop]], which includes the emergency
 switch, is valid. The [[bms|BMS]] controllers switch the low side of the
-same coils. A contactor closes only when both the monitor and the BMS
+same coils. A contactor closes only when both the supervisor and the BMS
 allow it, as described under [[contactors#roles]].
 
 The firmware is written in Rust. The binary is in
-[`ecus/vcm/firmware/monitor`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/firmware/monitor), and the
+[`ecus/vcm/firmware/supervisor`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/vcm/firmware/supervisor), and the
 checks it runs are in [`crates/vcm-supervision`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/vcm-supervision). So far
 it has not run on a board.
 
 # Fixed limits {#fixed-limits}
 
-The monitor has no parameters. Every limit on this page is a constant in
-the firmware, and the monitor stores nothing in flash. A limit changes
-only with a new monitor firmware.
+The supervisor has no parameters. Every limit on this page is a constant in
+the firmware, and the supervisor stores nothing in flash. A limit changes
+only with a new supervisor firmware.
 
-A calibration that the monitor read from flash or took over the serial
+A calibration that the supervisor read from flash or took over the serial
 link could be wrong, and the main application could be the one that wrote
 it. The checks therefore use only values that follow from the sensor and
 the board:
@@ -51,14 +51,14 @@ the board:
   [[VCM electrical#accelerator]].
 
 The main application calibrates the rest and full positions of the pedal
-for its torque map. The monitor does not use that calibration. The main
+for its torque map. The supervisor does not use that calibration. The main
 application refuses a calibration whose rest position is outside the
 released window under [[#torque]], so its map stays inside what the
-monitor allows.
+supervisor allows.
 
 The limits are provisional until the pedal is built and the torque scale
 of the inverter, see [[EV-CAN]], has been measured. The main application and the
-monitor use the same published scale, so if it is wrong the monitor does not
+supervisor use the same published scale, so if it is wrong the supervisor does not
 find it.
 
 # States
@@ -124,16 +124,16 @@ a charge, the firmware switches the high side output off and returns to
 `High side output: on`
 
 A contactor that opens under load wears, and it can weld. For the faults that allow
-it, the monitor therefore asks the main application to stop the car before it cuts safe
+it, the supervisor therefore asks the main application to stop the car before it cuts safe
 power. The table under [[#faults]] says which faults those are.
 
-The request is the state itself, which the monitor sends every 10 ms on the
+The request is the state itself, which the supervisor sends every 10 ms on the
 [[firmware#link|serial link]]. The main application answers with a
 [[contactors#opening|controlled open]]. It requests zero torque in the same step, and
 opens the contactors when the current is below 5 A or after 1 s. Then it releases safe
-power, and the monitor goes to `Fault`.
+power, and the supervisor goes to `Fault`.
 
-The monitor cuts safe power itself in these cases:
+The supervisor cuts safe power itself in these cases:
 
 - The main application requests more than **10 Nm** in either direction, **100 ms** or
   more after the start of `Stopping`. The answer takes about 30 ms.
@@ -147,22 +147,22 @@ The first two are the fault "stop ignored". A stop goes on when its cause goes a
 
 `High side output: off`
 
-The high side driver is off. The monitor application remains in this state
+The high side driver is off. The supervisor application remains in this state
 until the next key cycle, when the VCM goes to sleep and wakes again. A
 fault and a release of safe power in the same step lead to `Fault`.
 
 When the main application no longer does what it should, the
-monitor also puts the main MCU's EV-CAN transceiver in standby, which takes
+supervisor also puts the main MCU's EV-CAN transceiver in standby, which takes
 the main MCU off [[EV-CAN]]; see [[VCM electrical#can]]. The table under [[#faults]]
 says for which faults. A main application that has stopped the car when it was asked to
 stays on the bus.
 
-The monitor can also reset the main MCU. It does not use that output
+The supervisor can also reset the main MCU. It does not use that output
 yet, and keeps it released in every state.
 
 ## Reset for an update {#reset}
 
-The monitor is updated over EV-CAN, through the main MCU. It accepts the
+The supervisor is updated over EV-CAN, through the main MCU. It accepts the
 [[bootloader#reset-request|reset request]] for its own node in `Init` and in `Fault`, where the
 high side output is off. In `Active` and `Stopping` it refuses the request, which then has no
 effect later. A request in the same step as an activation request wins, and the output stays
@@ -173,7 +173,7 @@ the main application has. In `Init` it also keeps the main MCU on EV-CAN without
 message. After a fault that takes the main MCU off EV-CAN, no request can arrive until the next
 key cycle.
 
-The service tool can read the version of the monitor application, see
+The service tool can read the version of the supervisor application, see
 [[parameters#commands]].
 
 # Faults {#faults}
@@ -193,7 +193,7 @@ The following conditions take the application out of the active state.
 
 The open interlock loop does not wait, because someone may be about to touch a part with
 high voltage. A main application that is unresponsive cannot be asked. Without torque
-requests the monitor cannot see whether the torque falls. When several faults occur in
+requests the supervisor cannot see whether the torque falls. When several faults occur in
 one step, one that cuts at once comes first.
 
 ## HV interlock loop open
@@ -205,13 +205,13 @@ triggered at once.
 
 If no message from the main application has counted on the
 [[firmware#link|serial link]] for **100 ms**, this fault is triggered. A
-message counts when it is new and echoes a message the monitor sent within
+message counts when it is new and echoes a message the supervisor sent within
 the last 100 ms, so a main application that still sends but no longer
 receives is found too.
 
 ## Faulty accelerator signal
 
-The monitor measures ACCEL 1, ACCEL 2 and the sensor supply. This fault is
+The supervisor measures ACCEL 1, ACCEL 2 and the sensor supply. This fault is
 triggered when one of these holds for more than **100 ms**:
 
 - ACCEL 1 or ACCEL 2 is below **5 %** or above **95 %** of the supply. The
@@ -219,7 +219,7 @@ triggered when one of these holds for more than **100 ms**:
 - ACCEL 1 and ACCEL 2 added together differ from the supply by more than
   **10 %** of the supply.
 
-Neither check needs the rest or full position of the pedal. The monitor
+Neither check needs the rest or full position of the pedal. The supervisor
 scales the three readings back to the sensor through the dividers under
 [[VCM electrical#accelerator]] and compares them there. With no supply the
 signals have no meaning, so a supply of 0 V also triggers this fault.
@@ -233,7 +233,7 @@ the pedal counts as released under [[#torque]].
 
 ## Faulty accelerator supply
 
-The VCM supplies 5 V to the accelerator hall-effect sensors. The monitor
+The VCM supplies 5 V to the accelerator hall-effect sensors. The supervisor
 measures the supply through the divider and scales it back to the sensor.
 This fault is triggered when the supply is outside **4.5 V** to **5.5 V**,
 5 V ±10 %, for more than **100 ms**.
@@ -243,11 +243,11 @@ input, and triggers this fault.
 
 ## Torque requests missing {#torque-missing}
 
-The monitor reads the torque requests back from [[EV-CAN]]. A request counts
+The supervisor reads the torque requests back from [[EV-CAN]]. A request counts
 when its CRC is valid and its sequence counter differs from the one in the
 request before it. When the main application resends the same frame, its
 requests therefore stop counting. A counter that skips a value still counts,
-because the monitor reads only the newest frame in each 10 ms step and can
+because the supervisor reads only the newest frame in each 10 ms step and can
 miss one. The first request after reset has nothing to compare with and
 does not count.
 
@@ -256,7 +256,7 @@ This fault is triggered at once when no request has counted for
 
 ## Faulty torque request {#torque}
 
-The monitor does not know the torque map of the main application. It
+The supervisor does not know the torque map of the main application. It
 checks the torque request on [[EV-CAN]] against limits that hold for any
 map. Accelerating and braking torque are defined under
 [[safety#definitions]]. Below **200 rpm** at the motor, about 3 km/h in second gear, the car counts as standing, and
@@ -281,17 +281,17 @@ This fault is triggered when one of these holds for more than
 - The torque in either direction is above **210 Nm**. The main application may
   request at most 200 Nm.
 
-The monitor does not compare the size of the torque with the pedal
+The supervisor does not compare the size of the torque with the pedal
 position while the pedal is pressed. A driver who gets more torque than
 expected lifts off the pedal or brakes, and the first two limits then
-apply. If the main application does not react to the request to stop, the monitor cuts
+apply. If the main application does not react to the request to stop, the supervisor cuts
 safe power 300 ms after the limit was exceeded.
 
 ## Faulty direction change {#direction-change}
 
 This fault is triggered at once when the main application changes the direction from
 D to R or from R to D while the motor speed is above **500 rpm** in either direction,
-about 6.7 km/h in second gear. A change by way of N counts too, because the monitor
+about 6.7 km/h in second gear. A change by way of N counts too, because the supervisor
 compares D and R with the last direction that was not N. The main application sends the direction
 on the [[firmware#link|serial link]].
 

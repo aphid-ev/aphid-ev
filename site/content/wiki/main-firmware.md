@@ -20,9 +20,9 @@ parts. All of them exist in `crates/vcm-control`, except the charge state.
 | Part | Does | Specified under |
 | --- | --- | --- |
 | Driver inputs | Turns the accelerator signals into a pedal position with the pedal calibration, and checks the brake and gear lever switch pairs | [[accelerator]] |
-| Heartbeats | Tracks whether the inverter, each BMS and the monitor still send valid messages | [[safety#fault-reactions]] |
+| Heartbeats | Tracks whether the inverter, each BMS and the supervisor still send valid messages | [[safety#fault-reactions]] |
 | Vehicle state | Off, on, ready, drive, charge and fault, with wake and sleep | [[vcm#operating-states]] |
-| Contactors | Runs the closing and opening sequences through the BMS controllers and the monitor | [[contactors#states]] |
+| Contactors | Runs the closing and opening sequences through the BMS controllers and the supervisor | [[contactors#states]] |
 | Proximity pilot | Tells whether a charge cable is plugged in | [[#charge-cable]] |
 | Direction | Steps between R, N and D | [[direction#shifting]] |
 | Torque | Turns the pedal position into the torque request, inside the BMS current limits | [[#torque]] |
@@ -30,7 +30,7 @@ parts. All of them exist in `crates/vcm-control`, except the charge state.
 | Fault log | Keeps the last 128 faults in the FRAM | [[#fault-log]] |
 | Outputs | Stop and reverse lamps, the EV and fan relays, DCDC EN | [[#outputs]] |
 | Shutdown | Opens the contactors and switches the EV relay off before a reset for an update | [[bootloader#reset-request]] |
-| Service mode | Keeps the contactors open while the inverter or the monitor is reached from the service socket | [[#service-mode]] |
+| Service mode | Keeps the contactors open while the inverter or the supervisor is reached from the service socket | [[#service-mode]] |
 | Faults | Latches each fault and picks the reaction | [[safety#fault-reactions]] |
 | Fault reports | Tells the other nodes which faults are latched | [[#fault-reports]] |
 | Live data | Tells the manager what the VCM reads, decides and sets | [[#live-data]] |
@@ -44,22 +44,22 @@ Charging adds these parts, which are planned:
 # Pedal calibration {#pedal-calibration}
 
 The rest and full positions of the pedal are parameters of the main
-application, as shares of the sensor supply on ACCEL 1. The monitor has no
+application, as shares of the sensor supply on ACCEL 1. The supervisor has no
 parameters and takes the pedal as released below a fixed level; see
-[[Monitor firmware#fixed-limits]]. The main application refuses a calibration whose rest position is above that level.
+[[Supervisor firmware#fixed-limits]]. The main application refuses a calibration whose rest position is above that level.
 A host test checks that no accepted calibration and torque map makes the
-monitor trip.
+supervisor trip.
 
 The position is zero at rest and one at full, in proportion between them. It is
 calculated from ACCEL 1 and from the supply minus ACCEL 2, and the lower of the
-two counts. The main application then never sees more pedal than the monitor
+two counts. The main application then never sees more pedal than the supervisor
 sees on ACCEL 1.
 
 There is no position while the signals or the supply are outside the limits
-under [[Monitor firmware#faults]], from the first such reading. After 100 ms it
+under [[Supervisor firmware#faults]], from the first such reading. After 100 ms it
 is a fault, and the main application makes a
-[[safety#fault-reactions|controlled open]]. The monitor finds the same fault, and
-[[Monitor firmware#stopping|waits]] until the main application has stopped.
+[[safety#fault-reactions|controlled open]]. The supervisor finds the same fault, and
+[[Supervisor firmware#stopping|waits]] until the main application has stopped.
 
 A new rest position is taken from the pedal only on [[parameters#commands|request]], and only while
 the [[accelerator#home-switch|home switch]] is closed. The main application never learns it by itself,
@@ -95,7 +95,7 @@ torque = maximum * ((1 - p) * t + p * t²)
 The maximum is 150 Nm forward and 75 Nm in reverse. The car does not creep.
 
 The position where the driving torque starts has to be at or above the
-[[Monitor firmware#torque|released limit]] of the monitor, 20 % of the supply on ACCEL 1. The main
+[[Supervisor firmware#torque|released limit]] of the supervisor, 20 % of the supply on ACCEL 1. The main
 application refuses a calibration and a map that break this rule.
 
 The pedal counts as released while its [[accelerator#home-switch|home switch]] is closed, whatever
@@ -168,7 +168,7 @@ The torque request follows the map through a first-order filter with two time co
 - Torque that grows, in either direction, has a time constant of 170 ms. It reaches 95 % after
   about 0.5 s. This spares the gearbox when the play in the gears is taken up.
 - Torque that falls towards zero has a time constant of 50 ms. From 200 Nm it is below 10 Nm after
-  150 ms. The monitor trips after 200 ms.
+  150 ms. The supervisor trips after 200 ms.
 - From driving to regeneration, or back, the torque first falls towards zero with the short
   constant. Below 2 Nm it counts as zero, and then it grows with the long one.
 
@@ -247,10 +247,10 @@ A message has:
 | The car drives and starts as usual, and needs a repair | Recorded, and the next close is not refused |
 
 [[faults|Fault codes]] lists all faults, each with its code, a name, a description and probable causes. The
-faults of the [[Monitor firmware#faults|monitor]] have codes of their own, and the main application
-reports them. It cannot do that when the main MCU has reset while safe power was on. The monitor then
+faults of the [[Supervisor firmware#faults|supervisor]] have codes of their own, and the main application
+reports them. It cannot do that when the main MCU has reset while safe power was on. The supervisor then
 [[firmware#sequence|accepts no message]] from it until the next key cycle, and the report is that the
-monitor is lost.
+supervisor is lost.
 
 # Fault log {#fault-log}
 
@@ -286,7 +286,7 @@ on or off.
 | State | 100 ms | The 13 switch inputs, the output pins, the [[vcm#operating-states|operating state]], the selected direction and the step of the [[contactors#states|contactor sequence]] |
 | Motion | 50 ms | The speed of the motor, the speed of the car and the torque request |
 | Accelerator | 100 ms | Both signals and the supply in volts at the sensor, and the pedal position |
-| Monitor | 100 ms | The same three voltages as the [[Monitor firmware|monitor]] measures them, its state, the interlock, and whether it switches safe power on |
+| Supervisor | 100 ms | The same three voltages as the [[Supervisor firmware|supervisor]] measures them, its state, the interlock, and whether it switches safe power on |
 | Voltages | 200 ms | The protected 12 V supply, safe power, and the proximity pilot at the MCU |
 | Loads | 200 ms | The [[VCM electrical#current-sense|current]] of the stop lamps, the reverse lamp, the EV relay and the fan relay, or that the switch has an overload |
 
@@ -366,13 +366,13 @@ before the inspection.
 
 # Service mode {#service-mode}
 
-The [[Aphid-CAN#service-socket|service socket]] is on Aphid-CAN, while the inverter and the monitor are on
+The [[Aphid-CAN#service-socket|service socket]] is on Aphid-CAN, while the inverter and the supervisor are on
 EV-CAN. In the service mode the main MCU works as a gateway for two jobs. Only these frames pass:
 
 | Job | From Aphid-CAN to EV-CAN | From EV-CAN to Aphid-CAN |
 | --- | --- | --- |
 | Diagnostics of the inverter, for the resolver offset | `0x784` | `0x78C` |
-| [[bootloader#update|Update]] of the monitor | `0x7B4`, `0x7D4`, `0x7E4`, `0x7F4` | `0x7EF`, `0x7FF` |
+| [[bootloader#update|Update]] of the supervisor | `0x7B4`, `0x7D4`, `0x7E4`, `0x7F4` | `0x7EF`, `0x7FF` |
 
 The torque request `0x1D4` is not among them, so a service tool cannot make the motor turn. Only the
 frames of the job that runs pass.
@@ -387,23 +387,23 @@ has no effect later.
 not start. The VCM holds its own supply, also with the key off.
 
 - For the inverter the EV relay is on.
-- For the monitor the relay goes off when the DC link is discharged, so the inverter and the charger
-  stay out of the update. The monitor then is the only unit that
+- For the supervisor the relay goes off when the DC link is discharged, so the inverter and the charger
+  stay out of the update. The supervisor then is the only unit that
   [[VCM electrical#can|acknowledges]] the frames on EV-CAN.
 
 **End.** The job ends when the service tool has sent no frame for it for 5 s. A job of the other kind
 can start then. The contactors stay open until the key has been off, so they do not close while
 someone works on the car.
 
-**Faults.** The silence of the monitor is no fault while its update runs. When the job has ended, the
-monitor has 1 s to send its first message. A latched fault does not stop a job, and the job needs
+**Faults.** The silence of the supervisor is no fault while its update runs. When the job has ended, the
+supervisor has 1 s to send its first message. A latched fault does not stop a job, and the job needs
 nothing from the serial link. SAFE PWR that reads as on is a fault, and it closes the gateway.
 
 # Driving parameters {#driving-parameters}
 
 Every value is a parameter of the main application. The defaults are there to start testing
 with. The bounds keep every accepted setting inside the fixed limits of
-the [[Monitor firmware#torque|monitor]].
+the [[Supervisor firmware#torque|supervisor]].
 
 | Parameter | Default | Bounds |
 | --- | --- | --- |
@@ -437,7 +437,7 @@ the [[Monitor firmware#torque|monitor]].
 Connect the service tool to Aphid-CAN. A passenger can change most parameters while someone else
 drives. The new value is used from the next step of the application, and more torque still comes
 through the time constant for growing torque. A host test changes random parameters in a
-simulated car that drives, and the monitor never trips.
+simulated car that drives, and the supervisor never trips.
 
 A new value is lost when the VCM sleeps, unless it is saved. After a change that makes the car
 hard to drive, stop, turn the key off and wait 15 s. The VCM then starts with the saved

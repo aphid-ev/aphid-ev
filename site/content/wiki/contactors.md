@@ -64,7 +64,7 @@ contactor to close.
 | Unit | Switches | Decides |
 | --- | --- | --- |
 | VCM main processor | Nothing directly | Everything: when to close and open, precharge, welded-contactor checks and the reaction to faults. |
-| VCM monitor processor | The high-side supply to every coil, called safe power | Only when to cut safe power, as described under [[Monitor firmware]]. |
+| VCM supervisor | The high-side supply to every coil, called safe power | Only when to cut safe power, as described under [[Supervisor firmware]]. |
 | Front and rear BMS | The low side of each coil in its pack | Nothing about the sequence. It drives its outputs as the VCM commands, and opens them on its own only for the reasons under [[#bms-rules]]. |
 
 The BMS is responsible for its cells. It estimates the state of charge,
@@ -74,7 +74,7 @@ or the current goes outside its limits. See
 
 The VCM main processor also reads the [[safety#interlock|HV interlock loop]]
 on its own input, so it can react to an open loop without waiting for the
-monitor.
+supervisor.
 
 # Voltage measurements {#measurements}
 
@@ -237,7 +237,7 @@ middle of a sequence. The VCM opens both packs and starts again from step 1 of
 [[#closing]], after the next key cycle.
 
 Safe power present with no output commanded on is normal between the
-monitor enabling safe power and the first close command, and after a
+supervisor enabling safe power and the first close command, and after a
 controlled open. The BMS only reports it. The VCM uses that report to check
 the high-side switch.
 
@@ -283,7 +283,7 @@ stateDiagram-v2
     Closing --> Closed: Front positive closed, precharge open
     Closed --> Opening: Key off, end of charge, reset request or service mode
     Opening --> Open: Current below 5 A or 1 s, then safe power gone
-    Open --> [*]: Monitor released, VCM sleeps
+    Open --> [*]: Supervisor released, VCM sleeps
     Enabling --> Fault
     WeldCheck --> Fault
     Precharging --> Fault
@@ -307,8 +307,8 @@ fault:
   first reading of the cells to follow. With the 50 ms for [[bms#pack-id|PACK ID]] and the
   times under [[bms#isospi]] this takes about 150 ms after the bootloader, by calculation. It has
   to be done within the same 500 ms. The open request for a lost measurement goes away with the block.
-- Neither BMS sees safe power. Safe power present before the monitor has
-  enabled it means a stuck high-side switch, which the monitor could not
+- Neither BMS sees safe power. Safe power present before the supervisor has
+  enabled it means a stuck high-side switch, which the supervisor could not
   cut.
 - `V_out` is below **20 V** on both packs. A higher voltage with every
   contactor open means both contactors of that pack have welded.
@@ -327,8 +327,8 @@ not wait for START, which only makes the car
 [[vcm#operating-states|ready to drive]]. For charging, the charge cable
 requests the close.
 
-The sequence also waits for the first message from the monitor that
-[[firmware#sequence|counts]], which may take **1 s** after wake. The monitor supplies the coils,
+The sequence also waits for the first message from the supervisor that
+[[firmware#sequence|counts]], which may take **1 s** after wake. The supervisor supplies the coils,
 so no contactor can close without it.
 
 The checks under [[#waking]] have to hold at the start of every close, also when the VCM has
@@ -339,7 +339,7 @@ is not known yet.
 The car closes the contactors the same way for driving and for charging.
 Each step waits for the measurements to settle before it checks them.
 
-1. **Enable safe power.** The VCM asks the monitor to enable safe power.
+1. **Enable safe power.** The VCM asks the supervisor to enable safe power.
    Both BMS have to report safe power within **100 ms**.
 2. **Check the positive contactors.** The VCM closes the negative contactor
    of both packs alone. After **100 ms**, `V_out` of each pack has to be
@@ -398,7 +398,7 @@ cycle.
 ```mermaid
 sequenceDiagram
     participant M as VCM main
-    participant S as VCM monitor
+    participant S as VCM supervisor
     participant F as Front BMS
     participant R as Rear BMS
     participant I as Inverter
@@ -447,7 +447,7 @@ A controlled open is used for key off, the
    unknown current does not count as below.
 3. It commands every output open on both BMS. One frame has the command for
    both.
-4. In the same step it asks the monitor to release safe power, after a fault too. The coils
+4. In the same step it asks the supervisor to release safe power, after a fault too. The coils
    then lose both of their switches, so a BMS that does not follow the command cannot hold a
    contactor closed. After **100 ms** both BMS have to report safe power gone, and the main MCU
    has to measure less than **2 V** on it, a proposal. Otherwise the
@@ -468,7 +468,7 @@ sequenceDiagram
     participant I as Inverter and OBC
     participant F as Front BMS
     participant R as Rear BMS
-    participant S as VCM monitor
+    participant S as VCM supervisor
 
     M->>I: Zero torque, zero charge current
     loop Until the current is below 5 A, at most 1 s
