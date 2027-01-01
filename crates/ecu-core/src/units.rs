@@ -306,6 +306,43 @@ impl Millimetres {
     }
 }
 
+/// How far the car has driven, in metres. It adds up to 4.29 million km and
+/// stays there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct Distance(u32);
+
+impl Distance {
+    pub const ZERO: Self = Self(0);
+
+    pub const fn from_metres(metres: u32) -> Self {
+        Self(metres)
+    }
+
+    /// Saturates at the largest distance.
+    pub const fn from_kilometres(kilometres: u32) -> Self {
+        Self(kilometres.saturating_mul(1_000))
+    }
+
+    pub const fn as_metres(self) -> u32 {
+        self.0
+    }
+
+    /// Whole kilometres, as an odometer shows them.
+    pub const fn as_kilometres(self) -> u32 {
+        self.0 / 1_000
+    }
+}
+
+impl Add for Distance {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self(self.0.saturating_add(other.0))
+    }
+}
+
 /// A speed of the car in 0.1 km/h, without a direction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -482,6 +519,17 @@ mod tests {
         assert_eq!(mnm(i32::MAX) + mnm(1), mnm(i32::MAX));
         assert_eq!(mnm(i32::MIN) - mnm(1), mnm(i32::MIN));
         assert_eq!(-mnm(i32::MIN), mnm(i32::MAX));
+    }
+
+    #[test]
+    fn a_distance_in_metres_and_kilometres() {
+        let metres = Distance::from_metres;
+
+        assert_eq!(metres(1_999).as_kilometres(), 1);
+        assert_eq!(Distance::from_kilometres(2), metres(2_000));
+        assert_eq!(Distance::from_kilometres(u32::MAX), metres(u32::MAX));
+        assert_eq!(metres(1_500) + metres(600), metres(2_100));
+        assert_eq!(metres(u32::MAX) + metres(1), metres(u32::MAX));
     }
 
     #[test]

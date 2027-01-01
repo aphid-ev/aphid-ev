@@ -14,7 +14,7 @@
 //! | 0x200 + node | [`CellExtremes`] | Each BMS |
 //! | 0x300 + node | [`CellValues`] | Each BMS |
 //! | 0x600 | [`VehicleStatus`] | VCM |
-//! | 0x610 | [`EnergyStatus`] | VCM |
+//! | 0x610 | [`TripStatus`] | VCM |
 //! | 0x620 | [`FaultStatus`] | VCM |
 //!
 //! 0x700 to 0x71f belong to the parameter protocol, in `parameters`.
@@ -48,7 +48,7 @@ pub use fault::{BmsReason, Fault, FaultCode, FaultReport, FaultStatus, FaultText
 pub use feed::{Feed, Numbered};
 pub use quantity::{CellVoltage, Celsius, CurrentLimit, PackVoltage, StateOfCharge, StringCurrent};
 
-use ecu_core::{Power, Speed};
+use ecu_core::{Distance, Power, Speed};
 
 /// [`ContactorCommand`], VCM to both BMS controllers, every
 /// [`CONTACTOR_COMMAND_PERIOD_MS`]. The lowest identifier on the bus, so it
@@ -68,8 +68,8 @@ pub const CELL_EXTREMES_BASE_ID: u16 = 0x200;
 pub const CELL_VALUES_BASE_ID: u16 = 0x300;
 /// [`VehicleStatus`], VCM to the display, every [`VEHICLE_STATUS_PERIOD_MS`].
 pub const VEHICLE_STATUS_ID: u16 = 0x600;
-/// [`EnergyStatus`], VCM to the display, every [`ENERGY_STATUS_PERIOD_MS`].
-pub const ENERGY_STATUS_ID: u16 = 0x610;
+/// [`TripStatus`], VCM to the display, every [`TRIP_STATUS_PERIOD_MS`].
+pub const TRIP_STATUS_ID: u16 = 0x610;
 /// [`FaultStatus`], VCM to the display and the manager, every
 /// [`FAULT_STATUS_PERIOD_MS`].
 pub const FAULT_STATUS_ID: u16 = 0x620;
@@ -80,7 +80,7 @@ pub const BMS_MEASUREMENTS_PERIOD_MS: u32 = 10;
 pub const CELL_EXTREMES_PERIOD_MS: u32 = 100;
 pub const CELL_VALUES_PERIOD_MS: u32 = 20;
 pub const VEHICLE_STATUS_PERIOD_MS: u32 = 50;
-pub const ENERGY_STATUS_PERIOD_MS: u32 = 200;
+pub const TRIP_STATUS_PERIOD_MS: u32 = 200;
 pub const FAULT_STATUS_PERIOD_MS: u32 = 200;
 
 const CRC: crc::Crc<u8, crc::NoTable> = crc::Crc::<u8, crc::NoTable>::new(&crc::CRC_8_AUTOSAR);
@@ -197,17 +197,13 @@ impl TryFrom<u8> for Direction {
 /// | Byte | Content |
 /// | --- | --- |
 /// | 0 to 1 | Speed, 0.1 km/h per bit |
-/// | 2 to 3 | Distance in metres |
+/// | 2 to 3 | Reserved |
 /// | 4 | State of charge, 0.5 % per bit, `0xff` while it is not known |
 /// | 5 | [`VehicleState`] in bits 7 to 4, [`Direction`] in bits 3 to 2 |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct VehicleStatus {
     /// Never negative. `direction` says which way the car goes.
     pub speed: Speed,
-    /// Metres driven either way since the VCM woke, wrapping after 65535.
-    /// The odometer adds the difference between two messages, so a lost
-    /// message loses no distance.
-    pub distance: u16,
     /// `None` until both BMS controllers have reported.
     pub state_of_charge: Option<StateOfCharge>,
     pub state: VehicleState,
@@ -217,31 +213,22 @@ pub struct VehicleStatus {
 impl Content for VehicleStatus {
     fn to_bytes(self) -> [u8; 6] {
         let [speed_high, speed_low] = self.speed.as_deci_kmh().to_be_bytes();
-        let [distance_high, distance_low] = self.distance.to_be_bytes();
 
         [
             speed_high,
             speed_low,
-            distance_high,
-            distance_low,
+            0,
+            0,
             StateOfCharge::encode(self.state_of_charge),
             (self.state as u8) << 4 | (self.direction as u8) << 2,
         ]
     }
 
     fn from_bytes(data: [u8; 6]) -> Result<Self, Error> {
-        let [
-            speed_high,
-            speed_low,
-            distance_high,
-            distance_low,
-            charge,
-            state,
-        ] = data;
+        let [speed_high, speed_low, _, _, charge, state] = data;
 
         Ok(Self {
             speed: Speed::from_deci_kmh(u16::from_be_bytes([speed_high, speed_low])),
-            distance: u16::from_be_bytes([distance_high, distance_low]),
             state_of_charge: StateOfCharge::decode(charge)?,
             state: VehicleState::try_from(state >> 4)?,
             direction: Direction::try_from(state >> 2 & 0x03)?,
@@ -249,30 +236,44 @@ impl Content for VehicleStatus {
     }
 }
 
-/// The power of the battery, shown while charging.
+/// What the display shows that changes slowly: the power of the battery, while
+/// charging, and the odometer.
 ///
 /// | Byte | Content |
 /// | --- | --- |
 /// | 0 to 1 | Power, signed, 10 W per bit |
-/// | 2 to 5 | Reserved |
+/// | 2 to 5 | Odometer in metres, `0xffffffff` while it is not known |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct EnergyStatus {
+pub struct TripStatus {
     /// Positive out of the battery, negative while charging.
     pub power: Power,
+    /// `None` when the VCM could not read what it had stored.
+    pub odometer: Option<Distance>,
 }
 
-impl Content for EnergyStatus {
+impl TripStatus {
+    /// Stands for an unknown odometer. As a reading it would be 4.29 million km.
+    const UNKNOWN_ODOMETER: u32 = u32::MAX;
+}
+
+impl Content for TripStatus {
     fn to_bytes(self) -> [u8; 6] {
         let [high, low] = self.power.as_decawatts().to_be_bytes();
+        let [a, b, c, d] = self
+            .odometer
+            .map_or(Self::UNKNOWN_ODOMETER, Distance::as_metres)
+            .to_be_bytes();
 
-        [high, low, 0, 0, 0, 0]
+        [high, low, a, b, c, d]
     }
 
     fn from_bytes(data: [u8; 6]) -> Result<Self, Error> {
-        let [high, low, ..] = data;
+        let [high, low, a, b, c, d] = data;
+        let metres = u32::from_be_bytes([a, b, c, d]);
 
         Ok(Self {
             power: Power::from_decawatts(i16::from_be_bytes([high, low])),
+            odometer: (metres != Self::UNKNOWN_ODOMETER).then_some(Distance::from_metres(metres)),
         })
     }
 }
@@ -286,7 +287,7 @@ enum Kind {
     CellExtremes(Bms),
     CellValues(Bms),
     VehicleStatus,
-    EnergyStatus,
+    TripStatus,
     FaultStatus,
 }
 
@@ -295,7 +296,7 @@ impl Kind {
         let (base, bms) = match self {
             Self::ContactorCommand => return CONTACTOR_COMMAND_ID,
             Self::VehicleStatus => return VEHICLE_STATUS_ID,
-            Self::EnergyStatus => return ENERGY_STATUS_ID,
+            Self::TripStatus => return TRIP_STATUS_ID,
             Self::FaultStatus => return FAULT_STATUS_ID,
             Self::BmsStatus(bms) => (BMS_STATUS_BASE_ID, bms),
             Self::BmsMeasurements(bms) => (BMS_MEASUREMENTS_BASE_ID, bms),
@@ -313,7 +314,7 @@ impl TryFrom<u16> for Kind {
         let kind = match id {
             CONTACTOR_COMMAND_ID => return Ok(Self::ContactorCommand),
             VEHICLE_STATUS_ID => return Ok(Self::VehicleStatus),
-            ENERGY_STATUS_ID => return Ok(Self::EnergyStatus),
+            TRIP_STATUS_ID => return Ok(Self::TripStatus),
             FAULT_STATUS_ID => return Ok(Self::FaultStatus),
             id => match id & !0x0f {
                 BMS_STATUS_BASE_ID => Self::BmsStatus,
@@ -338,7 +339,7 @@ pub enum Message {
     CellExtremes(Bms, CellExtremes),
     CellValues(Bms, CellValues),
     VehicleStatus(VehicleStatus),
-    EnergyStatus(EnergyStatus),
+    TripStatus(TripStatus),
     FaultStatus(FaultStatus),
 }
 
@@ -351,7 +352,7 @@ impl Message {
             Self::CellExtremes(bms, _) => Kind::CellExtremes(*bms),
             Self::CellValues(bms, _) => Kind::CellValues(*bms),
             Self::VehicleStatus(_) => Kind::VehicleStatus,
-            Self::EnergyStatus(_) => Kind::EnergyStatus,
+            Self::TripStatus(_) => Kind::TripStatus,
             Self::FaultStatus(_) => Kind::FaultStatus,
         }
     }
@@ -363,10 +364,9 @@ impl Message {
     /// The node that sends this message.
     pub const fn sender(&self) -> NodeId {
         match self.kind() {
-            Kind::ContactorCommand
-            | Kind::VehicleStatus
-            | Kind::EnergyStatus
-            | Kind::FaultStatus => NodeId::VCM,
+            Kind::ContactorCommand | Kind::VehicleStatus | Kind::TripStatus | Kind::FaultStatus => {
+                NodeId::VCM
+            }
             Kind::BmsStatus(bms)
             | Kind::BmsMeasurements(bms)
             | Kind::CellExtremes(bms)
@@ -390,7 +390,7 @@ impl Message {
             Self::CellExtremes(_, extremes) => extremes.to_bytes(),
             Self::CellValues(_, values) => values.to_bytes(),
             Self::VehicleStatus(status) => status.to_bytes(),
-            Self::EnergyStatus(status) => status.to_bytes(),
+            Self::TripStatus(status) => status.to_bytes(),
             Self::FaultStatus(status) => status.to_bytes(),
         };
         let mut data = [a, b, c, d, e, f, counter.get(), 0];
@@ -416,7 +416,7 @@ impl Message {
             Kind::CellExtremes(bms) => Self::CellExtremes(bms, Content::from_bytes(content)?),
             Kind::CellValues(bms) => Self::CellValues(bms, Content::from_bytes(content)?),
             Kind::VehicleStatus => Self::VehicleStatus(Content::from_bytes(content)?),
-            Kind::EnergyStatus => Self::EnergyStatus(Content::from_bytes(content)?),
+            Kind::TripStatus => Self::TripStatus(Content::from_bytes(content)?),
             Kind::FaultStatus => Self::FaultStatus(Content::from_bytes(content)?),
         };
 

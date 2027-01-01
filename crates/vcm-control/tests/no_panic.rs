@@ -4,7 +4,7 @@ use can2::{
     AliveCounter, BlockReason, Bms, BmsMeasurements, BmsState, BmsStatus, Contactors, Message,
     OpenReason, PackVoltage, StateOfCharge, StringCurrent, TripReason,
 };
-use ecu_core::{Application, Instant, Milliamperes, Millivolts};
+use ecu_core::{Application, Distance, Instant, Milliamperes, Millivolts};
 use ev_can::InverterStatus;
 use proptest::prelude::*;
 use vcm_common::link::{Accelerator, Header, MonitorFault, MonitorState, MonitorToMain, Sequence};
@@ -218,11 +218,15 @@ fn received() -> impl Strategy<Value = Received> {
 }
 
 fn inputs() -> impl Strategy<Value = Inputs> {
-    (switches(), analog(), received()).prop_map(|(switches, analog, received)| Inputs {
-        switches,
-        analog,
-        received,
-    })
+    let new_odometer = proptest::option::of(any::<u32>().prop_map(Distance::from_metres));
+    (switches(), analog(), received(), new_odometer).prop_map(
+        |(switches, analog, received, new_odometer)| Inputs {
+            new_odometer,
+            switches,
+            analog,
+            received,
+        },
+    )
 }
 
 proptest! {

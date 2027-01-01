@@ -9,8 +9,6 @@ repository.workspace = true
 [dependencies]
 can2 = { path = "../can2" }
 ecu-core = { path = "../ecu-core" }
-embedded-storage = "0.3.1"
-parameters = { path = "../parameters" }
 
 [dev-dependencies]
 proptest = "1.12.0"

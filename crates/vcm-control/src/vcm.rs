@@ -6,6 +6,7 @@ use crate::direction::{DirectionSelector, ShiftConditions};
 use crate::driver::{AcceleratorCheck, BrakeCheck, HomeSwitchCheck};
 use crate::fault::{Fault, Faults, Reaction};
 use crate::inputs::{Inputs, Received, ReceivedBms};
+use crate::odometer::Odometer;
 use crate::outputs::{EvCanFrames, Outputs, Pins, SLOW_KEEPALIVE_PERIOD};
 use crate::proximity::ProximityPilot;
 use crate::report::FaultReporter;
@@ -15,8 +16,8 @@ use crate::torque::{Drive, TorqueControl};
 use crate::vehicle::{PowerHold, Vehicle, VehicleConditions};
 use can2::{BmsMeasurements, BmsStatus, CurrentLimit, Direction, Feed};
 use ecu_core::{
-    Application, Debounce, Duration, Fraction, Heartbeat, HeartbeatStatus, Instant, Milliamperes,
-    MillinewtonMetres, Timeout,
+    Application, Debounce, Distance, Duration, Fraction, Heartbeat, HeartbeatStatus, Instant,
+    Milliamperes, MillinewtonMetres, Timeout,
 };
 use ev_can::{InverterStatus, TorqueRequest};
 use vcm_common::high_side::HighSideSense;
@@ -98,6 +99,7 @@ pub struct Vcm {
     direction: DirectionSelector,
     torque: TorqueControl,
     stop_lamps: StopLamps,
+    odometer: Odometer,
     contactors: ContactorSequence,
     /// Holds the EV relay and the VCM's own supply.
     power: PowerHold,
@@ -130,6 +132,7 @@ impl Vcm {
             direction: DirectionSelector::new(),
             torque: TorqueControl::new(),
             stop_lamps: StopLamps::new(),
+            odometer: Odometer::new(now, None),
             contactors: ContactorSequence::new(now),
             power: PowerHold::On,
             high_side: HighSideSense::new(now),
@@ -143,6 +146,16 @@ impl Vcm {
     #[must_use]
     pub fn with_faults(mut self, faults: Faults) -> Self {
         self.faults.latch(faults);
+        self
+    }
+
+    /// This application with the stored odometer reading, before its first
+    /// step. Without one the reading is not known.
+    #[must_use]
+    pub fn with_odometer(mut self, reading: Option<Distance>) -> Self {
+        if let Some(reading) = reading {
+            self.odometer.set(reading);
+        }
         self
     }
 
@@ -322,10 +335,15 @@ impl Application for Vcm {
 
         let brake_applied = inputs.switches.is_brake_applied();
         let motor_rpm = self.inverter.latest(now).and_then(|status| status.rpm);
+        let speed = motor_rpm.map(|rpm| config.drivetrain.speed(rpm));
+        if let Some(reading) = inputs.new_odometer {
+            self.odometer.set(reading);
+        }
+        let odometer = self.odometer.step(now, speed);
         let shift = ShiftConditions {
             ready: self.vehicle.is_ready(),
             brake_applied,
-            speed: motor_rpm.map(|rpm| config.drivetrain.speed(rpm)),
+            speed,
             cable: self.proximity.update(now, inputs.analog.pp),
         };
         let direction = self
@@ -401,6 +419,8 @@ impl Application for Vcm {
                 accelerator,
             },
             ev_can: self.ev_can_frames(now, torque),
+            speed,
+            odometer,
             fault_status,
         }
     }

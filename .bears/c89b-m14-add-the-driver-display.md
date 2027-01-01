@@ -60,7 +60,7 @@ Chosen by Claude, for the user to correct:
 - External RAM, if it is needed, is PSRAM on the HSPI or OCTOSPI, because the U5 has no controller for parallel SDRAM.
 - The display grounds to the body at the dash, so it needs no ground lead through the tunnel.
 - READY stays lit while driving.
-- The message layouts in `crates/can2`: `VehicleStatus` on 0x600 every 50 ms and `EnergyStatus` on 0x610 every 200 ms.
+- The message layouts in `crates/can2`: `VehicleStatus` on 0x600 every 50 ms and `TripStatus` on 0x610 every 200 ms.
 - The display sends only its bootloader's frames on CAN2. It has no parameters.
 - An odometer write is refused while the car moves.
 - The turn signal lamp follows its lead without blinking of its own, is shown also when CAN2 is silent, and does not keep the display awake.

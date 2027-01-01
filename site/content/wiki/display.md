@@ -23,7 +23,7 @@ messages. It has not run on the kit yet.
 | Awake, not ready | Speed, state of charge, direction, odometer |
 | Ready or driving | The same, and a green READY |
 | Charging | State of charge and charging power |
-| No message from the VCM for 500 ms | The odometer and the turn signal lamp only. Every other value is blank and no gear is lit |
+| No message from the VCM for 500 ms | The last odometer reading and the turn signal lamp only. Every other value is blank and no gear is lit |
 | Not kept awake for 1 s | Nothing, the backlight is off |
 | Not kept awake for 5 s | Asleep |
 
@@ -72,7 +72,7 @@ step. There are three fonts, each with only the characters it needs:
 | Text for short messages | A–Z, a–z, 0–9 and space | 40 pixels |
 
 The odometer shows five digits and goes on from 0 after 99,999 km, like the
-original. The stored reading does not. The letters D, N and R are always there,
+original. The reading in the VCM does not. The letters D, N and R are always there,
 and the selected gear is lit while the other two are muted. Another SVG file,
 which is never shown, says where the odometer and the gear are written and in
 which colour. The firmware does not show any messages yet.
@@ -101,28 +101,13 @@ constant ratio. The VCM has the gear ratio, the final drive ratio and the tyre
 circumference as [[main-firmware#car-speed|parameters]], and sends the speed
 ready to show.
 
-The VCM also adds up the distance, from the speed, and sends a counter of the
-metres driven since it woke. The display adds the change of that counter to
-the odometer, so a lost message loses no distance. Two cases add nothing:
+The VCM also counts the distance and keeps the odometer, see
+[[main-firmware#odometer]]. The display shows the last reading it got from the
+VCM and stores nothing. When the VCM is lost while the display is awake, the last
+reading stays. The odometer is not shown when:
 
-- The first message after the display wakes, or after 500 ms without one. It
-  only says where to count from.
-- A change of more than 20 m between two messages. The VCM has then started
-  again from zero.
-
-The odometer is stored in an FRAM on the display board. FRAM does not wear out
-from frequent writes the way flash does, so every change is saved while the car
-is driving. The FRAM holds two copies, in the format under
-[[Parameters#storage]], and a power loss during a write loses that change at
-most.
-
-If the FRAM does not answer when the display wakes, or neither copy is valid,
-the odometer is not shown and nothing is saved. Counting from zero would write
-over the real reading after one failed read. A new FRAM starts from zero.
-
-The odometer reading is also a calibration parameter of the display. It can
-be written over CAN2, for example to carry on from the reading of the old
-speedometer.
+- no reading has arrived since the display woke
+- the VCM does not know the reading
 
 # Turn signal {#turn-signal}
 
@@ -237,7 +222,7 @@ and the fuse is sized when the board's current is known.
 
 The display sleeps while the car is off. Traffic on CAN2 wakes it, in the
 same way as the [[bms|BMS]] controllers; see [[EV-CAN#sleep]]. It also wakes
-for the [[can-usb|CAN/USB interface]], so its parameters and firmware can be
+for the [[can-usb|CAN/USB interface]], so its firmware can be
 changed with the key off. A watchdog resets a display that hangs, because it
 would otherwise stay on and drain the 12 V battery.
 
@@ -262,8 +247,8 @@ The VCM sends two messages to the display. Their layout is in
 
 | Message | Identifier | Period | Content |
 | --- | --- | --- | --- |
-| Vehicle status | `0x600` | 50 ms | Speed, distance, state of charge, state, direction |
-| Energy status | `0x610` | 200 ms | Battery power |
+| Vehicle status | `0x600` | 50 ms | Speed, state of charge, state, direction |
+| Trip status | `0x610` | 200 ms | Battery power, odometer in metres |
 
 CAN2 also carries the [[contactors#can2|contactor commands]], and a BMS that
 gets none for 100 ms opens its contactors. The display therefore sends only

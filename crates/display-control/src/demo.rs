@@ -6,10 +6,10 @@
 //! signal flashes while the car slows down.
 
 use can2::{
-    AliveCounter, Direction, ENERGY_STATUS_PERIOD_MS, EnergyStatus, Message, StateOfCharge,
+    AliveCounter, Direction, Message, StateOfCharge, TRIP_STATUS_PERIOD_MS, TripStatus,
     VEHICLE_STATUS_PERIOD_MS, VehicleState, VehicleStatus,
 };
-use ecu_core::{Duration, Instant, Power, Speed, Timeout};
+use ecu_core::{Distance, Duration, Instant, Power, Speed, Timeout};
 
 /// An encoded CAN2 frame, as it would arrive from the bus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,16 +23,14 @@ pub struct Frame {
 pub struct Demo {
     started: Instant,
     vehicle: Sender,
-    energy: Sender,
+    trip: Sender,
     /// Driven since the start, in 0.1 km/h times milliseconds.
-    distance: u32,
+    distance: u64,
 }
 
 impl Demo {
     /// Units of `distance` in a metre.
-    const METRE: u32 = 36_000;
-    /// Where `distance` starts over, which is where the message does.
-    const DISTANCE_WRAP: u32 = Self::METRE * (1 << 16);
+    const METRE: u64 = 36_000;
     /// The period of the turn signals, for 86 flashes in a minute.
     const FLASH_MS: u32 = 700;
 
@@ -41,7 +39,7 @@ impl Demo {
         Self {
             started: now,
             vehicle: Sender::new(now, VEHICLE_STATUS_PERIOD_MS),
-            energy: Sender::new(now, ENERGY_STATUS_PERIOD_MS),
+            trip: Sender::new(now, TRIP_STATUS_PERIOD_MS),
             distance: 0,
         }
     }
@@ -50,23 +48,27 @@ impl Demo {
     pub fn frames(&mut self, now: Instant) -> impl Iterator<Item = Frame> + use<> {
         let car = Car::at(now - self.started);
         let status = self.vehicle.due(now).map(|counter| {
-            let driven = u32::from(car.speed.as_deci_kmh()) * VEHICLE_STATUS_PERIOD_MS;
-            self.distance = (self.distance + driven) % Self::DISTANCE_WRAP;
+            self.distance +=
+                u64::from(car.speed.as_deci_kmh()) * u64::from(VEHICLE_STATUS_PERIOD_MS);
             let message = Message::VehicleStatus(VehicleStatus {
                 speed: car.speed,
-                distance: u16::try_from(self.distance / Self::METRE).unwrap_or(0),
                 state_of_charge: Some(car.charge),
                 state: car.leg.state,
                 direction: car.leg.direction,
             });
             Frame::new(message, counter)
         });
-        let energy = self.energy.due(now).map(|counter| {
+        let trip = self.trip.due(now).map(|counter| {
             let power = Power::from_decawatts(car.leg.decawatts);
-            Frame::new(Message::EnergyStatus(EnergyStatus { power }), counter)
+            let metres = u32::try_from(self.distance / Self::METRE).unwrap_or(u32::MAX);
+            let message = Message::TripStatus(TripStatus {
+                power,
+                odometer: Some(Distance::from_metres(metres)),
+            });
+            Frame::new(message, counter)
         });
 
-        [status, energy]
+        [status, trip]
             .into_iter()
             .flatten()
             .filter(move |_| !car.leg.silent)
@@ -241,7 +243,8 @@ impl Car {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Display, Distance, Inputs, NeedleSpeed, Outputs, View};
+    use crate::Driving;
+    use crate::{Display, Inputs, NeedleSpeed, Outputs, View};
     use ecu_core::Application;
 
     /// The time and what the display makes of every 10 ms step over two
@@ -249,7 +252,7 @@ mod tests {
     fn outputs() -> Vec<(u32, Outputs)> {
         let start = Instant::from_millis(u32::MAX - 5_000);
         let mut demo = Demo::new(start);
-        let mut display = Display::new(start, Some(Distance::ZERO));
+        let mut display = Display::new(start);
         (0..80_000)
             .step_by(10)
             .map(|millis| {
@@ -341,35 +344,24 @@ mod tests {
         }
     }
 
+    /// The bus is silent from 16 to 18 s, at 100 km/h. 12 s up to 100 km/h, 6 s
+    /// at it, 8 s down, 4 s of reverse to 8 km/h and back: 167 + 167 + 111 + 4 m.
     #[test]
-    fn the_odometer_misses_only_what_is_driven_in_silence() {
-        let (_, outputs) = outputs()
-            .into_iter()
-            .find(|(millis, _)| *millis == 34_000)
-            .unwrap();
-        let metres = outputs.odometer.unwrap().as_metres();
-
-        // The 449 m of the script, less the two seconds at 100 km/h.
-        assert!((389..=399).contains(&metres), "{metres} m");
-    }
-
-    #[test]
-    fn the_distance_is_that_of_the_script() {
-        let start = Instant::ZERO;
-        let mut demo = Demo::new(start);
-        let mut distance = 0;
-        for millis in (0..32_000).step_by(10) {
-            for frame in demo.frames(start + Duration::from_millis(millis)) {
-                if let Ok((Message::VehicleStatus(status), _)) =
-                    Message::decode(frame.id, &frame.data)
-                {
-                    distance = status.distance;
+    fn the_odometer_follows_the_script_and_catches_up_after_the_silence() {
+        let outputs = run();
+        let metres = |at| {
+            let (_, view) = outputs.iter().find(|(millis, _)| *millis == at).unwrap();
+            match view {
+                View::Driving(Driving { odometer, .. }) | View::Blank { odometer, .. } => {
+                    odometer.unwrap().as_metres()
                 }
+                _ => panic!("no odometer at {at} ms"),
             }
-        }
+        };
 
-        // 12 s up to 100 km/h, 6 s at it, 8 s down, 4 s of reverse to
-        // 8 km/h and back: 167 + 167 + 111 + 4 m.
-        assert!((444..=454).contains(&distance), "{distance} m");
+        assert!((160..=168).contains(&metres(15_990)));
+        assert_eq!(metres(16_800), metres(15_990));
+        assert!((222..=230).contains(&metres(18_210)));
+        assert!((444..=454).contains(&metres(31_900)));
     }
 }

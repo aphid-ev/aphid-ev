@@ -1,17 +1,17 @@
 //! A car whose state is set by hand.
 
 use can2::{
-    AliveCounter, Direction, ENERGY_STATUS_PERIOD_MS, EnergyStatus, Message, StateOfCharge,
+    AliveCounter, Direction, Message, StateOfCharge, TRIP_STATUS_PERIOD_MS, TripStatus,
     VEHICLE_STATUS_PERIOD_MS, VehicleState, VehicleStatus,
 };
 use display_control::demo::Frame;
-use ecu_core::{Instant, Power, Speed};
+use ecu_core::{Distance, Instant, Power, Speed};
 
 /// What the simulated VCM sends.
 #[derive(Debug, Clone)]
 pub struct Manual {
     pub status: VehicleStatus,
-    pub energy: EnergyStatus,
+    pub trip: TripStatus,
     /// Whether the VCM's frames reach the display.
     pub connected: bool,
     /// The level of the lead to the turn signal lamp, which does not come
@@ -25,13 +25,13 @@ impl Default for Manual {
         Self {
             status: VehicleStatus {
                 speed: Speed::from_deci_kmh(500),
-                distance: 0,
                 state_of_charge: StateOfCharge::from_half_percent(160),
                 state: VehicleState::Ready,
                 direction: Direction::Drive,
             },
-            energy: EnergyStatus {
+            trip: TripStatus {
                 power: Power::from_decawatts(1_000),
+                odometer: Some(Distance::from_kilometres(61_234)),
             },
             connected: true,
             turn_signal: false,
@@ -52,8 +52,8 @@ impl Manual {
             self.counter = self.counter.next();
             messages.push(Message::VehicleStatus(self.status));
         }
-        if due(ENERGY_STATUS_PERIOD_MS) {
-            messages.push(Message::EnergyStatus(self.energy));
+        if due(TRIP_STATUS_PERIOD_MS) {
+            messages.push(Message::TripStatus(self.trip));
         }
 
         messages

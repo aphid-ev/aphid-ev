@@ -2,7 +2,7 @@
 //! every time.
 
 use can2::{ContactorCommand, FaultStatus};
-use ecu_core::Duration;
+use ecu_core::{Distance, Duration, Speed};
 use ev_can::TorqueRequest;
 use parameters::EcuState;
 use vcm_common::high_side::{Channel, Channels, Load};
@@ -30,6 +30,12 @@ pub struct Outputs {
     /// [`Pins::high_side`]. For the service tool. An overload has no
     /// reaction, because the chip protects itself.
     pub high_side_loads: Channels<Load>,
+    /// The speed of the car, without a direction. `None` while the inverter
+    /// gives no valid motor speed.
+    pub speed: Option<Speed>,
+    /// For [`Settings::store`](crate::Settings::store). `None` while it is not
+    /// known.
+    pub odometer: Option<Distance>,
     /// Sent on CAN2 for the display and the manager, in the steps that have
     /// one.
     pub fault_status: Option<FaultStatus>,

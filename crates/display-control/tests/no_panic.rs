@@ -2,13 +2,13 @@
 
 use can2::Message;
 use display_control::demo::Demo;
-use display_control::{Display, Distance, Inputs};
-use ecu_core::{Application, Instant, Power, Speed};
+use display_control::{Display, Inputs};
+use ecu_core::{Application, Distance, Instant, Power, Speed};
 use proptest::prelude::*;
 
-/// A vehicle or energy status with any content that decodes.
+/// A vehicle or trip status with any content that decodes.
 fn message() -> impl Strategy<Value = (Message, can2::AliveCounter)> {
-    let id = prop_oneof![Just(can2::VEHICLE_STATUS_ID), Just(can2::ENERGY_STATUS_ID)];
+    let id = prop_oneof![Just(can2::VEHICLE_STATUS_ID), Just(can2::TRIP_STATUS_ID)];
     let state = (0u8..4, 0u8..3).prop_map(|(state, direction)| state << 4 | direction << 2);
     let charge = prop_oneof![0u8..=200, Just(0xff)];
     (id, any::<[u8; 4]>(), charge, state, 0u8..16).prop_map(
@@ -17,14 +17,15 @@ fn message() -> impl Strategy<Value = (Message, can2::AliveCounter)> {
             let message = if id == can2::VEHICLE_STATUS_ID {
                 Message::VehicleStatus(can2::VehicleStatus {
                     speed: Speed::from_deci_kmh(u16::from_be_bytes([a, b])),
-                    distance: u16::from_be_bytes([c, d]),
                     state_of_charge: can2::StateOfCharge::from_half_percent(charge),
                     state: can2::VehicleState::try_from(state >> 4).unwrap(),
                     direction: can2::Direction::try_from(state >> 2 & 3).unwrap(),
                 })
             } else {
-                Message::EnergyStatus(can2::EnergyStatus {
+                Message::TripStatus(can2::TripStatus {
                     power: Power::from_decawatts(i16::from_be_bytes([a, b])),
+                    odometer: (c > 0)
+                        .then_some(Distance::from_metres(u32::from_be_bytes([a, b, c, d]))),
                 })
             };
             (message, counter)
@@ -37,13 +38,12 @@ proptest! {
     #[test]
     fn step_does_not_panic(
         wake: u32,
-        metres: Option<u32>,
         steps in proptest::collection::vec(
             (any::<u32>(), any::<bool>(), proptest::collection::vec(message(), 0..3)),
             1..200,
         ),
     ) {
-        let mut display = Display::new(Instant::from_millis(wake), metres.map(Distance::from_metres));
+        let mut display = Display::new(Instant::from_millis(wake));
         for (now, turn_signal, messages) in steps {
             let mut inputs = Inputs { turn_signal, ..Inputs::default() };
             for (message, counter) in messages {

@@ -2,9 +2,8 @@
 //!
 //! One [`Display`] holds the application's state and implements
 //! [`ecu_core::Application`]. Each step takes the CAN2 messages received
-//! since the last one and the state of the turn signal lamp, and returns what to show and the odometer reading to
-//! store with an [`OdometerStore`]. It draws nothing: that is the
-//! `display-ui` crate. The `display` wiki page says what is shown when.
+//! since the last one and the state of the turn signal lamp, and returns what
+//! to show. It draws nothing: that is the `display-ui` crate. The `display` wiki page says what is shown when.
 //!
 //! [`demo`] makes messages for a display without a CAN bus.
 
@@ -25,11 +24,10 @@ pub mod demo;
 mod display;
 mod inputs;
 mod needle;
-mod odometer;
 mod outputs;
 
-pub use display::{Display, ENERGY_STATUS_TIMEOUT, VEHICLE_STATUS_TIMEOUT};
+pub use display::{Display, TRIP_STATUS_TIMEOUT, VEHICLE_STATUS_TIMEOUT};
+pub use ecu_core::Distance;
 pub use inputs::Inputs;
 pub use needle::NeedleSpeed;
-pub use odometer::{Distance, OdometerStore};
 pub use outputs::{Charging, Driving, Outputs, View};

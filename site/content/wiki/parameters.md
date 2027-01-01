@@ -12,8 +12,9 @@ parameters, and the protocol that the manager app uses to read and write
 them on CAN2. `crates/parameters` implements it. The VCM main application is the
 only one that uses it so far, and the manager cannot write parameters yet.
 
-The VCM main application, both BMS controllers and the [[display]] have
-parameters. The VCM monitor has none, see [[Monitor firmware#fixed-limits]].
+The VCM main application and both BMS controllers have parameters. The
+[[display]] has none, and neither has the VCM monitor, see
+[[Monitor firmware#fixed-limits]].
 
 # Parameter table {#table}
 
@@ -42,7 +43,7 @@ or unit changes, the new parameter gets a new ID and the old one is never
 used again.
 
 A live parameter is one that the ECU itself changes and stores, such as the
-odometer of the display. Saving, loading and restoring the defaults leave
+[[main-firmware#odometer|odometer]] of the VCM. Saving, loading and restoring the defaults leave
 it alone.
 
 ## Safe state {#safe-state}
@@ -54,7 +55,6 @@ the ECU says which. The other parameters can be written at any time.
 | --- | --- |
 | VCM | Every contactor open |
 | BMS | Every contactor of its pack open |
-| Display | Speed known and zero |
 
 ## Parameters of the VCM {#vcm-parameters}
 
@@ -62,6 +62,10 @@ the ECU says which. The other parameters can be written at any time.
 while the car drives, so that a passenger can tune how it feels. The pedal
 calibration and the restore of the defaults need the safe state, see
 [[main-firmware#tuning]].
+
+The [[main-firmware#odometer|odometer]] is a live parameter of the VCM. It can be
+written while the car stands still, whatever the contactors do. Otherwise the VCM
+refuses it with status 4.
 
 ## Parameters of the BMS {#bms-parameters}
 
@@ -147,6 +151,7 @@ A request that is refused changes nothing. The value in the answer is then
 | 6 | The value does not fit together with that of another parameter |
 | 7 | The parameter can only be measured |
 | 8 | The parameter cannot be measured, or not now |
+| 9 | The ECU does not know the value, such as an odometer that it could not load |
 
 Each write is checked against the values in use, so the order can matter. To
 raise both ends of a speed limit, raise the end first. The app does not sort the
@@ -235,8 +240,14 @@ blank. The ECU reports the fault until the values are saved again.
 
 ## Other stored values {#stored-values}
 
-The parameters of the VCM are in the bytes 0 to 1023 of its FRAM. The rest of it is
-not used yet.
+The FRAM of the VCM holds:
+
+| Value | Bytes in the FRAM | Written | When it is missing or damaged |
+| --- | --- | --- | --- |
+| Parameters | 0 to 1023 | On a save | See above |
+| [[main-firmware#odometer|Odometer]] | 1024 to 1055 | Each metre | The reading is unknown |
+
+The odometer has two copies of 16 bytes. ID 1 is the reading in metres.
 
 The FRAM of a BMS also holds values that are not parameters. `bms-control` has their formats, but
 no firmware uses them yet.
@@ -248,9 +259,9 @@ no firmware uses them yet.
 | State of charge, variance and `V_slow`, see [[bms#soc-start]] | 2112 to 3391 | Once a second | The filter starts from the cell voltages |
 
 Each value has its own place, which stays the same in every version of the firmware. The
-parameter commands do not read or write the last two.
+parameter commands do not read or write the broken lead or the state of charge.
 
-Both use the same format as the parameters, so a loss of power during a write leaves the copy
+All of them use the same format as the parameters, so a loss of power during a write leaves the copy
 before it.
 
 The broken lead has two copies of 32 bytes. ID 1 is 1 for an intact lead and 2 for a broken one. A

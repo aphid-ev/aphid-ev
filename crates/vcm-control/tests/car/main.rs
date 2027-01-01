@@ -8,6 +8,7 @@ mod common;
 mod contactors;
 mod drive;
 mod faults;
+mod odometer;
 mod pins;
 mod properties;
 mod tuning;
