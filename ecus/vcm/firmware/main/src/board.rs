@@ -37,8 +37,8 @@
 //! | `PP_AIN` | PB15, ADC2 | |
 //! | `LINK_MAIN_TO_MON` | PA9, USART1 TX | |
 //! | `LINK_MON_TO_MAIN` | PA10, USART1 RX | |
-//! | `CAN2_RX` / `CAN2_TX` | PB8 / PB9, FDCAN1 | PB8 is also BOOT0, see the option bytes on the wiki |
-//! | `CAN1_RX` / `CAN1_TX` | PB12 / PB13, FDCAN2 | the monitor holds the transceiver in standby |
+//! | `APHID_CAN_RX` / `APHID_CAN_TX` | PB8 / PB9, FDCAN1 | PB8 is also BOOT0, see the option bytes on the wiki |
+//! | `EV_CAN_RX` / `EV_CAN_TX` | PB12 / PB13, FDCAN2 | the monitor holds the transceiver in standby |
 //! | `FRAM_SCK` / `FRAM_MISO` / `FRAM_MOSI` | PC10 / PC11 / PC12, SPI3 | |
 //! | `FRAM_CS` | PD2 | low = selected |
 //! | `MAIN_LED` | PB4 | off, it has no use yet |

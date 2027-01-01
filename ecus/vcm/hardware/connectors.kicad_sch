@@ -1376,7 +1376,7 @@
 		)
 		(uuid "f9a86bbe-f4f6-452e-8216-55d59c966db4")
 	)
-	(hierarchical_label "CAN2_HIGH"
+	(hierarchical_label "APHID_CAN_HIGH"
 		(shape bidirectional)
 		(at 129.54 69.85 180)
 		(effects
@@ -1387,7 +1387,7 @@
 		)
 		(uuid "002acb43-aa38-444b-881f-baf1ccfa8071")
 	)
-	(hierarchical_label "CAN1_HIGH"
+	(hierarchical_label "EV_CAN_HIGH"
 		(shape bidirectional)
 		(at 129.54 72.39 180)
 		(effects
@@ -1431,7 +1431,7 @@
 		)
 		(uuid "2ef6bef0-6d0e-47b7-8b87-4264e78c05dc")
 	)
-	(hierarchical_label "CAN2_LOW"
+	(hierarchical_label "APHID_CAN_LOW"
 		(shape bidirectional)
 		(at 149.86 69.85 0)
 		(effects
@@ -1552,7 +1552,7 @@
 		)
 		(uuid "76a31396-82a0-4a0e-bcc6-fe5c417f3e05")
 	)
-	(hierarchical_label "CAN1_LOW"
+	(hierarchical_label "EV_CAN_LOW"
 		(shape bidirectional)
 		(at 149.86 72.39 0)
 		(effects

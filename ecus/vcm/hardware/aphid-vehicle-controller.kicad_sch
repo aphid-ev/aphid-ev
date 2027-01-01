@@ -1628,7 +1628,7 @@
 				(justify left top)
 			)
 		)
-		(pin "CAN1_LOW" bidirectional
+		(pin "EV_CAN_LOW" bidirectional
 			(at 187.96 39.37 0)
 			(uuid "73a25017-d94d-4d6d-8a95-3fe45be4918a")
 			(effects
@@ -1638,7 +1638,7 @@
 				(justify right)
 			)
 		)
-		(pin "CAN1_HIGH" bidirectional
+		(pin "EV_CAN_HIGH" bidirectional
 			(at 187.96 36.83 0)
 			(uuid "64f78e18-6bd9-4c98-8315-1389a3875d01")
 			(effects
@@ -1648,7 +1648,7 @@
 				(justify right)
 			)
 		)
-		(pin "CAN2_HIGH" bidirectional
+		(pin "APHID_CAN_HIGH" bidirectional
 			(at 187.96 45.72 0)
 			(uuid "10207435-cc15-4209-bda6-4712bb0db799")
 			(effects
@@ -1658,7 +1658,7 @@
 				(justify right)
 			)
 		)
-		(pin "CAN2_LOW" bidirectional
+		(pin "APHID_CAN_LOW" bidirectional
 			(at 187.96 48.26 0)
 			(uuid "19c0f111-7183-4f89-b243-d4d9b220868c")
 			(effects
@@ -1668,7 +1668,7 @@
 				(justify right)
 			)
 		)
-		(pin "CAN2_RX" output
+		(pin "APHID_CAN_RX" output
 			(at 149.86 48.26 180)
 			(uuid "ee721588-196d-40d0-837c-8e75dcea37f2")
 			(effects
@@ -1678,7 +1678,7 @@
 				(justify left)
 			)
 		)
-		(pin "CAN2_TX" input
+		(pin "APHID_CAN_TX" input
 			(at 149.86 45.72 180)
 			(uuid "e07ea3a6-831c-4ac2-bd93-c79538a3520d")
 			(effects
@@ -1688,7 +1688,7 @@
 				(justify left)
 			)
 		)
-		(pin "CAN1_RX" output
+		(pin "EV_CAN_RX" output
 			(at 149.86 39.37 180)
 			(uuid "eb518131-6f53-46d3-a482-b2a35db807b0")
 			(effects
@@ -1698,7 +1698,7 @@
 				(justify left)
 			)
 		)
-		(pin "CAN1_TX" input
+		(pin "EV_CAN_TX" input
 			(at 149.86 36.83 180)
 			(uuid "ec8e2761-2933-48e5-8add-6fc2d1b5826c")
 			(effects
@@ -1708,7 +1708,7 @@
 				(justify left)
 			)
 		)
-		(pin "CAN1_MON_RX" output
+		(pin "EV_CAN_MON_RX" output
 			(at 149.86 54.61 180)
 			(uuid "644d8693-4dde-4f00-bd23-a6fa025387c9")
 			(effects
@@ -1718,7 +1718,7 @@
 				(justify left)
 			)
 		)
-		(pin "CAN1_MON_TX" input
+		(pin "EV_CAN_MON_TX" input
 			(at 149.86 52.07 180)
 			(uuid "561e6258-e3f2-49ca-a2b3-7f301d9d1b4b")
 			(effects
@@ -1728,7 +1728,7 @@
 				(justify left)
 			)
 		)
-		(pin "CAN1_STB" input
+		(pin "EV_CAN_STB" input
 			(at 149.86 41.91 180)
 			(uuid "4eb529b1-448b-4b61-b835-91219d8d5440")
 			(effects
@@ -2336,7 +2336,7 @@
 				(justify right)
 			)
 		)
-		(pin "CAN1_RX" input
+		(pin "EV_CAN_RX" input
 			(at 92.71 39.37 0)
 			(uuid "3682706f-31dc-450c-bfee-570ff34fdf98")
 			(effects
@@ -2346,7 +2346,7 @@
 				(justify right)
 			)
 		)
-		(pin "CAN1_TX" output
+		(pin "EV_CAN_TX" output
 			(at 92.71 36.83 0)
 			(uuid "bc30bde1-102f-4f14-903d-050167ada9c6")
 			(effects
@@ -2356,7 +2356,7 @@
 				(justify right)
 			)
 		)
-		(pin "CAN2_RX" input
+		(pin "APHID_CAN_RX" input
 			(at 92.71 48.26 0)
 			(uuid "21e2bad3-9cbb-4de8-a011-473d7e8ca6c5")
 			(effects
@@ -2366,7 +2366,7 @@
 				(justify right)
 			)
 		)
-		(pin "CAN2_TX" output
+		(pin "APHID_CAN_TX" output
 			(at 92.71 45.72 0)
 			(uuid "79a418e3-0690-4532-9dd3-70f824ff7eef")
 			(effects
@@ -3184,7 +3184,7 @@
 				(justify left)
 			)
 		)
-		(pin "CAN1_HIGH" bidirectional
+		(pin "EV_CAN_HIGH" bidirectional
 			(at 205.74 36.83 180)
 			(uuid "0ae268e0-c6b7-4587-a968-0c639c09e275")
 			(effects
@@ -3194,7 +3194,7 @@
 				(justify left)
 			)
 		)
-		(pin "CAN1_LOW" bidirectional
+		(pin "EV_CAN_LOW" bidirectional
 			(at 205.74 39.37 180)
 			(uuid "7bcfadf8-99c4-47c2-babd-1751310820ee")
 			(effects
@@ -3204,7 +3204,7 @@
 				(justify left)
 			)
 		)
-		(pin "CAN2_HIGH" bidirectional
+		(pin "APHID_CAN_HIGH" bidirectional
 			(at 205.74 45.72 180)
 			(uuid "73844924-ebc9-49ad-9ac8-305067b40be7")
 			(effects
@@ -3214,7 +3214,7 @@
 				(justify left)
 			)
 		)
-		(pin "CAN2_LOW" bidirectional
+		(pin "APHID_CAN_LOW" bidirectional
 			(at 205.74 48.26 180)
 			(uuid "a2885aee-0bad-45da-bfcc-64d40d770b7a")
 			(effects
@@ -3540,7 +3540,7 @@
 				(justify right)
 			)
 		)
-		(pin "CAN1_MON_RX" input
+		(pin "EV_CAN_MON_RX" input
 			(at 92.71 274.32 0)
 			(uuid "ea5eac1f-0104-4505-bddd-22c4cbc50d35")
 			(effects
@@ -3550,7 +3550,7 @@
 				(justify right)
 			)
 		)
-		(pin "CAN1_MON_TX" output
+		(pin "EV_CAN_MON_TX" output
 			(at 92.71 271.78 0)
 			(uuid "e3f7b5d8-297d-4f04-9018-660dee67a212")
 			(effects
@@ -3560,7 +3560,7 @@
 				(justify right)
 			)
 		)
-		(pin "CAN1_STB" output
+		(pin "EV_CAN_STB" output
 			(at 92.71 269.24 0)
 			(uuid "dbc72df8-ea22-4b4d-864b-6b6894efd811")
 			(effects
