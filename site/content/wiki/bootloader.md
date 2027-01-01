@@ -225,7 +225,7 @@ other applications will. Each ECU refuses it when a reset would be unsafe:
 | ECU | Refuses the request |
 | --- | --- |
 | VCM main MCU | In the Ready, Drive and Charge states |
-| VCM monitor MCU | While it has safe power on |
+| VCM monitor MCU | While it has safe power on, see [[Monitor firmware#reset]] |
 | BMS | While any of its contactors is closed |
 | Display | While the car moves |
 

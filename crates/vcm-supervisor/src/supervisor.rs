@@ -9,6 +9,7 @@
 
 use crate::accelerator::AcceleratorCheck;
 use crate::monitor::{DirectionMonitor, DriveConditions, TorqueMonitor};
+use boot_protocol::{Frame as BootFrame, NodeId};
 use ecu_core::{Application, Duration, Fresh, HeartbeatStatus, Instant, Millivolts};
 use ev_can::{InverterStatus, Message, TorqueRequest};
 use vcm_common::high_side::{Channel, Channels, HighSideSense, Load};
@@ -47,6 +48,9 @@ pub struct Inputs {
     /// The newest valid speed of the motor since the last step, positive
     /// forward, from the inverter's status on EV-CAN.
     pub motor_rpm: Option<i16>,
+    /// The programming device has asked the monitor to reset into its
+    /// bootloader.
+    pub reset_requested: bool,
 }
 
 impl Inputs {
@@ -61,6 +65,12 @@ impl Inputs {
             }
             _ => {}
         }
+    }
+
+    /// Takes a frame of the bootloader's protocol from CAN1. Only a **Reset
+    /// request** for the monitor counts.
+    pub fn receive_boot(&mut self, frame: &BootFrame) {
+        self.reset_requested |= frame.as_reset_request() == Some(NodeId::VCM_MONITOR);
     }
 }
 
@@ -84,6 +94,9 @@ pub struct Outputs {
     pub safe_power_load: Load,
     /// The message to the main MCU.
     pub main: MonitorToMain,
+    /// The monitor itself resets into its bootloader, after it has applied
+    /// everything else. Never with safe power on.
+    pub reset: bool,
 }
 
 /// The monitor application. A new one is made at every reset.
@@ -121,6 +134,11 @@ impl Supervisor {
     /// The state after the last step.
     pub const fn state(&self) -> MonitorState {
         self.state
+    }
+
+    /// Whether safe power is on in the state after the last step.
+    const fn has_safe_power(&self) -> bool {
+        matches!(self.state, MonitorState::Active | MonitorState::Stopping(_))
     }
 
     /// Whether the monitor may switch safe power on: the interlock loop is
@@ -201,9 +219,16 @@ impl Application for Supervisor {
         .into_iter()
         .find_map(|(fault, present)| present.then_some(fault));
 
+        // Nothing from the serial link counts here, so that the monitor can be
+        // updated whatever the main application is. With safe power on the
+        // request is refused and forgotten.
+        let reset = inputs.reset_requested && !self.has_safe_power();
+
         let next = match (self.state, fault) {
             (MonitorState::Init, _)
-                if request == Some(true) && self.may_activate(now, inputs, &conditions) =>
+                if !reset
+                    && request == Some(true)
+                    && self.may_activate(now, inputs, &conditions) =>
             {
                 MonitorState::Active
             }
@@ -231,7 +256,7 @@ impl Application for Supervisor {
             self.entered = now;
         }
 
-        let safe_power = matches!(self.state, MonitorState::Active | MonitorState::Stopping(_));
+        let safe_power = self.has_safe_power();
         // The main MCU switches the other three outputs of the chip, and
         // their loads are too small to measure, so they stay unknown.
         let on = Channels {
@@ -252,6 +277,7 @@ impl Application for Supervisor {
                 interlock: inputs.interlock,
                 accelerator: inputs.accelerator,
             },
+            reset,
         }
     }
 }
@@ -328,6 +354,7 @@ mod tests {
         /// Whether the home switch is closed. `None` while it follows ACCEL 1.
         pedal_home: Option<bool>,
         high_side_sense: Millivolts,
+        reset_requested: bool,
     }
 
     /// What the checks of the main application look at, besides the pedal.
@@ -351,6 +378,7 @@ mod tests {
                 drive: Drive::default(),
                 pedal_home: None,
                 high_side_sense: Millivolts::ZERO,
+                reset_requested: false,
             }
         }
 
@@ -377,6 +405,7 @@ mod tests {
                 torque_request: self.torque_request(main.torque),
                 motor_rpm: self.drive.motor_rpm,
                 high_side_sense: self.high_side_sense,
+                reset_requested: self.reset_requested,
             };
             let outputs = self.supervisor.step(ms(now), &inputs, &());
             self.from_monitor = Some(outputs.main);
@@ -1240,6 +1269,111 @@ mod tests {
         }
     }
 
+    /// A step with a request to reset the monitor.
+    fn request_reset(bench: &mut Bench, now: u32, main: Main, interlock: bool) -> Outputs {
+        bench.reset_requested = true;
+        let outputs = bench.step(now, main, interlock, pedal(0));
+        bench.reset_requested = false;
+        outputs
+    }
+
+    #[test]
+    fn only_a_reset_request_for_the_monitor_counts() {
+        let mut inputs = Inputs::default();
+        for node in (0..16).filter_map(NodeId::new) {
+            inputs.receive_boot(&BootFrame::catch(node));
+            if node != NodeId::VCM_MONITOR {
+                inputs.receive_boot(&BootFrame::reset_request(node));
+            }
+        }
+        assert_eq!(inputs, Inputs::default());
+
+        inputs.receive_boot(&BootFrame::reset_request(NodeId::VCM_MONITOR));
+        assert!(inputs.reset_requested);
+    }
+
+    #[test]
+    fn a_reset_request_is_accepted_in_init() {
+        let mut bench = Bench::new();
+        let outputs = bench.run(0, 200, RELEASING, true, pedal(0));
+        assert!(!outputs.reset);
+
+        let outputs = request_reset(&mut bench, 210, RELEASING, true);
+        assert!(outputs.reset);
+        assert!(!outputs.safe_power);
+    }
+
+    /// The decoder drops the messages of a main application with another link
+    /// version, so the monitor sees the same as from one that never sends. The
+    /// main MCU is on CAN1 from the first step, to forward the update.
+    #[test]
+    fn an_update_needs_nothing_from_the_serial_link() {
+        let mut bench = Bench::new();
+        for now in (0..2_000).step_by(10) {
+            let outputs = bench.step(now, SILENT, true, pedal(0));
+            assert!(!outputs.main_can1_standby);
+            assert!(!outputs.main_reset);
+        }
+        let outputs = request_reset(&mut bench, 2_000, SILENT, true);
+        assert!(outputs.reset);
+        assert!(!outputs.main_can1_standby);
+    }
+
+    #[test]
+    fn a_reset_request_in_active_is_refused_and_forgotten() {
+        let mut bench = Bench::active();
+        let outputs = request_reset(&mut bench, 110, REQUESTING, true);
+        assert!(!outputs.reset);
+        assert!(outputs.safe_power);
+        // Also in the step that turns safe power off.
+        let outputs = request_reset(&mut bench, 120, RELEASING, true);
+        assert!(!outputs.reset);
+        assert_eq!(bench.state(), MonitorState::Init);
+
+        for now in (130..1_000).step_by(10) {
+            assert!(!bench.step(now, RELEASING, true, pedal(0)).reset);
+        }
+    }
+
+    #[test]
+    fn a_reset_request_while_stopping_is_refused() {
+        let mut bench = Bench::active();
+        bench.run(110, 300, REQUESTING, true, Accelerator::default());
+        assert!(matches!(bench.state(), MonitorState::Stopping(_)));
+        bench.reset_requested = true;
+        let outputs = bench.step(310, REQUESTING, true, Accelerator::default());
+        assert!(!outputs.reset);
+        assert!(outputs.safe_power);
+    }
+
+    #[test]
+    fn a_reset_request_is_accepted_in_fault() {
+        let mut bench = Bench::active();
+        // Refused in the step that finds the fault, in which safe power was on.
+        assert!(!request_reset(&mut bench, 110, REQUESTING, false).reset);
+        assert_eq!(
+            bench.state(),
+            MonitorState::Fault(MonitorFault::InterlockOpen)
+        );
+        let outputs = request_reset(&mut bench, 120, SILENT, false);
+        assert!(outputs.reset);
+        assert!(!outputs.safe_power);
+    }
+
+    #[test]
+    fn a_reset_request_wins_over_an_activation_in_the_same_step() {
+        let mut bench = Bench::new();
+        bench.run(0, 90, RELEASING, true, pedal(0));
+        let outputs = request_reset(&mut bench, 100, REQUESTING, true);
+        assert!(outputs.reset);
+        assert!(!outputs.safe_power);
+        assert_eq!(bench.state(), MonitorState::Init);
+        // Without the request this is the step that activates, see
+        // `Bench::active`.
+        bench.step(110, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Active);
+    }
+
     #[test]
     fn a_reset_clears_the_fault() {
         let mut bench = Bench::active();
@@ -1343,10 +1477,15 @@ mod tests {
     proptest! {
         #[test]
         fn safe_power_is_never_on_with_the_interlock_open(
-            steps in prop::collection::vec(arbitrary_step(), 1..200),
+            steps in prop::collection::vec(
+                (arbitrary_step(), prop::bool::weighted(0.1)),
+                1..200,
+            ),
         ) {
             let mut bench = Bench::new();
-            for (index, (main, interlock, accelerator)) in steps.into_iter().enumerate() {
+            for (index, (step, reset_requested)) in steps.into_iter().enumerate() {
+                let (main, interlock, accelerator) = step;
+                bench.reset_requested = reset_requested;
                 let now = u32::try_from(index).unwrap() * 10;
                 let outputs = bench.step(now, main, interlock, accelerator);
                 prop_assert!(interlock || !outputs.safe_power);
@@ -1355,6 +1494,8 @@ mod tests {
                     matches!(bench.state(), MonitorState::Active | MonitorState::Stopping(_))
                 );
                 prop_assert!(!outputs.main_reset);
+                prop_assert!(!(outputs.reset && outputs.safe_power));
+                prop_assert!(reset_requested || !outputs.reset);
             }
         }
 
