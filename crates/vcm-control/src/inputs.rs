@@ -7,6 +7,8 @@ use ecu_core::{Distance, Millivolts};
 use ev_can::InverterStatus;
 use vcm_common::link::{Accelerator, MonitorToMain};
 
+use crate::service::ServiceFrames;
+
 /// Everything the main application reads in one step.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -58,6 +60,9 @@ pub struct Received {
     /// The programming device has asked the main MCU to reset into its
     /// bootloader.
     pub reset_requested: bool,
+    /// What a service tool has sent. The binary passes the identifier of every
+    /// frame from CAN2 to [`ServiceFrames::receive_can2`].
+    pub service: ServiceFrames,
 }
 
 /// The newest valid messages from one BMS since the last step.

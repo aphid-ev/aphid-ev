@@ -36,8 +36,11 @@ display, so the socket adds no branch to the bus.
 
 - Pin 16, the 12 V supply of the standard, is empty. The interface takes its
   power from USB, and a reader left in the socket cannot drain the battery.
-- CAN1 is not on the socket, so a service tool cannot send to the inverter or
-  the OBC/DC-DC.
+- CAN1 is not on the socket. A service tool can send only the diagnostic
+  requests of the inverter and the update of the VCM monitor there. The VCM
+  forwards them in its [[main-firmware#service-mode|service mode]], with the
+  contactors open. The tool cannot send a torque request, or anything to the
+  OBC/DC-DC.
 - The socket is not for generic scan tools. CAN2 has none of the OBD-2
   protocols, and a scan tool sends on `0x7df` and `0x7e0` to `0x7e7`, which
   the [[bootloader#frames|bootloader]] uses. It could disturb a firmware

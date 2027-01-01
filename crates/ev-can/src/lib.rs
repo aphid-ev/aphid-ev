@@ -25,6 +25,10 @@ pub const INVERTER_STATUS_ID: u16 = 0x1da;
 pub const VCM_KEEPALIVE2_ID: u16 = 0x50b;
 /// Inverter and motor temperatures. Unverified.
 pub const INVERTER_TEMPERATURE_ID: u16 = 0x55a;
+/// A diagnostic request to the inverter, from a service tool. Unverified.
+pub const INVERTER_DIAGNOSTIC_REQUEST_ID: u16 = 0x784;
+/// The answer of the inverter to a diagnostic request. Unverified.
+pub const INVERTER_DIAGNOSTIC_ANSWER_ID: u16 = 0x78c;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {

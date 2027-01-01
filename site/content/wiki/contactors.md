@@ -281,7 +281,7 @@ stateDiagram-v2
     WeldCheck --> Precharging: No welded contactor
     Precharging --> Closing: Precharge complete
     Closing --> Closed: Front positive closed, precharge open
-    Closed --> Opening: Key off, end of charge or reset request
+    Closed --> Opening: Key off, end of charge, reset request or service mode
     Opening --> Open: Current below 5 A or 1 s, then safe power gone
     Open --> [*]: Monitor released, VCM sleeps
     Enabling --> Fault
@@ -438,7 +438,8 @@ sequenceDiagram
 
 A controlled open is used for key off, the
 [[bms#charge-stop|end of a charge and its balancing]], a
-[[bootloader#reset-request|reset for an update]] and the faults the
+[[bootloader#reset-request|reset for an update]], the start of the
+[[main-firmware#service-mode|service mode]] and the faults the
 [[safety#fault-reactions|fault table]] marks as controlled.
 
 1. The VCM commands zero torque from the inverter and zero current from the
@@ -451,7 +452,8 @@ A controlled open is used for key off, the
    then lose both of their switches, so a BMS that does not follow the command cannot hold a
    contactor closed. After **100 ms** both BMS have to report safe power gone, and the main MCU
    has to measure less than **2 V** on it, a proposal. Otherwise the
-   high-side switch is stuck on, which is a fault. A mismatch of the
+   high-side switch is stuck on, which is a fault. The same holds for as long as the
+   contactors stay open. A mismatch of the
    [[#aux-contacts|auxiliary contacts]] at that time means a welded contactor.
 
 An immediate open skips step 2. The VCM commands every output open in the

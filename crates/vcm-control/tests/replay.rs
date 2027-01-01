@@ -5,6 +5,7 @@ use can2::{AliveCounter, BmsMeasurements, BmsStatus, Numbered};
 use ecu_core::{Application, Instant, Millivolts};
 use ev_can::InverterStatus;
 use vcm_control::inputs::{Received, ReceivedBms};
+use vcm_control::service::ServiceFrames;
 use vcm_control::{Config, Inputs, Outputs, Vcm};
 
 /// A short drive: everything healthy, then the interlock opens.
@@ -37,6 +38,7 @@ fn drive() -> Vec<(Instant, Inputs)> {
                 rear_bms: bms,
                 monitor: None,
                 reset_requested: false,
+                service: ServiceFrames::default(),
             };
             (Instant::from_millis(step * 10), inputs)
         })

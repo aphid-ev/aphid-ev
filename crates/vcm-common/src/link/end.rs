@@ -44,15 +44,15 @@ impl<R: Message> Link<R> {
         }
     }
 
-    /// Starts to wait for the other MCU again, without a deadline, as if it had
-    /// not sent anything. An MCU that has reset begins its numbers at zero, and
+    /// Starts to wait for the other MCU again, as if it had not sent anything.
+    /// `first` is as in [`Link::new`]. An MCU that has reset begins its numbers at zero, and
     /// its messages count only after this.
     ///
     /// Call it once after the other MCU is lost, and not in every step: the
     /// first message of the other MCU has to be echoed before the next counts.
-    pub fn wait_again(&mut self, now: Instant) {
+    pub fn wait_again(&mut self, now: Instant, first: Option<Duration>) {
         self.tracker.forget_other();
-        self.other = Heartbeat::new(now, None, LINK_TIMEOUT);
+        self.other = Heartbeat::new(now, first, LINK_TIMEOUT);
     }
 
     /// The last message that counted, while the other MCU is present at
@@ -144,7 +144,7 @@ mod tests {
         exchange(&mut main, &mut monitor, 1_000, 1_200);
         assert_eq!(monitor.status(ms(1_200)), HeartbeatStatus::Lost);
 
-        monitor.wait_again(ms(1_210));
+        monitor.wait_again(ms(1_210), None);
         assert_eq!(monitor.status(ms(1_210)), HeartbeatStatus::Waiting);
         exchange(&mut main, &mut monitor, 1_210, 1_230);
         assert_eq!(monitor.status(ms(1_230)), HeartbeatStatus::Present);
@@ -161,7 +161,7 @@ mod tests {
         for now in (510..=1_000).step_by(10) {
             monitor.send();
             if monitor.status(ms(now)) == HeartbeatStatus::Lost {
-                monitor.wait_again(ms(now));
+                monitor.wait_again(ms(now), None);
             }
             let message = MainToMonitor {
                 header: main.send(),

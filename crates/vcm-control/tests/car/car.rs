@@ -7,13 +7,13 @@ use bms_control::contactors::{Conditions, ContactorControl};
 use bms_control::inputs::PackVoltages;
 use bms_control::measurements::Freshness;
 use bms_control::protection::{CURRENT_TRIP_DELAY, OPEN_TIMEOUT, TRIP_CURRENT};
-use boot_protocol::Frame as BootFrame;
+use boot_protocol::{Command, Frame as BootFrame, SemVer};
 use can2::{
     AliveCounter, Bms, BmsMeasurements, BmsState, BmsStatus, ContactorCommand, Contactors,
     CurrentLimit, FaultReport, FaultStatus, Numbered, OpenReason, PackVoltage, StringCurrent,
 };
 use ecu_core::{Application, Debounce, Duration, Fraction, Instant, Milliamperes, Millivolts};
-use ev_can::INVERTER_STATUS_ID;
+use ev_can::{INVERTER_DIAGNOSTIC_ANSWER_ID, INVERTER_DIAGNOSTIC_REQUEST_ID, INVERTER_STATUS_ID};
 use parameters::{Answer, NodeId, Request};
 use vcm_common::high_side::Channels;
 use vcm_common::link::{
@@ -24,6 +24,7 @@ use vcm_common::power::{B_PLUS_DIVIDER, SAFE_POWER_DIVIDER};
 use vcm_control::contactors::State;
 use vcm_control::inputs::Received;
 use vcm_control::outputs::Pins;
+use vcm_control::service::Bus;
 use vcm_control::{Config, Fault, Faults, Inputs, Outputs, Settings, Vcm};
 use vcm_supervisor::Supervisor;
 
@@ -238,6 +239,19 @@ impl Pack {
 /// The voltage of the proximity pilot at the ADC pin with no cable, in mV.
 pub const NO_CABLE: u32 = 3_000;
 
+/// The bootloader of the monitor while its application does not run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MonitorBoot {
+    /// Waits for **Catch bootloader**, and then starts the application at this
+    /// time.
+    Waiting(u32),
+    /// Waits for commands.
+    Caught,
+}
+
+/// How long the bootloader of the monitor waits after a reset.
+pub const MONITOR_BOOT_WAIT: u32 = 500;
+
 /// Where the driver holds the gear lever.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lever {
@@ -315,6 +329,15 @@ pub struct Car {
     pub bug: Option<fn(&mut Outputs)>,
     /// The programming device asks for a reset in every step.
     pub reset_requested: bool,
+    /// What the service tool sends on CAN2 in every step.
+    pub tool: Vec<BootFrame>,
+    /// What the gateway put on each bus in the last step.
+    pub to_can1: Vec<BootFrame>,
+    pub to_can2: Vec<BootFrame>,
+    /// `None` while the application of the monitor runs.
+    pub monitor_boot: Option<MonitorBoot>,
+    /// The application of the monitor runs, but ignores a request to reset.
+    pub monitor_ignores_reset: bool,
     /// The main MCU measures safe power whatever the monitor does.
     pub safe_power_reading_stuck: bool,
     /// The packs do not get the safe power that the monitor switches on.
@@ -396,6 +419,11 @@ impl Car {
             main_hangs: false,
             bug: None,
             reset_requested: false,
+            tool: Vec::new(),
+            to_can1: Vec::new(),
+            to_can2: Vec::new(),
+            monitor_boot: None,
+            monitor_ignores_reset: false,
             safe_power_reading_stuck: false,
             safe_power_broken: false,
             command_lost: false,
@@ -534,12 +562,78 @@ impl Car {
         let mut ev_can = std::mem::take(&mut self.ev_can);
         ev_can.extend(inverter.clone());
         let main = std::mem::take(&mut self.serial);
+        self.to_can1 = self.forward(Bus::Can2, &self.tool);
+        let mut answers = self.inverter_answers();
+        answers.extend(self.step_bootloader());
         let monitor = self.step_monitor(&ev_can, &main);
+        if self.monitor_outputs.reset && !self.monitor_ignores_reset {
+            answers.push(self.reset_monitor());
+        }
+        self.to_can2 = self.forward(Bus::Can1, &answers);
 
         if !self.main_hangs {
             self.step_main(inverter, &can2, &monitor);
         }
         self.now += 10;
+    }
+
+    /// The frames from a bus that the gateway puts on the other one.
+    fn forward(&self, from: Bus, frames: &[BootFrame]) -> Vec<BootFrame> {
+        if self.main_hangs || self.monitor_outputs.main_can1_standby {
+            return Vec::new();
+        }
+        frames
+            .iter()
+            .filter(|frame| self.outputs.gateway.forward(from, frame.id()).is_some())
+            .copied()
+            .collect()
+    }
+
+    /// The inverter answers each diagnostic request.
+    fn inverter_answers(&self) -> Vec<BootFrame> {
+        self.to_can1
+            .iter()
+            .filter(|frame| {
+                frame.id() == INVERTER_DIAGNOSTIC_REQUEST_ID && self.outputs.pins.ev_ctrl
+            })
+            .filter_map(|_| BootFrame::new(INVERTER_DIAGNOSTIC_ANSWER_ID, &[0; 8]))
+            .collect()
+    }
+
+    /// The monitor enters its bootloader, and gives its wakeup frame.
+    pub fn reset_monitor(&mut self) -> BootFrame {
+        self.monitor = None;
+        self.monitor_outputs = vcm_supervisor::Outputs::default();
+        self.monitor_boot = Some(MonitorBoot::Waiting(self.now + MONITOR_BOOT_WAIT));
+        let version = SemVer {
+            major: 1,
+            minor: 0,
+            patch: 0,
+        };
+        BootFrame::wakeup(NodeId::VCM_MONITOR, &Ok(version))
+    }
+
+    /// The bootloader of the monitor. Gives its answers.
+    fn step_bootloader(&mut self) -> Vec<BootFrame> {
+        let mut answers = Vec::new();
+        for frame in &self.to_can1 {
+            let command = frame.as_command(NodeId::VCM_MONITOR);
+            self.monitor_boot = match self.monitor_boot {
+                Some(MonitorBoot::Waiting(_)) if frame.is_catch(NodeId::VCM_MONITOR) => {
+                    answers.push(BootFrame::response(Ok(())));
+                    Some(MonitorBoot::Caught)
+                }
+                Some(MonitorBoot::Caught) if command.is_some() => {
+                    answers.push(BootFrame::response(Ok(())));
+                    (command != Some(Ok(Command::Start))).then_some(MonitorBoot::Caught)
+                }
+                boot => boot,
+            };
+        }
+        if matches!(self.monitor_boot, Some(MonitorBoot::Waiting(end)) if self.now >= end) {
+            self.monitor_boot = None;
+        }
+        answers
     }
 
     /// Both BMS controllers. Gives what they send.
@@ -580,7 +674,7 @@ impl Car {
 
     /// The monitor. Gives the bytes that it sends to the main MCU.
     fn step_monitor(&mut self, ev_can: &[Frame], serial: &[u8]) -> Vec<u8> {
-        if self.now < self.monitor_start || self.monitor_hangs {
+        if self.now < self.monitor_start || self.monitor_hangs || self.monitor_boot.is_some() {
             return Vec::new();
         }
         let now = Instant::from_millis(self.now);
@@ -607,6 +701,9 @@ impl Car {
                 inputs.receive_ev_can(message);
             }
         }
+        for frame in &self.to_can1 {
+            inputs.receive_boot(frame);
+        }
         for &byte in serial.iter().filter(|_| !self.serial_to_monitor_cut) {
             if let Some(message) = self.monitor_decoder.push(byte) {
                 inputs.main = Some(message.unwrap());
@@ -629,6 +726,10 @@ impl Car {
         if self.reset_requested {
             let frame = BootFrame::reset_request(NodeId::VCM);
             inputs.received.receive_boot(&frame);
+        }
+        for frame in &self.tool {
+            inputs.received.receive_boot(frame);
+            inputs.received.service.receive_can2(frame.id());
         }
         inputs.switches.ign = self.key;
         inputs.switches.interlock = self.interlock;

@@ -30,6 +30,7 @@ parts. All of them exist in `crates/vcm-control`, except the charge state.
 | Fault log | Keeps the last 128 faults in the FRAM | [[#fault-log]] |
 | Outputs | Stop and reverse lamps, the EV and fan relays, DCDC EN | [[#outputs]] |
 | Shutdown | Opens the contactors and switches the EV relay off before a reset for an update | [[bootloader#reset-request]] |
+| Service mode | Keeps the contactors open while the inverter or the monitor is reached from the service socket | [[#service-mode]] |
 | Faults | Latches each fault and picks the reaction | [[safety#fault-reactions]] |
 | Fault reports | Tells the other nodes which faults are latched | [[#fault-reports]] |
 | Live data | Tells the manager what the VCM reads, decides and sets | [[#live-data]] |
@@ -320,13 +321,14 @@ The car must not drive away with the charge cable plugged in. The VCM reads the
 | --- | --- |
 | Stop lamps | While a brake switch is closed, and while the car slows down by more than 0.7 m/s² with regeneration, see [[#stop-lamps]]. |
 | Reverse lamp | While R is the selected direction. Moving the lever is not enough. |
-| EV relay, with the coolant pump | From wake. After the key is turned off it stays on until the contactors are open and `V_out` of both packs is below 20 V, but at most 10 s after they opened. |
+| EV relay, with the coolant pump | From wake. After the key is turned off it stays on until the contactors are open and `V_out` of both packs is below 20 V, but at most 10 s after they opened. The [[#service-mode|service mode]] has its own rule. |
 | DCDC EN | While the contactors are closed and no controlled open has begun. |
 | Fan relay | Above 55 °C in the motor or the inverter, until both are below 45 °C. Also while a temperature is unknown. |
 
 - **Fan.** The scale of the temperatures from the inverter is not verified, see [[EV-CAN]]. Until it
   is, the fan follows the EV relay.
-- **Sleep.** The VCM holds its own supply as long as the EV relay. If it slept with the DC link still
+- **Sleep.** The VCM holds its own supply as long as the EV relay, and during a job of the
+  [[#service-mode|service mode]]. If it slept with the DC link still
   charged, a key turned on soon after would give a fault for a welded contactor.
 - **Inverter.** The inverter goes silent when the EV relay opens. It is tracked again from its first
   message after the relay has closed.
@@ -361,6 +363,41 @@ regeneration has fallen below 0.7 m/s², according to
 [a UN working document](https://digitallibrary.un.org/record/663663/files/%5BE_%5DECE_TRANS_WP.29_GRRF_2009_14_Rev.1-EN.pdf).
 The current text of the regulation has not been read, and SFRO has not been asked. Check both
 before the inspection.
+
+# Service mode {#service-mode}
+
+The [[EV-CAN#service-socket|service socket]] is on CAN2, while the inverter and the monitor are on
+CAN1. In the service mode the main MCU works as a gateway for two jobs. Only these frames pass:
+
+| Job | From CAN2 to CAN1 | From CAN1 to CAN2 |
+| --- | --- | --- |
+| Diagnostics of the inverter, for the resolver offset | `0x784` | `0x78C` |
+| [[bootloader#update|Update]] of the monitor | `0x7B4`, `0x7D4`, `0x7E4`, `0x7F4` | `0x7EF`, `0x7FF` |
+
+The torque request `0x1D4` is not among them, so a service tool cannot make the motor turn. Only the
+frames of the job that runs pass.
+
+**Start.** The first frame of a job starts the service mode, in the On, Off and Fault states. The
+contactors open with the [[contactors#opening|controlled sequence]]. The gateway opens when all
+contactors are open and the main MCU measures less than 2 V on SAFE PWR. Frames that come before that
+are dropped, and the service tool repeats them. In Ready, Drive and Charge a frame starts nothing and
+has no effect later.
+
+**While it runs.** The torque request is zero. START and the gear lever do nothing, and a charge does
+not start. The VCM holds its own supply, also with the key off.
+
+- For the inverter the EV relay is on.
+- For the monitor the relay goes off when the DC link is discharged, so the inverter and the charger
+  stay out of the update. The monitor then is the only unit that
+  [[VCM electrical#can|acknowledges]] the frames on CAN1.
+
+**End.** The job ends when the service tool has sent no frame for it for 5 s. A job of the other kind
+can start then. The contactors stay open until the key has been off, so they do not close while
+someone works on the car.
+
+**Faults.** The silence of the monitor is no fault while its update runs. When the job has ended, the
+monitor has 1 s to send its first message. A latched fault does not stop a job, and the job needs
+nothing from the serial link. SAFE PWR that reads as on is a fault, and it closes the gateway.
 
 # Driving parameters {#driving-parameters}
 

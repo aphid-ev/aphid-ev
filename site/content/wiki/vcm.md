@@ -100,6 +100,10 @@ executing as expected. The two communicate over a serial link.
   communication bus, the safety processor removes the high-side
   contactor-coil supply so the contactors open.
 
+A service tool can put the VCM in the [[main-firmware#service-mode|service mode]]
+in the Off, On and Fault states. The contactors then open and stay open until
+the key has been off.
+
 The key starts the car in two steps. RUN makes the high voltage available,
 and START makes the car ready to drive:
 
@@ -328,8 +332,9 @@ pleasant to work with.
 Both microcontrollers run the [[bootloader|CAN bootloader]] that the other
 DIY ECUs use, so the firmware is updated without opening the enclosure. The
 main MCU is updated over CAN2, which is on the
-[[EV-CAN#service-socket|service socket]]. The monitor is only on CAN1. It will be
-updated through the main MCU, which does not forward the frames yet. Each has its own build of the bootloader, with its
+[[EV-CAN#service-socket|service socket]]. The monitor is only on CAN1. It is
+updated through the main MCU, which forwards the frames in its
+[[main-firmware#service-mode|service mode]]. Each has its own build of the bootloader, with its
 own [[bootloader#node-ids|node ID]]. [[VCM electrical#mcu-link]] has the CAN pins and the option
 bytes that keep an MCU out of ST's ROM bootloader.
 
