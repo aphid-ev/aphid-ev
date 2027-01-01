@@ -1,7 +1,7 @@
 //! The main application's state and its step function.
 
 use crate::config::Config;
-use crate::contactors::{Conditions, ContactorSequence, Pack, State, WAKE_TIMEOUT};
+use crate::contactors::{Conditions, ContactorSequence, Pack, SAFE_POWER_OFF, State, WAKE_TIMEOUT};
 use crate::direction::{DirectionSelector, ShiftConditions};
 use crate::driver::{AcceleratorCheck, BrakeCheck, HomeSwitchCheck};
 use crate::fault::{Fault, Faults, Reaction};
@@ -11,6 +11,7 @@ use crate::odometer::Odometer;
 use crate::outputs::{EvCanFrames, Outputs, Pins, SLOW_KEEPALIVE_PERIOD};
 use crate::proximity::ProximityPilot;
 use crate::report::FaultReporter;
+use crate::shutdown::Shutdown;
 use crate::status::{Status, StatusTurn};
 use crate::stop_lamps::{Braking, StopLamps};
 use crate::torque::battery::BatteryLimits;
@@ -110,6 +111,8 @@ pub struct Vcm {
     contactors: ContactorSequence,
     /// Holds the EV relay and the VCM's own supply.
     power: PowerHold,
+    /// Runs after a request to reset.
+    shutdown: Shutdown,
     /// The current sense of high-side chip 1.
     high_side: HighSideSense,
     /// Counts the steps. Its low two bits are the counter of the torque request.
@@ -144,6 +147,7 @@ impl Vcm {
             odometer: Odometer::new(now, None),
             contactors: ContactorSequence::new(now),
             power: PowerHold::On,
+            shutdown: Shutdown::Idle,
             high_side: HighSideSense::new(now),
             frame_counter: 0,
             slow_keepalive: None,
@@ -350,10 +354,16 @@ impl Application for Vcm {
     /// [`Config::check`].
     fn step(&mut self, now: Instant, inputs: &Inputs, config: &Config) -> Outputs {
         self.receive(now, &inputs.received);
+        // The state is that of the last step. A refused request is forgotten.
+        if inputs.received.reset_requested && self.vehicle.allows_reset() {
+            self.shutdown.start();
+        }
+        let key = self.key.update(now, inputs.switches.ign) && !self.shutdown.is_active();
         let accelerator = inputs.analog.accelerator();
         let conditions = Conditions {
-            close_requested: self.key.update(now, inputs.switches.ign),
+            close_requested: key,
             monitor_present: self.monitor.latest(now).is_some(),
+            safe_power: SAFE_POWER_DIVIDER.at_input(inputs.analog.safe_power) >= SAFE_POWER_OFF,
             front: self.front_bms.pack(now),
             rear: self.rear_bms.pack(now),
             link: self.inverter.latest(now).map(|status| status.dc_link),
@@ -383,7 +393,7 @@ impl Application for Vcm {
             .contactors
             .step(now, &conditions, self.faults.reaction());
         self.vehicle.step(&VehicleConditions {
-            key: conditions.close_requested,
+            key,
             start: inputs.switches.crank,
             closed: contactors == State::Closed,
             reaction: self.faults.reaction(),
@@ -414,11 +424,15 @@ impl Application for Vcm {
             .torque
             .step(now, drive.as_ref(), &config.torque, &config.drivetrain);
 
+        // After a fault the shutdown waits for no message, so that it also ends
+        // when the fault is a unit that needs the update. The contactor sequence
+        // opens in a limited time without one.
+        let has_failed = self.faults.reaction().is_some_and(Reaction::stops_driving);
         self.power.step(
             now,
-            conditions.close_requested,
+            key,
             contactors.is_open(),
-            conditions.is_discharged(),
+            conditions.is_discharged() || self.shutdown.is_active() && has_failed,
         );
         if !self.power.is_on() {
             self.inverter = Self::untracked_inverter(now);
@@ -447,7 +461,11 @@ impl Application for Vcm {
                 ..Pins::default()
             }
         } else {
-            Pins::default()
+            Pins {
+                // The bootloader takes the supply over after the reset.
+                keep_alive: self.shutdown.is_active(),
+                ..Pins::default()
+            }
         };
 
         let high_side_select =
@@ -487,6 +505,8 @@ impl Application for Vcm {
             odometer,
             new_fault,
             status: None,
+            // The reset clears the faults, so each one is in the log first.
+            reset: self.shutdown.step(self.power.is_on()) && new_fault.is_none(),
         };
         outputs.status = self.status.next().map(|(status, counter)| Numbered {
             message: self.status_message(now, status, inputs, &outputs, config),
@@ -612,6 +632,7 @@ mod tests {
             front_bms: reporting(),
             rear_bms: reporting(),
             monitor: Some(MonitorToMain::default()),
+            reset_requested: false,
         };
         inputs
     }

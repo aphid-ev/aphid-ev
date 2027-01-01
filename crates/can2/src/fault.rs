@@ -171,7 +171,7 @@ impl Fault {
             },
             Self::SafePowerStuck => FaultText {
                 name: "Contactor supply stuck on",
-                description: "A BMS saw the supply of the contactor coils while it should be off.",
+                description: "A BMS or the main processor of the VCM saw the supply of the contactor coils while it should be off.",
                 causes: &[
                     "The switch of the supply in the VCM is damaged.",
                     "The wire of the supply is shorted to 12 V.",

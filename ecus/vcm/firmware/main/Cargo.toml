@@ -29,6 +29,7 @@ embassy-stm32 = { version = "0.6.0", features = [
 ] }
 embassy-sync = { version = "0.8.0", features = ["defmt"] }
 embassy-time = { version = "0.5.1", features = ["defmt", "defmt-timestamp-uptime"] }
+embedded-can = "0.4.1"
 ev-can = { path = "../../../../crates/ev-can" }
 parameters = { path = "../../../../crates/parameters" }
 panic-probe = { version = "1.0.0", features = ["print-defmt"] }

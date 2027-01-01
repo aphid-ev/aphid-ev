@@ -22,6 +22,9 @@ pub const OFFSET_TIME: Duration = Duration::from_millis(300);
 /// How long both BMS controllers have to see safe power after the request, and
 /// to see it gone after the release.
 pub const SAFE_POWER_TIMEOUT: Duration = Duration::from_millis(100);
+/// The main MCU reads safe power as gone below this, a proposal. It is far below
+/// the 9.8 V that a contactor needs to close.
+pub const SAFE_POWER_OFF: Millivolts = Millivolts::new(2_000);
 /// How long one contactor of each pack is closed before the weld check.
 pub const WELD_CHECK_TIME: Duration = Duration::from_millis(100);
 /// How long every contactor is open between two steps that close different
@@ -175,6 +178,9 @@ pub struct Conditions {
     pub close_requested: bool,
     /// A message of the monitor counts, so it can be asked for safe power.
     pub monitor_present: bool,
+    /// The main MCU itself measures safe power. The message of the monitor does
+    /// not count here, because the two MCUs may have different link versions.
+    pub safe_power: bool,
     /// `None` while the BMS is not present, which has a fault of its own.
     pub front: Option<Pack>,
     pub rear: Option<Pack>,
@@ -502,12 +508,16 @@ impl ContactorSequence {
                 }
                 faults
             }
-            State::Opening if expired => conditions.faults_of(|pack| {
-                let mut faults = Faults::new();
-                faults.raise_if(Fault::SafePowerStuck, pack.status.safe_power);
-                faults.raise_if(Fault::WeldedContactor, pack.has_welded_contact());
+            State::Opening if expired => {
+                let mut faults = conditions.faults_of(|pack| {
+                    let mut faults = Faults::new();
+                    faults.raise_if(Fault::SafePowerStuck, pack.status.safe_power);
+                    faults.raise_if(Fault::WeldedContactor, pack.has_welded_contact());
+                    faults
+                });
+                faults.raise_if(Fault::SafePowerStuck, conditions.safe_power);
                 faults
-            }),
+            }
             _ => Faults::new(),
         };
 

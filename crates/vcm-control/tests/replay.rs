@@ -36,6 +36,7 @@ fn drive() -> Vec<(Instant, Inputs)> {
                 front_bms: bms,
                 rear_bms: bms,
                 monitor: None,
+                reset_requested: false,
             };
             (Instant::from_millis(step * 10), inputs)
         })

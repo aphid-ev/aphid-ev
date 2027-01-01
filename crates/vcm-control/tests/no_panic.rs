@@ -203,18 +203,22 @@ fn received() -> impl Strategy<Value = Received> {
         proptest::option::of(inverter_status()),
         proptest::collection::vec((bms_message(), any::<u8>()), 0..8),
         proptest::option::of(monitor()),
+        proptest::bool::weighted(0.05),
     )
-        .prop_map(|(inverter_status, bms_messages, monitor)| {
-            let mut received = Received {
-                inverter_status,
-                monitor,
-                ..Received::default()
-            };
-            for (message, counter) in bms_messages {
-                received.receive_can2(message, AliveCounter::new(counter));
-            }
-            received
-        })
+        .prop_map(
+            |(inverter_status, bms_messages, monitor, reset_requested)| {
+                let mut received = Received {
+                    inverter_status,
+                    monitor,
+                    reset_requested,
+                    ..Received::default()
+                };
+                for (message, counter) in bms_messages {
+                    received.receive_can2(message, AliveCounter::new(counter));
+                }
+                received
+            },
+        )
 }
 
 fn inputs() -> impl Strategy<Value = Inputs> {

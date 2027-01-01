@@ -13,7 +13,7 @@ use crate::common::memory::Memory;
 const RPM: i16 = 3_756;
 
 /// Every entry, the newest first, read over the bus.
-fn log(car: &mut Car) -> Vec<FaultRecord> {
+pub fn log(car: &mut Car) -> Vec<FaultRecord> {
     let Answer::LogInfo { capacity, newest } = car.ask(Request::LogInfo) else {
         panic!("no info");
     };
@@ -36,7 +36,7 @@ fn log(car: &mut Car) -> Vec<FaultRecord> {
         .collect()
 }
 
-fn known(log: &[FaultRecord]) -> Vec<(FaultCode, u32)> {
+pub fn known(log: &[FaultRecord]) -> Vec<(FaultCode, u32)> {
     log.iter().map(|entry| (entry.code, entry.wake)).collect()
 }
 

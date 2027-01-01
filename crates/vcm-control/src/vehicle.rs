@@ -92,6 +92,15 @@ impl Vehicle {
         self.mode == Mode::Ready
     }
 
+    /// Whether a request to reset is accepted, which shuts the car down first.
+    /// Never while the car is ready to drive.
+    pub fn allows_reset(&self) -> bool {
+        match self.mode {
+            Mode::Off | Mode::On { .. } | Mode::Fault => true,
+            Mode::Ready => false,
+        }
+    }
+
     /// The operating state with `direction` selected. The car drives in ready
     /// mode with a direction.
     pub fn state(&self, direction: Direction) -> MainState {
@@ -272,6 +281,23 @@ mod tests {
             assert_eq!(after(&[START, with(reaction, RUN)]), MainState::Ready);
             assert_eq!(after(&[with(reaction, START)]), ready);
         }
+    }
+
+    #[test]
+    fn a_reset_is_allowed_in_every_state_but_ready() {
+        let allows = |steps: &[VehicleConditions]| {
+            let mut vehicle = Vehicle::new();
+            for conditions in steps {
+                vehicle.step(conditions);
+            }
+            vehicle.allows_reset()
+        };
+        assert!(allows(&[]));
+        assert!(allows(&[RUN]));
+        assert!(allows(&[open(START)]));
+        assert!(!allows(&[START]));
+        assert!(allows(&[START, KEY_OFF]));
+        assert!(allows(&[START, with(Reaction::ControlledOpen, RUN)]));
     }
 
     /// The contactors open before the vehicle state sees why.
