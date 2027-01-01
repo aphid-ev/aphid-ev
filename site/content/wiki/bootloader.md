@@ -61,7 +61,7 @@ driven while it is in the bootloader:
 | Build | Pin | Level | Reason |
 | --- | --- | --- | --- |
 | `vcm-main` | `POWER_HOLD`, PA8 | High | Holds the supply of the VCM on with the key off |
-| `vcm-monitor` | `EV_CAN_STB`, PB7 | Low | Lets the main MCU send on EV-CAN, which the monitor is updated through |
+| `vcm-supervisor` | `EV_CAN_STB`, PB7 | Low | Lets the main MCU send on EV-CAN, which the supervisor is updated through |
 | `bms` | EN and STB_N of the CAN transceiver, PB6 and PB7 | High | Puts the transceiver in normal mode, so the node can use the bus |
 
 [[VCM electrical#power]], [[VCM electrical#can]] and [[bms#transceiver]] have the
@@ -71,10 +71,10 @@ circuits.
   application takes the pin over by setting it high and then to an output. If
   the pin is released, a capacitor holds the supply for about 90 ms.
 - `EV_CAN_STB` is released at the jump, with the reset of GPIOB. A pull-up then
-  keeps the main MCU off EV-CAN until the monitor application drives the pin low.
-- The monitor's bootloader never drives SAFE PWR, so the contactors cannot
+  keeps the main MCU off EV-CAN until the supervisor application drives the pin low.
+- The supervisor's bootloader never drives SAFE PWR, so the contactors cannot
   close. It also leaves the reset pin of the main MCU alone, because a main MCU
-  in reset could not forward an update to the monitor.
+  in reset could not forward an update to the supervisor.
 - EN and STB_N are released at the jump, with the reset of GPIOB. The
   transceiver pulls them low, which is standby and keeps the supply on. The
   application sets them high again.
@@ -88,7 +88,7 @@ of the supply:
 | Build | How it lets go | What switches it on again |
 | --- | --- | --- |
 | `vcm-main` | `POWER_HOLD` low | The key or a charge cable |
-| `vcm-monitor` | Nothing, the main MCU holds its supply | The main MCU |
+| `vcm-supervisor` | Nothing, the main MCU holds its supply | The main MCU |
 | `bms` | Puts the CAN transceiver to sleep | Traffic on Aphid-CAN |
 
 When the node still has its supply one second later, something else keeps it
@@ -166,7 +166,7 @@ Each board has its own build of the bootloader, which sets the ID:
 | Build | Node ID |
 | --- | --- |
 | `vcm-main` | 0 |
-| `vcm-monitor` | 4 |
+| `vcm-supervisor` | 4 |
 | `bms` | 1 or 2, from PACK ID |
 
 Both packs have the same BMS board, and [[bms#pack-id|PACK ID]] tells them
@@ -213,21 +213,21 @@ the ECU:
 | ECU | Key | What happens |
 | --- | --- | --- |
 | VCM main MCU | RUN | The VCM opens the contactors before it resets. After the update it closes them again by itself. |
-| VCM monitor MCU | RUN | The VCM opens the contactors and forwards the update to EV-CAN in its [[main-firmware#service-mode|service mode]]. The contactors stay open until the key has been off. |
+| VCM supervisor MCU | RUN | The VCM opens the contactors and forwards the update to EV-CAN in its [[main-firmware#service-mode|service mode]]. The contactors stay open until the key has been off. |
 | BMS | Off | With the key in RUN the contactors are closed, and the BMS refuses the request. With the key off it sleeps, and the request wakes it. |
 | Display | RUN, with the car standing still | The contactors stay closed. |
 
 The VCM sleeps with the key off and does not wake on Aphid-CAN, so neither of its MCUs can be updated
 then. In Ready, after START, the VCM refuses the request.
 
-The monitor is on EV-CAN, which is not on the service socket. Its update still goes through the
+The supervisor is on EV-CAN, which is not on the service socket. Its update still goes through the
 socket: the VCM main MCU forwards the reset request and the frames of the bootloader for node 4.
 Nobody has to connect to EV-CAN.
 
 ## Rescuing a node {#rescue}
 
-The application of a node can ignore the reset request, for example because of a bug. The monitor can
-also have taken the main MCU off EV-CAN after a [[Monitor firmware#faults|fault]]. The bootloader
+The application of a node can ignore the reset request, for example because of a bug. The supervisor can
+also have taken the main MCU off EV-CAN after a [[Supervisor firmware#faults|fault]]. The bootloader
 still starts first after every power-on, and it can be caught there:
 
 1. Stop the manager and turn the key off. Wait at least 20 s, so that the ECU goes to sleep.
@@ -237,7 +237,7 @@ still starts first after every power-on, and it can be caught there:
 
 The manager has to be stopped first because most ECUs stay on while it sends. Its frames on Aphid-CAN
 keep a BMS and the display awake, and the VCM holds its supply while it forwards an update to the
-monitor. Only the main MCU of the VCM can also be switched off and on while the manager keeps trying.
+supervisor. Only the main MCU of the VCM can also be switched off and on while the manager keeps trying.
 
 An application that does not go to sleep either needs its 12 V supply removed for a few seconds.
 An application that hangs needs none of this, because the [[#watchdog|watchdog]] resets it. Only a fault
@@ -276,7 +276,7 @@ other applications will. Each ECU refuses it when a reset would be unsafe:
 | ECU | Refuses the request |
 | --- | --- |
 | VCM main MCU | In the Ready, Drive and Charge states |
-| VCM monitor MCU | While it has safe power on, see [[Monitor firmware#reset]] |
+| VCM supervisor MCU | While it has safe power on, see [[Supervisor firmware#reset]] |
 | BMS | While any of its contactors is closed |
 | Display | While the car moves |
 
@@ -301,7 +301,7 @@ lever. A step that fails gives the same fault as in any other open, and the
 shutdown goes on.
 
 In the Fault state it accepts the request too, and skips step 2. It then waits
-for no message from the monitor or a BMS. A monitor with another
+for no message from the supervisor or a BMS. A supervisor with another
 [[firmware#version|link version]] is a fault, and the update that repairs it
 must still be possible. If the contactors are still closed, a controlled open
 finishes first, which takes at most 1.1 s.
@@ -310,8 +310,8 @@ A reset releases every output of the VCM at once. Without the shutdown the
 EV relay would drop out under load and pull in again when the application
 starts, and the inverter and the OBC/DC-DC would see their 12 V feed come
 and go. After the update the application starts as after any wake. With the
-key still in RUN it closes the contactors again, unless the monitor is in its
-[[Monitor firmware#states|Fault]] state. That takes a key cycle.
+key still in RUN it closes the contactors again, unless the supervisor is in its
+[[Supervisor firmware#states|Fault]] state. That takes a key cycle.
 
 ## Wait before the start {#power-on}
 
@@ -321,12 +321,12 @@ the application:
 | ECU | After a power-on | After any other reset |
 | --- | --- | --- |
 | VCM main MCU, BMS, display | 50 ms | 500 ms |
-| VCM monitor MCU | 500 ms | 500 ms |
+| VCM supervisor MCU | 500 ms | 500 ms |
 
 - The wait after a power-on is short because others wait for the ECU. A BMS that
   wakes from sleep starts from a power-on, and the VCM gives it
   [[contactors#waking|500 ms]] to report.
-- The monitor is reached through the main MCU, which first has to pass its own
+- The supervisor is reached through the main MCU, which first has to pass its own
   wait, start its application and open the gateway. It keeps the long wait, and
   the main MCU gives it [[firmware#sequence|1 s]] to report.
 - Any other reset is one by software, a watchdog or the reset pin. A supply that

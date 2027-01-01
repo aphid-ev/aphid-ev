@@ -95,9 +95,9 @@
   <text class="net" x="409.2" y="628">brakes,</text>
   <text class="net" x="409.2" y="644">INTLK</text>
   <text class="net" x="409.2" y="660">for</text>
-  <text class="net" x="409.2" y="676">monitor</text>
+  <text class="net" x="409.2" y="676">supervisor</text>
   <rect class="part" x="460.8" y="582.4" width="82.4" height="82.4"/>
-  <text class="net" x="502" y="607.6">Monitor</text>
+  <text class="net" x="502" y="607.6">Supervisor</text>
   <text class="net" x="502" y="623.6">turned</text>
   <text class="net" x="502" y="639.6">180°</text>
   <rect class="part" x="545.6" y="545.6" width="32.8" height="28"/>
@@ -105,7 +105,7 @@
   <rect class="area" x="552" y="608" width="32" height="40"/>
   <text class="net" x="568" y="628">Xtal</text>
 
-  <!-- Island of the 3.3 V rail of the monitor -->
+  <!-- Island of the 3.3 V rail of the supervisor -->
   <path class="split" d="M370 560H536V536H600V726H370Z"/>
 
   <!-- Legend -->
@@ -120,5 +120,5 @@
   <rect class="area" x="368" y="932" width="40" height="27.2"/>
   <text class="legend" x="420" y="945.6">Suggested area</text>
   <path class="split" d="M368 990h40"/>
-  <text class="legend" x="420" y="989.6">3.3 V island of the monitor</text>
+  <text class="legend" x="420" y="989.6">3.3 V island of the supervisor</text>
 </svg>

@@ -1,4 +1,4 @@
-//! The supervisor's check of the accelerator, from the `monitor-firmware` wiki
+//! The supervisor's check of the accelerator, from the `supervisor-firmware` wiki
 //! page under "Faulty accelerator signal" and "Faulty accelerator supply".
 //!
 //! The check needs no calibration. It uses only the sensor's ratiometric

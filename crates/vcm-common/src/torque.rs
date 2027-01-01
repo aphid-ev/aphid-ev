@@ -1,5 +1,5 @@
 //! The supervisor's fixed limits on the torque request and on a change of the
-//! direction, from the `monitor-firmware` wiki page. They hold for any
+//! direction, from the `supervisor-firmware` wiki page. They hold for any
 //! parameters of the main application.
 
 use ecu_core::{Duration, MillinewtonMetres};

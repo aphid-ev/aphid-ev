@@ -31,7 +31,7 @@ icon = "/static/images/category/software.svg"
 
 [[wiki_categories]]
 name = "Firmware"
-description = "Embedded code running on the VCM and monitor boards."
+description = "Embedded code running on the ECUs."
 icon = "/static/images/category/firmware.svg"
 
 [[authors]]

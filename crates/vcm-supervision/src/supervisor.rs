@@ -1,5 +1,5 @@
 //! The supervisor application's state and its step function, from the
-//! `monitor-firmware` wiki page: the states Init, Active, Stopping and Fault.
+//! `supervisor-firmware` wiki page: the states Init, Active, Stopping and Fault.
 //!
 //! For some faults the supervisor first asks the main application to stop the
 //! car, in Stopping. It cuts safe power itself when that does not happen.
@@ -19,7 +19,7 @@ use vcm_common::link::{
 };
 
 /// How long the supervisor uses a motor speed after the inverter reported it,
-/// from the `monitor-firmware` wiki page. After that the car counts as
+/// from the `supervisor-firmware` wiki page. After that the car counts as
 /// standing.
 pub const MOTOR_SPEED_TIMEOUT: Duration = Duration::from_millis(100);
 

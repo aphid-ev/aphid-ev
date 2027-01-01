@@ -9,7 +9,7 @@ use vcm_common::torque::{
 };
 
 /// How long the supervisor waits for a torque request whose counter has
-/// advanced, from the `monitor-firmware` wiki page.
+/// advanced, from the `supervisor-firmware` wiki page.
 pub const TORQUE_REQUEST_TIMEOUT: Duration = Duration::from_millis(100);
 
 /// What decides how much torque the main application may request.

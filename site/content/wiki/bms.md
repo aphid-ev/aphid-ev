@@ -95,7 +95,7 @@ them with Molex before ordering.
   pin loaded, for a 30 °C rise (Molex PS-43045, 2017-10-27, section 4.2). The
   peak is 4.8 A.
 - B+ is not beside or facing safe power. A short there would feed the coils
-  past the VCM monitor.
+  past the VCM supervisor.
 - COIL- is not beside the return pin of the auxiliary contact. That pin is ground, so
   a short between them closes the contactor as soon as safe power is on.
 - The two 4-way plugs fit in each other's headers, so they need labels. If they

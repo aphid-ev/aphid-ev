@@ -1,15 +1,16 @@
 ---
 id: gd8q.zp
 title: Rename the monitor to supervisor on the wiki and in the wiring model
-status: open
+status: done
 priority: P1
 created: "2027-01-01T14:58:56.213055994Z"
-updated: "2027-01-01T14:58:56.213055994Z"
+updated: "2027-01-01T15:11:01.303426463Z"
 tags:
   - site
   - wiring
 depends_on:
   - gd8q.nh
+attempts: 1
 ---
 
 ## Summary

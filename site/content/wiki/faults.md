@@ -24,9 +24,9 @@ fault report also says which BMS it was and the reason that it gave.
 
 ![[generated/faults-main.md]]
 
-# Monitor {#monitor}
+# Supervisor {#supervisor}
 
-The [[Monitor firmware#faults|monitor]] finds these faults on its own and tells the main processor. An
+The [[Supervisor firmware#faults|supervisor]] finds these faults on its own and tells the main processor. An
 open interlock loop normally gives one fault from each of them, because each reads the loop at an
 input of its own. If only one of the two appears, look at that input first.
 

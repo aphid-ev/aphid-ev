@@ -37,8 +37,8 @@ A fault that appears between two services is not found until the next one.
 A high-voltage interlock loop passes through the HV components and
 enclosures, except the [[obc|Mitsubishi OBC/DC-DC]] and the
 [[inverter#interlock|inverter]], and includes a
-driver-accessible emergency switch. A valid loop permits the secondary
-processor in the VCM to enable a high-side driver that supplies the
+driver-accessible emergency switch. A valid loop permits the supervisor
+in the VCM to enable a high-side driver that supplies the
 battery contactor coils. The BMS controllers independently complete the
 coils' low-side paths, so contactors require authorization from both the
 VCM safety path and the relevant BMS.
@@ -57,22 +57,22 @@ The harness drawing of the interlock leads at the battery packs is on the
 
 # Functional safety
 
-The VCM's secondary processor independently monitors the accelerator
-channels, brake inputs, and torque requests sent by the primary processor.
+The VCM's supervisor independently monitors the accelerator
+channels, brake inputs, and torque requests sent by the main processor.
 Those checks and the internal processor architecture belong to the VCM
 design rather than the vehicle harness. At the external electrical
-interface, the secondary processor controls the high-side driver supplying
+interface, the supervisor controls the high-side driver supplying
 the battery contactors and removes contactor power as a last resort if the
 main processor stops responding on their internal communication bus or
 another shutdown condition is detected.
 
-The [[vcm]] and [[Monitor firmware]] pages describe the VCM side. The
+The [[vcm]] and [[Supervisor firmware]] pages describe the VCM side. The
 vehicle-level fault behaviour is described under
 [[vcm#operating-states|operating states]].
 
 # Fault reactions {#fault-reactions}
 
-The VCM main processor decides how to react to a fault. The monitor and
+The VCM main processor decides how to react to a fault. The supervisor and
 the BMS controllers act on their own only for the faults they detect
 themselves. [[faults|Fault codes]] lists the faults of the VCM with their
 probable causes. [[contactors#roles]] describes who switches what, and
@@ -83,25 +83,25 @@ probable causes. [[contactors#roles]] describes who switches what, and
 - An immediate open commands every contactor open in the next 10 ms frame.
 
 Cutting safe power opens every contactor at once, whatever the current. A contactor that
-opens under load wears, and it can weld. The monitor therefore asks the VCM main processor for a
+opens under load wears, and it can weld. The supervisor therefore asks the VCM main processor for a
 controlled open first, except where the table says that it cuts safe power.
 
 Every fault latches, unless the table says that the next close is not refused.
 The VCM refuses to close the contactors again until
 the next key cycle, and clears the BMS trips with the fault clear bit only
 if the cause has gone. A key cycle is the VCM going to sleep and waking on
-the key or the charge cable. The monitor's latch clears the same way.
+the key or the charge cable. The supervisor's latch clears the same way.
 A broken `V_out` lead is the exception. It stays stored in the BMS until the
 service tool clears it.
 
 | Fault | Detected by | Reaction |
 | --- | --- | --- |
-| HV interlock loop open | Monitor and VCM main | The monitor cuts safe power at once. The VCM main commands every output open. |
-| No message from the VCM main that counts on the serial link for 100 ms, see [[firmware#sequence]] | Monitor | The monitor cuts safe power. The VCM main commands every output open when it hears of it. |
-| No message from the monitor that counts on the serial link for 100 ms, or none within 1 s after wake, see [[firmware#sequence]] | VCM main | Immediate open. |
+| HV interlock loop open | Supervisor and VCM main | The supervisor cuts safe power at once. The VCM main commands every output open. |
+| No message from the VCM main that counts on the serial link for 100 ms, see [[firmware#sequence]] | Supervisor | The supervisor cuts safe power. The VCM main commands every output open when it hears of it. |
+| No message from the supervisor that counts on the serial link for 100 ms, or none within 1 s after wake, see [[firmware#sequence]] | VCM main | Immediate open. |
 | Inverter status missing on EV-CAN for 100 ms, once it has reported | VCM main | Controlled open. Torque can no longer be confirmed, so the car stops driving. |
-| Torque requests from the VCM main missing on EV-CAN for 100 ms, see [[Monitor firmware#torque-missing]] | Monitor | The monitor cuts safe power. The VCM main commands every output open. |
-| Any other monitor fault, see [[Monitor firmware#faults]] | Monitor | The monitor asks the VCM main for a controlled open. It cuts safe power if the torque request is not close to zero after 100 ms, or if safe power is not released after 1.5 s. The VCM main then commands every output open. |
+| Torque requests from the VCM main missing on EV-CAN for 100 ms, see [[Supervisor firmware#torque-missing]] | Supervisor | The supervisor cuts safe power. The VCM main commands every output open. |
+| Any other supervisor fault, see [[Supervisor firmware#faults]] | Supervisor | The supervisor asks the VCM main for a controlled open. It cuts safe power if the torque request is not close to zero after 100 ms, or if safe power is not released after 1.5 s. The VCM main then commands every output open. |
 | Contactor command lost for 100 ms | BMS | That BMS opens its outputs and blocks, see [[contactors#bms-rules]]. |
 | BMS fast status lost for 100 ms | VCM main | Immediate open on both packs. |
 | A BMS not reporting, or still blocked, 500 ms after wake | VCM main | No close. |
@@ -110,7 +110,7 @@ service tool clears it.
 | Safe power lost while closed | BMS | Each BMS switches its outputs off and blocks. The VCM main commands every output open. |
 | Safe power not seen by both BMS 100 ms after the request | VCM main | No close. |
 | A BMS reports a stack voltage fault before a close | VCM main | No close. |
-| Safe power present before the monitor enabled it, or still present 100 ms after release | VCM main | No close. |
+| Safe power present before the supervisor enabled it, or still present 100 ms after release | VCM main | No close. |
 | Welded contactor, by the voltages or by an auxiliary contact, see [[contactors#aux-contacts]] | VCM main | No close. The driver is warned. |
 | Precharge failed | VCM main | Every output open. Two retries 30 s apart, then latched. |
 | `V_out` or `V_stack` unknown, or `V_out` more than 5 V below `V_stack`, for 100 ms while closed or at a check of the close | VCM main | Controlled open. A contactor or a connection has a high resistance, or `V_out` is not measured. |
@@ -118,8 +118,8 @@ service tool clears it.
 | `V_link` and the BMS voltages more than 20 V apart for 1 s | VCM main | Recorded. The contactors stay closed, and the next close is refused. |
 | Auxiliary contact open while its contactor is closed | VCM main | Recorded. The contactors stay closed, and the next close is refused. |
 | Balancing does not converge, see [[bms#balancing-end]] | VCM main | Recorded. Balancing ends and the contactors open. The next close is not refused. |
-| Accelerator signal or supply outside its limits for 100 ms, see [[main-firmware#pedal-calibration]] | VCM main | Controlled open. The monitor finds the same fault and asks for the same. |
-| Accelerator home switch and ACCEL 1 contradict each other for 1 s, see [[main-firmware#home-switch]] | VCM main | Recorded. The contactors stay closed, and the next close is refused. The monitor refuses it too, unless the wire of the switch is shorted to ground. |
+| Accelerator signal or supply outside its limits for 100 ms, see [[main-firmware#pedal-calibration]] | VCM main | Controlled open. The supervisor finds the same fault and asks for the same. |
+| Accelerator home switch and ACCEL 1 contradict each other for 1 s, see [[main-firmware#home-switch]] | VCM main | Recorded. The contactors stay closed, and the next close is refused. The supervisor refuses it too, unless the wire of the switch is shorted to ground. |
 | The saved parameters of the VCM cannot be read, or are not accepted, see [[parameters#storage]] | VCM main | No close. The VCM runs on the default values. |
 | Brake switches disagree, or gear lever switches in an impossible state, see [[main-firmware#input-faults]] | VCM main | Recorded. The car keeps driving, and the next close is not refused. |
 | BMS open request, see [[#cell-protection]] | BMS | Controlled open. |
@@ -217,7 +217,7 @@ reached zero for a temperature, or before the fast fall for a voltage.
 The times, the 10 %, the 5 A and the 50 A·s are constants in the firmware.
 
 The trip after 1.5 s only acts when the VCM has failed to react. It is the second channel for
-the cells, since the monitor cannot see Aphid-CAN.
+the cells, since the supervisor cannot see Aphid-CAN.
 
 ### Current above the reported limit {#overshoot}
 
@@ -247,7 +247,7 @@ the difference away again, down to zero. At **50 A·s** it makes the open reques
 There is a lot of monitoring around making sure the car does not get any
 unintended acceleration or braking. As a last resort, the driver-accessible
 emergency switch is part of the [[#interlock|HV interlock loop]]. Pushing
-it breaks the loop, and the VCM secondary processor removes the high-side
+it breaks the loop, and the VCM supervisor removes the high-side
 supply to the contactor coils.
 
 The switch is an [Auspicious LEB22-1/C](https://www.electrokit.com/nodstopp-22mm-1-pol-nc-230vac-/-3a)
@@ -292,26 +292,26 @@ inverter.
 
 #### Too low/high supply voltage to accelerator sensor
 
-**Monitored:** VCM monitor and main application.
+**Monitored:** VCM supervisor and main application.
 
-**Action:** The monitor asks the main application for a controlled open, and cuts
-safe power if that does not happen in time. See [[Monitor firmware#stopping]].
+**Action:** The supervisor asks the main application for a controlled open, and cuts
+safe power if that does not happen in time. See [[Supervisor firmware#stopping]].
 
 #### Bad accelerator pedal sensor
 
-**Monitored:** Dual independent sensor channels monitored by VCM monitor
+**Monitored:** Dual independent sensor channels monitored by VCM supervisor
 and main application.
 
-**Action:** The monitor asks the main application for a controlled open, and cuts
-safe power if that does not happen in time. See [[Monitor firmware#stopping]].
+**Action:** The supervisor asks the main application for a controlled open, and cuts
+safe power if that does not happen in time. See [[Supervisor firmware#stopping]].
 
 #### VCM main application reads wrong accelerator position
 
-**Monitored:** VCM monitor application compares accelerator sensor input
+**Monitored:** VCM supervisor application compares accelerator sensor input
 with torque request.
 
-**Action:** The monitor asks the main application for a controlled open, and cuts
-safe power if that does not happen in time. See [[Monitor firmware#stopping]].
+**Action:** The supervisor asks the main application for a controlled open, and cuts
+safe power if that does not happen in time. See [[Supervisor firmware#stopping]].
 
 ### VCM main application faults
 
@@ -320,10 +320,10 @@ torque request supervision.
 
 #### Torque request while braking
 
-**Monitored:** VCM monitor application.
+**Monitored:** VCM supervisor application.
 
-**Action:** The monitor asks the main application for a controlled open, and cuts
-safe power if that does not happen in time. See [[Monitor firmware#stopping]].
+**Action:** The supervisor asks the main application for a controlled open, and cuts
+safe power if that does not happen in time. See [[Supervisor firmware#stopping]].
 
 ### Inverter faults
 

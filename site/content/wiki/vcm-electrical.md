@@ -14,7 +14,7 @@ targets are on the [[VCM requirements]] page.
 | Function | Part | Count |
 | --- | --- | --- |
 | Main MCU | STM32G491RET6, LQFP64 | 1 |
-| Monitor MCU | STM32G431CBT6, LQFP48 | 1 |
+| Supervisor MCU | STM32G431CBT6, LQFP48 | 1 |
 | CAN transceiver | NXP TJA1042T/3 | 3 |
 | CAN bus protection | NUP2105L | 2 |
 | CAN common-mode choke | TDK ACT1210D-101-2P-TL00 | 2 |
@@ -27,7 +27,7 @@ targets are on the [[VCM requirements]] page.
 | Inlet lock H-bridge | TI DRV8876 | 1 |
 | FRAM | Infineon FM25V02A-GTR | 1 |
 
-The monitor MCU, the CAN transceiver, the bus protection and the 3.3 V
+The supervisor MCU, the CAN transceiver, the bus protection and the 3.3 V
 regulator are the parts of the [[can-usb]]. The main MCU is the
 part of the [[bms]] controllers, so the two share one flash layout.
 
@@ -114,7 +114,7 @@ sits between the pin and anything that reaches an MCU. Where both MCUs read
 a signal, each has its own series resistor from the protected node, so an
 unpowered or failed MCU cannot pull the signal away from the other.
 
-| Signals | Circuit | Main MCU | Monitor MCU |
+| Signals | Circuit | Main MCU | Supervisor MCU |
 | --- | --- | --- | --- |
 | IGN, CRANK, D1, D2, R1, R2, PARK BRK | Pull-down, divider, clamp, filter | Digital input | |
 | BRAKE 1, BRAKE 2, INTLK | Pull-down, divider, clamp, filter | Digital input | Digital input |
@@ -229,7 +229,7 @@ The lower resistor of the divider is also the pull-down. An open wire reads
 signal wire shorted to the battery puts about 1.3 mA through each clamp at
 the 32.4 V of the TVS diode.
 
-The clamp of a monitor channel goes to the monitor's rail and never to the
+The clamp of a supervisor channel goes to the supervisor's rail and never to the
 main MCU's. A pin that is clamped to the other MCU's rail gets 3.3 V while
 its own MCU has no supply.
 
@@ -258,7 +258,7 @@ as 2.5 V. With 100 nF it filters at about 96 Hz. The pin has no
 The ADCs of both MCUs use VADC, 3.3 V, as their reference, and the firmware
 corrects for its [[firmware#adc|actual value]]. This input
 reads full scale at 6.6 V. A short of the pin to the battery reads as 6.6 V, above
-the 5.5 V limit of the monitor's supply check.
+the 5.5 V limit of the supervisor's supply check.
 
 ## Accelerator home switch (ACCEL HOME) {#accel-home}
 
@@ -275,7 +275,7 @@ The pedal is released while the car sleeps, so the switch is closed then. The
 3.3 V rail is off, and the pull-up draws nothing.
 
 If the main MCU's rail fails, the pin reads low, as with a released pedal.
-Accelerating torque is then a fault in the monitor.
+Accelerating torque is then a fault in the supervisor.
 
 ## Inlet switches (LOCK FB and CHG STOP) {#inlet-switches}
 
@@ -357,27 +357,27 @@ two select pins choose which channel the sense pin shows.
 | 1 | REVERSE | Main MCU | Main MCU |
 | 1 | EV CTRL | Main MCU | Main MCU |
 | 1 | FAN CTRL | Main MCU | Main MCU |
-| 2 | SAFE PWR | Monitor MCU | Monitor MCU |
-| 2 | DCDC EN | Main MCU | Monitor MCU |
-| 2 | LED RED | Main MCU | Monitor MCU |
-| 2 | LED GRN | Main MCU, timer PWM | Monitor MCU |
+| 2 | SAFE PWR | Supervisor MCU | Supervisor MCU |
+| 2 | DCDC EN | Main MCU | Supervisor MCU |
+| 2 | LED RED | Main MCU | Supervisor MCU |
+| 2 | LED GRN | Main MCU, timer PWM | Supervisor MCU |
 
 > [!IMPORTANT]
-> SAFE PWR feeds the contactor coils, and only the monitor MCU switches it.
-> Its input has a pull-down, so the output is off while the monitor is in
+> SAFE PWR feeds the contactor coils, and only the supervisor MCU switches it.
+> Its input has a pull-down, so the output is off while the supervisor is in
 > reset or unpowered. The main MCU has three inputs on the same chip, for
 > DCDC EN and the two inlet LEDs, and no access to the chip's sense or
 > fault reset pins. A fault that shuts down the shared chip removes safe
 > power. The contactors then open, which is the safe state.
 
 DCDC EN and the inlet LEDs draw a few milliamperes, which is too little for
-the sense pin to measure. They share the monitor's chip for that reason.
+the sense pin to measure. They share the supervisor's chip for that reason.
 The lamps and the relay coils are on the main MCU's chip, where the main MCU
 reads their current.
 
-The monitor drives both select pins of chip 2, so it can show any of the
+The supervisor drives both select pins of chip 2, so it can show any of the
 four channels on the sense pin. If an LED output later feeds a larger
-load, the monitor can measure its current.
+load, the supervisor can measure its current.
 
 ### Circuit of each chip
 
@@ -420,10 +420,10 @@ a channel stays off until the pin goes low for at least 20 µs. Switching
 the input off and on does not restart it.
 
 The pin is common to the four channels of a chip. A pulse that restarts an
-LED channel also restarts SAFE PWR, so the monitor holds the SAFE PWR input
+LED channel also restarts SAFE PWR, so the supervisor holds the SAFE PWR input
 low while it pulses the pin.
 
-The monitor holds the pin of chip 2 high and never pulses it. After an overload
+The supervisor holds the pin of chip 2 high and never pulses it. After an overload
 SAFE PWR therefore stays off until the VCM has slept. With the pin low it would
 come back by itself, and the contactors could close again onto the same fault.
 
@@ -522,35 +522,35 @@ a missing one needs a new board.
 
 | Transceiver | Bus | MCU | Standby pin |
 | --- | --- | --- | --- |
-| 1 | EV-CAN | Main | Monitor MCU |
+| 1 | EV-CAN | Main | Supervisor MCU |
 | 2 | Aphid-CAN | Main | Tied low |
-| 3 | EV-CAN | Monitor | Tied low |
+| 3 | EV-CAN | Supervisor | Tied low |
 
-The STM32G431 has one CAN controller, so the monitor has its own
-transceiver on EV-CAN. The monitor application keeps the controller in
+The STM32G431 has one CAN controller, so the supervisor has its own
+transceiver on EV-CAN. The supervisor application keeps the controller in
 restricted operation mode. It acknowledges frames, but the controller cannot
 send a data frame or an error frame, so an error in the application cannot
 become a torque request. The acknowledgement lets the main MCU send on EV-CAN
 when the inverter and the charger are off, which an
-[[main-firmware#service-mode|update of the monitor]] needs.
+[[main-firmware#service-mode|update of the supervisor]] needs.
 
-The monitor MCU drives the standby pin of the main MCU's EV-CAN transceiver.
-A transceiver in standby cannot transmit, which is how the monitor takes
+The supervisor MCU drives the standby pin of the main MCU's EV-CAN transceiver.
+A transceiver in standby cannot transmit, which is how the supervisor takes
 the main MCU off the [[EV-CAN]] bus. A 10 kΩ pull-up holds the pin high
-while the monitor does not drive it, so the main MCU is also off the bus
-while the monitor is in reset. The monitor's bootloader drives the pin low,
-because the monitor is updated through the main MCU. SAFE PWR is off then, so
+while the supervisor does not drive it, so the main MCU is also off the bus
+while the supervisor is in reset. The supervisor's bootloader drives the pin low,
+because the supervisor is updated through the main MCU. SAFE PWR is off then, so
 the contactors cannot close.
 
 The pull-up goes to the main MCU's 3.3 V rail, which supplies the logic
-pins of that transceiver. On the monitor's rail it would pull the pin low
+pins of that transceiver. On the supervisor's rail it would pull the pin low
 when that rail fails, and the main MCU would stay on the bus.
 
-The standby signal crosses from the monitor's 3.3 V rail to the main
-MCU's. A 1 kΩ series resistor limits the current that the monitor's pin
+The standby signal crosses from the supervisor's 3.3 V rail to the main
+MCU's. A 1 kΩ series resistor limits the current that the supervisor's pin
 pushes into a main rail that is down. The signal needs a 5 V tolerant pin
-on the monitor MCU. Such a pin has no diode to its supply, so a monitor
-without power should not pull the standby pin low. A monitor without power
+on the supervisor MCU. Such a pin has no diode to its supply, so a supervisor
+without power should not pull the standby pin low. A supervisor without power
 also leaves SAFE PWR off; see [[#outputs]].
 
 The standby pins of the other two transceivers are tied low. The buck
@@ -559,7 +559,7 @@ converter is off while the VCM sleeps, so standby would save nothing.
 # Between the two MCUs {#mcu-link}
 
 - A serial link in each direction, through series resistors.
-- An open-drain output of the monitor MCU on the reset pin of the main MCU.
+- An open-drain output of the supervisor MCU on the reset pin of the main MCU.
 - The standby pin under [[#can]].
 
 Each MCU has its own crystal and its own [[#debug|debug connector]].
@@ -570,7 +570,7 @@ the bus that it is updated over on those pins:
 | MCU | PB8 and PB9, FDCAN1 | PB12 and PB13, FDCAN2 |
 | --- | --- | --- |
 | Main | Aphid-CAN | EV-CAN |
-| Monitor | EV-CAN | No FDCAN2 |
+| Supervisor | EV-CAN | No FDCAN2 |
 
 PB8 is also the BOOT0 pin, and the receive line of an idle bus is high. The
 option bytes of each MCU have to take the boot selection off the pin when
@@ -579,7 +579,7 @@ a board is first programmed, or the MCU starts in ST's bootloader.
 # FRAM {#fram}
 
 The main MCU stores its [[parameters#storage|parameters]] in an FM25V02A. The
-monitor MCU has no parameters and no FRAM.
+supervisor MCU has no parameters and no FRAM.
 
 | FRAM pin | Main MCU, SPI3 |
 | --- | --- |
@@ -603,7 +603,7 @@ LED GRN is on TIM3 channel 4, PB1.
 No other output needs PWM. The switches turn on and off in tens of
 microseconds, so PWM stays at a few hundred hertz.
 
-The main MCU uses all 52 I/O pins of the 64-pin package, and the monitor MCU
+The main MCU uses all 52 I/O pins of the 64-pin package, and the supervisor MCU
 about 26 of the 48-pin package.
 
 The ten switch inputs, LOCK FB, CHG STOP, ACCEL HOME and the three accelerator inputs of the main MCU
@@ -639,13 +639,13 @@ parts fill at most about three quarters of an area, counted by their courtyards.
   chassis, so their current does not flow in the ground of the board. The lock motor
   is the exception. Its bridge is close to the ground pins of plug B.
 - **Turned MCUs.** Both MCUs are turned 180° from their place in KiCad. The output
-  pins of the main MCU and the high-side control pins of the monitor MCU then face
+  pins of the main MCU and the high-side control pins of the supervisor MCU then face
   the header.
 - **Accelerator.** The accelerator pins of the two MCUs then face each other. The
   dividers, filters and clamps go between them, at the ADC pins. Each half stays on
   the side of its own MCU.
-- **Monitor supply.** The clamps of BRAKE 1, BRAKE 2 and INTLK for the monitor MCU are
-  in the same area. The 3.3 V rail of the monitor is then one island in the power
+- **Supervisor supply.** The clamps of BRAKE 1, BRAKE 2 and INTLK for the supervisor MCU are
+  in the same area. The 3.3 V rail of the supervisor is then one island in the power
   layer. Its EV-CAN transceiver is outside the island and gets the rail through a track.
 - **Debug.** The two debug headers are on the underside, so they take no space on
   the top side. The drawing does not show them.

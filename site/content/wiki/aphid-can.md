@@ -32,7 +32,7 @@ display, so the socket adds no branch to the bus.
 - Pin 16, the 12 V supply of the standard, is empty. The interface takes its
   power from USB, and a reader left in the socket cannot drain the battery.
 - EV-CAN is not on the socket. A service tool can send only the diagnostic
-  requests of the inverter and the update of the VCM monitor there. The VCM
+  requests of the inverter and the update of the VCM supervisor there. The VCM
   forwards them in its [[main-firmware#service-mode|service mode]], with the
   contactors open. The tool cannot send a torque request, or anything to the
   OBC/DC-DC.
@@ -65,7 +65,7 @@ VCM, from `0x630`, uses those bits for the message:
 | `0x630` | VCM state | VCM | 100 ms |
 | `0x631` | VCM motion | VCM | 50 ms |
 | `0x632` | VCM accelerator | VCM | 100 ms |
-| `0x633` | VCM monitor | VCM | 100 ms |
+| `0x633` | VCM supervisor | VCM | 100 ms |
 | `0x634` | VCM voltages | VCM | 200 ms |
 | `0x635` | VCM loads | VCM | 200 ms |
 

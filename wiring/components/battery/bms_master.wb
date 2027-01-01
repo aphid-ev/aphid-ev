@@ -77,7 +77,7 @@ component BmsMaster {
         // Contactor coil supply from the VCM. The board passes it on to
         // every COIL+ port, monitors it and clamps the coils' energy. Its
         // pins are away from B+, because a short there would feed the coils
-        // past the VCM's monitor. Two pins carry the inrush of two coils.
+        // past the VCM's supervisor. Two pins carry the inrush of two coils.
         pub port safe_pwr "SAFE PWR" pins [5, 10];
 
         // Aphid-CAN. Bus traffic also wakes the board from sleep.
