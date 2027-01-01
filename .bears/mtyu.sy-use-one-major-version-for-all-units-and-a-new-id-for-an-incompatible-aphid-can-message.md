@@ -24,6 +24,7 @@ The root `AGENTS.md` and `justfile`, `crates/AGENTS.md`, the documentation in `c
 - [ ] A recipe fails when the major versions in the `Cargo.toml` files differ, and CI runs it. Units without firmware yet are skipped.
 
 ## Implementation notes
+- After `mtyu.uh` the manager is three crates: `manager-core`, `manager-cli` and `manager`. The recipe checks all of those that exist.
 - Every unit is at 0.1.0. Say in `AGENTS.md` what holds before 1.0.0: the simplest is that no version below 1.0.0 is promised to work with another, and the manager treats another minor version like another major.
 
 ## Verification

@@ -16,10 +16,10 @@ depends_on:
 ---
 
 ## Summary
-`manager update` compares the ECUs in the car with the embedded images and updates the ones that differ, after the user says yes. An update is offered and never forced. The user agreed on 2026-12-30.
+`manager-cli update` compares the ECUs in the car with the embedded images and updates the ones that differ, after the user says yes. An update is offered and never forced. The user agreed on 2026-12-30.
 
 ## Component
-`apps/manager`, core library and command line, the `bootloader` wiki page.
+`apps/manager-core` and `apps/manager-cli`, the `bootloader` wiki page.
 
 ## Acceptance criteria
 - [ ] Shows each ECU with its version and the embedded one, and asks before it changes anything. The user can choose single ECUs.
@@ -27,7 +27,7 @@ depends_on:
 - [ ] Updates the VCM supervisor first, because its frames go through the main MCU. The VCM main MCU comes after it, then the BMS controllers and the display.
 - [ ] After each update it reads the version back, and it lists the parameters that are new and have their default.
 - [ ] Stops at the first failure and says which ECUs are updated and which are not. Running it again continues with the rest.
-- [ ] An older image than the one in the ECU needs its own confirmation. The text says that a parameter only the newer firmware has is lost at the next save.
+- [ ] An older image than the one in the ECU needs its own confirmation, which `--yes` does not give. The text says that a parameter only the newer firmware has is lost at the next save.
 - [ ] When a node does not reset, the message says that the car has to be out of Ready with the contactors open.
 - [ ] Host tests against the fake bus: all updated, nothing to do, an interruption at each ECU followed by a second run, and a node that refuses.
 

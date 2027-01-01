@@ -5,37 +5,52 @@ type: epic
 status: open
 priority: P1
 created: "2026-11-22T10:51:40.513175370Z"
-updated: "2026-11-22T10:51:52.597461629Z"
+updated: "2027-01-01T16:44:16.984375808Z"
 tags:
   - manager
 depends_on:
-  - 6duk
-  - ayys
   - thmn
 ---
 
 ## Goal
-A desktop app that finds the dongle, shows what is on the bus and which ECUs are present, and updates their firmware. Later epics add per-ECU pages to it.
+A program that finds the CAN/USB interface, shows what is on the bus and which ECUs are present, edits their parameters and updates their firmware. It is a window by default, and a command line with the same functions for automation and agents. Later epics add pages for each ECU to the window.
 
 ## Scope
-- `apps/manager`: a UI-free core library with a CLI, and an egui front end. Adding it brings back the `apps/*` workspace glob.
-- The CAN transport behind a trait, with `can-usb-host` as one implementation and a fake bus for tests.
-- A bus view, ECU discovery, and reading and writing parameters with the protocol from M1.
-- Firmware update in the GUI, on top of the flashing core from M3.
-- A structure where each ECU's configuration and diagnostics plug in as a page.
+- `apps/manager-core`: everything that is not about drawing or printing, tested without hardware.
+- `apps/manager`: the window, with GPUI and gpui-kit. The pages are the ECUs, the firmware update, the parameters and the bus.
+- `apps/manager-cli`: the command line.
+- A simulated car and the replay of a recorded log, in both programs.
+
+Not in this epic:
+- Live data, faults and calibration of the VCM, and the messages on EV-CAN (`zeyx`, M7). The pages for the batteries (`vtzz`, M10).
+- A simulated car that drives (`zeyx.dy`, M7).
+- Sending arbitrary frames from the manager. `can-usb` has commands for the bench.
+- Windows, installers and signing.
 
 ## Decisions
+Decided by the user on 2027-01-01:
+- The window uses GPUI and gpui-kit, as Granit does, and not egui. `apps/display-sim` stays on egui. The live plot is tried first (`mtyu.j8`, `mtyu.uj`).
+- The window and the command line are two programs on one library, so that the command line builds without GPUI.
+- An agent uses the command line: `--json`, documented exit codes, and `--yes` to confirm a change. There is no MCP server.
+- One program at a time has the interface. The window has a Disconnect button. The command line ends with an error when it cannot connect to the car.
+- The simulated car is part of this epic. It answers scans, parameter requests and updates.
+- Only the user runs the manager, on a MacBook and a Linux machine. Windows is left out for now.
+- The design of the window is approved by the user before its pages are built (`mtyu.xe`).
+
+Decided earlier:
 - Never open a real interface or write to an ECU unless the user starts it.
-- A release build of the app contains the parameter tables and the sealed firmware images, all from one commit. There is no manifest and no separate bundle file. The user decided this on 2026-12-30.
-- An update is offered and never forced. The app works with older and newer firmware as `mtyu.45` describes (2026-12-30).
-- All units and the app share one major version, and an incompatible Aphid-CAN message gets a new identifier (`mtyu.sy`, 2026-12-30).
+- A release build contains the parameter tables and the sealed firmware images, all from one commit. There is no manifest and no separate bundle file (2026-12-30).
+- An update is offered and never forced. The manager works with older and newer firmware as `mtyu.45` describes (2026-12-30).
+- All units and the manager share one major version, and an incompatible Aphid-CAN message gets a new identifier (`mtyu.sy`, 2026-12-30).
 
 ## Safety
-None directly. A firmware update can leave an ECU without an application, so the flow stays resumable and never skips verification.
+None directly. A firmware update can leave an ECU without an application, so the flow stays resumable and never skips verification. The ECU checks every parameter write itself. A simulated car and a replayed log are always marked, so that nobody takes them for the real car.
 
 ## Acceptance
-- [ ] `just host ci` covers the core library against the fake bus.
-- [ ] Builds on Linux, Windows and macOS.
+- [ ] `just host ci` covers the core, the command line and the window without hardware.
+- [ ] The window and the command line build on Linux and macOS in CI.
+- [ ] Every function of this epic can be tried with the simulated car.
+- [ ] The command line can do everything that the window does in this epic.
 
 ## Verified on hardware
-- Discover a node running `can-echo`, update it from the GUI, and see the new version reported.
+- `mtyu.q7`: find a node running `can-echo`, update it from the window, and see the new version reported.

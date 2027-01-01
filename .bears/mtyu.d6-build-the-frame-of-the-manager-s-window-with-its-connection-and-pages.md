@@ -1,0 +1,38 @@
+---
+id: mtyu.d6
+title: Build the frame of the manager's window with its connection and pages
+status: open
+priority: P1
+created: "2027-01-01T16:41:30.723812554Z"
+updated: "2027-01-01T16:41:30.723812554Z"
+tags:
+  - manager
+depends_on:
+  - mtyu.sh
+  - mtyu.u3
+  - mtyu.xe
+  - mtyu.uj
+---
+
+## Summary
+The window that every page lives in: connecting and disconnecting, the state of the bus, and the navigation from the approved design.
+
+## Component
+`apps/manager`, the `manager` wiki page.
+
+## Acceptance criteria
+- [ ] The window starts without a connection. The user chooses the interface, the simulated car or a log file, and connects. Nothing opens the interface by itself.
+- [ ] A Disconnect button frees the interface, so that the command line can use it.
+- [ ] The state of the connection and the bus is always visible: not connected, connected, bus errors, bus-off, unplugged. An interface that is missing and one that is in use give different messages.
+- [ ] A simulated car and a replayed log are marked on every page as the design says.
+- [ ] A page is added in one place, with its name, its icon and the ECU it belongs to. M7 and M10 add theirs this way.
+- [ ] Received frames change the state at once, but the window draws at most once per frame of the screen.
+- [ ] Closing the window or disconnecting during a firmware update asks first.
+- [ ] The light and the dark theme follow the system, and the user can choose one.
+- [ ] Tests on GPUI's headless platform: connect to the simulated car, disconnect, and an interface that goes away.
+
+## Implementation notes
+- The session of `mtyu.zy` runs on its own thread. Logic that is not about drawing belongs in `manager-core`.
+
+## Verification
+`just host ci`, and a look at the window with the simulated car.

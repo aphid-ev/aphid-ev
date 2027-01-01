@@ -25,7 +25,7 @@ The manager works with ECUs that run older or newer firmware, and offers an upda
 | In its bootloader | Offers to flash it |
 
 ## Component
-`apps/manager`, core library and command line, the `parameters` wiki page.
+`apps/manager-core` and `apps/manager-cli`, the `parameters` wiki page.
 
 ## Acceptance criteria
 - [ ] The rows of the table are an enum with what each allows as methods, and host tests for each row.

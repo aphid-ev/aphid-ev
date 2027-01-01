@@ -1,0 +1,30 @@
+---
+id: mtyu.6p
+title: Show the ECUs of the car in the manager's window
+status: open
+priority: P2
+created: "2027-01-01T16:41:30.742555718Z"
+updated: "2027-01-01T16:41:30.742555718Z"
+tags:
+  - manager
+depends_on:
+  - mtyu.d6
+  - mtyu.45
+---
+
+## Summary
+The first page after connecting: every ECU with its state, its version and what the manager can do with it.
+
+## Component
+`apps/manager`.
+
+## Acceptance criteria
+- [ ] The page scans after the user has connected and when the user asks for it.
+- [ ] Each ECU shows its name, whether it runs, is in its bootloader or does not answer, its version, its unsaved parameter changes and the result of `mtyu.45`.
+- [ ] The VCM supervisor shows its version, or that it is unknown.
+- [ ] Different major versions in the same car give a warning.
+- [ ] A replayed log shows that it cannot be scanned.
+- [ ] Headless tests with the simulated car: all present, one silent, one in its bootloader and one with another major version.
+
+## Verification
+`just host ci`, and a look at the page with the simulated car.

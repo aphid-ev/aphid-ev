@@ -19,6 +19,9 @@ The BMS controllers and the display sleep until the TJA1043 sees its wake patter
 - Do the same again when a node has not answered for more than 5 s, because it may have gone to sleep.
 - Choose the time-out so that it covers the start of the node, including the wait in its bootloader.
 
+## Component
+`apps/manager-core`.
+
 ## Acceptance criteria
 - [ ] A test against the fake bus with a node that ignores everything until it gets the firmware version request.
 - [ ] A node that never answers gives a clear error.

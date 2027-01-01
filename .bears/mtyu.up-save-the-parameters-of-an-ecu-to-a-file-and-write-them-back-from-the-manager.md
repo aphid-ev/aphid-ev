@@ -15,7 +15,7 @@ depends_on:
 A replaced board or a damaged FRAM loses calibrations such as the pedal and the gain of the current shunts. The manager saves all parameters of an ECU to a file that a person can read, and can write them back. The update of the car saves them first.
 
 ## Component
-`apps/manager`, core library and command line.
+`apps/manager-core` and `apps/manager-cli`.
 
 ## Acceptance criteria
 - [ ] A text file per ECU with its node, firmware version, fingerprint, the date, and the ID, name, unit and value of each parameter.
