@@ -1,5 +1,5 @@
 //! The car around the main application. The monitor is the real
-//! `vcm-supervisor`, and each simulated pack follows the contactor commands
+//! `vcm-supervision`, and each simulated pack follows the contactor commands
 //! with the real rules of `bms-control`. The inverter is simulated. All of them
 //! exchange the encoded bytes of the serial link and the two CAN buses.
 
@@ -26,7 +26,7 @@ use vcm_control::inputs::Received;
 use vcm_control::outputs::Pins;
 use vcm_control::service::Bus;
 use vcm_control::{Config, Fault, Faults, Inputs, Outputs, Settings, Vcm};
-use vcm_supervisor::Supervisor;
+use vcm_supervision::Supervisor;
 
 use crate::common::memory::{Memory, VERSION};
 
@@ -359,7 +359,7 @@ pub struct Car {
 
     pub monitor: Option<Supervisor>,
     /// The pins and the message as the monitor's last step left them.
-    pub monitor_outputs: vcm_supervisor::Outputs,
+    pub monitor_outputs: vcm_supervision::Outputs,
     main_decoder: MonitorToMainDecoder,
     monitor_decoder: MainToMonitorDecoder,
     /// What the main MCU sent in the last step.
@@ -438,7 +438,7 @@ impl Car {
             serial_to_monitor_cut: false,
             high_side_sense: Channels::default(),
             monitor: None,
-            monitor_outputs: vcm_supervisor::Outputs::default(),
+            monitor_outputs: vcm_supervision::Outputs::default(),
             main_decoder: MonitorToMainDecoder::new(),
             monitor_decoder: MainToMonitorDecoder::new(),
             serial: Vec::new(),
@@ -610,7 +610,7 @@ impl Car {
     /// The monitor enters its bootloader, and gives its wakeup frame.
     pub fn reset_monitor(&mut self) -> BootFrame {
         self.monitor = None;
-        self.monitor_outputs = vcm_supervisor::Outputs::default();
+        self.monitor_outputs = vcm_supervision::Outputs::default();
         self.monitor_boot = Some(MonitorBoot::Waiting(self.now + MONITOR_BOOT_WAIT));
         BootFrame::wakeup(NodeId::VCM_MONITOR, &Ok(MONITOR_VERSION))
     }
@@ -682,7 +682,7 @@ impl Car {
         let now = Instant::from_millis(self.now);
         let accelerator = self.accelerator();
         let [brake1, brake2] = self.brake_switches();
-        let mut inputs = vcm_supervisor::Inputs {
+        let mut inputs = vcm_supervision::Inputs {
             interlock: self.interlock,
             accelerator: Accelerator {
                 signal1: if self.monitor_accelerator_open {
@@ -695,7 +695,7 @@ impl Car {
             pedal_home: self.is_pedal_home(),
             brake1,
             brake2,
-            ..vcm_supervisor::Inputs::default()
+            ..vcm_supervision::Inputs::default()
         };
         for (id, data) in ev_can {
             // The keep-alives do not decode, and the firmware drops them too.

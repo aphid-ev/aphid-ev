@@ -9,7 +9,7 @@ use vcm_control::Config;
 use vcm_control::contactors::State;
 use vcm_control::driver::PedalCalibration;
 use vcm_control::settings::TABLE;
-use vcm_supervisor::monitor::DriveConditions;
+use vcm_supervision::checks::DriveConditions;
 
 use crate::car::{Car, Lever};
 use crate::common::torque_parameters;

@@ -23,7 +23,7 @@
 )]
 
 pub mod accelerator;
-pub mod monitor;
+pub mod checks;
 mod supervisor;
 
 pub use supervisor::{Inputs, Outputs, Supervisor};

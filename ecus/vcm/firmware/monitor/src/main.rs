@@ -1,7 +1,7 @@
 //! VCM firmware for the monitor MCU, STM32G431CB.
 //!
 //! It runs [`Supervisor`] every 10 ms on the board that [`board`] describes.
-//! Behaviour belongs in `vcm-supervisor`, `vcm-common` and `ev-can`; this
+//! Behaviour belongs in `vcm-supervision`, `vcm-common` and `ev-can`; this
 //! binary only connects their logic to the peripherals.
 
 #![no_std]
@@ -20,7 +20,7 @@ use embassy_executor::Spawner;
 use messages::{RECEIVED, TO_MAIN};
 use vcm_common::high_side::Load;
 use vcm_common::link::MonitorState;
-use vcm_supervisor::{Inputs, Outputs, Supervisor};
+use vcm_supervision::{Inputs, Outputs, Supervisor};
 use {defmt_rtt as _, panic_probe as _};
 
 // The header that the bootloader checks before it starts this image. memory.x

@@ -8,7 +8,7 @@
 //! which the binary makes at reset, so a key cycle is what clears it.
 
 use crate::accelerator::AcceleratorCheck;
-use crate::monitor::{DirectionMonitor, DriveConditions, TorqueMonitor};
+use crate::checks::{DirectionCheck, DriveConditions, TorqueCheck};
 use boot_protocol::{Frame as BootFrame, NodeId, SemVer};
 use ecu_core::{Application, Duration, Fresh, HeartbeatStatus, Instant, Millivolts};
 use ev_can::{InverterStatus, Message, TorqueRequest};
@@ -111,8 +111,8 @@ pub struct Supervisor {
     /// Init until then.
     main: Link<MainToMonitor>,
     accelerator: AcceleratorCheck,
-    torque: TorqueMonitor,
-    direction: DirectionMonitor,
+    torque: TorqueCheck,
+    direction: DirectionCheck,
     motor_rpm: Fresh<i16>,
     high_side: HighSideSense,
 }
@@ -126,8 +126,8 @@ impl Supervisor {
             entered: now,
             main: Link::new(now, None),
             accelerator: AcceleratorCheck::new(),
-            torque: TorqueMonitor::new(),
-            direction: DirectionMonitor::new(),
+            torque: TorqueCheck::new(),
+            direction: DirectionCheck::new(),
             motor_rpm: Fresh::new(MOTOR_SPEED_TIMEOUT),
             high_side: HighSideSense::new(now),
         }

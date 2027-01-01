@@ -13,7 +13,7 @@ This page describes the split and the crates. [[Main firmware]] and
 
 Most of this is planned. Today `crates/ecu-core`, `crates/ev-can`,
 `crates/aphid-can`, `crates/parameters`, `crates/drivers`, `crates/boot-protocol`,
-`crates/vcm-common`, `crates/vcm-control`, `crates/vcm-supervisor`,
+`crates/vcm-common`, `crates/vcm-control`, `crates/vcm-supervision`,
 `crates/bms-control`, `crates/display-control` and `crates/display-ui` exist.
 `bms-control` so far follows the [[contactors#bms-rules|contactor command]], corrects the
 current, counts the [[bms#charge-counter|charge]], tracks the
@@ -41,7 +41,7 @@ simulated messages on a development kit.
 | `crates/boot-protocol` | Bootloader, every application, manager | The [[bootloader]] protocol and the image header |
 | `crates/vcm-common` | VCM main and monitor | The serial link between the two MCUs, the scaling of the board's dividers, the diagnosis of the high-side switches, the monitor's fixed limits |
 | `crates/vcm-control` | VCM main | The main application |
-| `crates/vcm-supervisor` | VCM monitor | The monitor application |
+| `crates/vcm-supervision` | VCM monitor | The monitor application |
 | `crates/bms-control` | BMS | The BMS application |
 | `crates/display-control` | Display | The display application: what to show from the messages on Aphid-CAN, and a demo that makes such messages without a bus |
 | `crates/display-ui` | Display | The graphics of the display and the code that draws them, see [[display#graphics]] |
@@ -52,7 +52,7 @@ Three rules keep the split:
 - A crate under `crates/` depends on no HAL, so it builds on the host and
   CI runs its tests. `ecus/common` depends on embassy and has no host
   tests, so it holds only setup code that is the same on every ECU.
-- `vcm-control` and `vcm-supervisor` never depend on each other. Each MCU
+- `vcm-control` and `vcm-supervision` never depend on each other. Each MCU
   links its own application crate, and the dependency list of the monitor
   binary names all the code that runs in the monitor.
 - A change to the serial link in `vcm-common` changes the wire format
@@ -182,7 +182,7 @@ the scaling, because the error is the same in both.
 
 - Each module of an application crate has unit tests with the limits from
   this wiki.
-- A simulation on the host runs `vcm-control` and `vcm-supervisor`
+- A simulation on the host runs `vcm-control` and `vcm-supervision`
   together. They exchange the encoded bytes of the serial link, and a
   simulated inverter and two simulated packs answer on CAN. The packs
   follow the contactor commands with the code of `bms-control`. The

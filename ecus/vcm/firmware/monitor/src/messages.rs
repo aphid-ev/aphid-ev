@@ -17,7 +17,7 @@ use embassy_sync::signal::Signal;
 use embedded_can::Id;
 use ev_can::Message as EvCanMessage;
 use vcm_common::link::{MainToMonitorDecoder, Message, MonitorToMain};
-use vcm_supervisor::Inputs;
+use vcm_supervision::Inputs;
 
 /// What has arrived since the last step. Only the fields of [`Inputs`] that
 /// are messages are used.

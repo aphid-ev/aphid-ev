@@ -1,5 +1,5 @@
 [package]
-name = "vcm-supervisor"
+name = "vcm-supervision"
 version = "0.1.0"
 description = "The application of the VCM's monitor MCU"
 edition.workspace = true
