@@ -1,5 +1,5 @@
 //! The accelerator as both MCUs read it: the board's dividers, from the
-//! `vcm-electrical` wiki page, and the monitor's fixed limits, from the
+//! `vcm-electrical` wiki page, and the supervisor's fixed limits, from the
 //! `monitor-firmware` wiki page.
 //!
 //! The checks compare the voltages at the sensor, so ACCEL 1, ACCEL 2 and

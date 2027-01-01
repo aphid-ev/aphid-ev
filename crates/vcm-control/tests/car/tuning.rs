@@ -3,7 +3,7 @@
 use aphid_can::{FaultCode, Severity};
 use ecu_core::Fraction;
 use parameters::{Answer, ParameterId, Refusal, Request, Value};
-use vcm_common::link::{MainState, MonitorState};
+use vcm_common::link::{MainState, SupervisorState};
 use vcm_control::contactors::State;
 use vcm_control::{Fault, Faults};
 
@@ -43,7 +43,7 @@ fn a_new_maximum_torque_is_followed_while_the_car_drives() {
     car.run(300);
     assert!((50_000..=51_000).contains(&car.torque()));
     assert_eq!(car.state(), MainState::Drive);
-    assert_eq!(car.monitor_state(), MonitorState::Active);
+    assert_eq!(car.supervisor_state(), SupervisorState::Active);
     assert!(car.vcm.faults().is_empty());
 }
 

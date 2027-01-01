@@ -3,7 +3,7 @@
 //!
 //! This is the only module that names pins. Everything else gets its
 //! peripherals from [`Board`]. The names are those of the nets in
-//! `monitor.kicad_sch`.
+//! `supervisor.kicad_sch`.
 //!
 //! | Signal | Pin | Notes |
 //! | --- | --- | --- |

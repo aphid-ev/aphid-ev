@@ -1,7 +1,7 @@
 [package]
 name = "vcm-supervision"
 version = "0.1.0"
-description = "The application of the VCM's monitor MCU"
+description = "The application of the VCM's supervisor MCU"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

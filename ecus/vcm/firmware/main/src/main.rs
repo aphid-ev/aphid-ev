@@ -19,7 +19,7 @@ use ecu_common::{Clock, Io, StepLoop};
 use ecu_core::Instant;
 use embassy_executor::Spawner;
 use gateway::FORWARDER;
-use messages::{ANSWER, RECEIVED, REQUEST, STATUS, TO_BMS, TO_EV_CAN, TO_MONITOR};
+use messages::{ANSWER, RECEIVED, REQUEST, STATUS, TO_BMS, TO_EV_CAN, TO_SUPERVISOR};
 use vcm_common::high_side::{Channels, Load};
 use vcm_common::link::MainState;
 use vcm_control::{Config, Inputs, Outputs, Settings, Vcm};
@@ -45,8 +45,8 @@ struct MainIo {
 
 impl MainIo {
     fn log(&mut self, outputs: &Outputs) {
-        if outputs.monitor.state != self.state {
-            self.state = outputs.monitor.state;
+        if outputs.supervisor.state != self.state {
+            self.state = outputs.supervisor.state;
             info!("State: {}", self.state);
         }
         let loads = &outputs.high_side_loads;
@@ -99,7 +99,7 @@ impl Io<Vcm> for MainIo {
             STATUS.signal(status);
         }
         TO_BMS.signal(outputs.contactors);
-        TO_MONITOR.signal(outputs.monitor);
+        TO_SUPERVISOR.signal(outputs.supervisor);
         // At most the odometer and one fault, after everything that is urgent.
         // An FRAM that does not answer takes no longer.
         self.settings.store(&outputs, &mut self.fram);
@@ -120,10 +120,10 @@ async fn main(spawner: Spawner) {
 
     spawner.spawn(unwrap!(messages::receive_ev_can(board.from_ev_can)));
     spawner.spawn(unwrap!(messages::receive_aphid_can(board.from_aphid_can)));
-    spawner.spawn(unwrap!(messages::receive_monitor(board.from_monitor)));
+    spawner.spawn(unwrap!(messages::receive_supervisor(board.from_supervisor)));
     spawner.spawn(unwrap!(messages::send_ev_can(board.to_ev_can)));
     spawner.spawn(unwrap!(messages::send_aphid_can(board.to_aphid_can)));
-    spawner.spawn(unwrap!(messages::send_monitor(board.to_monitor)));
+    spawner.spawn(unwrap!(messages::send_supervisor(board.to_supervisor)));
 
     let settings = Settings::load(&mut board.fram, boot_protocol::package_version!());
     let faults = settings.faults();

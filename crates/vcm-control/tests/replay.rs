@@ -36,7 +36,7 @@ fn drive() -> Vec<(Instant, Inputs)> {
                 inverter_status: Some(InverterStatus::default()),
                 front_bms: bms,
                 rear_bms: bms,
-                monitor: None,
+                supervisor: None,
                 reset_requested: false,
                 service: ServiceFrames::default(),
             };

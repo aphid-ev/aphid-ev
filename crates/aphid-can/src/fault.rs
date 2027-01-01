@@ -10,7 +10,7 @@ use boot_protocol::NodeId;
 use strum::{FromRepr, VariantArray};
 
 /// A fault that the VCM latches until the next key cycle. Those that start with
-/// `Monitor` are found by its monitor MCU, the others by its main MCU.
+/// `Supervisor` are found by its supervisor MCU, the others by its main MCU.
 /// [`Fault::text`] describes each one.
 ///
 /// The number is the code on Aphid-CAN. It keeps its meaning for good: the code of a
@@ -21,7 +21,7 @@ use strum::{FromRepr, VariantArray};
 #[repr(u8)]
 pub enum Fault {
     InterlockOpen = 1,
-    MonitorLost = 2,
+    SupervisorLost = 2,
     InverterLost = 3,
     FrontBmsLost = 4,
     RearBmsLost = 5,
@@ -46,14 +46,14 @@ pub enum Fault {
     BmsOpenRequest = 24,
     BmsTrip = 25,
     ParametersNotLoaded = 26,
-    MonitorInterlockOpen = 64,
-    MonitorMainLost = 65,
-    MonitorTorqueRequestLost = 66,
-    MonitorAcceleratorSignal = 67,
-    MonitorAcceleratorSupply = 68,
-    MonitorTorqueRequest = 69,
-    MonitorDirectionChange = 70,
-    MonitorStopIgnored = 71,
+    SupervisorInterlockOpen = 64,
+    SupervisorMainLost = 65,
+    SupervisorTorqueRequestLost = 66,
+    SupervisorAcceleratorSignal = 67,
+    SupervisorAcceleratorSupply = 68,
+    SupervisorTorqueRequest = 69,
+    SupervisorDirectionChange = 70,
+    SupervisorStopIgnored = 71,
 }
 
 /// The derive makes the list, because the VCM does nothing about a fault that is
@@ -79,9 +79,9 @@ impl FaultText {
 }
 
 impl Fault {
-    /// Whether the monitor MCU finds the fault, and not the main MCU. The codes
+    /// Whether the supervisor MCU finds the fault, and not the main MCU. The codes
     /// from 64 are its own.
-    pub const fn is_from_monitor(self) -> bool {
+    pub const fn is_from_supervisor(self) -> bool {
         self as u8 >= 64
     }
 
@@ -98,13 +98,13 @@ impl Fault {
                     "A wire or the fuse of the loop is broken.",
                 ],
             },
-            Self::MonitorLost => FaultText {
-                name: "Monitor lost",
-                description: "The main processor of the VCM got no valid message from the monitor for 100 ms, or none within 1 s after the VCM woke.",
+            Self::SupervisorLost => FaultText {
+                name: "Supervisor lost",
+                description: "The main processor of the VCM got no valid message from the supervisor for 100 ms, or none within 1 s after the VCM woke.",
                 causes: &[
-                    "The monitor has reset or stopped.",
-                    "The main processor has reset while the supply of the contactor coils was on. The monitor ignores it until the next key cycle.",
-                    "The monitor has no working firmware.",
+                    "The supervisor has reset or stopped.",
+                    "The main processor has reset while the supply of the contactor coils was on. The supervisor ignores it until the next key cycle.",
+                    "The supervisor has no working firmware.",
                 ],
             },
             Self::InverterLost => FaultText {
@@ -160,15 +160,15 @@ impl Fault {
             },
             Self::SafePowerLost => FaultText {
                 name: "Contactor supply lost",
-                description: "A BMS lost the supply of the contactor coils while the contactors were closed or closing. The monitor of the VCM switches that supply.",
+                description: "A BMS lost the supply of the contactor coils while the contactors were closed or closing. The supervisor of the VCM switches that supply.",
                 causes: &[
-                    "The monitor has cut the supply. It then reports a fault of its own.",
+                    "The supervisor has cut the supply. It then reports a fault of its own.",
                     "The wire of the supply is broken or shorted.",
                 ],
             },
             Self::SafePowerMissing => FaultText {
                 name: "Contactor supply missing",
-                description: "A BMS did not see the supply of the contactor coils within 100 ms after the VCM asked its monitor for it.",
+                description: "A BMS did not see the supply of the contactor coils within 100 ms after the VCM asked its supervisor for it.",
                 causes: &[
                     "The accelerator pedal was pressed, or its home switch did not close.",
                     "The wire of the supply is broken or shorted.",
@@ -296,9 +296,9 @@ impl Fault {
                     "The FRAM of the VCM is damaged or does not answer.",
                 ],
             },
-            Self::MonitorInterlockOpen => FaultText {
-                name: "Monitor interlock open",
-                description: "The monitor of the VCM read the high voltage interlock loop as open, and cut the supply of the contactors.",
+            Self::SupervisorInterlockOpen => FaultText {
+                name: "Supervisor interlock open",
+                description: "The supervisor of the VCM read the high voltage interlock loop as open, and cut the supply of the contactors.",
                 causes: &[
                     "The emergency switch is pressed.",
                     "The service disconnect of the front pack is pulled.",
@@ -306,48 +306,48 @@ impl Fault {
                     "A wire or the fuse of the loop is broken.",
                 ],
             },
-            Self::MonitorMainLost => FaultText {
+            Self::SupervisorMainLost => FaultText {
                 name: "VCM main processor lost",
-                description: "The monitor of the VCM got no valid message from the main processor for 100 ms, and cut the supply of the contactors.",
+                description: "The supervisor of the VCM got no valid message from the main processor for 100 ms, and cut the supply of the contactors.",
                 causes: &["The main processor has reset or stopped."],
             },
-            Self::MonitorTorqueRequestLost => FaultText {
+            Self::SupervisorTorqueRequestLost => FaultText {
                 name: "Torque request lost",
-                description: "The monitor of the VCM saw no new torque request on EV-CAN for 100 ms, and cut the supply of the contactors.",
+                description: "The supervisor of the VCM saw no new torque request on EV-CAN for 100 ms, and cut the supply of the contactors.",
                 causes: &[
                     "A wire of EV-CAN is broken or shorted.",
                     "The main processor of the VCM has an error in its software.",
                 ],
             },
-            Self::MonitorAcceleratorSignal => FaultText {
+            Self::SupervisorAcceleratorSignal => FaultText {
                 name: "Accelerator signal fault",
-                description: "The monitor of the VCM read a signal of the accelerator outside its limits, or two signals that do not agree, for 100 ms.",
+                description: "The supervisor of the VCM read a signal of the accelerator outside its limits, or two signals that do not agree, for 100 ms.",
                 causes: &[
                     "A wire or the connector of the accelerator sensor is broken or shorted.",
                     "The accelerator sensor is damaged.",
                 ],
             },
-            Self::MonitorAcceleratorSupply => FaultText {
+            Self::SupervisorAcceleratorSupply => FaultText {
                 name: "Accelerator supply fault",
-                description: "The monitor of the VCM read the supply of the accelerator sensor outside 4.5 V to 5.5 V for 100 ms.",
+                description: "The supervisor of the VCM read the supply of the accelerator sensor outside 4.5 V to 5.5 V for 100 ms.",
                 causes: &["The supply is shorted to ground or to 12 V."],
             },
-            Self::MonitorTorqueRequest => FaultText {
+            Self::SupervisorTorqueRequest => FaultText {
                 name: "Torque request too high",
-                description: "The main processor of the VCM asked for more torque than its monitor allows for the pedals.",
+                description: "The main processor of the VCM asked for more torque than its supervisor allows for the pedals.",
                 causes: &[
                     "The two processors read a brake switch or the pedal differently, because of a bad connection.",
                     "The main processor of the VCM has an error in its software.",
                 ],
             },
-            Self::MonitorDirectionChange => FaultText {
+            Self::SupervisorDirectionChange => FaultText {
                 name: "Direction changed in motion",
-                description: "The main processor of the VCM changed the direction while the monitor saw the car move.",
+                description: "The main processor of the VCM changed the direction while the supervisor saw the car move.",
                 causes: &["The main processor of the VCM has an error in its software."],
             },
-            Self::MonitorStopIgnored => FaultText {
+            Self::SupervisorStopIgnored => FaultText {
                 name: "Stop ignored",
-                description: "The main processor of the VCM did not stop the car when its monitor asked for it, and the monitor cut the supply of the contactors.",
+                description: "The main processor of the VCM did not stop the car when its supervisor asked for it, and the supervisor cut the supply of the contactors.",
                 causes: &["The main processor of the VCM has an error in its software."],
             },
         }
@@ -529,7 +529,7 @@ mod tests {
     /// fault is added to this table, and no line of it ever changes.
     const CODES: [(u8, Fault); 34] = [
         (1, Fault::InterlockOpen),
-        (2, Fault::MonitorLost),
+        (2, Fault::SupervisorLost),
         (3, Fault::InverterLost),
         (4, Fault::FrontBmsLost),
         (5, Fault::RearBmsLost),
@@ -554,14 +554,14 @@ mod tests {
         (24, Fault::BmsOpenRequest),
         (25, Fault::BmsTrip),
         (26, Fault::ParametersNotLoaded),
-        (64, Fault::MonitorInterlockOpen),
-        (65, Fault::MonitorMainLost),
-        (66, Fault::MonitorTorqueRequestLost),
-        (67, Fault::MonitorAcceleratorSignal),
-        (68, Fault::MonitorAcceleratorSupply),
-        (69, Fault::MonitorTorqueRequest),
-        (70, Fault::MonitorDirectionChange),
-        (71, Fault::MonitorStopIgnored),
+        (64, Fault::SupervisorInterlockOpen),
+        (65, Fault::SupervisorMainLost),
+        (66, Fault::SupervisorTorqueRequestLost),
+        (67, Fault::SupervisorAcceleratorSignal),
+        (68, Fault::SupervisorAcceleratorSupply),
+        (69, Fault::SupervisorTorqueRequest),
+        (70, Fault::SupervisorDirectionChange),
+        (71, Fault::SupervisorStopIgnored),
     ];
 
     #[test]

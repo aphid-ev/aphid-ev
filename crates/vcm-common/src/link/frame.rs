@@ -6,7 +6,7 @@
 //! starts in the middle of a frame, or loses bytes, finds the start of the
 //! next frame at the next zero.
 
-use super::{Header, MainToMonitor, MonitorToMain, PROTOCOL_VERSION};
+use super::{Header, MainToSupervisor, PROTOCOL_VERSION, SupervisorToMain};
 use core::marker::PhantomData;
 use crc::{CRC_16_IBM_3740, Crc};
 use postcard::experimental::max_size::MaxSize;
@@ -54,13 +54,13 @@ pub trait Message: Serialize + DeserializeOwned + MaxSize {
     }
 }
 
-impl Message for MainToMonitor {
+impl Message for MainToSupervisor {
     fn header(&self) -> Header {
         self.header
     }
 }
 
-impl Message for MonitorToMain {
+impl Message for SupervisorToMain {
     fn header(&self) -> Header {
         self.header
     }
@@ -68,10 +68,10 @@ impl Message for MonitorToMain {
 
 /// The scratch buffer of [`Message::encode`], large enough for either
 /// message.
-const RAW_SIZE: usize = if MainToMonitor::RAW_SIZE > MonitorToMain::RAW_SIZE {
-    MainToMonitor::RAW_SIZE
+const RAW_SIZE: usize = if MainToSupervisor::RAW_SIZE > SupervisorToMain::RAW_SIZE {
+    MainToSupervisor::RAW_SIZE
 } else {
-    MonitorToMain::RAW_SIZE
+    SupervisorToMain::RAW_SIZE
 };
 
 /// The output buffer was smaller than the frame. A buffer of the message's
@@ -99,7 +99,7 @@ pub enum FrameError {
 }
 
 /// Finds the frames of `M` in a stream of bytes. `N` is
-/// [`Message::FRAME_SIZE`] of `M`; use [`MainToMonitorDecoder`] and [`MonitorToMainDecoder`].
+/// [`Message::FRAME_SIZE`] of `M`; use [`MainToSupervisorDecoder`] and [`SupervisorToMainDecoder`].
 #[derive(Debug, Clone)]
 pub struct Decoder<M, const N: usize> {
     buffer: [u8; N],
@@ -108,10 +108,10 @@ pub struct Decoder<M, const N: usize> {
     message: PhantomData<M>,
 }
 
-/// Decodes the frames the monitor receives.
-pub type MainToMonitorDecoder = Decoder<MainToMonitor, { MainToMonitor::FRAME_SIZE }>;
+/// Decodes the frames the supervisor receives.
+pub type MainToSupervisorDecoder = Decoder<MainToSupervisor, { MainToSupervisor::FRAME_SIZE }>;
 /// Decodes the frames the main MCU receives.
-pub type MonitorToMainDecoder = Decoder<MonitorToMain, { MonitorToMain::FRAME_SIZE }>;
+pub type SupervisorToMainDecoder = Decoder<SupervisorToMain, { SupervisorToMain::FRAME_SIZE }>;
 
 impl<M: Message, const N: usize> Decoder<M, N> {
     pub const fn new() -> Self {
@@ -180,15 +180,15 @@ impl<M: Message, const N: usize> Default for Decoder<M, N> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::link::{Accelerator, Header, MainState, MonitorFault, MonitorState, Sequence};
+    use crate::link::{Accelerator, Header, MainState, Sequence, SupervisorFault, SupervisorState};
     use crate::link::{BAUD_RATE, SEND_PERIOD};
     use aphid_can::Direction;
     use boot_protocol::SemVer;
     use ecu_core::Millivolts;
     use proptest::prelude::*;
 
-    fn main_to_monitor() -> MainToMonitor {
-        MainToMonitor {
+    fn main_to_supervisor() -> MainToSupervisor {
+        MainToSupervisor {
             header: Header {
                 sequence: Sequence::new(300),
                 echo: Some(Sequence::new(299)),
@@ -204,13 +204,13 @@ mod tests {
         }
     }
 
-    fn monitor_to_main() -> MonitorToMain {
-        MonitorToMain {
+    fn supervisor_to_main() -> SupervisorToMain {
+        SupervisorToMain {
             header: Header {
                 sequence: Sequence::new(7),
                 echo: None,
             },
-            state: MonitorState::Fault(MonitorFault::MainLost),
+            state: SupervisorState::Fault(SupervisorFault::MainLost),
             safe_power: false,
             interlock: true,
             accelerator: Accelerator {
@@ -228,7 +228,7 @@ mod tests {
 
     /// Version 1, the postcard bytes (varints, LSB first), then the
     /// CRC-16/IBM-3740 of both little-endian, COBS-encoded and ended by 0.
-    const MAIN_TO_MONITOR_BYTES: [u8; 19] = [
+    const MAIN_TO_SUPERVISOR_BYTES: [u8; 19] = [
         0x12, // COBS: the next zero is 18 bytes on (the delimiter)
         0x01, // version
         0xac, 0x02, // sequence 300
@@ -243,7 +243,7 @@ mod tests {
         0x00, // delimiter
     ];
 
-    const MONITOR_TO_MAIN_BYTES: [u8; 18] = [
+    const SUPERVISOR_TO_MAIN_BYTES: [u8; 18] = [
         0x03, // COBS: zero after 2 bytes
         0x01, // version
         0x07, // sequence 7
@@ -270,34 +270,34 @@ mod tests {
     }
 
     #[test]
-    fn main_to_monitor_bytes() {
-        let mut out = [0; MainToMonitor::FRAME_SIZE];
-        let frame = main_to_monitor().encode(&mut out).unwrap();
-        assert_eq!(frame, MAIN_TO_MONITOR_BYTES);
+    fn main_to_supervisor_bytes() {
+        let mut out = [0; MainToSupervisor::FRAME_SIZE];
+        let frame = main_to_supervisor().encode(&mut out).unwrap();
+        assert_eq!(frame, MAIN_TO_SUPERVISOR_BYTES);
 
-        let mut decoder = MainToMonitorDecoder::new();
+        let mut decoder = MainToSupervisorDecoder::new();
         assert_eq!(
-            decode_all(&mut decoder, &MAIN_TO_MONITOR_BYTES),
-            [Ok(main_to_monitor())]
+            decode_all(&mut decoder, &MAIN_TO_SUPERVISOR_BYTES),
+            [Ok(main_to_supervisor())]
         );
     }
 
     #[test]
-    fn monitor_to_main_bytes() {
-        let mut out = [0; MonitorToMain::FRAME_SIZE];
-        let frame = monitor_to_main().encode(&mut out).unwrap();
-        assert_eq!(frame, MONITOR_TO_MAIN_BYTES);
+    fn supervisor_to_main_bytes() {
+        let mut out = [0; SupervisorToMain::FRAME_SIZE];
+        let frame = supervisor_to_main().encode(&mut out).unwrap();
+        assert_eq!(frame, SUPERVISOR_TO_MAIN_BYTES);
 
-        let mut decoder = MonitorToMainDecoder::new();
+        let mut decoder = SupervisorToMainDecoder::new();
         assert_eq!(
-            decode_all(&mut decoder, &MONITOR_TO_MAIN_BYTES),
-            [Ok(monitor_to_main())]
+            decode_all(&mut decoder, &SUPERVISOR_TO_MAIN_BYTES),
+            [Ok(supervisor_to_main())]
         );
     }
 
     #[test]
     fn the_frame_size_holds_the_largest_message() {
-        let largest = MainToMonitor {
+        let largest = MainToSupervisor {
             header: Header {
                 sequence: Sequence::new(u16::MAX),
                 echo: Some(Sequence::new(u16::MAX)),
@@ -311,21 +311,21 @@ mod tests {
                 supply: Millivolts::new(u32::MAX),
             },
         };
-        let mut out = [0; MainToMonitor::FRAME_SIZE];
+        let mut out = [0; MainToSupervisor::FRAME_SIZE];
         assert!(largest.encode(&mut out).is_ok());
     }
 
     #[test]
     fn a_small_buffer_is_an_error() {
         let mut out = [0; 8];
-        assert_eq!(main_to_monitor().encode(&mut out), Err(EncodeError));
+        assert_eq!(main_to_supervisor().encode(&mut out), Err(EncodeError));
     }
 
     #[test]
     fn a_bad_crc_drops_the_frame() {
-        let mut bytes = MAIN_TO_MONITOR_BYTES;
+        let mut bytes = MAIN_TO_SUPERVISOR_BYTES;
         bytes[10] ^= 0x01;
-        let mut decoder = MainToMonitorDecoder::new();
+        let mut decoder = MainToSupervisorDecoder::new();
         assert_eq!(decode_all(&mut decoder, &bytes), [Err(FrameError::Crc)]);
     }
 
@@ -337,7 +337,7 @@ mod tests {
         let mut frame = [0; 16];
         let len = cobs::encode(&raw, &mut frame);
 
-        let mut decoder = MonitorToMainDecoder::new();
+        let mut decoder = SupervisorToMainDecoder::new();
         assert_eq!(
             decode_all(&mut decoder, &frame[..=len]),
             [Err(FrameError::Version(2))]
@@ -346,7 +346,7 @@ mod tests {
 
     #[test]
     fn a_short_frame_is_dropped() {
-        let mut decoder = MainToMonitorDecoder::new();
+        let mut decoder = MainToSupervisorDecoder::new();
         assert_eq!(
             decode_all(&mut decoder, &[0x02, 0x01, 0x00]),
             [Err(FrameError::TooShort)]
@@ -355,7 +355,7 @@ mod tests {
 
     #[test]
     fn a_frame_with_bytes_after_the_message_is_dropped() {
-        let raw_message = &MONITOR_TO_MAIN_BYTES;
+        let raw_message = &SUPERVISOR_TO_MAIN_BYTES;
         let mut raw = [0; 16];
         let len = cobs::decode(&raw_message[..raw_message.len() - 1], &mut raw).unwrap();
         // Insert one byte before the CRC and recompute it.
@@ -367,7 +367,7 @@ mod tests {
         let mut frame = [0; 20];
         let len = cobs::encode(&body, &mut frame);
 
-        let mut decoder = MonitorToMainDecoder::new();
+        let mut decoder = SupervisorToMainDecoder::new();
         assert_eq!(
             decode_all(&mut decoder, &frame[..=len]),
             [Err(FrameError::Message)]
@@ -377,40 +377,40 @@ mod tests {
     #[test]
     fn the_decoder_resynchronises_after_garbage() {
         let mut stream = vec![0x13, 0x37, 0xff, 0x00, 0x42];
-        stream.extend_from_slice(&MAIN_TO_MONITOR_BYTES);
-        stream.extend_from_slice(&MAIN_TO_MONITOR_BYTES);
+        stream.extend_from_slice(&MAIN_TO_SUPERVISOR_BYTES);
+        stream.extend_from_slice(&MAIN_TO_SUPERVISOR_BYTES);
 
-        let mut decoder = MainToMonitorDecoder::new();
+        let mut decoder = MainToSupervisorDecoder::new();
         let results = decode_all(&mut decoder, &stream);
         assert_eq!(results.len(), 3);
         assert!(results[0].is_err());
         assert!(results[1].is_err());
-        assert_eq!(results[2], Ok(main_to_monitor()));
+        assert_eq!(results[2], Ok(main_to_supervisor()));
     }
 
     #[test]
     fn a_frame_that_is_too_long_is_dropped() {
-        let mut stream = vec![0x01; MainToMonitor::FRAME_SIZE + 10];
+        let mut stream = vec![0x01; MainToSupervisor::FRAME_SIZE + 10];
         stream.push(0x00);
-        stream.extend_from_slice(&MAIN_TO_MONITOR_BYTES);
+        stream.extend_from_slice(&MAIN_TO_SUPERVISOR_BYTES);
 
-        let mut decoder = MainToMonitorDecoder::new();
+        let mut decoder = MainToSupervisorDecoder::new();
         assert_eq!(
             decode_all(&mut decoder, &stream),
-            [Err(FrameError::TooLong), Ok(main_to_monitor())]
+            [Err(FrameError::TooLong), Ok(main_to_supervisor())]
         );
     }
 
     #[test]
     fn empty_frames_are_skipped() {
-        let mut decoder = MainToMonitorDecoder::new();
+        let mut decoder = MainToSupervisorDecoder::new();
         assert!(decode_all(&mut decoder, &[0x00, 0x00, 0x00]).is_empty());
     }
 
     proptest! {
         #[test]
         fn any_bytes_decode_without_panic(bytes in proptest::collection::vec(any::<u8>(), 0..256)) {
-            let mut decoder = MonitorToMainDecoder::new();
+            let mut decoder = SupervisorToMainDecoder::new();
             decode_all(&mut decoder, &bytes);
         }
 
@@ -422,13 +422,13 @@ mod tests {
             flags in any::<[bool; 2]>(),
             [major, minor, patch] in any::<[u8; 3]>(),
         ) {
-            let message = MonitorToMain {
+            let message = SupervisorToMain {
                 firmware: SemVer { major, minor, patch },
                 header: Header {
                     sequence: Sequence::new(sequence),
                     echo: echo.map(Sequence::new),
                 },
-                state: MonitorState::Active,
+                state: SupervisorState::Active,
                 safe_power: flags[0],
                 interlock: flags[1],
                 accelerator: Accelerator {
@@ -437,9 +437,9 @@ mod tests {
                     supply: Millivolts::new(signals[2]),
                 },
             };
-            let mut out = [0; MonitorToMain::FRAME_SIZE];
+            let mut out = [0; SupervisorToMain::FRAME_SIZE];
             let frame = message.encode(&mut out).unwrap();
-            let mut decoder = MonitorToMainDecoder::new();
+            let mut decoder = SupervisorToMainDecoder::new();
             prop_assert_eq!(decode_all(&mut decoder, frame), [Ok(message)]);
         }
     }
@@ -448,7 +448,7 @@ mod tests {
     /// leave no time to send the next one.
     #[test]
     fn a_frame_takes_less_than_half_a_period() {
-        for size in [MainToMonitor::FRAME_SIZE, MonitorToMain::FRAME_SIZE] {
+        for size in [MainToSupervisor::FRAME_SIZE, SupervisorToMain::FRAME_SIZE] {
             let micros = size as u32 * 10 * 1_000_000 / BAUD_RATE;
             assert!(micros < SEND_PERIOD.as_millis() * 1_000 / 2, "{micros} µs");
         }

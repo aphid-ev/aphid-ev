@@ -1,7 +1,7 @@
-//! The monitor application's state and its step function, from the
+//! The supervisor application's state and its step function, from the
 //! `monitor-firmware` wiki page: the states Init, Active, Stopping and Fault.
 //!
-//! For some faults the monitor first asks the main application to stop the
+//! For some faults the supervisor first asks the main application to stop the
 //! car, in Stopping. It cuts safe power itself when that does not happen.
 //!
 //! A fault latches. The only way out of Fault is a new [`Supervisor`],
@@ -14,22 +14,22 @@ use ecu_core::{Application, Duration, Fresh, HeartbeatStatus, Instant, Millivolt
 use ev_can::{InverterStatus, Message, TorqueRequest};
 use vcm_common::high_side::{Channel, Channels, HighSideSense, Load};
 use vcm_common::link::{
-    Accelerator, Link, MainToMonitor, MonitorFault, MonitorState, MonitorToMain, STOP_TIMEOUT,
-    STOP_TORQUE_TIMEOUT,
+    Accelerator, Link, MainToSupervisor, STOP_TIMEOUT, STOP_TORQUE_TIMEOUT, SupervisorFault,
+    SupervisorState, SupervisorToMain,
 };
 
-/// How long the monitor uses a motor speed after the inverter reported it,
+/// How long the supervisor uses a motor speed after the inverter reported it,
 /// from the `monitor-firmware` wiki page. After that the car counts as
 /// standing.
 pub const MOTOR_SPEED_TIMEOUT: Duration = Duration::from_millis(100);
 
-/// Everything the monitor reads in one step. The monitor uses only its own
+/// Everything the supervisor reads in one step. The supervisor uses only its own
 /// inputs, even where the main MCU reads the same signal.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Inputs {
     /// High while the HV interlock loop is closed.
     pub interlock: bool,
-    /// ACCEL 1, ACCEL 2 and the sensor supply at the monitor's ADC pins.
+    /// ACCEL 1, ACCEL 2 and the sensor supply at the supervisor's ADC pins.
     pub accelerator: Accelerator,
     /// The home switch of the pedal, true while closed.
     pub pedal_home: bool,
@@ -41,21 +41,21 @@ pub struct Inputs {
     pub high_side_sense: Millivolts,
     /// The newest message from the main MCU since the last step, decoded
     /// and with a good CRC. `None` when none arrived.
-    pub main: Option<MainToMonitor>,
+    pub main: Option<MainToSupervisor>,
     /// The newest torque request on EV-CAN since the last step, decoded and
     /// with a good CRC. `None` when none arrived.
     pub torque_request: Option<TorqueRequest>,
     /// The newest valid speed of the motor since the last step, positive
     /// forward, from the inverter's status on EV-CAN.
     pub motor_rpm: Option<i16>,
-    /// The programming device has asked the monitor to reset into its
+    /// The programming device has asked the supervisor to reset into its
     /// bootloader.
     pub reset_requested: bool,
 }
 
 impl Inputs {
     /// Sorts a decoded EV-CAN message into its field. A newer message of the
-    /// same kind replaces the older one. Messages the monitor does not use
+    /// same kind replaces the older one. Messages the supervisor does not use
     /// are dropped, and so is a status without a valid speed.
     pub fn receive_ev_can(&mut self, message: Message) {
         match message {
@@ -68,13 +68,13 @@ impl Inputs {
     }
 
     /// Takes a frame of the bootloader's protocol from EV-CAN. Only a **Reset
-    /// request** for the monitor counts.
+    /// request** for the supervisor counts.
     pub fn receive_boot(&mut self, frame: &BootFrame) {
-        self.reset_requested |= frame.as_reset_request() == Some(NodeId::VCM_MONITOR);
+        self.reset_requested |= frame.as_reset_request() == Some(NodeId::VCM_SUPERVISOR);
     }
 }
 
-/// Every output of the monitor MCU. The binary applies all of it each step.
+/// Every output of the supervisor MCU. The binary applies all of it each step.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Outputs {
     /// SAFE PWR, the high side of the contactor coils. On only in Active and
@@ -82,34 +82,34 @@ pub struct Outputs {
     pub safe_power: bool,
     /// The standby pin of the main MCU's EV-CAN transceiver, true for
     /// standby. Set in Fault when the fault blames the main MCU, see
-    /// [`MonitorFault::blames_main`].
+    /// [`SupervisorFault::blames_main`].
     pub main_ev_can_standby: bool,
-    /// The reset pin of the main MCU, true to hold it in reset. The monitor
+    /// The reset pin of the main MCU, true to hold it in reset. The supervisor
     /// does not use it yet, so it stays released.
     pub main_reset: bool,
     /// The output of high-side chip 2 to put on its sense pin.
     pub high_side_select: Channel,
     /// The load on SAFE PWR, which is output 0 of chip 2. For the service
-    /// tool: the monitor does not react to it.
+    /// tool: the supervisor does not react to it.
     pub safe_power_load: Load,
     /// The message to the main MCU.
-    pub main: MonitorToMain,
-    /// The monitor itself resets into its bootloader, after it has applied
+    pub main: SupervisorToMain,
+    /// The supervisor itself resets into its bootloader, after it has applied
     /// everything else. Never with safe power on.
     pub reset: bool,
 }
 
-/// The monitor application. A new one is made at every reset.
+/// The supervisor application. A new one is made at every reset.
 #[derive(Debug, Clone)]
 pub struct Supervisor {
     firmware: SemVer,
-    state: MonitorState,
-    /// When the monitor entered its state.
+    state: SupervisorState,
+    /// When the supervisor entered its state.
     entered: Instant,
     /// The link to the main MCU. The main MCU may take its time to start:
-    /// it is lost only once it has been present, and the monitor stays in
+    /// it is lost only once it has been present, and the supervisor stays in
     /// Init until then.
-    main: Link<MainToMonitor>,
+    main: Link<MainToSupervisor>,
     accelerator: AcceleratorCheck,
     torque: TorqueCheck,
     direction: DirectionCheck,
@@ -122,7 +122,7 @@ impl Supervisor {
     pub const fn new(now: Instant) -> Self {
         Self {
             firmware: SemVer::NONE,
-            state: MonitorState::Init,
+            state: SupervisorState::Init,
             entered: now,
             main: Link::new(now, None),
             accelerator: AcceleratorCheck::new(),
@@ -139,16 +139,19 @@ impl Supervisor {
     }
 
     /// The state after the last step.
-    pub const fn state(&self) -> MonitorState {
+    pub const fn state(&self) -> SupervisorState {
         self.state
     }
 
     /// Whether safe power is on in the state after the last step.
     const fn has_safe_power(&self) -> bool {
-        matches!(self.state, MonitorState::Active | MonitorState::Stopping(_))
+        matches!(
+            self.state,
+            SupervisorState::Active | SupervisorState::Stopping(_)
+        )
     }
 
-    /// Whether the monitor may switch safe power on: the interlock loop is
+    /// Whether the supervisor may switch safe power on: the interlock loop is
     /// closed, the pedal is released and the main MCU's torque requests
     /// are fresh and within the limits. A broken wire can read as a released pedal, so the
     /// accelerator also has to be plausible at this step, not only free of a
@@ -168,7 +171,7 @@ impl Supervisor {
     }
 
     /// Whether the main application, which still asks for safe power, has not
-    /// done in time what [`MonitorState::Stopping`] asks for.
+    /// done in time what [`SupervisorState::Stopping`] asks for.
     fn ignores_stop(&self, now: Instant) -> bool {
         let stopping = now - self.entered;
         stopping >= STOP_TIMEOUT || stopping >= STOP_TORQUE_TIMEOUT && !self.torque.is_unloaded()
@@ -180,7 +183,7 @@ impl Application for Supervisor {
     type Outputs = Outputs;
     type Config = ();
 
-    /// Runs one step at `now`, every 10 ms. The monitor has no parameters;
+    /// Runs one step at `now`, every 10 ms. The supervisor has no parameters;
     /// its limits are constants.
     fn step(&mut self, now: Instant, inputs: &Inputs, _config: &()) -> Outputs {
         if let Some(message) = inputs.main {
@@ -189,7 +192,7 @@ impl Application for Supervisor {
         // A main MCU that has reset, such as for an update, begins its numbers
         // again. Only with safe power off and no fault: a reset while safe power
         // is on stays a fault until the next key cycle.
-        if self.state == MonitorState::Init && self.main.status(now) == HeartbeatStatus::Lost {
+        if self.state == SupervisorState::Init && self.main.status(now) == HeartbeatStatus::Lost {
             self.main.wait_again(now, None);
         }
         if let Some(request) = inputs.torque_request {
@@ -204,7 +207,7 @@ impl Application for Supervisor {
             motor_rpm: self.motor_rpm.get(now).copied(),
         };
         // The filters run in every state, so a condition that started in
-        // Init has its time counted once the monitor is active.
+        // Init has its time counted once the supervisor is active.
         let accelerator = self.accelerator.update(now, &inputs.accelerator);
         let torque = self.torque.update(now, &conditions);
         let main = self.main.latest(now);
@@ -215,48 +218,53 @@ impl Application for Supervisor {
         // The first one present is the one that counts. Those that cut safe
         // power at once come before those that allow a stop.
         let fault = [
-            (MonitorFault::InterlockOpen, !inputs.interlock),
-            (MonitorFault::MainLost, request.is_none()),
-            (MonitorFault::TorqueRequestLost, !self.torque.is_fresh(now)),
-            (MonitorFault::AcceleratorSignal, accelerator.signal),
-            (MonitorFault::AcceleratorSupply, accelerator.supply),
-            (MonitorFault::TorqueRequest, torque),
-            (MonitorFault::DirectionChange, direction_changed),
+            (SupervisorFault::InterlockOpen, !inputs.interlock),
+            (SupervisorFault::MainLost, request.is_none()),
+            (
+                SupervisorFault::TorqueRequestLost,
+                !self.torque.is_fresh(now),
+            ),
+            (SupervisorFault::AcceleratorSignal, accelerator.signal),
+            (SupervisorFault::AcceleratorSupply, accelerator.supply),
+            (SupervisorFault::TorqueRequest, torque),
+            (SupervisorFault::DirectionChange, direction_changed),
         ]
         .into_iter()
         .find_map(|(fault, present)| present.then_some(fault));
 
-        // Nothing from the serial link counts here, so that the monitor can be
+        // Nothing from the serial link counts here, so that the supervisor can be
         // updated whatever the main application is. With safe power on the
         // request is refused and forgotten.
         let reset = inputs.reset_requested && !self.has_safe_power();
 
         let next = match (self.state, fault) {
-            (MonitorState::Init, _)
+            (SupervisorState::Init, _)
                 if !reset
                     && request == Some(true)
                     && self.may_activate(now, inputs, &conditions) =>
             {
-                MonitorState::Active
+                SupervisorState::Active
             }
-            (MonitorState::Init, _) => MonitorState::Init,
+            (SupervisorState::Init, _) => SupervisorState::Init,
             // With a release in the same step there is nothing left to stop.
-            (MonitorState::Active, Some(fault)) if fault.allows_stop() && request == Some(true) => {
-                MonitorState::Stopping(fault)
+            (SupervisorState::Active, Some(fault))
+                if fault.allows_stop() && request == Some(true) =>
+            {
+                SupervisorState::Stopping(fault)
             }
-            (MonitorState::Active, Some(fault)) => MonitorState::Fault(fault),
-            (MonitorState::Active, None) if request == Some(false) => MonitorState::Init,
-            (MonitorState::Active, None) => MonitorState::Active,
-            (MonitorState::Stopping(_), Some(fault)) if !fault.allows_stop() => {
-                MonitorState::Fault(fault)
+            (SupervisorState::Active, Some(fault)) => SupervisorState::Fault(fault),
+            (SupervisorState::Active, None) if request == Some(false) => SupervisorState::Init,
+            (SupervisorState::Active, None) => SupervisorState::Active,
+            (SupervisorState::Stopping(_), Some(fault)) if !fault.allows_stop() => {
+                SupervisorState::Fault(fault)
             }
-            (MonitorState::Stopping(cause), _) if request == Some(false) => {
-                MonitorState::Fault(cause)
+            (SupervisorState::Stopping(cause), _) if request == Some(false) => {
+                SupervisorState::Fault(cause)
             }
-            (MonitorState::Stopping(_), _) if self.ignores_stop(now) => {
-                MonitorState::Fault(MonitorFault::StopIgnored)
+            (SupervisorState::Stopping(_), _) if self.ignores_stop(now) => {
+                SupervisorState::Fault(SupervisorFault::StopIgnored)
             }
-            (MonitorState::Stopping(_) | MonitorState::Fault(_), _) => self.state,
+            (SupervisorState::Stopping(_) | SupervisorState::Fault(_), _) => self.state,
         };
         if next != self.state {
             self.state = next;
@@ -273,11 +281,11 @@ impl Application for Supervisor {
         let high_side_select = self.high_side.step(now, on, inputs.high_side_sense);
         Outputs {
             safe_power,
-            main_ev_can_standby: matches!(self.state, MonitorState::Fault(fault) if fault.blames_main()),
+            main_ev_can_standby: matches!(self.state, SupervisorState::Fault(fault) if fault.blames_main()),
             main_reset: false,
             high_side_select,
             safe_power_load: self.high_side.loads().out0,
-            main: MonitorToMain {
+            main: SupervisorToMain {
                 header: self.main.send(),
                 state: self.state,
                 safe_power,
@@ -328,7 +336,7 @@ mod tests {
     /// What the main MCU does at one step.
     #[derive(Debug, Clone, Copy)]
     struct Main {
-        /// Whether its message reaches the monitor.
+        /// Whether its message reaches the supervisor.
         sends: bool,
         safe_power_request: bool,
         torque: Torque,
@@ -350,12 +358,12 @@ mod tests {
         torque: Torque::Silent,
     };
 
-    /// The monitor with the main MCU's end of the link. The main MCU
-    /// receives every message the monitor sends.
+    /// The supervisor with the main MCU's end of the link. The main MCU
+    /// receives every message the supervisor sends.
     struct Bench {
         supervisor: Supervisor,
-        link: Link<MonitorToMain>,
-        from_monitor: Option<MonitorToMain>,
+        link: Link<SupervisorToMain>,
+        from_supervisor: Option<SupervisorToMain>,
         /// The counter of the last torque request the main MCU sent.
         counter: u8,
         drive: Drive,
@@ -381,7 +389,7 @@ mod tests {
             Self {
                 supervisor: Supervisor::new(ms(0)),
                 link: Link::new(ms(0), None),
-                from_monitor: None,
+                from_supervisor: None,
                 counter: 0,
                 drive: Drive::default(),
                 pedal_home: None,
@@ -391,10 +399,10 @@ mod tests {
         }
 
         fn step(&mut self, now: u32, main: Main, interlock: bool, pedal: Accelerator) -> Outputs {
-            if let Some(message) = self.from_monitor {
+            if let Some(message) = self.from_supervisor {
                 self.link.receive(ms(now), message);
             }
-            let message = MainToMonitor {
+            let message = MainToSupervisor {
                 header: self.link.send(),
                 state: MainState::Ready,
                 direction: self.drive.direction,
@@ -416,7 +424,7 @@ mod tests {
                 reset_requested: self.reset_requested,
             };
             let outputs = self.supervisor.step(ms(now), &inputs, &());
-            self.from_monitor = Some(outputs.main);
+            self.from_supervisor = Some(outputs.main);
             outputs
         }
 
@@ -448,16 +456,16 @@ mod tests {
             outputs
         }
 
-        fn state(&self) -> MonitorState {
+        fn state(&self) -> SupervisorState {
             self.supervisor.state()
         }
 
-        /// A monitor that is active at 100 ms, with the link running.
+        /// A supervisor that is active at 100 ms, with the link running.
         fn active() -> Self {
             let mut bench = Self::new();
             bench.run(0, 90, RELEASING, true, pedal(0));
             let outputs = bench.step(100, REQUESTING, true, pedal(0));
-            assert_eq!(bench.state(), MonitorState::Active);
+            assert_eq!(bench.state(), SupervisorState::Active);
             assert!(outputs.safe_power);
             bench
         }
@@ -468,7 +476,7 @@ mod tests {
         let mut bench = Bench::new();
         let outputs = bench.step(0, RELEASING, true, pedal(0));
 
-        assert_eq!(bench.state(), MonitorState::Init);
+        assert_eq!(bench.state(), SupervisorState::Init);
         assert!(!outputs.safe_power);
         assert!(!outputs.main_ev_can_standby);
         assert!(!outputs.main_reset);
@@ -480,9 +488,9 @@ mod tests {
         bench.run(0, 90, RELEASING, true, pedal(0));
         let outputs = bench.step(100, REQUESTING, true, pedal(0));
 
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
         assert!(outputs.safe_power);
-        assert_eq!(outputs.main.state, MonitorState::Active);
+        assert_eq!(outputs.main.state, SupervisorState::Active);
         assert!(outputs.main.safe_power);
     }
 
@@ -491,10 +499,10 @@ mod tests {
     fn a_request_that_does_not_count_is_refused() {
         let mut bench = Bench::new();
         bench.step(0, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Init);
+        assert_eq!(bench.state(), SupervisorState::Init);
 
         bench.step(10, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
     }
 
     #[test]
@@ -502,21 +510,21 @@ mod tests {
         let mut bench = Bench::new();
         let outputs = bench.run(0, 1_000, REQUESTING, false, pedal(0));
 
-        assert_eq!(bench.state(), MonitorState::Init);
+        assert_eq!(bench.state(), SupervisorState::Init);
         assert!(!outputs.safe_power);
 
         bench.step(1_010, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
     }
 
     #[test]
     fn the_request_is_refused_while_the_pedal_is_pressed() {
         let mut bench = Bench::new();
         bench.run(0, 1_000, REQUESTING, true, pedal(130));
-        assert_eq!(bench.state(), MonitorState::Init);
+        assert_eq!(bench.state(), SupervisorState::Init);
 
         bench.step(1_010, REQUESTING, true, pedal(120));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
     }
 
     /// Both outputs drive a short between them equally, so they read as half
@@ -531,12 +539,12 @@ mod tests {
         let mut bench = Bench::new();
         bench.pedal_home = Some(false);
         let outputs = bench.run(0, 1_000, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Init);
+        assert_eq!(bench.state(), SupervisorState::Init);
         assert!(!outputs.safe_power);
 
         bench.pedal_home = Some(true);
         bench.step(1_010, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
     }
 
     /// The lever is at its stop. It has moved on the shaft, or the signals are
@@ -547,7 +555,7 @@ mod tests {
             let mut bench = Bench::new();
             bench.pedal_home = Some(true);
             bench.run(0, 1_000, REQUESTING, true, readings);
-            assert_eq!(bench.state(), MonitorState::Init, "{readings:?}");
+            assert_eq!(bench.state(), SupervisorState::Init, "{readings:?}");
         }
     }
 
@@ -568,7 +576,7 @@ mod tests {
             let mut bench = Bench::new();
             bench.step(0, REQUESTING, true, readings);
             bench.step(10, REQUESTING, true, readings);
-            assert_eq!(bench.state(), MonitorState::Init, "{readings:?}");
+            assert_eq!(bench.state(), SupervisorState::Init, "{readings:?}");
         }
     }
 
@@ -577,10 +585,10 @@ mod tests {
     fn a_fault_condition_in_init_does_not_latch() {
         let mut bench = Bench::new();
         bench.run(0, 500, SILENT, false, Accelerator::default());
-        assert_eq!(bench.state(), MonitorState::Init);
+        assert_eq!(bench.state(), SupervisorState::Init);
 
         bench.run(510, 520, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
     }
 
     #[test]
@@ -588,21 +596,21 @@ mod tests {
         let mut bench = Bench::active();
         let outputs = bench.step(110, RELEASING, true, pedal(0));
 
-        assert_eq!(bench.state(), MonitorState::Init);
+        assert_eq!(bench.state(), SupervisorState::Init);
         assert!(!outputs.safe_power);
         assert!(!outputs.main_ev_can_standby);
 
         bench.step(120, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
     }
 
     /// A pedal pressed while active is normal driving.
     #[test]
-    fn a_pressed_pedal_keeps_the_monitor_active() {
+    fn a_pressed_pedal_keeps_the_supervisor_active() {
         let mut bench = Bench::active();
         let outputs = bench.run(110, 2_000, REQUESTING, true, pedal(1000));
 
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
         assert!(outputs.safe_power);
     }
 
@@ -613,7 +621,7 @@ mod tests {
 
         assert_eq!(
             bench.state(),
-            MonitorState::Fault(MonitorFault::InterlockOpen)
+            SupervisorState::Fault(SupervisorFault::InterlockOpen)
         );
         assert!(!outputs.safe_power);
         assert!(!outputs.main_ev_can_standby);
@@ -623,10 +631,13 @@ mod tests {
     fn a_silent_main_application_is_lost_after_100_ms() {
         let mut bench = Bench::active();
         bench.run(110, 190, SILENT, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
 
         let outputs = bench.step(200, SILENT, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Fault(MonitorFault::MainLost));
+        assert_eq!(
+            bench.state(),
+            SupervisorState::Fault(SupervisorFault::MainLost)
+        );
         assert!(!outputs.safe_power);
         assert!(outputs.main_ev_can_standby);
     }
@@ -636,9 +647,9 @@ mod tests {
     #[test]
     fn a_main_application_that_does_not_receive_is_lost() {
         let mut bench = Bench::active();
-        // The main MCU receives the monitor's message of 100 ms, and
+        // The main MCU receives the supervisor's message of 100 ms, and
         // nothing after it. Its first message echoes that one and counts.
-        if let Some(message) = bench.from_monitor {
+        if let Some(message) = bench.from_supervisor {
             bench.link.receive(ms(110), message);
         }
         let header = bench.link.send();
@@ -646,10 +657,10 @@ mod tests {
         let mut sequence = header.sequence;
         let mut deaf = |now: u32, bench: &mut Bench| {
             sequence = sequence.next();
-            let message = MainToMonitor {
+            let message = MainToSupervisor {
                 header: vcm_common::link::Header { sequence, echo },
                 safe_power_request: true,
-                ..MainToMonitor::default()
+                ..MainToSupervisor::default()
             };
             let torque_request = bench.torque_request(Torque::Advancing);
             bench.supervisor.step(
@@ -668,9 +679,12 @@ mod tests {
         for now in (110..=200).step_by(10) {
             deaf(now, &mut bench);
         }
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
         deaf(210, &mut bench);
-        assert_eq!(bench.state(), MonitorState::Fault(MonitorFault::MainLost));
+        assert_eq!(
+            bench.state(),
+            SupervisorState::Fault(SupervisorFault::MainLost)
+        );
     }
 
     #[test]
@@ -681,12 +695,12 @@ mod tests {
         };
         let mut bench = Bench::active();
         bench.run(110, 200, REQUESTING, true, open);
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
 
         let outputs = bench.step(210, REQUESTING, true, open);
         assert_eq!(
             bench.state(),
-            MonitorState::Stopping(MonitorFault::AcceleratorSignal)
+            SupervisorState::Stopping(SupervisorFault::AcceleratorSignal)
         );
         assert_eq!(outputs.main.state, bench.state());
         assert!(outputs.safe_power);
@@ -703,12 +717,12 @@ mod tests {
         .at_pins();
         let mut bench = Bench::active();
         bench.run(110, 200, REQUESTING, true, high);
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
 
         bench.step(210, REQUESTING, true, high);
         assert_eq!(
             bench.state(),
-            MonitorState::Stopping(MonitorFault::AcceleratorSupply)
+            SupervisorState::Stopping(SupervisorFault::AcceleratorSupply)
         );
     }
 
@@ -723,11 +737,11 @@ mod tests {
             };
             let mut bench = Bench::new();
             bench.run(0, 1_000, main, true, pedal(0));
-            assert_eq!(bench.state(), MonitorState::Init, "{torque:?}");
+            assert_eq!(bench.state(), SupervisorState::Init, "{torque:?}");
 
             // After silence, the first request has nothing to compare with.
             bench.run(1_010, 1_020, REQUESTING, true, pedal(0));
-            assert_eq!(bench.state(), MonitorState::Active, "{torque:?}");
+            assert_eq!(bench.state(), SupervisorState::Active, "{torque:?}");
         }
     }
 
@@ -739,12 +753,12 @@ mod tests {
         };
         let mut bench = Bench::active();
         bench.run(110, 190, frozen, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
 
         let outputs = bench.step(200, frozen, true, pedal(0));
         assert_eq!(
             bench.state(),
-            MonitorState::Fault(MonitorFault::TorqueRequestLost)
+            SupervisorState::Fault(SupervisorFault::TorqueRequestLost)
         );
         assert!(!outputs.safe_power);
         assert!(outputs.main_ev_can_standby);
@@ -758,12 +772,12 @@ mod tests {
         };
         let mut bench = Bench::active();
         bench.run(110, 190, silent, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
 
         bench.step(200, silent, true, pedal(0));
         assert_eq!(
             bench.state(),
-            MonitorState::Fault(MonitorFault::TorqueRequestLost)
+            SupervisorState::Fault(SupervisorFault::TorqueRequestLost)
         );
     }
 
@@ -777,17 +791,17 @@ mod tests {
         let mut bench = Bench::active();
         bench.run(110, 190, frozen, true, pedal(0));
         bench.run(200, 1_000, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
     }
 
-    const TORQUE_FAULT: MonitorState = MonitorState::Stopping(MonitorFault::TorqueRequest);
+    const TORQUE_FAULT: SupervisorState = SupervisorState::Stopping(SupervisorFault::TorqueRequest);
 
     #[test]
     fn torque_with_the_pedal_released_asks_for_a_stop_after_200_ms() {
         let mut bench = Bench::active();
         bench.drive.torque = 11;
         bench.run(110, 300, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
 
         let outputs = bench.step(310, REQUESTING, true, pedal(0));
         assert_eq!(bench.state(), TORQUE_FAULT);
@@ -803,11 +817,11 @@ mod tests {
             let mut bench = Bench::active();
             bench.pedal_home = Some(true);
             bench.run(110, 1_000, REQUESTING, true, readings);
-            assert_eq!(bench.state(), MonitorState::Active);
+            assert_eq!(bench.state(), SupervisorState::Active);
 
             bench.drive.torque = 11;
             bench.run(1_010, 1_200, REQUESTING, true, readings);
-            assert_eq!(bench.state(), MonitorState::Active);
+            assert_eq!(bench.state(), SupervisorState::Active);
             bench.step(1_210, REQUESTING, true, readings);
             assert_eq!(bench.state(), TORQUE_FAULT, "{readings:?}");
         }
@@ -827,7 +841,7 @@ mod tests {
         bench.run(110, 1_000, REQUESTING, true, pedal(800));
         bench.drive.torque = -25;
         let outputs = bench.run(1_010, 3_000, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
         assert!(outputs.safe_power);
 
         bench.drive.torque = 11;
@@ -850,7 +864,7 @@ mod tests {
             now += 10;
         }
         bench.run(now, now + 1_000, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
     }
 
     /// One closed switch is enough, so a pair that disagrees counts as
@@ -865,12 +879,12 @@ mod tests {
                 ..Drive::default()
             };
             bench.run(110, 1_000, REQUESTING, true, pedal(500));
-            assert_eq!(bench.state(), MonitorState::Active);
+            assert_eq!(bench.state(), SupervisorState::Active);
 
             bench.drive.brake1 = brake1;
             bench.drive.brake2 = brake2;
             bench.run(1_010, 1_200, REQUESTING, true, pedal(500));
-            assert_eq!(bench.state(), MonitorState::Active);
+            assert_eq!(bench.state(), SupervisorState::Active);
             bench.step(1_210, REQUESTING, true, pedal(500));
             assert_eq!(bench.state(), TORQUE_FAULT, "{brake1} {brake2}");
         }
@@ -879,9 +893,9 @@ mod tests {
     #[test]
     fn torque_above_the_ceiling_faults_with_the_pedal_pressed() {
         for (torque, state) in [
-            (210, MonitorState::Active),
+            (210, SupervisorState::Active),
             (211, TORQUE_FAULT),
-            (-210, MonitorState::Active),
+            (-210, SupervisorState::Active),
             (-211, TORQUE_FAULT),
         ] {
             let mut bench = Bench::active();
@@ -907,7 +921,7 @@ mod tests {
         bench.drive.brake1 = true;
         bench.drive.brake2 = true;
         bench.run(1_170, 5_000, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
     }
 
     /// Without a speed the car counts as standing, and regeneration then as
@@ -921,12 +935,12 @@ mod tests {
             ..Drive::default()
         };
         bench.run(110, 1_000, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
 
         // The last speed is used for 100 ms, and then the 200 ms run.
         bench.drive.motor_rpm = None;
         bench.run(1_010, 1_290, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
         bench.step(1_300, REQUESTING, true, pedal(0));
         assert_eq!(bench.state(), TORQUE_FAULT);
     }
@@ -936,27 +950,28 @@ mod tests {
         let mut bench = Bench::new();
         bench.drive.torque = 11;
         bench.run(0, 1_000, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Init);
+        assert_eq!(bench.state(), SupervisorState::Init);
 
         bench.drive.torque = 0;
         bench.step(1_010, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
     }
 
-    const DIRECTION_FAULT: MonitorState = MonitorState::Stopping(MonitorFault::DirectionChange);
+    const DIRECTION_FAULT: SupervisorState =
+        SupervisorState::Stopping(SupervisorFault::DirectionChange);
 
     /// From D to R by way of neutral while the car rolls forward, as slowly
     /// as the main application may accept R and too fast.
     #[test]
     fn a_direction_change_while_the_car_moves_faults_at_once() {
-        for (rpm, state) in [(500, MonitorState::Active), (501, DIRECTION_FAULT)] {
+        for (rpm, state) in [(500, SupervisorState::Active), (501, DIRECTION_FAULT)] {
             let mut bench = Bench::active();
             bench.drive.direction = Direction::Drive;
             bench.drive.motor_rpm = Some(rpm);
             bench.run(110, 1_000, REQUESTING, true, pedal(500));
             bench.drive.direction = Direction::Neutral;
             bench.run(1_010, 2_000, REQUESTING, true, pedal(0));
-            assert_eq!(bench.state(), MonitorState::Active);
+            assert_eq!(bench.state(), SupervisorState::Active);
 
             bench.drive.direction = Direction::Reverse;
             bench.step(2_010, REQUESTING, true, pedal(0));
@@ -968,7 +983,7 @@ mod tests {
     /// moving.
     #[test]
     fn a_direction_change_without_a_speed_faults() {
-        for (lost_for, state) in [(90, MonitorState::Active), (100, DIRECTION_FAULT)] {
+        for (lost_for, state) in [(90, SupervisorState::Active), (100, DIRECTION_FAULT)] {
             let mut bench = Bench::active();
             bench.drive.direction = Direction::Drive;
             bench.drive.motor_rpm = Some(0);
@@ -993,12 +1008,12 @@ mod tests {
         bench.drive.direction = Direction::Reverse;
         bench.run(110, 200, RELEASING, true, pedal(0));
         bench.run(210, 1_000, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
     }
 
-    /// An active monitor that asks for a stop at `at`, for each fault that
+    /// An active supervisor that asks for a stop at `at`, for each fault that
     /// allows one, and the pedal that goes on after that.
-    fn stopping() -> [(Bench, u32, MonitorFault, Accelerator); 4] {
+    fn stopping() -> [(Bench, u32, SupervisorFault, Accelerator); 4] {
         let open = Accelerator {
             signal2: Millivolts::ZERO,
             ..pedal(0)
@@ -1034,13 +1049,13 @@ mod tests {
         direction.step(120, REQUESTING, true, pedal(500));
 
         let benches = [
-            (signal, 210, MonitorFault::AcceleratorSignal, open),
-            (supply, 210, MonitorFault::AcceleratorSupply, high),
-            (torque, 310, MonitorFault::TorqueRequest, pedal(0)),
-            (direction, 120, MonitorFault::DirectionChange, pedal(500)),
+            (signal, 210, SupervisorFault::AcceleratorSignal, open),
+            (supply, 210, SupervisorFault::AcceleratorSupply, high),
+            (torque, 310, SupervisorFault::TorqueRequest, pedal(0)),
+            (direction, 120, SupervisorFault::DirectionChange, pedal(500)),
         ];
         for (bench, _, fault, _) in &benches {
-            assert_eq!(bench.state(), MonitorState::Stopping(*fault));
+            assert_eq!(bench.state(), SupervisorState::Stopping(*fault));
         }
         benches
     }
@@ -1054,22 +1069,22 @@ mod tests {
             assert!(outputs.safe_power, "{fault:?}");
             bench.drive.torque = 0;
             let outputs = bench.run(at + 100, at + 1_490, REQUESTING, true, pedal);
-            assert_eq!(bench.state(), MonitorState::Stopping(fault));
+            assert_eq!(bench.state(), SupervisorState::Stopping(fault));
             assert!(outputs.safe_power);
             assert!(!outputs.main_ev_can_standby);
 
             let outputs = bench.step(at + 1_500, RELEASING, true, pedal);
-            assert_eq!(bench.state(), MonitorState::Fault(fault));
+            assert_eq!(bench.state(), SupervisorState::Fault(fault));
             assert!(!outputs.safe_power);
             assert!(!outputs.main_ev_can_standby);
 
             let outputs = bench.run(at + 1_510, at + 5_000, REQUESTING, true, pedal);
-            assert_eq!(bench.state(), MonitorState::Fault(fault));
+            assert_eq!(bench.state(), SupervisorState::Fault(fault));
             assert!(!outputs.safe_power);
         }
     }
 
-    const STOP_IGNORED: MonitorState = MonitorState::Fault(MonitorFault::StopIgnored);
+    const STOP_IGNORED: SupervisorState = SupervisorState::Fault(SupervisorFault::StopIgnored);
 
     #[test]
     fn torque_that_stays_100_ms_after_the_stop_cuts_safe_power() {
@@ -1077,7 +1092,7 @@ mod tests {
             for (mut bench, at, fault, pedal) in stopping() {
                 bench.drive.torque = torque;
                 bench.run(at + 10, at + 90, REQUESTING, true, pedal);
-                assert_eq!(bench.state(), MonitorState::Stopping(fault));
+                assert_eq!(bench.state(), SupervisorState::Stopping(fault));
 
                 let outputs = bench.step(at + 100, REQUESTING, true, pedal);
                 assert_eq!(bench.state(), STOP_IGNORED, "{fault:?} {torque}");
@@ -1103,7 +1118,7 @@ mod tests {
         for (mut bench, at, fault, pedal) in stopping() {
             bench.drive.torque = 0;
             bench.run(at + 10, at + 1_490, REQUESTING, true, pedal);
-            assert_eq!(bench.state(), MonitorState::Stopping(fault));
+            assert_eq!(bench.state(), SupervisorState::Stopping(fault));
 
             let outputs = bench.step(at + 1_500, REQUESTING, true, pedal);
             assert_eq!(bench.state(), STOP_IGNORED);
@@ -1118,7 +1133,7 @@ mod tests {
         for (mut bench, at, fault, _) in stopping() {
             bench.drive = Drive::default();
             bench.run(at + 10, at + 1_000, REQUESTING, true, pedal(0));
-            assert_eq!(bench.state(), MonitorState::Stopping(fault));
+            assert_eq!(bench.state(), SupervisorState::Stopping(fault));
         }
     }
 
@@ -1129,13 +1144,13 @@ mod tests {
             let outputs = bench.step(at + 10, REQUESTING, false, pedal);
             assert_eq!(
                 bench.state(),
-                MonitorState::Fault(MonitorFault::InterlockOpen)
+                SupervisorState::Fault(SupervisorFault::InterlockOpen)
             );
             assert!(!outputs.safe_power);
         }
         for (torque, sends, fault) in [
-            (Torque::Advancing, false, MonitorFault::MainLost),
-            (Torque::Frozen, true, MonitorFault::TorqueRequestLost),
+            (Torque::Advancing, false, SupervisorFault::MainLost),
+            (Torque::Frozen, true, SupervisorFault::TorqueRequestLost),
         ] {
             let main = Main {
                 sends,
@@ -1145,9 +1160,9 @@ mod tests {
             for (mut bench, at, _, pedal) in stopping() {
                 bench.drive.torque = 0;
                 bench.run(at + 10, at + 90, main, true, pedal);
-                assert!(matches!(bench.state(), MonitorState::Stopping(_)));
+                assert!(matches!(bench.state(), SupervisorState::Stopping(_)));
                 let outputs = bench.step(at + 100, main, true, pedal);
-                assert_eq!(bench.state(), MonitorState::Fault(fault));
+                assert_eq!(bench.state(), SupervisorState::Fault(fault));
                 assert!(!outputs.safe_power);
                 assert!(outputs.main_ev_can_standby);
             }
@@ -1165,7 +1180,7 @@ mod tests {
         bench.step(120, REQUESTING, false, pedal(500));
         assert_eq!(
             bench.state(),
-            MonitorState::Fault(MonitorFault::InterlockOpen)
+            SupervisorState::Fault(SupervisorFault::InterlockOpen)
         );
     }
 
@@ -1210,7 +1225,7 @@ mod tests {
 
         assert_eq!(
             bench.state(),
-            MonitorState::Fault(MonitorFault::InterlockOpen)
+            SupervisorState::Fault(SupervisorFault::InterlockOpen)
         );
     }
 
@@ -1222,7 +1237,7 @@ mod tests {
 
         assert_eq!(
             bench.state(),
-            MonitorState::Fault(MonitorFault::InterlockOpen)
+            SupervisorState::Fault(SupervisorFault::InterlockOpen)
         );
         assert!(!outputs.safe_power);
     }
@@ -1231,38 +1246,44 @@ mod tests {
     fn a_latched_fault_stays_through_a_release_and_a_new_request() {
         let mut bench = Bench::active();
         bench.run(110, 200, SILENT, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Fault(MonitorFault::MainLost));
+        assert_eq!(
+            bench.state(),
+            SupervisorState::Fault(SupervisorFault::MainLost)
+        );
 
         bench.run(210, 1_000, RELEASING, true, pedal(0));
         let outputs = bench.run(1_010, 2_000, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Fault(MonitorFault::MainLost));
+        assert_eq!(
+            bench.state(),
+            SupervisorState::Fault(SupervisorFault::MainLost)
+        );
         assert!(!outputs.safe_power);
         assert!(outputs.main_ev_can_standby);
         assert_eq!(
             outputs.main.state,
-            MonitorState::Fault(MonitorFault::MainLost)
+            SupervisorState::Fault(SupervisorFault::MainLost)
         );
     }
 
     /// The main MCU starts again, with a link of its own.
     fn reset_main(bench: &mut Bench, now: u32) {
         bench.link = Link::new(ms(now), None);
-        bench.from_monitor = None;
+        bench.from_supervisor = None;
     }
 
     #[test]
     fn a_main_application_that_resets_in_init_can_activate_again() {
         let mut bench = Bench::active();
         bench.run(110, 200, RELEASING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Init);
+        assert_eq!(bench.state(), SupervisorState::Init);
         bench.run(210, 900, SILENT, true, pedal(0));
 
         reset_main(&mut bench, 910);
         let outputs = bench.run(910, 1_000, RELEASING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Init);
+        assert_eq!(bench.state(), SupervisorState::Init);
         assert!(!outputs.safe_power);
         bench.step(1_010, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
     }
 
     #[test]
@@ -1272,12 +1293,15 @@ mod tests {
         reset_main(&mut bench, 910);
         for now in (910..3_000).step_by(10) {
             let outputs = bench.step(now, REQUESTING, true, pedal(0));
-            assert_eq!(bench.state(), MonitorState::Fault(MonitorFault::MainLost));
+            assert_eq!(
+                bench.state(),
+                SupervisorState::Fault(SupervisorFault::MainLost)
+            );
             assert!(!outputs.safe_power);
         }
     }
 
-    /// A step with a request to reset the monitor.
+    /// A step with a request to reset the supervisor.
     fn request_reset(bench: &mut Bench, now: u32, main: Main, interlock: bool) -> Outputs {
         bench.reset_requested = true;
         let outputs = bench.step(now, main, interlock, pedal(0));
@@ -1286,17 +1310,17 @@ mod tests {
     }
 
     #[test]
-    fn only_a_reset_request_for_the_monitor_counts() {
+    fn only_a_reset_request_for_the_supervisor_counts() {
         let mut inputs = Inputs::default();
         for node in (0..16).filter_map(NodeId::new) {
             inputs.receive_boot(&BootFrame::catch(node));
-            if node != NodeId::VCM_MONITOR {
+            if node != NodeId::VCM_SUPERVISOR {
                 inputs.receive_boot(&BootFrame::reset_request(node));
             }
         }
         assert_eq!(inputs, Inputs::default());
 
-        inputs.receive_boot(&BootFrame::reset_request(NodeId::VCM_MONITOR));
+        inputs.receive_boot(&BootFrame::reset_request(NodeId::VCM_SUPERVISOR));
         assert!(inputs.reset_requested);
     }
 
@@ -1312,7 +1336,7 @@ mod tests {
     }
 
     /// The decoder drops the messages of a main application with another link
-    /// version, so the monitor sees the same as from one that never sends. The
+    /// version, so the supervisor sees the same as from one that never sends. The
     /// main MCU is on EV-CAN from the first step, to forward the update.
     #[test]
     fn an_update_needs_nothing_from_the_serial_link() {
@@ -1336,7 +1360,7 @@ mod tests {
         // Also in the step that turns safe power off.
         let outputs = request_reset(&mut bench, 120, RELEASING, true);
         assert!(!outputs.reset);
-        assert_eq!(bench.state(), MonitorState::Init);
+        assert_eq!(bench.state(), SupervisorState::Init);
 
         for now in (130..1_000).step_by(10) {
             assert!(!bench.step(now, RELEASING, true, pedal(0)).reset);
@@ -1347,7 +1371,7 @@ mod tests {
     fn a_reset_request_while_stopping_is_refused() {
         let mut bench = Bench::active();
         bench.run(110, 300, REQUESTING, true, Accelerator::default());
-        assert!(matches!(bench.state(), MonitorState::Stopping(_)));
+        assert!(matches!(bench.state(), SupervisorState::Stopping(_)));
         bench.reset_requested = true;
         let outputs = bench.step(310, REQUESTING, true, Accelerator::default());
         assert!(!outputs.reset);
@@ -1361,7 +1385,7 @@ mod tests {
         assert!(!request_reset(&mut bench, 110, REQUESTING, false).reset);
         assert_eq!(
             bench.state(),
-            MonitorState::Fault(MonitorFault::InterlockOpen)
+            SupervisorState::Fault(SupervisorFault::InterlockOpen)
         );
         let outputs = request_reset(&mut bench, 120, SILENT, false);
         assert!(outputs.reset);
@@ -1375,35 +1399,35 @@ mod tests {
         let outputs = request_reset(&mut bench, 100, REQUESTING, true);
         assert!(outputs.reset);
         assert!(!outputs.safe_power);
-        assert_eq!(bench.state(), MonitorState::Init);
+        assert_eq!(bench.state(), SupervisorState::Init);
         // Without the request this is the step that activates, see
         // `Bench::active`.
         bench.step(110, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
     }
 
     #[test]
     fn a_reset_clears_the_fault() {
         let mut bench = Bench::active();
         bench.step(110, REQUESTING, false, pedal(0));
-        assert!(matches!(bench.state(), MonitorState::Fault(_)));
+        assert!(matches!(bench.state(), SupervisorState::Fault(_)));
 
         let mut bench = Bench::new();
         bench.run(0, 10, REQUESTING, true, pedal(0));
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
     }
 
     #[test]
     fn the_reactions_follow_the_wiki_page() {
         for (fault, allows_stop, blames_main) in [
-            (MonitorFault::InterlockOpen, false, false),
-            (MonitorFault::MainLost, false, true),
-            (MonitorFault::TorqueRequestLost, false, true),
-            (MonitorFault::AcceleratorSignal, true, false),
-            (MonitorFault::AcceleratorSupply, true, false),
-            (MonitorFault::TorqueRequest, true, false),
-            (MonitorFault::DirectionChange, true, false),
-            (MonitorFault::StopIgnored, false, true),
+            (SupervisorFault::InterlockOpen, false, false),
+            (SupervisorFault::MainLost, false, true),
+            (SupervisorFault::TorqueRequestLost, false, true),
+            (SupervisorFault::AcceleratorSignal, true, false),
+            (SupervisorFault::AcceleratorSupply, true, false),
+            (SupervisorFault::TorqueRequest, true, false),
+            (SupervisorFault::DirectionChange, true, false),
+            (SupervisorFault::StopIgnored, false, true),
         ] {
             assert_eq!(fault.allows_stop(), allows_stop, "{fault:?}");
             assert_eq!(fault.blames_main(), blames_main, "{fault:?}");
@@ -1415,7 +1439,7 @@ mod tests {
         let mut bench = Bench::new();
         let outputs = bench.step(0, RELEASING, false, pedal(500));
 
-        assert_eq!(outputs.main.state, MonitorState::Init);
+        assert_eq!(outputs.main.state, SupervisorState::Init);
         assert!(!outputs.main.safe_power);
         assert!(!outputs.main.interlock);
         assert_eq!(outputs.main.accelerator, pedal(500));
@@ -1423,7 +1447,7 @@ mod tests {
 
     /// One step of arbitrary inputs: whether the main MCU's message
     /// arrives, what it requests, the interlock, and the readings at the
-    /// pins. Most readings are a healthy pedal, so the monitor gets to
+    /// pins. Most readings are a healthy pedal, so the supervisor gets to
     /// Active often.
     /// One output of the chip in each step. Only SAFE PWR gets a load.
     #[test]
@@ -1452,7 +1476,7 @@ mod tests {
         bench.high_side_sense = Millivolts::new(3_300);
         let outputs = bench.run(110, 1_000, REQUESTING, true, pedal(0));
         assert_eq!(outputs.safe_power_load, Load::Overload);
-        assert_eq!(bench.state(), MonitorState::Active);
+        assert_eq!(bench.state(), SupervisorState::Active);
 
         let outputs = bench.step(1_010, RELEASING, true, pedal(0));
         assert_eq!(outputs.safe_power_load, Load::Unknown);
@@ -1499,7 +1523,7 @@ mod tests {
                 prop_assert!(interlock || !outputs.safe_power);
                 prop_assert_eq!(
                     outputs.safe_power,
-                    matches!(bench.state(), MonitorState::Active | MonitorState::Stopping(_))
+                    matches!(bench.state(), SupervisorState::Active | SupervisorState::Stopping(_))
                 );
                 prop_assert!(!outputs.main_reset);
                 prop_assert!(!(outputs.reset && outputs.safe_power));

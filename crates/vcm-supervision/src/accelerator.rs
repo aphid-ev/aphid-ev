@@ -1,4 +1,4 @@
-//! The monitor's check of the accelerator, from the `monitor-firmware` wiki
+//! The supervisor's check of the accelerator, from the `monitor-firmware` wiki
 //! page under "Faulty accelerator signal" and "Faulty accelerator supply".
 //!
 //! The check needs no calibration. It uses only the sensor's ratiometric
@@ -23,7 +23,7 @@ pub struct AcceleratorFaults {
 
 /// Confirms each accelerator fault once its condition has held for
 /// [`FAULT_DELAY`]. A fault clears as soon as its condition goes; the
-/// monitor's state machine latches it.
+/// supervisor's state machine latches it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AcceleratorCheck {
     signal: Debounce,

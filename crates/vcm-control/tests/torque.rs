@@ -273,11 +273,11 @@ fn the_torque_grows_in_half_a_second() {
     assert!((500..=530).contains(&time), "{time}");
 }
 
-/// The monitor trips when the torque has been above its creep allowance
+/// The supervisor trips when the torque has been above its creep allowance
 /// for 200 ms with the pedal released. Here with the largest torque and
 /// the slowest filter that the bounds accept.
 #[test]
-fn lifting_off_is_below_the_creep_allowance_within_the_time_of_the_monitor() {
+fn lifting_off_is_below_the_creep_allowance_within_the_time_of_the_supervisor() {
     let mut parameters = TorqueParameters::default();
     parameters.time_constants.falling = filter::FALLING.max;
     parameters.forward.maximum = driving::FORWARD.maximum.max;
@@ -287,7 +287,7 @@ fn lifting_off_is_below_the_creep_allowance_within_the_time_of_the_monitor() {
 
     let time = bench.time_until(RELEASED_PEDAL, |torque| torque <= CREEP_ALLOWANCE.get());
     assert!(time <= 160, "{time}");
-    // Three steps for the messages and the monitor's own step.
+    // Three steps for the messages and the supervisor's own step.
     assert!(time + 3 * STEP < LIMIT_DELAY.as_millis());
 }
 
@@ -410,7 +410,7 @@ prop_compose! {
 
 proptest! {
     /// With any accepted parameters and any history, a brake that is
-    /// applied leaves only torque against the motion, as the monitor sees
+    /// applied leaves only torque against the motion, as the supervisor sees
     /// it, and a car that does not drive has none.
     #[test]
     fn no_accelerating_torque_with_the_brake_or_outside_drive(

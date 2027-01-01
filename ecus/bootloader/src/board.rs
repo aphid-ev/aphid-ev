@@ -41,7 +41,7 @@ impl Board {
     #[cfg(not(feature = "vcm-monitor"))]
     pub const POWER_ON_WINDOW_MS: u32 = boot_protocol::POWER_ON_WINDOW_MS;
 
-    /// The monitor is reached through the main MCU, which first has to pass
+    /// The supervisor is reached through the main MCU, which first has to pass
     /// its own wait, start its application and open the gateway.
     #[cfg(feature = "vcm-monitor")]
     pub const POWER_ON_WINDOW_MS: u32 = boot_protocol::WAKEUP_WINDOW_MS;
@@ -74,15 +74,15 @@ impl Board {
         ports.a.bsrr().write(|w| w.bs8().set_bit());
     }
 
-    /// The monitor holds the main MCU off EV-CAN with EV_CAN_STB, on PB7, which a
-    /// pull-up keeps high in reset. The monitor is updated through the main
+    /// The supervisor holds the main MCU off EV-CAN with EV_CAN_STB, on PB7, which a
+    /// pull-up keeps high in reset. The supervisor is updated through the main
     /// MCU, so its bootloader drives the pin low to let the main MCU send.
     ///
     /// The main MCU can then send on EV-CAN while nobody supervises it. SAFE PWR
     /// stays off, so the contactors cannot close: its pin, PA4, is left alone,
     /// and the board pulls it low. The pin on the reset of the main MCU, PB5,
     /// is left alone too. Holding it would stop the only way to update the
-    /// monitor.
+    /// supervisor.
     ///
     /// `Can::reset` resets GPIOB before the jump, so the main MCU is off EV-CAN
     /// again until the application lets it on.
@@ -94,11 +94,11 @@ impl Board {
         ports.b.moder().modify(|_, w| w.moder7().output());
 
         Self {
-            node: NodeId::VCM_MONITOR,
+            node: NodeId::VCM_SUPERVISOR,
         }
     }
 
-    /// The main MCU holds the supply of the monitor, so there is nothing to
+    /// The main MCU holds the supply of the supervisor, so there is nothing to
     /// let go of.
     #[cfg(feature = "vcm-monitor")]
     pub fn sleep(&self, _ports: &Ports, _ticks: &mut Ticks) {}

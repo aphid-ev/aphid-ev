@@ -56,14 +56,14 @@ impl TorqueParameters {
         self.time_constants.check()?;
         self.losses.check()?;
 
-        // Below its standstill limit the monitor takes regeneration as
+        // Below its standstill limit the supervisor takes regeneration as
         // accelerating torque.
         if drivetrain.speed(STANDSTILL_RPM.cast_signed()) > self.regeneration.zero_below {
             return Err(OutOfBounds {
                 parameter: regeneration::ZERO_BELOW.name,
             });
         }
-        // The monitor takes the pedal as released below this position.
+        // The supervisor takes the pedal as released below this position.
         if pedal.signal_at(self.pedal_map.drive_start) < RELEASED {
             return Err(OutOfBounds {
                 parameter: pedal_map::DRIVE_START.name,
@@ -319,9 +319,9 @@ mod tests {
         }
     }
 
-    /// Otherwise the monitor takes the pedal as released while the car drives.
+    /// Otherwise the supervisor takes the pedal as released while the car drives.
     #[test]
-    fn the_driving_torque_starts_above_the_released_limit_of_the_monitor() {
+    fn the_driving_torque_starts_above_the_released_limit_of_the_supervisor() {
         // The torque would start at 5 + 15 % of 90, which is 18.5 %.
         let low = PedalCalibration {
             rest: Fraction::from_percent(5),
@@ -336,10 +336,10 @@ mod tests {
         assert_eq!(parameters.check(&low, &Drivetrain::default()), Ok(()));
     }
 
-    /// Below 200 rpm the monitor takes regeneration as accelerating torque. In
+    /// Below 200 rpm the supervisor takes regeneration as accelerating torque. In
     /// first gear that is 1.4 km/h, and with a long gear more than 3 km/h.
     #[test]
-    fn the_regeneration_ends_above_the_standstill_limit_of_the_monitor() {
+    fn the_regeneration_ends_above_the_standstill_limit_of_the_supervisor() {
         let long = Drivetrain {
             gear: ecu_core::Ratio::from_thousandths(890),
             ..Drivetrain::default()

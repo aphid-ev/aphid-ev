@@ -3,7 +3,7 @@
 //! The chip has one sense pin and shows one output on it at a time, chosen
 //! with two select pins. [`HighSideSense`] takes the outputs in turn and
 //! says what each reading means. The main MCU has one for chip 1 and the
-//! monitor one for chip 2. The figures are on the `vcm-electrical` wiki page
+//! supervisor one for chip 2. The figures are on the `vcm-electrical` wiki page
 //! under "Current sense".
 
 pub use aphid_can::vcm::Load;

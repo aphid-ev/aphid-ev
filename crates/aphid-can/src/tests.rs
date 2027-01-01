@@ -218,7 +218,7 @@ fn every_message() -> [Message; 18] {
         Message::VcmState(vcm::State::default()),
         Message::VcmMotion(vcm::Motion::default()),
         Message::VcmAccelerator(vcm::Accelerator::default()),
-        Message::VcmMonitor(None),
+        Message::VcmSupervisor(None),
         Message::VcmVoltages(vcm::Voltages::default()),
         Message::VcmLoads(vcm::Loads::default()),
     ]

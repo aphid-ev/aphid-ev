@@ -205,7 +205,7 @@ impl Message {
     }
 
     /// Decodes the messages the VCM receives, and the torque request, which
-    /// the monitor MCU reads back to check what the main MCU sends.
+    /// the supervisor MCU reads back to check what the main MCU sends.
     pub fn decode(id: u16, data: &[u8]) -> Result<Self, Error> {
         match id {
             TORQUE_REQUEST_ID => {

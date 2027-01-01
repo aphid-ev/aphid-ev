@@ -243,7 +243,7 @@ fn the_rest_position_is_taken_from_the_pedal() {
     open_switch.switches.pedal_home = true;
     let mut open_wire = pedal_at(750);
     open_wire.analog.accel2 = Millivolts::ZERO;
-    // Above 20 % of the supply the monitor does not take it as released.
+    // Above 20 % of the supply the supervisor does not take it as released.
     for mut inputs in [open_switch, open_wire, pedal_at(1_100)] {
         assert_eq!(
             settings.answer(request, &mut inputs, &open(), &mut memory),
@@ -267,7 +267,7 @@ fn the_rest_position_is_taken_from_the_pedal() {
     );
 }
 
-/// The torque has to start above the level that the monitor takes as released,
+/// The torque has to start above the level that the supervisor takes as released,
 /// which the rest position decides together with the pedal map.
 #[test]
 fn a_rest_position_that_does_not_fit_with_the_pedal_map_is_refused() {

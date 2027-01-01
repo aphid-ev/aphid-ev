@@ -3,7 +3,7 @@
 use aphid_can::{BmsState, Direction, OpenReason, TripReason};
 use ecu_core::{Millimetres, Ratio, Speed};
 use proptest::prelude::*;
-use vcm_common::link::{MainState, MonitorState};
+use vcm_common::link::{MainState, SupervisorState};
 use vcm_common::torque::DIRECTION_CHANGE_RPM;
 use vcm_control::contactors::State;
 use vcm_control::{Fault, Faults};
@@ -48,7 +48,7 @@ fn the_key_start_the_lever_and_the_pedal_make_it_drive() {
 #[test]
 fn reverse_gives_negative_torque() {
     let mut car = Car::driving(Lever::Pushed);
-    assert_eq!(car.outputs.monitor.direction, Direction::Reverse);
+    assert_eq!(car.outputs.supervisor.direction, Direction::Reverse);
     car.pedal = 100;
     car.run(2_000);
     assert!((-75_000..=-74_000).contains(&car.torque()));
@@ -195,14 +195,14 @@ fn a_cable_seen_while_driving_changes_only_the_next_step() {
         car.pedal = 100;
         car.run(2_000);
         let torque = car.torque();
-        let direction = car.outputs.monitor.direction;
+        let direction = car.outputs.supervisor.direction;
         assert_ne!(torque, 0);
 
         car.proximity = 0;
         for _ in 0..200 {
             car.step();
             assert!(car.torque().abs() >= torque.abs());
-            assert_eq!(car.outputs.monitor.direction, direction);
+            assert_eq!(car.outputs.supervisor.direction, direction);
         }
         assert!(car.vcm.faults().is_empty());
 
@@ -512,9 +512,9 @@ impl Event {
 
 proptest! {
     /// With any accepted parameters, the main application changes from D to R
-    /// only at a speed where the monitor allows it.
+    /// only at a speed where the supervisor allows it.
     #[test]
-    fn no_accepted_config_changes_the_direction_where_the_monitor_trips(
+    fn no_accepted_config_changes_the_direction_where_the_supervisor_trips(
         gear in 500..=4_000u16,
         final_drive in 3_000..=6_000u16,
         circumference in 1_500..=2_500u16,
@@ -535,11 +535,11 @@ proptest! {
         car.rpm = Some(rpm);
         car.brake = true;
         car.shift(Lever::Pushed);
-        prop_assert_eq!(car.outputs.monitor.direction, Direction::Neutral);
+        prop_assert_eq!(car.outputs.supervisor.direction, Direction::Neutral);
         car.shift(Lever::Pushed);
         car.run(50);
-        prop_assert_eq!(car.monitor_state(), MonitorState::Active);
-        if car.outputs.monitor.direction == Direction::Reverse {
+        prop_assert_eq!(car.supervisor_state(), SupervisorState::Active);
+        if car.outputs.supervisor.direction == Direction::Reverse {
             prop_assert!(rpm.unsigned_abs() <= DIRECTION_CHANGE_RPM, "{rpm} rpm");
         }
     }

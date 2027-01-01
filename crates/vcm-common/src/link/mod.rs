@@ -1,4 +1,4 @@
-//! The serial link between the VCM's main and monitor MCUs.
+//! The serial link between the VCM's main and supervisor MCUs.
 //!
 //! Each MCU sends its whole state every [`SEND_PERIOD`], as a postcard
 //! message framed with COBS and protected by a CRC. There are no requests
@@ -16,13 +16,13 @@ mod tracker;
 
 pub use end::Link;
 pub use frame::{
-    Decoder, EncodeError, FrameError, MainToMonitorDecoder, Message, MonitorToMainDecoder,
+    Decoder, EncodeError, FrameError, MainToSupervisorDecoder, Message, SupervisorToMainDecoder,
 };
 pub use sequence::Sequence;
 
 use aphid_can::Direction;
 pub use aphid_can::vcm::MainState;
-use aphid_can::vcm::MonitorMode;
+use aphid_can::vcm::SupervisorMode;
 use boot_protocol::SemVer;
 use ecu_core::{Duration, Millivolts};
 use postcard::experimental::max_size::MaxSize;
@@ -44,9 +44,9 @@ pub const BAUD_RATE: u32 = 115_200;
 pub const LINK_TIMEOUT: Duration = Duration::from_millis(100);
 
 /// How long the main application has to bring its torque request down after
-/// the monitor has asked for a stop. The answer takes about 30 ms.
+/// the supervisor has asked for a stop. The answer takes about 30 ms.
 pub const STOP_TORQUE_TIMEOUT: Duration = Duration::from_millis(100);
-/// How long the main application has to release safe power after the monitor
+/// How long the main application has to release safe power after the supervisor
 /// has asked for a stop. It waits at most 1 s for the current to fall.
 pub const STOP_TIMEOUT: Duration = Duration::from_millis(1_500);
 
@@ -70,11 +70,11 @@ pub struct Accelerator {
     pub supply: Millivolts,
 }
 
-/// A fault that the monitor has found, from the `monitor-firmware` wiki
+/// A fault that the supervisor has found, from the `monitor-firmware` wiki
 /// page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-pub enum MonitorFault {
+pub enum SupervisorFault {
     InterlockOpen,
     MainLost,
     /// The torque requests on EV-CAN are missing or do not advance.
@@ -84,12 +84,12 @@ pub enum MonitorFault {
     /// The requested torque is above a limit.
     TorqueRequest,
     DirectionChange,
-    /// The main application did not stop when the monitor asked for it.
+    /// The main application did not stop when the supervisor asked for it.
     StopIgnored,
 }
 
-impl MonitorFault {
-    /// Whether the monitor asks the main application to stop the car before
+impl SupervisorFault {
+    /// Whether the supervisor asks the main application to stop the car before
     /// it cuts safe power, so that the contactors open without load. For the
     /// other faults it cuts at once: the loop protects people, and a main
     /// application that is lost can neither be told nor be watched.
@@ -106,7 +106,7 @@ impl MonitorFault {
     }
 
     /// Whether the fault shows that the main application no longer does what
-    /// it should. The monitor then takes the main MCU off EV-CAN as well as
+    /// it should. The supervisor then takes the main MCU off EV-CAN as well as
     /// cutting safe power. A main application that has stopped when it was
     /// asked to stays on the bus.
     pub const fn blames_main(self) -> bool {
@@ -122,38 +122,38 @@ impl MonitorFault {
 }
 
 /// The fault as the VCM reports it on Aphid-CAN.
-impl From<MonitorFault> for aphid_can::Fault {
-    fn from(fault: MonitorFault) -> Self {
+impl From<SupervisorFault> for aphid_can::Fault {
+    fn from(fault: SupervisorFault) -> Self {
         match fault {
-            MonitorFault::InterlockOpen => Self::MonitorInterlockOpen,
-            MonitorFault::MainLost => Self::MonitorMainLost,
-            MonitorFault::TorqueRequestLost => Self::MonitorTorqueRequestLost,
-            MonitorFault::AcceleratorSignal => Self::MonitorAcceleratorSignal,
-            MonitorFault::AcceleratorSupply => Self::MonitorAcceleratorSupply,
-            MonitorFault::TorqueRequest => Self::MonitorTorqueRequest,
-            MonitorFault::DirectionChange => Self::MonitorDirectionChange,
-            MonitorFault::StopIgnored => Self::MonitorStopIgnored,
+            SupervisorFault::InterlockOpen => Self::SupervisorInterlockOpen,
+            SupervisorFault::MainLost => Self::SupervisorMainLost,
+            SupervisorFault::TorqueRequestLost => Self::SupervisorTorqueRequestLost,
+            SupervisorFault::AcceleratorSignal => Self::SupervisorAcceleratorSignal,
+            SupervisorFault::AcceleratorSupply => Self::SupervisorAcceleratorSupply,
+            SupervisorFault::TorqueRequest => Self::SupervisorTorqueRequest,
+            SupervisorFault::DirectionChange => Self::SupervisorDirectionChange,
+            SupervisorFault::StopIgnored => Self::SupervisorStopIgnored,
         }
     }
 }
 
-/// The monitor's state, from the `monitor-firmware` wiki page.
+/// The supervisor's state, from the `monitor-firmware` wiki page.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-pub enum MonitorState {
+pub enum SupervisorState {
     #[default]
     Init,
     Active,
     /// Safe power is still on, and the main application has to open the
     /// contactors because of this fault.
-    Stopping(MonitorFault),
-    Fault(MonitorFault),
+    Stopping(SupervisorFault),
+    Fault(SupervisorFault),
 }
 
-impl MonitorState {
-    /// The fault that the monitor has found, whether it still waits for a stop
+impl SupervisorState {
+    /// The fault that the supervisor has found, whether it still waits for a stop
     /// or has cut safe power.
-    pub const fn fault(self) -> Option<MonitorFault> {
+    pub const fn fault(self) -> Option<SupervisorFault> {
         match self {
             Self::Stopping(fault) | Self::Fault(fault) => Some(fault),
             Self::Init | Self::Active => None,
@@ -162,42 +162,42 @@ impl MonitorState {
 }
 
 /// The state as the VCM sends it in its live data, without the fault.
-impl From<MonitorState> for MonitorMode {
-    fn from(state: MonitorState) -> Self {
+impl From<SupervisorState> for SupervisorMode {
+    fn from(state: SupervisorState) -> Self {
         match state {
-            MonitorState::Init => Self::Init,
-            MonitorState::Active => Self::Active,
-            MonitorState::Stopping(_) => Self::Stopping,
-            MonitorState::Fault(_) => Self::Fault,
+            SupervisorState::Init => Self::Init,
+            SupervisorState::Active => Self::Active,
+            SupervisorState::Stopping(_) => Self::Stopping,
+            SupervisorState::Fault(_) => Self::Fault,
         }
     }
 }
 
-/// What the main MCU sends to the monitor.
+/// What the main MCU sends to the supervisor.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-pub struct MainToMonitor {
+pub struct MainToSupervisor {
     pub header: Header,
     pub state: MainState,
     /// The direction the main application has selected.
     pub direction: Direction,
-    /// The main application asks the monitor to switch safe power on.
+    /// The main application asks the supervisor to switch safe power on.
     pub safe_power_request: bool,
     pub accelerator: Accelerator,
 }
 
-/// What the monitor sends to the main MCU.
+/// What the supervisor sends to the main MCU.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-pub struct MonitorToMain {
+pub struct SupervisorToMain {
     pub header: Header,
-    pub state: MonitorState,
-    /// The monitor drives safe power on.
+    pub state: SupervisorState,
+    /// The supervisor drives safe power on.
     pub safe_power: bool,
-    /// The level of the interlock input at the monitor, true when closed.
+    /// The level of the interlock input at the supervisor, true when closed.
     pub interlock: bool,
     pub accelerator: Accelerator,
-    /// The version of the monitor's firmware, for the service tool. The monitor
+    /// The version of the supervisor's firmware, for the service tool. The supervisor
     /// is not on Aphid-CAN, so the main application answers for it.
     pub firmware: SemVer,
 }

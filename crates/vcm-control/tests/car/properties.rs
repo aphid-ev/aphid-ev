@@ -4,7 +4,7 @@
 use ecu_core::Fraction;
 use parameters::{Range, Request};
 use proptest::prelude::*;
-use vcm_common::link::MonitorState;
+use vcm_common::link::SupervisorState;
 use vcm_control::Config;
 use vcm_control::contactors::State;
 use vcm_control::driver::PedalCalibration;
@@ -35,7 +35,7 @@ prop_compose! {
 
 /// What a driver does in a car without a fault, and the speed that follows.
 fn driver() -> impl Strategy<Value = Event> {
-    // The light ones are around the released limit of the monitor.
+    // The light ones are around the released limit of the supervisor.
     let pedal = prop_oneof![Just(0), Just(100), 1..=30u16, 0..=100u16];
     let speed = prop_oneof![-400..=400i16, -9_000..=9_000i16];
     prop_oneof![
@@ -73,10 +73,10 @@ enum Tuning {
 }
 
 proptest! {
-    /// Lifting off and braking at full pedal are among the inputs. The monitor
+    /// Lifting off and braking at full pedal are among the inputs. The supervisor
     /// then allows 200 ms for the torque to fall.
     #[test]
-    fn the_monitor_never_trips_without_a_fault(
+    fn the_supervisor_never_trips_without_a_fault(
         config in config().prop_filter("a rule", |config| config.check().is_ok()),
         reverse in any::<bool>(),
         events in proptest::collection::vec((driver(), 1..60u32), 1..40),
@@ -87,7 +87,7 @@ proptest! {
             event.apply(&mut car);
             for _ in 0..steps {
                 car.step();
-                prop_assert_eq!(car.monitor_state(), MonitorState::Active);
+                prop_assert_eq!(car.supervisor_state(), SupervisorState::Active);
                 prop_assert_eq!(car.vcm.contactor_state(), State::Closed);
             }
         }
@@ -96,7 +96,7 @@ proptest! {
     /// A passenger changes parameters while the car drives. The VCM refuses the
     /// writes that break a rule.
     #[test]
-    fn the_monitor_never_trips_while_the_parameters_change(
+    fn the_supervisor_never_trips_while_the_parameters_change(
         before in proptest::collection::vec(write(), 0..20),
         reverse in any::<bool>(),
         events in proptest::collection::vec(
@@ -123,7 +123,7 @@ proptest! {
             }
             for _ in 0..steps {
                 car.step();
-                prop_assert_eq!(car.monitor_state(), MonitorState::Active);
+                prop_assert_eq!(car.supervisor_state(), SupervisorState::Active);
                 prop_assert_eq!(car.vcm.contactor_state(), State::Closed);
             }
         }
@@ -143,13 +143,13 @@ proptest! {
             event.apply(&mut car);
             for _ in 0..steps {
                 car.step();
-                prop_assert!(car.interlock || !car.monitor_outputs.safe_power);
+                prop_assert!(car.interlock || !car.supervisor_outputs.safe_power);
             }
         }
     }
 
     /// Also with one of the two switches broken. What accelerates the car is
-    /// decided by the monitor's own rule, with the last speed that the inverter
+    /// decided by the supervisor's own rule, with the last speed that the inverter
     /// reported. A change of the direction while the inverter is silent is
     /// something that neither MCU can know.
     #[test]

@@ -1,4 +1,4 @@
-//! What the VCM's main and monitor MCUs share, tested on the host: the
+//! What the VCM's main and supervisor MCUs share, tested on the host: the
 //! serial link between them, the accelerator's dividers and fixed limits,
 //! the limits on the torque request, the dividers of the 12 V supplies, and the current sense of the high-side
 //! switches.

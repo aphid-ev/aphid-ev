@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use aphid_can::vcm::{
-    Accelerator, ContactorStep, Load, Loads, Monitor, MonitorMode, Motion, Pins, State, Switches,
-    Voltages,
+    Accelerator, ContactorStep, Load, Loads, Motion, Pins, State, Supervisor, SupervisorMode,
+    Switches, Voltages,
 };
 use aphid_can::{Direction, Message, OpenReason};
 use ecu_core::{Fraction, MillinewtonMetres, Millivolts, Speed};
@@ -21,7 +21,7 @@ struct Live {
     state: State,
     motion: Motion,
     accelerator: Accelerator,
-    monitor: Option<Monitor>,
+    supervisor: Option<Supervisor>,
     voltages: Voltages,
     loads: Loads,
 }
@@ -36,7 +36,7 @@ impl Live {
                 Message::VcmState(state) => live.state = state,
                 Message::VcmMotion(motion) => live.motion = motion,
                 Message::VcmAccelerator(accelerator) => live.accelerator = accelerator,
-                Message::VcmMonitor(monitor) => live.monitor = monitor,
+                Message::VcmSupervisor(supervisor) => live.supervisor = supervisor,
                 Message::VcmVoltages(voltages) => live.voltages = voltages,
                 Message::VcmLoads(loads) => live.loads = loads,
                 Message::FaultStatus(_) => {}
@@ -83,10 +83,10 @@ fn a_car_that_drives_shows_its_values() {
     let sum = voltages.signal1 + voltages.signal2;
     assert!(sum.abs_diff(voltages.supply) <= Millivolts::new(10));
 
-    let monitor = live.monitor.unwrap();
-    assert_eq!(monitor.mode, MonitorMode::Active);
-    assert!(monitor.interlock && monitor.safe_power);
-    assert_eq!(monitor.voltages, voltages);
+    let supervisor = live.supervisor.unwrap();
+    assert_eq!(supervisor.mode, SupervisorMode::Active);
+    assert!(supervisor.interlock && supervisor.safe_power);
+    assert_eq!(supervisor.voltages, voltages);
 
     for voltage in [live.voltages.b_plus, live.voltages.safe_power] {
         assert!(voltage.abs_diff(B_PLUS) <= Millivolts::new(11));
@@ -99,7 +99,7 @@ fn a_car_that_drives_shows_its_values() {
 fn values_that_are_not_known_are_sent_as_unknown() {
     let mut car = Car::driving(Lever::Pulled);
     car.rpm = None;
-    car.monitor_hangs = true;
+    car.supervisor_hangs = true;
     car.accelerator_open = true;
     car.run(1_000);
     let live = Live::of(&mut car);
@@ -108,7 +108,7 @@ fn values_that_are_not_known_are_sent_as_unknown() {
     assert_eq!(live.motion.speed, None);
     assert_eq!(live.motion.torque, MillinewtonMetres::ZERO);
     assert_eq!(live.accelerator.position, None);
-    assert_eq!(live.monitor, None);
+    assert_eq!(live.supervisor, None);
     assert_eq!(live.state.state, MainState::Fault);
 }
 

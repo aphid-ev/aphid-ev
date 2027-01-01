@@ -1,7 +1,7 @@
 [package]
 name = "vcm-common"
 version = "0.1.0"
-description = "What the VCM's main and monitor MCUs share: the serial link between them"
+description = "What the VCM's main and supervisor MCUs share: the serial link between them"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

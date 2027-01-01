@@ -176,9 +176,9 @@ impl Pack {
 pub struct Conditions {
     /// The key or the charge cable wants the contactors closed.
     pub close_requested: bool,
-    /// A message of the monitor counts, so it can be asked for safe power.
-    pub monitor_present: bool,
-    /// The main MCU itself measures safe power. The message of the monitor does
+    /// A message of the supervisor counts, so it can be asked for safe power.
+    pub supervisor_present: bool,
+    /// The main MCU itself measures safe power. The message of the supervisor does
     /// not count here, because the two MCUs may have different link versions.
     pub safe_power: bool,
     /// `None` while the BMS is not present, which has a fault of its own.
@@ -244,7 +244,7 @@ pub enum State {
     Waking,
     /// Every contactor is open, and a close may start.
     Open,
-    /// The monitor has been asked for safe power.
+    /// The supervisor has been asked for safe power.
     Enabling,
     /// The negative contactors are closed. A voltage means that a positive one
     /// has welded.
@@ -388,7 +388,7 @@ impl State {
         matches!(self, Self::Waking | Self::Open | Self::Fault)
     }
 
-    /// Whether the monitor is asked for safe power.
+    /// Whether the supervisor is asked for safe power.
     pub const fn needs_safe_power(self) -> bool {
         !matches!(
             self,
@@ -602,7 +602,7 @@ impl ContactorSequence {
             State::Open
                 if expired
                     && conditions.close_requested
-                    && conditions.monitor_present
+                    && conditions.supervisor_present
                     && self.may_precharge(now)
                     && conditions.both(Pack::is_ready) =>
             {

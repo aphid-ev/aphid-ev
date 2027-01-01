@@ -176,7 +176,7 @@ fn an_fram_that_does_not_answer_changes_no_reaction() {
         (0..300)
             .map(|_| {
                 car.step();
-                (car.outputs, car.monitor_state())
+                (car.outputs, car.supervisor_state())
             })
             .collect::<Vec<_>>()
     };

@@ -90,7 +90,7 @@ const COUNT: usize = 26;
 ///
 /// They can be written while the car drives, so that a passenger can tune it.
 /// Every accepted set of values keeps the torque within the fixed limits of the
-/// monitor. Only the calibration of the pedal needs open contactors, because its
+/// supervisor. Only the calibration of the pedal needs open contactors, because its
 /// full position is found with the pedal at the floor.
 pub static TABLE: Table<COUNT> = Table::new([
     REST.row(Access::Measured),
@@ -495,8 +495,8 @@ impl Settings {
     }
 
     /// Handles a request to `node`, as [`Settings::answer`] does for the VCM
-    /// itself. The VCM also answers for its monitor, see
-    /// [`Outputs::answer_for_monitor`]. `None` when it has no answer.
+    /// itself. The VCM also answers for its supervisor, see
+    /// [`Outputs::answer_for_supervisor`]. `None` when it has no answer.
     pub fn answer_from<M: Storage>(
         &mut self,
         node: NodeId,
@@ -507,7 +507,7 @@ impl Settings {
     ) -> Option<Answer> {
         match node {
             NodeId::VCM => Some(self.answer(request, inputs, last, memory)),
-            NodeId::VCM_MONITOR => last.answer_for_monitor(request),
+            NodeId::VCM_SUPERVISOR => last.answer_for_supervisor(request),
             _ => None,
         }
     }

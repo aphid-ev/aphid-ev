@@ -724,7 +724,7 @@ mod tests {
     async fn sends_nothing_to_another_type_of_ecu() {
         for (ecu, own) in [
             (EcuType::VcmMain, &[0][..]),
-            (EcuType::VcmMonitor, &[4]),
+            (EcuType::VcmSupervisor, &[4]),
             (EcuType::Bms, &[1, 2]),
             (EcuType::Display, &[3]),
         ] {

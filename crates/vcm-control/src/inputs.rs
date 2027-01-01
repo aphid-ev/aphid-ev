@@ -5,7 +5,7 @@ use aphid_can::{AliveCounter, Bms, BmsMeasurements, BmsStatus, Numbered};
 use boot_protocol::{Frame as BootFrame, NodeId};
 use ecu_core::{Distance, Millivolts};
 use ev_can::InverterStatus;
-use vcm_common::link::{Accelerator, MonitorToMain};
+use vcm_common::link::{Accelerator, SupervisorToMain};
 
 use crate::service::ServiceFrames;
 
@@ -56,7 +56,7 @@ pub struct Received {
     pub inverter_status: Option<InverterStatus>,
     pub front_bms: ReceivedBms,
     pub rear_bms: ReceivedBms,
-    pub monitor: Option<MonitorToMain>,
+    pub supervisor: Option<SupervisorToMain>,
     /// The programming device has asked the main MCU to reset into its
     /// bootloader.
     pub reset_requested: bool,

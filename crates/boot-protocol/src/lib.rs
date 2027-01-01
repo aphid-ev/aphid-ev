@@ -138,7 +138,7 @@ impl NodeId {
     pub const REAR_BMS: Self = Self(2);
     pub const DISPLAY: Self = Self(3);
     /// The second MCU of the VCM.
-    pub const VCM_MONITOR: Self = Self(4);
+    pub const VCM_SUPERVISOR: Self = Self(4);
     /// The programming device. It never runs a bootloader, so its catch and
     /// command identifiers may alias [`WAKEUP_ID`] and [`RESPONSE_ID`].
     pub const PROGRAMMER: Self = Self(15);
@@ -172,7 +172,7 @@ impl NodeId {
             Self::FRONT_BMS => Some("Front BMS"),
             Self::REAR_BMS => Some("Rear BMS"),
             Self::DISPLAY => Some("Display"),
-            Self::VCM_MONITOR => Some("VCM monitor MCU"),
+            Self::VCM_SUPERVISOR => Some("VCM supervisor MCU"),
             Self::PROGRAMMER => Some("Programming device"),
             _ => None,
         }
@@ -231,7 +231,7 @@ mod tests {
             NodeId::FRONT_BMS,
             NodeId::REAR_BMS,
             NodeId::DISPLAY,
-            NodeId::VCM_MONITOR,
+            NodeId::VCM_SUPERVISOR,
             NodeId::PROGRAMMER,
         ];
 

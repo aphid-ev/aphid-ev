@@ -52,7 +52,7 @@ const CRC32: crc::Crc<u32, crc::NoTable> =
 #[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr, VariantArray)]
 pub enum EcuType {
     VcmMain = 1,
-    VcmMonitor = 2,
+    VcmSupervisor = 2,
     /// Both the front and the rear BMS, which run the same firmware.
     Bms = 3,
     Display = 4,
@@ -62,7 +62,7 @@ impl EcuType {
     pub const fn name(self) -> &'static str {
         match self {
             Self::VcmMain => "VCM main",
-            Self::VcmMonitor => "VCM monitor",
+            Self::VcmSupervisor => "VCM supervisor",
             Self::Bms => "BMS",
             Self::Display => "Display",
         }
@@ -90,7 +90,7 @@ impl NodeId {
             Self::VCM => Some(EcuType::VcmMain),
             Self::FRONT_BMS | Self::REAR_BMS => Some(EcuType::Bms),
             Self::DISPLAY => Some(EcuType::Display),
-            Self::VCM_MONITOR => Some(EcuType::VcmMonitor),
+            Self::VCM_SUPERVISOR => Some(EcuType::VcmSupervisor),
             _ => None,
         }
     }
@@ -410,7 +410,7 @@ mod tests {
     fn ecu_types_round_trip() {
         for (ecu, code) in [
             (EcuType::VcmMain, 1),
-            (EcuType::VcmMonitor, 2),
+            (EcuType::VcmSupervisor, 2),
             (EcuType::Bms, 3),
             (EcuType::Display, 4),
         ] {
@@ -446,7 +446,7 @@ mod tests {
             (NodeId::FRONT_BMS, EcuType::Bms),
             (NodeId::REAR_BMS, EcuType::Bms),
             (NodeId::DISPLAY, EcuType::Display),
-            (NodeId::VCM_MONITOR, EcuType::VcmMonitor),
+            (NodeId::VCM_SUPERVISOR, EcuType::VcmSupervisor),
         ] {
             assert_eq!(node.ecu(), Some(ecu));
         }

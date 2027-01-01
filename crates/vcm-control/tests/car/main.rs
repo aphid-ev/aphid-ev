@@ -1,4 +1,4 @@
-//! The main application in a simulated car, with the real monitor and the real
+//! The main application in a simulated car, with the real supervisor and the real
 //! contactor rules of the BMS.
 
 #[allow(clippy::module_inception)]

@@ -66,7 +66,7 @@ pub enum ContactorStep {
     #[default]
     Waking = 0,
     Open = 1,
-    /// The monitor has been asked for safe power.
+    /// The supervisor has been asked for safe power.
     Enabling = 2,
     CheckingPositives = 3,
     OpeningNegatives = 4,
@@ -463,12 +463,12 @@ impl Content for Accelerator {
     }
 }
 
-/// What the monitor does. Its fault is in the
+/// What the supervisor does. Its fault is in the
 /// [`FaultStatus`](crate::FaultStatus).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
-pub enum MonitorMode {
+pub enum SupervisorMode {
     Init = 0,
     Active = 1,
     /// It has asked the main application to stop the car.
@@ -477,33 +477,33 @@ pub enum MonitorMode {
     Fault = 3,
 }
 
-/// What the monitor last told the main MCU.
+/// What the supervisor last told the main MCU.
 ///
 /// | Bits, from the first | Content |
 /// | --- | --- |
 /// | 36 | [`AcceleratorVoltages`] in the order of its fields |
-/// | 4 | [`MonitorMode`], 15 while the main MCU gets no valid message from it |
+/// | 4 | [`SupervisorMode`], 15 while the main MCU gets no valid message from it |
 /// | 6 | Reserved |
 /// | 1 | The interlock loop is closed |
-/// | 1 | The monitor switches safe power on |
+/// | 1 | The supervisor switches safe power on |
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct Monitor {
+pub struct Supervisor {
     pub voltages: AcceleratorVoltages,
-    pub mode: MonitorMode,
+    pub mode: SupervisorMode,
     pub interlock: bool,
     pub safe_power: bool,
 }
 
-/// `None` is a monitor that is silent.
-impl Content for Option<Monitor> {
+/// `None` is a supervisor that is silent.
+impl Content for Option<Supervisor> {
     fn to_bytes(self) -> [u8; 6] {
-        let Some(monitor) = self else {
+        let Some(supervisor) = self else {
             return pack_12_bits([0, 0, 0, 0x0f00]);
         };
-        let [signal1, signal2, supply] = monitor.voltages.to_fields();
-        let states =
-            (monitor.mode as u16) << 8 | pack_flags([monitor.safe_power, monitor.interlock]);
+        let [signal1, signal2, supply] = supervisor.voltages.to_fields();
+        let states = (supervisor.mode as u16) << 8
+            | pack_flags([supervisor.safe_power, supervisor.interlock]);
         pack_12_bits([signal1, signal2, supply, states])
     }
 
@@ -514,9 +514,9 @@ impl Content for Option<Monitor> {
             return Ok(None);
         }
         let [safe_power, interlock] = unpack_flags(flags.into());
-        Ok(Some(Monitor {
+        Ok(Some(Supervisor {
             voltages: AcceleratorVoltages::from_fields([signal1, signal2, supply]),
-            mode: MonitorMode::from_repr(mode).ok_or(Error::BadValue)?,
+            mode: SupervisorMode::from_repr(mode).ok_or(Error::BadValue)?,
             interlock,
             safe_power,
         }))
@@ -530,7 +530,7 @@ impl Content for Option<Monitor> {
 pub struct Voltages {
     /// The protected 12 V supply of the VCM.
     pub b_plus: Millivolts,
-    /// The supply of the contactor coils, after the switch of the monitor.
+    /// The supply of the contactor coils, after the switch of the supervisor.
     pub safe_power: Millivolts,
     /// The proximity pilot at the ADC pin. It is lower with a charge cable.
     pub proximity: Millivolts,
@@ -685,9 +685,9 @@ mod tests {
     /// The bytes and the CRC come from a separate implementation in Python.
     #[test]
     fn the_messages_have_these_bytes_both_ways() {
-        let monitor = Monitor {
+        let supervisor = Supervisor {
             voltages: VOLTAGES,
-            mode: MonitorMode::Stopping,
+            mode: SupervisorMode::Stopping,
             interlock: true,
             safe_power: true,
         };
@@ -715,12 +715,12 @@ mod tests {
                 [0x2e, 0xe6, 0xd6, 0x9c, 0x41, 0xab, 0x03, 0xb2],
             ),
             (
-                Message::VcmMonitor(Some(monitor)),
+                Message::VcmSupervisor(Some(supervisor)),
                 0x633,
                 [0x2e, 0xe6, 0xd6, 0x9c, 0x42, 0x03, 0x04, 0xc1],
             ),
             (
-                Message::VcmMonitor(None),
+                Message::VcmSupervisor(None),
                 0x633,
                 [0x00, 0x00, 0x00, 0x00, 0x0f, 0x00, 0x05, 0xbb],
             ),
@@ -785,7 +785,7 @@ mod tests {
         for message in [
             Message::VcmMotion(Motion::default()),
             Message::VcmAccelerator(Accelerator::default()),
-            Message::VcmMonitor(None),
+            Message::VcmSupervisor(None),
             Message::VcmLoads(Loads::default()),
         ] {
             assert_eq!(round_trip(message), message);
@@ -845,7 +845,7 @@ mod tests {
             (0x630, [0, 0, 0, 0, 0xf0, 0, 0]),
             (0x630, [0, 0, 0, 0, 0x0c, 0, 0]),
             (0x630, [0, 0, 0, 0, 0, 15, 0]),
-            // A position of 100.1 %, and mode 4 of the monitor.
+            // A position of 100.1 %, and mode 4 of the supervisor.
             (0x632, [0, 0, 0, 0, 0x03, 0xe9, 0]),
             (0x633, [0, 0, 0, 0, 0x04, 0, 0]),
         ] {
@@ -871,10 +871,10 @@ mod tests {
             assert_eq!(state as u8, code);
         }
         for (code, mode) in [
-            (0, MonitorMode::Init),
-            (1, MonitorMode::Active),
-            (2, MonitorMode::Stopping),
-            (3, MonitorMode::Fault),
+            (0, SupervisorMode::Init),
+            (1, SupervisorMode::Active),
+            (2, SupervisorMode::Stopping),
+            (3, SupervisorMode::Fault),
         ] {
             assert_eq!(mode as u8, code);
         }

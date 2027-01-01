@@ -18,7 +18,7 @@ pub const STANDSTILL_SPEED: Bounds<Speed> = Bounds {
     default: Speed::from_deci_kmh(30),
 };
 /// D and R are never accepted at this speed of the motor or above it, in
-/// either direction and whatever the parameters say. The monitor does not know
+/// either direction and whatever the parameters say. The supervisor does not know
 /// the parameters, and takes a change between D and R above 500 rpm as a fault
 /// of the main application.
 pub const HIGHEST_STANDSTILL_RPM: i16 = 400;

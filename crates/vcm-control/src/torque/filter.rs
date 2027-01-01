@@ -9,7 +9,7 @@ pub const GROWING: Bounds<Duration> = Bounds {
     max: Duration::from_millis(1_000),
     default: Duration::from_millis(170),
 };
-/// The upper bound brings the largest torque below the monitor's creep
+/// The upper bound brings the largest torque below the supervisor's creep
 /// allowance within its 200 ms.
 pub const FALLING: Bounds<Duration> = Bounds {
     name: "time constant, falling torque",

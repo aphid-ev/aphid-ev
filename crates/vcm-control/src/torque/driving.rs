@@ -30,7 +30,7 @@ pub struct DrivingBounds {
     pub limit_end: Bounds<Speed>,
 }
 
-/// The largest torque leaves the monitor's ceiling of 210 Nm a margin.
+/// The largest torque leaves the supervisor's ceiling of 210 Nm a margin.
 pub const FORWARD: DrivingBounds = DrivingBounds {
     maximum: Bounds {
         name: "maximum torque forward",
