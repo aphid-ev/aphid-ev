@@ -270,14 +270,14 @@ application, which resets into its bootloader. The request goes out together
 with the [[#probe|probe]] every 100 ms until the node answers. The bootloader
 ignores it.
 
-`can-echo` and the applications of both VCM MCUs answer the request today. The
-other applications will. Each ECU refuses it when a reset would be unsafe:
+`can-echo` and the applications of both VCM MCUs and of the BMS answer the request
+today. That of the display will. Each ECU refuses it when a reset would be unsafe:
 
 | ECU | Refuses the request |
 | --- | --- |
 | VCM main MCU | In the Ready, Drive and Charge states |
 | VCM supervisor MCU | While it has safe power on, see [[Supervisor firmware#reset]] |
-| BMS | While any of its contactors is closed |
+| BMS | While any of its contactor outputs is on, see [[bms#reset]] |
 | Display | While the car moves |
 
 A refused request gets no answer and has no effect later. The programming

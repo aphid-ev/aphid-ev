@@ -155,16 +155,24 @@ fn inputs() -> impl Strategy<Value = Inputs> {
         currents,
         (any::<bool>(), voltages(), contacts()),
         boards,
-        contactor_command(),
+        (contactor_command(), any::<bool>()),
     )
         .prop_map(
-            |(currents, (safe_power, voltages, contacts), boards, contactor_command)| {
+            |(
+                currents,
+                (safe_power, voltages, contacts),
+                boards,
+                (contactor_command, reset_requested),
+            )| {
                 let mut inputs = Inputs {
                     voltages,
                     contacts,
                     safe_power,
                     boards,
-                    received: Received { contactor_command },
+                    received: Received {
+                        contactor_command,
+                        reset_requested,
+                    },
                     ..Inputs::default()
                 };
                 for (slot, current) in inputs.currents.iter_mut().zip(currents) {
@@ -179,6 +187,13 @@ fn inputs() -> impl Strategy<Value = Inputs> {
 /// before.
 fn check(bms: Bms, before: Contactors, inputs: &Inputs, outputs: &Outputs, config: &Config) {
     assert_eq!(outputs.contactors, outputs.status.contactors);
+    assert_eq!(
+        outputs.reset,
+        inputs.received.reset_requested && before.is_open()
+    );
+    if outputs.reset {
+        assert!(outputs.contactors.is_open());
+    }
     if outputs.status.state != BmsState::Following {
         assert!(outputs.contactors.is_open());
         assert_eq!(outputs.balancing, PerCell::default());
