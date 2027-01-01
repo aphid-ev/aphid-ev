@@ -20,6 +20,7 @@ pub use frame::{
 };
 pub use sequence::Sequence;
 
+use boot_protocol::SemVer;
 use can2::Direction;
 pub use can2::vcm::MainState;
 use can2::vcm::MonitorMode;
@@ -196,4 +197,7 @@ pub struct MonitorToMain {
     /// The level of the interlock input at the monitor, true when closed.
     pub interlock: bool,
     pub accelerator: Accelerator,
+    /// The version of the monitor's firmware, for the service tool. The monitor
+    /// is not on CAN2, so the main application answers for it.
+    pub firmware: SemVer,
 }

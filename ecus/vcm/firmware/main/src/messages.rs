@@ -35,10 +35,11 @@ pub static TO_BMS: Signal<CriticalSectionRawMutex, ContactorCommand> = Signal::n
 /// Has something only in the steps with a message for the display or the
 /// manager.
 pub static STATUS: Signal<CriticalSectionRawMutex, Numbered<Can2Message>> = Signal::new();
-/// The last request of the service tool, until the next step answers it. The
-/// tool sends the next one after the answer.
-pub static REQUEST: Signal<CriticalSectionRawMutex, Request> = Signal::new();
-pub static ANSWER: Signal<CriticalSectionRawMutex, Answer> = Signal::new();
+/// The last request of the service tool, with the node it is for, until the next
+/// step answers it. The tool sends the next one after the answer.
+pub static REQUEST: Signal<CriticalSectionRawMutex, (NodeId, Request)> = Signal::new();
+/// The answer, with the node that it is from.
+pub static ANSWER: Signal<CriticalSectionRawMutex, (NodeId, Answer)> = Signal::new();
 pub static TO_MONITOR: Signal<CriticalSectionRawMutex, MainToMonitor> = Signal::new();
 
 /// Receives EV-CAN. A bus error or a frame that does not decode is dropped.
@@ -67,7 +68,7 @@ pub async fn receive_can2(can: BufferedCanReceiver) -> ! {
         if let Ok((message, counter)) = Can2Message::from_can(&envelope.frame) {
             RECEIVED.put(|received| received.receive_can2(message, counter));
         } else if let Ok(frame) = Frame::from_can(&envelope.frame)
-            && let Ok((NodeId::VCM, request)) = Request::from_frame(&frame)
+            && let Ok(request) = Request::from_frame(&frame)
         {
             REQUEST.signal(request);
         } else if let Id::Standard(id) = envelope.frame.id()
@@ -134,8 +135,8 @@ pub async fn send_can2(mut can: BufferedCanSender) -> ! {
         {
             can.write(frame).await;
         }
-        if let Some(answer) = ANSWER.try_take()
-            && let Some(frame) = answer.to_frame(NodeId::VCM).to_can()
+        if let Some((node, answer)) = ANSWER.try_take()
+            && let Some(frame) = answer.to_frame(node).to_can()
         {
             can.write(frame).await;
         }

@@ -249,6 +249,13 @@ pub enum MonitorBoot {
     Caught,
 }
 
+/// The version of the monitor's firmware. It is not that of the main MCU.
+pub const MONITOR_VERSION: SemVer = SemVer {
+    major: 2,
+    minor: 3,
+    patch: 4,
+};
+
 /// How long the bootloader of the monitor waits after a reset.
 pub const MONITOR_BOOT_WAIT: u32 = 500;
 
@@ -605,12 +612,7 @@ impl Car {
         self.monitor = None;
         self.monitor_outputs = vcm_supervisor::Outputs::default();
         self.monitor_boot = Some(MonitorBoot::Waiting(self.now + MONITOR_BOOT_WAIT));
-        let version = SemVer {
-            major: 1,
-            minor: 0,
-            patch: 0,
-        };
-        BootFrame::wakeup(NodeId::VCM_MONITOR, &Ok(version))
+        BootFrame::wakeup(NodeId::VCM_MONITOR, &Ok(MONITOR_VERSION))
     }
 
     /// The bootloader of the monitor. Gives its answers.
@@ -709,7 +711,9 @@ impl Car {
                 inputs.main = Some(message.unwrap());
             }
         }
-        let monitor = self.monitor.get_or_insert_with(|| Supervisor::new(now));
+        let monitor = self
+            .monitor
+            .get_or_insert_with(|| Supervisor::new(now).with_firmware(MONITOR_VERSION));
         self.monitor_outputs = monitor.step(now, &inputs, &());
         let mut buffer = [0; MonitorToMain::FRAME_SIZE];
         let bytes = self.monitor_outputs.main.encode(&mut buffer).unwrap();
@@ -788,19 +792,27 @@ impl Car {
         self.serial = self.outputs.monitor.encode(&mut buffer).unwrap().to_vec();
     }
 
-    /// Sends a request from the service tool, and gives the answer. Both go over
-    /// the bus as frames.
+    /// Sends a request from the service tool to the VCM, and gives the answer.
     pub fn ask(&mut self, request: Request) -> Answer {
-        let frame = request.to_frame(NodeId::VCM);
-        let (node, request) = Request::from_frame(&frame).unwrap();
-        assert_eq!(node, NodeId::VCM);
-        let answer =
-            self.settings
-                .answer(request, &mut self.inputs, &self.outputs, &mut self.memory);
+        self.ask_node(NodeId::VCM, request).unwrap()
+    }
+
+    /// The same for any node, with `None` when the VCM does not answer. Both go over
+    /// the bus as frames.
+    pub fn ask_node(&mut self, node: NodeId, request: Request) -> Option<Answer> {
+        let frame = request.to_frame(node);
+        let (to, request) = Request::from_frame(&frame).unwrap();
+        let answer = self.settings.answer_from(
+            to,
+            request,
+            &mut self.inputs,
+            &self.outputs,
+            &mut self.memory,
+        )?;
         self.config = self.settings.config().clone();
-        let frame = answer.to_frame(NodeId::VCM);
-        assert_eq!(Answer::from_frame(&frame), Ok((NodeId::VCM, answer)));
-        answer
+        let frame = answer.to_frame(node);
+        assert_eq!(Answer::from_frame(&frame), Ok((node, answer)));
+        Some(answer)
     }
 
     /// The main MCU resets and its application starts after `silence`. The

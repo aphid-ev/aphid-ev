@@ -82,6 +82,9 @@ name = "boot-protocol"
 version = "0.1.0"
 dependencies = [
  "crc",
+ "defmt 1.2.0",
+ "postcard",
+ "serde",
 ]
 
 [[package]]
@@ -1234,6 +1237,7 @@ checksum = "77439c1b53d2303b20d9459b1ade71a83c716e3f9c34f3228c00e6f185d6c002"
 name = "vcm-common"
 version = "0.1.0"
 dependencies = [
+ "boot-protocol",
  "can2",
  "cobs",
  "crc",

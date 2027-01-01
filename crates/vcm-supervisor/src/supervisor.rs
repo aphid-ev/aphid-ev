@@ -9,7 +9,7 @@
 
 use crate::accelerator::AcceleratorCheck;
 use crate::monitor::{DirectionMonitor, DriveConditions, TorqueMonitor};
-use boot_protocol::{Frame as BootFrame, NodeId};
+use boot_protocol::{Frame as BootFrame, NodeId, SemVer};
 use ecu_core::{Application, Duration, Fresh, HeartbeatStatus, Instant, Millivolts};
 use ev_can::{InverterStatus, Message, TorqueRequest};
 use vcm_common::high_side::{Channel, Channels, HighSideSense, Load};
@@ -102,6 +102,7 @@ pub struct Outputs {
 /// The monitor application. A new one is made at every reset.
 #[derive(Debug, Clone)]
 pub struct Supervisor {
+    firmware: SemVer,
     state: MonitorState,
     /// When the monitor entered its state.
     entered: Instant,
@@ -120,6 +121,7 @@ impl Supervisor {
     /// The application as it starts at `now`, in Init.
     pub const fn new(now: Instant) -> Self {
         Self {
+            firmware: SemVer::NONE,
             state: MonitorState::Init,
             entered: now,
             main: Link::new(now, None),
@@ -129,6 +131,11 @@ impl Supervisor {
             motor_rpm: Fresh::new(MOTOR_SPEED_TIMEOUT),
             high_side: HighSideSense::new(now),
         }
+    }
+
+    /// Reports `firmware` as the version of the running firmware.
+    pub const fn with_firmware(self, firmware: SemVer) -> Self {
+        Self { firmware, ..self }
     }
 
     /// The state after the last step.
@@ -276,6 +283,7 @@ impl Application for Supervisor {
                 safe_power,
                 interlock: inputs.interlock,
                 accelerator: inputs.accelerator,
+                firmware: self.firmware,
             },
             reset,
         }

@@ -175,7 +175,16 @@ impl NodeId {
 
 /// An application version, from its image header and reported in the wakeup
 /// frame.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(
+    feature = "postcard",
+    derive(
+        serde::Serialize,
+        serde::Deserialize,
+        postcard::experimental::max_size::MaxSize
+    )
+)]
 pub struct SemVer {
     pub major: u8,
     pub minor: u8,

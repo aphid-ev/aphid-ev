@@ -6,6 +6,7 @@ use can2::{
 };
 use ecu_core::{Application, Distance, Instant, Milliamperes, Millivolts};
 use ev_can::InverterStatus;
+use parameters::SemVer;
 use proptest::prelude::*;
 use vcm_common::link::{Accelerator, Header, MonitorFault, MonitorState, MonitorToMain, Sequence};
 use vcm_control::inputs::{Analog, Received, Switches};
@@ -128,15 +129,29 @@ fn monitor() -> impl Strategy<Value = MonitorToMain> {
                 supply,
             }
         });
-    (header, state, any::<[bool; 2]>(), accelerator).prop_map(
-        |(header, state, [safe_power, interlock], accelerator)| MonitorToMain {
-            header,
-            state,
-            safe_power,
-            interlock,
-            accelerator,
-        },
+    (
+        header,
+        state,
+        any::<[bool; 2]>(),
+        accelerator,
+        any::<[u8; 3]>(),
     )
+        .prop_map(
+            |(header, state, [safe_power, interlock], accelerator, [major, minor, patch])| {
+                MonitorToMain {
+                    header,
+                    state,
+                    safe_power,
+                    interlock,
+                    accelerator,
+                    firmware: SemVer {
+                        major,
+                        minor,
+                        patch,
+                    },
+                }
+            },
+        )
 }
 
 /// A status or measurements from either BMS, with any content that decodes.

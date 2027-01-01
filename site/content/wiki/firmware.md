@@ -239,7 +239,7 @@ requests and no replies, so a lost frame needs no retry.
 | Message | Carries |
 | --- | --- |
 | Main to monitor | The main application's state, the selected direction, the safe power request, and ACCEL 1, ACCEL 2 and the sensor supply as the main MCU measures them |
-| Monitor to main | The monitor's state with the fault that latched it, whether safe power is on, the interlock input, and ACCEL 1, ACCEL 2 and the sensor supply as the monitor measures them |
+| Monitor to main | The monitor's state with the fault that latched it, whether safe power is on, the interlock input, ACCEL 1, ACCEL 2 and the sensor supply as the monitor measures them, and the version of its firmware |
 
 A frame holds the protocol version in one byte, the message, and a
 CRC-16/IBM-3740 of both. COBS encodes the frame and a zero byte ends it.

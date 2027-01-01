@@ -544,6 +544,7 @@ impl Application for Vcm {
             // The reset clears the faults, so each one is in the log first.
             reset: self.shutdown.step(self.power.is_on()) && new_fault.is_none(),
             gateway: self.gateway,
+            monitor_firmware: self.monitor.latest(now).map(|message| message.firmware),
         };
         outputs.status = self.status.next().map(|(status, counter)| Numbered {
             message: self.status_message(now, status, inputs, &outputs, config),
