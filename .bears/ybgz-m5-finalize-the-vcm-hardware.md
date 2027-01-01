@@ -20,7 +20,7 @@ A VCM board that is designed, built and brought up, tagged `vcm-hw-revA`.
 ## Scope
 - Schematic and layout in `ecus/vcm/hardware`, to the pinout and MCUs fixed in M1.
 - Clean ERC and DRC under `just vcm ci-hardware`.
-- Ordering, assembly and bring-up: supplies, both MCUs on the probe, CAN1 and CAN2 transceivers, inputs and high-side outputs.
+- Ordering, assembly and bring-up: supplies, both MCUs on the probe, EV-CAN and Aphid-CAN transceivers, inputs and high-side outputs.
 - The `vcm` wiki page's hardware section kept true.
 
 Mostly manual: KiCad work, ordering and bench checks are the user's.

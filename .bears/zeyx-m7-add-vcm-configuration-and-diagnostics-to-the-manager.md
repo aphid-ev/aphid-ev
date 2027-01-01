@@ -19,7 +19,7 @@ From the manager, the user can read and change the VCM's parameters (pedal calib
 
 ## Scope
 - A VCM page in the manager, using the parameter protocol from M1.
-- Live data from CAN1 and CAN2, fault codes and a bus log you can save.
+- Live data from EV-CAN and Aphid-CAN, fault codes and a bus log you can save.
 - Pedal calibration as a guided procedure.
 - The resolver offset of the inverter, since the motor and the inverter come from different cars.
 

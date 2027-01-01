@@ -45,7 +45,7 @@ Agreed on 2026-12-20. No rail gets a whole layer.
 | L6 | Signal routing, and wide `+12V` pours for the output drivers |
 
 - L4 is `+3V3_MAIN` by default, because about 25 clamp diodes and pull-ups across the board use that rail. The other rails are islands cut out of it.
-- `+3V3_MON` is one island under the G431. Besides the MCU, its regulator and the CAN1 transceiver, only seven clamps use it: the three accelerator channels, the home switch, `BRAKE1`, `BRAKE2` and `INTLK`. Place those channels next to the monitor.
+- `+3V3_MON` is one island under the G431. Besides the MCU, its regulator and the EV-CAN transceiver, only seven clamps use it: the three accelerator channels, the home switch, `BRAKE1`, `BRAKE2` and `INTLK`. Place those channels next to the monitor.
 - `+5V` is an island near the regulators and the CAN transceivers.
 - `+12V` is an island from the reverse-polarity FET to the VNQ7050s and the DRV8876. Pours on L1 or L6 carry the load current.
 - A clamp or pull-up that sits away from its island takes a 0.2 mm track to the rail. They carry a few milliamps at most.

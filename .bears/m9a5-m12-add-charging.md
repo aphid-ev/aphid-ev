@@ -19,9 +19,9 @@ depends_on:
 The car charges from AC through the Mitsubishi Outlander OBC, with the BMS limiting current to what the cells accept, and runs its 12 V DC/DC whenever it is on.
 
 ## Scope
-- The OBC and DC/DC messages on CAN1 in `crates/ev-can`.
+- The OBC and DC/DC messages on EV-CAN in `crates/ev-can`.
 - Charge control in the VCM: starting the charge on the proximity pilot, the inlet lock and status LEDs, the request to the OBC, stopping on BMS limits or faults.
-- Charge-current limits from the BMS over CAN2.
+- Charge-current limits from the BMS over Aphid-CAN.
 - Charge status in the manager.
 - The `obc` and `ev-can` wiki pages.
 

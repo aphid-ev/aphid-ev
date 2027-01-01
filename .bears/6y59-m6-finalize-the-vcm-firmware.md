@@ -21,17 +21,17 @@ Main and monitor firmware that drive the car: torque from the pedal, direction, 
 ## Scope
 - Behaviour in `crates/vcm-control` (main), `crates/vcm-supervisor` (monitor), `crates/vcm-common` (both) and `crates/ev-can`, with host tests; `ecus/vcm/firmware/{main,monitor}` wire it to the peripherals.
 - `crates/ecu-core` and `ecus/common`, which the BMS firmware (M9) also uses.
-- Main: throttle, direction, torque requests on EV-CAN, inverter status, CAN2 messages and parameters from M1, high-side outputs.
+- Main: throttle, direction, torque requests on EV-CAN, inverter status, Aphid-CAN messages and parameters from M1, high-side outputs.
 - Monitor: throttle plausibility, torque cross-check, main/monitor heartbeat, interlock and the contactor supply.
 - Linked behind the bootloader from M3.
 
 Charging is M12. Configuration pages are M7.
 
 ## Decisions
-- Each fault has a fixed code, a name, a description and probable causes in one shared place. The VCM sends its latched faults on CAN2, and the display and the manager show them (`6y59.8u`). The user decided this on 2026-12-31.
+- Each fault has a fixed code, a name, a description and probable causes in one shared place. The VCM sends its latched faults on Aphid-CAN, and the display and the manager show them (`6y59.8u`). The user decided this on 2026-12-31.
 - The VCM keeps the odometer (`6y59.gn`) and one log of the faults for the whole car (`6y59.44`) in its FRAM. The BMS controllers have no log. The user decided this on 2026-12-31.
 - No version of the serial link may lock the VCM out of an update. The main MCU can be updated without the monitor, and the monitor with only a working main MCU (2026-12-30).
-- The VCM main MCU forwards the inverter's diagnostics and the updates of the monitor between CAN2 and CAN1, and nothing else, only in the service mode with the contactors open (`6y59.2t`). The user decided this on 2026-12-30.
+- The VCM main MCU forwards the inverter's diagnostics and the updates of the monitor between Aphid-CAN and EV-CAN, and nothing else, only in the service mode with the contactors open (`6y59.2t`). The user decided this on 2026-12-30.
 - The VCM never resets on a request over CAN in ready or active mode (`thmn.89`). The user decided this on 2026-12-22.
 - The structure on the `firmware` wiki page: one step function per MCU, time and inputs as arguments, complete outputs on every step. `vcm-control` and `vcm-supervisor` never depend on each other.
 - The monitor has no parameters and stores nothing in flash. Its limits are constants, specified on the `monitor-firmware` wiki page under "Fixed limits". It does not compare the size of the torque with the pedal position; it checks limits that hold for any torque map.

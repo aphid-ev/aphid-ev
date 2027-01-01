@@ -12,7 +12,7 @@ depends_on:
 ---
 
 ## Summary
-The BMS controllers and the display sleep until the TJA1043 sees its wake pattern on CAN2. About 0.4 % of the parameter requests do not have the pattern, and repeating such a request does not help, because the bits are the same. See "CAN transceiver" on the `bms` wiki page.
+The BMS controllers and the display sleep until the TJA1043 sees its wake pattern on Aphid-CAN. About 0.4 % of the parameter requests do not have the pattern, and repeating such a request does not help, because the bits are the same. See "CAN transceiver" on the `bms` wiki page.
 
 ## Steps
 - Before the first request to a node, send `Request::FirmwareVersion` and repeat it until the node answers or a time-out ends. By calculation, this request has the pattern for all 16 node IDs.

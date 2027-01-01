@@ -47,7 +47,10 @@ Applies to everything under `ecus/`. The bootloader has additional rules in
   library in `ecus/libraries`, referenced by a `${KIPRJMOD}`-relative path.
 - KiCad 10 projects. Treat `.kicad_sch` and `.kicad_pcb` as read-only: read
   them to answer questions, but layout and schematic changes are made in
-  KiCad by the user. Do not hand-edit them.
+  KiCad by the user. The exception is a rename of something that exists, such
+  as a net or a sheet, which an agent may do in the files while the project is
+  closed in KiCad. Export the netlist, ERC and DRC with `kicad-cli` before and
+  after, and check that only names differ.
 - Boards are 4-layer unless routing needs six. Each project's
   `<name>.kicad_dru` is a symlink to a shared rule file in `ecus/`:
   `pcb-4layer.kicad_dru` by default, which any mainstream prototype fab can

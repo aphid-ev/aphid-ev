@@ -18,7 +18,7 @@ After a charge, the contactors stay closed for up to 10 hours while the cells ba
 
 ## Steps
 - Charge the car, leave the cable connected and wait until the balancing runs.
-- Read the string current in the manager or from a CAN2 log, for at least 15 minutes. Write down which 12 V loads are on.
+- Read the string current in the manager or from an Aphid-CAN log, for at least 15 minutes. Write down which 12 V loads are on.
 - Read the lowest state of charge before and after a full balancing, and the difference between the highest and the lowest cell.
 
 ## Expected result

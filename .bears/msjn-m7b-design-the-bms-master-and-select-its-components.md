@@ -40,7 +40,7 @@ Made by the user on 2026-12-22:
 - One isoSPI chain, not a ring. A broken wire makes the BMS request a controlled open after 500 ms.
 
 Already settled in `6duk`:
-- The signals in `wiring/components/battery/bms_master.wb`, one board for both packs, STM32G491 with 512 KB, an FRAM for the parameters, sleep with wake on CAN2.
+- The signals in `wiring/components/battery/bms_master.wb`, one board for both packs, STM32G491 with 512 KB, an FRAM for the parameters, sleep with wake on Aphid-CAN.
 
 Made by the user on 2026-12-23: the CAN transceiver is the TJA1043T and not the TCAN1043A-Q1 of `msjn.74`. The other boards have the TJA1042, and JLCPCB has a large stock of it.
 
@@ -58,7 +58,7 @@ None.
 
 ## Safety
 - The isolation between the pack and the 12 V side holds on every board and in every fault of a single part.
-- The master can open its contactors whatever CAN2 or the cell modules do.
+- The master can open its contactors whatever Aphid-CAN or the cell modules do.
 - The limits, times and reactions on the `safety` and `contactors` pages are the requirement. A task that finds that a circuit cannot meet one asks the user. It does not change the page.
 
 ## Acceptance

@@ -35,7 +35,7 @@ product: there is no series production, EMC test or UL review.
 - `ecus/bootloader/` — bootloader shared by all ECUs, plain Rust without embassy.
 - `ecus/can-usb/host/` — host-side USB library for the CAN/USB interface (host workspace member).
 - `apps/manager/` — desktop app (egui) for parameters and firmware updates over CAN.
-- `apps/display-sim/` — the driver display in a window on the PC, with simulated CAN2 messages.
+- `apps/display-sim/` — the driver display in a window on the PC, with simulated Aphid-CAN messages.
 - `tools/` — host CLIs used by the build.
 
 aphid and wirebug live in their own repositories. Do not vendor or patch them
