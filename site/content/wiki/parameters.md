@@ -9,7 +9,7 @@ A parameter is a value that can be changed without new firmware, such as
 the pedal calibration of the [[vcm|VCM]] or the cell limits of the
 [[bms|BMS]]. This page specifies how the ECUs define and store their
 parameters, and the protocol that the manager app uses to read and write
-them on CAN2. `crates/parameters` implements it. The VCM main application is the
+them on Aphid-CAN. `crates/parameters` implements it. The VCM main application is the
 only one that uses it so far, and the manager cannot write parameters yet.
 
 The VCM main application and both BMS controllers have parameters. The
@@ -131,7 +131,7 @@ command does not use are 0.
 - **Firmware version** is the version in the image header of the running
   application. It is a command and not a parameter, so an app with any
   table can read it, and a release does not change the fingerprint.
-  The monitor of the VCM is not on CAN2, so the main MCU answers for its node ID.
+  The monitor of the VCM is not on Aphid-CAN, so the main MCU answers for its node ID.
   It answers this command with the version that the monitor reports, and refuses
   every other as unknown. It gives no answer while it does not hear the monitor,
   for example because the two have different [[firmware#version|link versions]].

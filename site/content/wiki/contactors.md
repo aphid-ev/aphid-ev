@@ -78,7 +78,7 @@ monitor.
 
 # Voltage measurements {#measurements}
 
-Each BMS measures two voltages in its pack and reports both on CAN2:
+Each BMS measures two voltages in its pack and reports both on Aphid-CAN:
 
 - `V_stack`, across the cell stack, inside the contactors. The BMS checks
   it against the sum of its cell voltages and reports a stack voltage fault
@@ -100,7 +100,7 @@ the other pack is about 200 V, and that pack then fails the weld check.
 
 Each BMS also measures the string current on the [[bms#shunt|shunt]] in its pack.
 
-The [[inverter]] reports the DC-link voltage `V_link` on CAN1. Once the
+The [[inverter]] reports the DC-link voltage `V_link` on EV-CAN. Once the
 contactors are closed, `V_link` equals `V_out` of the front pack plus `V_out`
 of the rear pack.
 
@@ -152,9 +152,9 @@ mismatch:
 - A broken lead reads as an open contact. It hides a weld, which the voltages then
   still find.
 
-# CAN2 traffic {#can2}
+# Aphid-CAN traffic {#aphid-can}
 
-The [[EV-CAN#vehicle-buses|CAN2]] message crate defines the frames. This
+The [[Aphid-CAN]] message crate defines the frames. This
 page sets what they carry and how often.
 
 | Message | From | Period | Content |
@@ -241,15 +241,15 @@ monitor enabling safe power and the first close command, and after a
 controlled open. The BMS only reports it. The VCM uses that report to check
 the high-side switch.
 
-A BMS wakes on CAN2 traffic. It stops sending **1 s** after the last valid
+A BMS wakes on Aphid-CAN traffic. It stops sending **1 s** after the last valid
 message from the VCM or the service tool, and goes back to sleep after
 **5 s** when all its outputs are off. The status messages of the other BMS
-do not keep it awake. [[EV-CAN#sleep]] has the rule for every node on CAN2.
+do not keep it awake. [[Aphid-CAN#sleep]] has the rule for every node on Aphid-CAN.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Sleep
-    Sleep --> Blocked: CAN2 traffic
+    Sleep --> Blocked: Aphid-CAN traffic
     Following --> Blocked: Command lost for 100 ms, safe power lost, or front pack not precharged
     Blocked --> Sleep: Not kept awake for 5 s
     Blocked --> Following: Command with every output open, measurements valid
@@ -264,7 +264,7 @@ valid measurements the BMS cannot tell that the cause of the trip has gone.
 
 `Following` drives the outputs as commanded. `Blocked` and `Tripped` hold
 every output off. A reset leads to `Blocked` from every state. The start has a
-block reason of its own on CAN2. An older VCM reads it as an unknown reason and
+block reason of its own on Aphid-CAN. An older VCM reads it as an unknown reason and
 still acts on the block.
 
 # VCM contactor states {#states}
@@ -426,7 +426,7 @@ sequenceDiagram
     M->>F: Close negative and precharge
     loop Every 10 ms, at most 500 ms
         F-->>M: V_stack, V_out
-        I-->>M: V_link on CAN1
+        I-->>M: V_link on EV-CAN
     end
     M->>F: Close negative, precharge and positive
     M->>F: Close negative and positive, 50 ms later

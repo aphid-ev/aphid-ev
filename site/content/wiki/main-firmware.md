@@ -225,7 +225,7 @@ little is no fault. Both values are proposals until the pedal is built.
 
 # Fault reports {#fault-reports}
 
-The VCM sends its latched faults on [[EV-CAN#can2-messages|CAN2]], for the [[display]] and the
+The VCM sends its latched faults on [[Aphid-CAN#messages|Aphid-CAN]], for the [[display]] and the
 service tool. Neither of them shows the faults yet. Each message has one fault, and the VCM goes
 through them in turn, one every **200 ms**. With no fault the message says so, so a VCM without
 faults differs from one that does not send.
@@ -277,7 +277,7 @@ lost. A fault that also takes the supply from the VCM may not be stored.
 
 # Live data {#live-data}
 
-The VCM sends its inputs, its outputs and its internal values on [[EV-CAN#can2-messages|CAN2]], for a
+The VCM sends its inputs, its outputs and its internal values on [[Aphid-CAN#messages|Aphid-CAN]], for a
 page in the manager. The manager does not show them yet. No other unit uses them, and nothing turns them
 on or off.
 
@@ -366,10 +366,10 @@ before the inspection.
 
 # Service mode {#service-mode}
 
-The [[EV-CAN#service-socket|service socket]] is on CAN2, while the inverter and the monitor are on
-CAN1. In the service mode the main MCU works as a gateway for two jobs. Only these frames pass:
+The [[Aphid-CAN#service-socket|service socket]] is on Aphid-CAN, while the inverter and the monitor are on
+EV-CAN. In the service mode the main MCU works as a gateway for two jobs. Only these frames pass:
 
-| Job | From CAN2 to CAN1 | From CAN1 to CAN2 |
+| Job | From Aphid-CAN to EV-CAN | From EV-CAN to Aphid-CAN |
 | --- | --- | --- |
 | Diagnostics of the inverter, for the resolver offset | `0x784` | `0x78C` |
 | [[bootloader#update|Update]] of the monitor | `0x7B4`, `0x7D4`, `0x7E4`, `0x7F4` | `0x7EF`, `0x7FF` |
@@ -389,7 +389,7 @@ not start. The VCM holds its own supply, also with the key off.
 - For the inverter the EV relay is on.
 - For the monitor the relay goes off when the DC link is discharged, so the inverter and the charger
   stay out of the update. The monitor then is the only unit that
-  [[VCM electrical#can|acknowledges]] the frames on CAN1.
+  [[VCM electrical#can|acknowledges]] the frames on EV-CAN.
 
 **End.** The job ends when the service tool has sent no frame for it for 5 s. A job of the other kind
 can start then. The contactors stay open until the key has been off, so they do not close while
@@ -434,7 +434,7 @@ the [[Monitor firmware#torque|monitor]].
 
 ## Change the parameters {#tuning}
 
-Connect the service tool to CAN2. A passenger can change most parameters while someone else
+Connect the service tool to Aphid-CAN. A passenger can change most parameters while someone else
 drives. The new value is used from the next step of the application, and more torque still comes
 through the time constant for growing torque. A host test changes random parameters in a
 simulated car that drives, and the monitor never trips.

@@ -217,7 +217,7 @@ reached zero for a temperature, or before the fast fall for a voltage.
 The times, the 10 %, the 5 A and the 50 A·s are constants in the firmware.
 
 The trip after 1.5 s only acts when the VCM has failed to react. It is the second channel for
-the cells, since the monitor cannot see CAN2.
+the cells, since the monitor cannot see Aphid-CAN.
 
 ### Current above the reported limit {#overshoot}
 

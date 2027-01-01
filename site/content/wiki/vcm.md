@@ -73,7 +73,7 @@ executing as expected. The two communicate over a serial link.
 - **Off:** the main contactors and EV-system relay are open. The VCM
   sleeps on its always-on supply. The BMS controllers sleep unless they
   are keeping themselves alive, and so does the [[display]]. Traffic on
-  CAN2 wakes them; see [[EV-CAN#sleep]]. The key or a charge cable on the
+  Aphid-CAN wakes them; see [[Aphid-CAN#sleep]]. The key or a charge cable on the
   proximity pilot wakes the VCM.
 - **On:** the key is in RUN. The control networks and switched EV loads are
   powered. The VCM closes the main contactors as soon as its safety checks
@@ -175,8 +175,8 @@ them on the other row, so position n faces position n + 10.
 
 | Pin | Plug A, black | Pin | Plug A, black |
 | --- | --- | --- | --- |
-| 1 | CAN1 H | 11 | CAN1 L |
-| 2 | CAN2 H | 12 | CAN2 L |
+| 1 | EV-CAN H | 11 | EV-CAN L |
+| 2 | Aphid-CAN H | 12 | Aphid-CAN L |
 | 3 | ACCEL 5V | 13 | ACCEL GND |
 | 4 | ACCEL 1 | 14 | ACCEL 2 |
 | 5 | BRAKE 1 | 15 | ACCEL HOME |
@@ -216,17 +216,17 @@ their feeds, and the accelerator sensor on the VCM's 5 V supply.
 The harness drawings of the branches to these inputs are on the
 [[Cab loom]] page.
 
-### CAN1 (high/low)
+### EV-CAN (high/low)
 
 Used to communicate with [[EV-CAN]] nodes: the Nissan Leaf inverter and
 the [[obc|Mitsubishi OBC/DC-DC]]. Available to both the main and the
 monitor microcontroller.
 
-### CAN2 (high/low)
+### Aphid-CAN (high/low)
 
 Used to communicate with the DIY vehicle systems: the front and rear
 [[bms|BMS]] controllers, and the planned [[display]].
-Only available to the main controller. See [[EV-CAN#vehicle-buses]].
+Only available to the main controller. See [[Aphid-CAN]].
 
 ### Safe power (SAFE PWR)
 
@@ -331,8 +331,8 @@ pleasant to work with.
 
 Both microcontrollers run the [[bootloader|CAN bootloader]] that the other
 DIY ECUs use, so the firmware is updated without opening the enclosure. The
-main MCU is updated over CAN2, which is on the
-[[EV-CAN#service-socket|service socket]]. The monitor is only on CAN1. It is
+main MCU is updated over Aphid-CAN, which is on the
+[[Aphid-CAN#service-socket|service socket]]. The monitor is only on EV-CAN. It is
 updated through the main MCU, which forwards the frames in its
 [[main-firmware#service-mode|service mode]]. Each has its own build of the bootloader, with its
 own [[bootloader#node-ids|node ID]]. [[VCM electrical#mcu-link]] has the CAN pins and the option

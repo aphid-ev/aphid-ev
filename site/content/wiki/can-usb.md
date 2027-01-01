@@ -26,8 +26,8 @@ flowchart LR
 
 The interface is not an ECU and has no CAN bootloader. It runs from the
 start of flash and is flashed with a debug probe on the STDC14 connector.
-In the car it connects to CAN2 at the OBD-2
-[[EV-CAN#service-socket|service socket]].
+In the car it connects to Aphid-CAN at the OBD-2
+[[Aphid-CAN#service-socket|service socket]].
 
 # Hardware
 

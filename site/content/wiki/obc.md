@@ -11,7 +11,7 @@ therefore use a more easily packaged combined on-board charger (OBC) and
 DC-DC converter from a Mitsubishi Outlander PHEV. The OBC charges the
 traction battery from single-phase AC. The DC-DC converter supplies the
 12 V system and maintains the auxiliary battery. The VCM controls the unit
-over CAN1 and two discrete signals.
+over EV-CAN and two discrete signals.
 
 Facts about the unit from the sources listed under [[#sources]]:
 
@@ -79,13 +79,13 @@ A 13-way connector on a short tail. The mating half is Sumitomo 6189-1092.
 | --- | --- | --- |
 | 4 | DC SW, DC-DC enable | VCM output |
 | 5 | CHIN | Not used |
-| 6 | CAN H | CAN1 |
+| 6 | CAN H | EV-CAN |
 | 7 | Sense | Always-on 12 V, 7.5 A fuse |
 | 8 | IGCT, main 12 V supply | EV relay |
 | 9 | Control pilot | Charge inlet CP |
 | 10 | Ground | Ground stud |
 | 12 | CHOT | Not used |
-| 13 | CAN L | CAN1 |
+| 13 | CAN L | EV-CAN |
 
 Pins 1, 2, 3 and 11 are empty. CHIN and CHOT are a serial link to
 Mitsubishi's remote-control unit.
@@ -112,9 +112,9 @@ Measure it on the bench.
 
 # CAN interface
 
-The unit is an unterminated intermediate node on CAN1, between the VCM and
+The unit is an unterminated intermediate node on EV-CAN, between the VCM and
 the inverter, at 500 kbit/s. It has no termination resistor. See
-[[EV-CAN#vehicle-buses]].
+[[EV-CAN#topology]].
 
 # DC-DC {#dcdc}
 

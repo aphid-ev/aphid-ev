@@ -7,13 +7,13 @@ created: 2026-12-21
 
 The driver display is a round screen that will replace the speedometer of
 the 1961 Beetle. It keeps the look of the original VDO dial. It gets what it
-shows from the [[vcm|VCM]] over [[EV-CAN#vehicle-buses|CAN2]], except the
+shows from the [[vcm|VCM]] over [[Aphid-CAN]], except the
 [turn signal lamp](#turn-signal), which has an input of its own.
 
 The display and the MCU are chosen. The board is not designed. The firmware in
 [`ecus/display/firmware`](https://github.com/aphid-ev/aphid-ev/tree/main/ecus/display/firmware)
 is written for ST's development kit STM32U5G9J-DK1. It shows a test pattern on
-the kit's own screen for five seconds, and then the dial with simulated CAN2
+the kit's own screen for five seconds, and then the dial with simulated Aphid-CAN
 messages. It has not run on the kit yet.
 
 # What it shows {#views}
@@ -27,7 +27,7 @@ messages. It has not run on the kit yet.
 | Not kept awake for 1 s | Nothing, the backlight is off |
 | Not kept awake for 5 s | Asleep |
 
-[[EV-CAN#sleep]] says what keeps the display awake.
+[[Aphid-CAN#sleep]] says what keeps the display awake.
 
 READY tells the driver that the car can be put into gear. It comes on when
 the driver has turned the key to START, the contactors are closed and no
@@ -121,7 +121,7 @@ changes its rate because of a broken bulb, the driver sees it on the display.
 
 The lead does not keep the display awake, so a lead that is stuck at 12 V does
 not drain the battery through the screen. The VCM keeps the display awake while
-the key is on. If CAN2 is cut while driving, the display goes dark after 1 s,
+the key is on. If Aphid-CAN is cut while driving, the display goes dark after 1 s,
 and the symbol with it.
 
 The input will have the circuit of the
@@ -220,13 +220,13 @@ box, through a fuse of its own in the dash. It grounds to the body there.
 Which terminal of the fuse box is always live has to be checked in the car,
 and the fuse is sized when the board's current is known.
 
-The display sleeps while the car is off. Traffic on CAN2 wakes it, in the
-same way as the [[bms|BMS]] controllers; see [[EV-CAN#sleep]]. It also wakes
+The display sleeps while the car is off. Traffic on Aphid-CAN wakes it, in the
+same way as the [[bms|BMS]] controllers; see [[Aphid-CAN#sleep]]. It also wakes
 for the [[can-usb|CAN/USB interface]], so its firmware can be
 changed with the key off. A watchdog resets a display that hangs, because it
 would otherwise stay on and drain the 12 V battery.
 
-![Schematic of the driver display with CAN2 from the front battery pack through the service socket, its ground to the body and notes about the 12 V supply and the turn signal lead](/static/generated/wiring/driver_display.svg#inline "Driver display")
+![Schematic of the driver display with Aphid-CAN from the front battery pack through the service socket, its ground to the body and notes about the 12 V supply and the turn signal lead](/static/generated/wiring/driver_display.svg#inline "Driver display")
 
 The loom drawings are on [[Cab loom#display-branch]].
 
@@ -240,23 +240,23 @@ Three other supplies were rejected:
   and brake switch 2, and the display would go dark if the VCM opened the
   relay because of a fault.
 
-# CAN2 {#can}
+# Aphid-CAN {#can}
 
 The VCM sends two messages to the display. Their layout is in
-[`crates/can2`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/can2).
+[`crates/aphid-can`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/aphid-can).
 
 | Message | Identifier | Period | Content |
 | --- | --- | --- | --- |
 | Vehicle status | `0x600` | 50 ms | Speed, state of charge, state, direction |
 | Trip status | `0x610` | 200 ms | Battery power, odometer in metres |
 
-CAN2 also carries the [[contactors#can2|contactor commands]], and a BMS that
+Aphid-CAN also carries the [[contactors#aphid-can|contactor commands]], and a BMS that
 gets none for 100 ms opens its contactors. The display therefore sends only
 its bootloader's frames and the answers to parameter requests, and its
 transceiver has to release the bus by itself when the MCU holds the transmit
 pin active.
 
-CAN2 reaches the display from the front battery pack, through the
-[[EV-CAN#service-socket|service socket]] under the dash. The display is the end
+Aphid-CAN reaches the display from the front battery pack, through the
+[[Aphid-CAN#service-socket|service socket]] under the dash. The display is the end
 of the bus and has a 120 Ω termination; the other one is in the VCM. With
 the display unplugged the bus has one termination left.
