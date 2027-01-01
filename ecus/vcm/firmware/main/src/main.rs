@@ -12,6 +12,7 @@ mod gateway;
 mod messages;
 
 use board::{AnalogPins, Board, Controls, Fram, SwitchPins};
+use boot_protocol::EcuType;
 use cortex_m::peripheral::SCB;
 use defmt::{info, unwrap, warn};
 use ecu_common::{Clock, Io, StepLoop};
@@ -23,6 +24,10 @@ use vcm_common::high_side::{Channels, Load};
 use vcm_common::link::MainState;
 use vcm_control::{Config, Inputs, Outputs, Settings, Vcm};
 use {defmt_rtt as _, panic_probe as _};
+
+// The header that the bootloader checks before it starts this image. memory.x
+// reserves its place.
+boot_protocol::image_header!(Some(EcuType::VcmMain));
 
 /// The pins and messages, as the step loop uses them.
 struct MainIo {

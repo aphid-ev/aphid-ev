@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths: &paths
       - ecus/bootloader/**
+      - ecus/seal.just
       - crates/**
       - tools/boot-image/**
       - Cargo.toml

@@ -17,4 +17,8 @@ revision has been tagged. The clocks and the step loop are in
 [`crates/ev-can`](../../crates/ev-can/).
 
 Recipes: `just vcm build | check | erc | drc | export | ci`, and
-`just vcm flash main` or `just vcm flash monitor`.
+`just vcm flash main` or `just vcm flash monitor`. Both run behind the
+[bootloader](../bootloader/), which has to be on the MCU first:
+`just bootloader flash vcm-main` or `just bootloader flash vcm-monitor`. The
+build writes the image for an update over CAN next to the ELF, as `vcm-main.bin`
+and `vcm-monitor.bin`.

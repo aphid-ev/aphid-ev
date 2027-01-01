@@ -42,8 +42,8 @@ In addition to `ecus/AGENTS.md`.
   into the bootloader.
 - The image header is part of that contract: `HEADER_OFFSET` in
   `crates/boot-protocol/src/image.rs`, the `.image_header` section and
-  `_stext` in each application's `memory.x`, and the image tool
-  `tools/boot-image`. An image that was not sealed by the tool fails
+  `_stext` in `crates/boot-protocol/link/image_header.x`, which each
+  application's `memory.x` includes, and the image tool `tools/boot-image`. An image that was not sealed by the tool fails
   validation, and the node stays in the bootloader.
 - CAN is FDCAN1 on PB8 and PB9 on every board. Put the bus a board is
   updated over on those pins, rather than adding pins to `src/can.rs`.

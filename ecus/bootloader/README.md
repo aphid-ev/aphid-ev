@@ -21,6 +21,7 @@ sealed image.
 
 ```sh
 just bootloader build <board>              # one board
+just bootloader flash <board>              # put it on a board, with a debug probe
 just bootloader build-echo                 # the test application, sealed
 just bootloader ci                         # fmt, lint and build all of it
 ```

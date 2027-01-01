@@ -10,11 +10,13 @@ Applies to everything under `ecus/`. The bootloader has additional rules in
   the VCM, which has one per MCU in `firmware/main` and `firmware/monitor`.
   Run cargo from inside the workspace, or use `just <ecu> build | check`. Do
   not add firmware crates to the root workspace.
-- During development the ECU firmwares do not run behind the bootloader. They
-  link at `0x08000000` with the `memory.x` that embassy's `memory-x` feature
-  generates. A firmware that moves behind the bootloader drops the feature
-  and gets its own `memory.x` at the application offset, like
-  `bootloader/can-echo/memory.x`. Task `yng2` tracks the move.
+- The VCM firmwares run behind the bootloader, and so will that of the BMS. Such
+  a firmware has its own `memory.x` at the application offset, which includes
+  `image_header.x` from `crates/boot-protocol`. It calls `image_header!` with its
+  ECU type, and its `build` recipe seals the image with `seal.just`. It does not
+  use embassy's `memory-x` feature.
+- The display links at `0x08000000` until its chip has a bootloader, task
+  `c89b.rq`. The CAN/USB interface has none.
 - Application firmware is `no_std` Rust on embassy.
 - Keep the binary thin: peripheral setup, task spawning and glue. Behaviour
   (state machines, limits, protocol handling) goes in a `crates/` library with

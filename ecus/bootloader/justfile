@@ -7,11 +7,23 @@
 # has the target, which is the same for all of them.
 boards := 'vcm-main vcm-monitor bms'
 
+import '../seal.just'
+
 # Every board is built to the same file, so flash one before building the next.
 #
 # Build the bootloader for one board: vcm-main, vcm-monitor or bms
 build board:
     cargo build --release --features {{ board }}
+
+# An application needs the bootloader, which starts it. This is done once for
+# each board: later updates go over CAN.
+#
+# Flash the bootloader for one board through probe-rs, and leave the application
+flash board: (build board) (_flash if board == 'vcm-monitor' { 'STM32G431CBTx' } else { 'STM32G491RETx' })
+
+_flash chip:
+    probe-rs download --chip {{ chip }} --connect-under-reset target/thumbv7em-none-eabi/release/bootloader
+    probe-rs reset --chip {{ chip }}
 
 # Lint the bootloader for one board
 check board:
@@ -64,13 +76,6 @@ _ci-echo:
     cargo fmt --all --check
     cargo clippy --release -- -D warnings
     cargo build --release
-
-# Fill in the image header of a linked application ELF. The tool is a host
-# workspace member, so it runs from the repository root: run from here, the
-# bootloader's cargo config would build it for the MCU.
-[working-directory('../..')]
-_seal elf:
-    cargo run --quiet -p boot-image -- "{{ elf }}"
 
 # Remove the target directories of the bootloader and can-echo
 clean:

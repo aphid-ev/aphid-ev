@@ -26,7 +26,6 @@ embassy-stm32 = { version = "0.6.0", features = [
     "defmt",
     "time-driver-any",
     "stm32g491re",
-    "memory-x",
 ] }
 embassy-sync = { version = "0.8.0", features = ["defmt"] }
 embassy-time = { version = "0.5.1", features = ["defmt", "defmt-timestamp-uptime"] }
