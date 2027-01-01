@@ -332,9 +332,10 @@ macro_rules! package_version {
 /// ECU says so with `image_header!(None)`. There is no default, so an ECU
 /// firmware cannot leave its type out by mistake.
 ///
-/// The application's `memory.x` must place the `.image_header` section at
-/// [`HEADER_OFFSET`] from the start of flash; `ecus/bootloader/can-echo`
-/// shows how. The image tool then seals the linked image.
+/// The application's `memory.x` must include `image_header.x` of this crate,
+/// which places the `.image_header` section at [`HEADER_OFFSET`] from the start
+/// of flash; `ecus/bootloader/can-echo` shows how. The image tool then seals the
+/// linked image.
 #[macro_export]
 macro_rules! image_header {
     ($ecu:expr) => {

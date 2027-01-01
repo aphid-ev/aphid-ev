@@ -7,12 +7,16 @@ ecu := 'vcm'
 mcus := 'main monitor'
 
 import '../hardware.just'
+import '../seal.just'
 
-# Build release firmware for both MCUs
-build:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    for mcu in {{ mcus }}; do (cd "firmware/$mcu" && cargo build --release); done
+# Build and seal the release firmware for both MCUs
+build: (_build 'main') (_build 'monitor')
+
+# The image for flashing over CAN is next to the ELF, as vcm-<mcu>.bin
+_build mcu: (_link mcu) (_seal source_directory() / 'firmware' / mcu / 'target/thumbv7em-none-eabihf/release/vcm-' + mcu)
+
+_link mcu:
+    cd firmware/{{ mcu }} && cargo build --release
 
 # Check formatting and lints for both MCUs
 check:
@@ -22,8 +26,12 @@ check:
         (cd "firmware/$mcu" && cargo fmt --all --check && cargo clippy --release -- -D warnings)
     done
 
+# The bootloader must already be on the MCU, see `just bootloader flash`. It
+# starts only a sealed image, so a plain `cargo run` after a change does not
+# start: cargo links the image again, without the seal.
+#
 # Flash and run one MCU's firmware through probe-rs (main or monitor)
-flash mcu:
+flash mcu: (_build mcu)
     cd firmware/{{ mcu }} && cargo run --release
 
 # Remove the target directories of both MCUs

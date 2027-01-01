@@ -149,7 +149,8 @@ so the image is invalid from the moment an update starts.
 The application reserves the header with `boot_protocol::image_header!`,
 which takes the ECU type as its argument and the version from the
 application's `Cargo.toml`. Its
-`memory.x` places the `.image_header` section at `0x200` and fills the
+`memory.x` includes `image_header.x` from `crates/boot-protocol`, which places the
+`.image_header` section at `0x200` and fills the
 gap after the vector table with `0xff`. `ecus/bootloader/can-echo` shows
 the setup. After linking, the image tool `tools/boot-image` fills in the
 length and the CRC. It writes the sealed header back into the ELF, for
@@ -540,6 +541,5 @@ ID, so it resets on a request for any node.
 
 # Current limitations {#limitations}
 
-- Only `can-echo` links at the application offset and carries an image
-  header. The ECU firmware still links at `0x08000000` and is flashed with
-  a debug probe.
+- The display does not run behind a bootloader yet. Its firmware links at
+  `0x08000000` and is flashed with a debug probe.

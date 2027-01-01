@@ -9,6 +9,9 @@ on:
       - ecus/libraries/**
       - ecus/*.just
       - crates/**
+      - tools/boot-image/**
+      - Cargo.toml
+      - Cargo.lock
       - justfile
       - rust-toolchain.toml
       - .github/actions/**
@@ -32,3 +35,4 @@ jobs:
       workspace: |
         ecus/vcm/firmware/main
         ecus/vcm/firmware/monitor
+        .

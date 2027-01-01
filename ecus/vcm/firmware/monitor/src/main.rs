@@ -11,6 +11,7 @@ mod board;
 mod messages;
 
 use board::{Analog, Board, Controls, Switches};
+use boot_protocol::EcuType;
 use cortex_m::peripheral::SCB;
 use defmt::{info, unwrap};
 use ecu_common::{Clock, Io, StepLoop};
@@ -21,6 +22,10 @@ use vcm_common::high_side::Load;
 use vcm_common::link::MonitorState;
 use vcm_supervisor::{Inputs, Outputs, Supervisor};
 use {defmt_rtt as _, panic_probe as _};
+
+// The header that the bootloader checks before it starts this image. memory.x
+// reserves its place.
+boot_protocol::image_header!(Some(EcuType::VcmMonitor));
 
 /// The pins and messages, as the step loop uses them.
 struct MonitorIo {

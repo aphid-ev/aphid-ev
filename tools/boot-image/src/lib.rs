@@ -31,7 +31,7 @@ pub enum Error {
     #[error("the image spans {0} bytes; is a segment linked outside flash?")]
     TooLarge(usize),
     #[error(
-        "no image header at offset {HEADER_OFFSET:#x}: call boot_protocol::image_header! and place .image_header in memory.x"
+        "no image header at offset {HEADER_OFFSET:#x}: call boot_protocol::image_header! and include image_header.x in memory.x"
     )]
     MissingHeader,
     #[error("the image cannot be sealed: {0:?}")]
