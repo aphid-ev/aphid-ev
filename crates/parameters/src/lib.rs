@@ -9,6 +9,8 @@
 //! - [`Server`] is the ECU's side of it. It checks every write against the
 //!   ECU's own table.
 //! - [`Store`] keeps the values in a byte-addressed memory, such as an FRAM.
+//! - [`RecordStore`] does the same for a value that is not a parameter, such as
+//!   an odometer.
 //!
 //! At start the ECU loads its values and gives them to the server:
 //!
@@ -57,6 +59,7 @@
 
 mod parameter;
 mod protocol;
+mod record;
 mod server;
 mod store;
 mod table;
@@ -66,6 +69,7 @@ pub use parameter::{Access, Parameter, ParameterId, Persistence, Range, Value};
 pub use protocol::{
     ANSWER_BASE_ID, Answer, Error, Frame, Info, PROTOCOL_VERSION, REQUEST_BASE_ID, Refusal, Request,
 };
+pub use record::{Record, RecordStore};
 pub use server::{Action, EcuState, LiveWrite, Measurement, NotLive, Server};
 pub use store::{Loaded, Store, StoreError};
 pub use table::{Table, Values};

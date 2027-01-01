@@ -22,7 +22,7 @@ pub const SENSORS_PER_BOARD: usize = 2;
 pub type PerCell<T> = [[T; CELLS_PER_BOARD]; BOARDS];
 
 /// What the FRAM held when the BMS started, from
-/// [`RecordStore::load`](crate::storage::RecordStore::load). `None` for a
+/// [`RecordStore::load`](parameters::RecordStore::load). `None` for a
 /// value that is not known.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
