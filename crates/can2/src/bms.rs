@@ -9,6 +9,7 @@ use crate::quantity::{
 };
 use crate::{Content, Error};
 use boot_protocol::NodeId;
+use strum::FromRepr;
 
 /// One of the two BMS controllers, which is also one of the two packs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,7 +165,7 @@ impl Content for ContactorCommand {
 }
 
 /// Why a BMS asks the VCM for a controlled open.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
 pub enum OpenReason {
@@ -182,23 +183,14 @@ pub enum OpenReason {
 impl OpenReason {
     /// `None` for 0, no request. A newer BMS may have reasons that this
     /// version lacks. They still count as a request.
-    pub(crate) const fn from_code(code: u8) -> Option<Self> {
-        Some(match code {
-            0 => return None,
-            1 => Self::CellVoltageHigh,
-            2 => Self::CellVoltageLow,
-            3 => Self::TemperatureHigh,
-            4 => Self::TemperatureLow,
-            5 => Self::CurrentHigh,
-            6 => Self::MeasurementLost,
-            _ => Self::Other,
-        })
+    pub(crate) fn from_code(code: u8) -> Option<Self> {
+        (code != 0).then(|| Self::from_repr(code).unwrap_or(Self::Other))
     }
 }
 
 /// Why a BMS ignores close commands. The `contactors` wiki page says what
 /// releases it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
 pub enum BlockReason {
@@ -216,21 +208,15 @@ pub enum BlockReason {
 }
 
 impl BlockReason {
-    pub(crate) const fn from_code(code: u8) -> Self {
-        match code {
-            1 => Self::CommandLost,
-            2 => Self::SafePowerLost,
-            3 => Self::Started,
-            4 => Self::NotPrecharged,
-            _ => Self::Other,
-        }
+    pub(crate) fn from_code(code: u8) -> Self {
+        Self::from_repr(code).unwrap_or(Self::Other)
     }
 }
 
 /// Why a BMS opened its outputs to protect its cells. The other limits of the
 /// cells only make an [`OpenReason`], so that the VCM can reduce the current
 /// first. The codes 1 to 3 are not used.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
 pub enum TripReason {
@@ -243,12 +229,8 @@ pub enum TripReason {
 }
 
 impl TripReason {
-    pub(crate) const fn from_code(code: u8) -> Self {
-        match code {
-            4 => Self::CurrentHigh,
-            5 => Self::OpenRequestIgnored,
-            _ => Self::Other,
-        }
+    pub(crate) fn from_code(code: u8) -> Self {
+        Self::from_repr(code).unwrap_or(Self::Other)
     }
 }
 
@@ -282,7 +264,7 @@ impl BmsState {
         }
     }
 
-    const fn from_codes(state: u8, reason: u8) -> Result<Self, Error> {
+    fn from_codes(state: u8, reason: u8) -> Result<Self, Error> {
         Ok(match state {
             0 => Self::Following,
             1 => Self::Blocked(BlockReason::from_code(reason)),
@@ -963,5 +945,37 @@ mod tests {
         let limit = CurrentLimit::from(Milliamperes::new(10_599));
         assert_eq!(limit.as_deciamperes(), 105);
         assert_eq!(Milliamperes::from(limit), Milliamperes::new(10_500));
+    }
+
+    /// The codes are written out here, so that a change of one fails.
+    #[test]
+    fn the_reasons_have_these_codes() {
+        for (code, reason) in [
+            (1, OpenReason::CellVoltageHigh),
+            (2, OpenReason::CellVoltageLow),
+            (3, OpenReason::TemperatureHigh),
+            (4, OpenReason::TemperatureLow),
+            (5, OpenReason::CurrentHigh),
+            (6, OpenReason::MeasurementLost),
+            (15, OpenReason::Other),
+        ] {
+            assert_eq!(reason as u8, code);
+        }
+        for (code, reason) in [
+            (1, BlockReason::CommandLost),
+            (2, BlockReason::SafePowerLost),
+            (3, BlockReason::Started),
+            (4, BlockReason::NotPrecharged),
+            (15, BlockReason::Other),
+        ] {
+            assert_eq!(reason as u8, code);
+        }
+        for (code, reason) in [
+            (4, TripReason::CurrentHigh),
+            (5, TripReason::OpenRequestIgnored),
+            (15, TripReason::Other),
+        ] {
+            assert_eq!(reason as u8, code);
+        }
     }
 }

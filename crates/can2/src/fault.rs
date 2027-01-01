@@ -7,7 +7,7 @@
 use crate::bms::{BlockReason, Bms, OpenReason, TripReason};
 use crate::{Content, Error};
 use boot_protocol::NodeId;
-use strum::VariantArray;
+use strum::{FromRepr, VariantArray};
 
 /// A fault that the VCM latches until the next key cycle. Those that start with
 /// `Monitor` are found by its monitor MCU, the others by its main MCU.
@@ -15,7 +15,7 @@ use strum::VariantArray;
 ///
 /// The number is the code on CAN2. It keeps its meaning for good: the code of a
 /// removed fault is not used again. 0 stands for no fault.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, VariantArray)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, VariantArray, FromRepr)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
@@ -369,15 +369,12 @@ impl FaultCode {
 
 impl From<u8> for FaultCode {
     fn from(code: u8) -> Self {
-        <Fault as ecu_core::Fault>::ALL
-            .iter()
-            .find(|&&fault| fault as u8 == code)
-            .map_or(Self::Unknown(code), |&fault| Self::Known(fault))
+        Fault::from_repr(code).map_or(Self::Unknown(code), Self::Known)
     }
 }
 
 /// What a fault means for the driver. A more serious one compares greater.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, FromRepr)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
 pub enum Severity {
@@ -394,12 +391,7 @@ impl TryFrom<u8> for Severity {
     type Error = Error;
 
     fn try_from(value: u8) -> Result<Self, Error> {
-        Ok(match value {
-            1 => Self::CheckLater,
-            2 => Self::NoRestart,
-            3 => Self::Stop,
-            _ => return Err(Error::BadValue),
-        })
+        Self::from_repr(value).ok_or(Error::BadValue)
     }
 }
 
@@ -435,13 +427,12 @@ impl BmsReason {
     }
 
     /// `None` for a fault that has no reason from a BMS.
-    const fn from_code(fault: FaultCode, code: u8) -> Option<Self> {
+    fn from_code(fault: FaultCode, code: u8) -> Option<Self> {
         match fault {
             FaultCode::Known(Fault::BmsBlocked) => Some(Self::Block(BlockReason::from_code(code))),
-            FaultCode::Known(Fault::BmsOpenRequest) => match OpenReason::from_code(code) {
-                Some(reason) => Some(Self::OpenRequest(reason)),
-                None => None,
-            },
+            FaultCode::Known(Fault::BmsOpenRequest) => {
+                OpenReason::from_code(code).map(Self::OpenRequest)
+            }
             FaultCode::Known(Fault::BmsTrip) => Some(Self::Trip(TripReason::from_code(code))),
             _ => None,
         }
@@ -750,6 +741,17 @@ mod tests {
             [1, 3, 0, 2, 1, 0, 0],
         ] {
             assert_eq!(decode(content), Err(Error::BadValue), "{content:?}");
+        }
+    }
+
+    #[test]
+    fn the_severities_have_these_codes() {
+        for (code, severity) in [
+            (1, Severity::CheckLater),
+            (2, Severity::NoRestart),
+            (3, Severity::Stop),
+        ] {
+            assert_eq!(severity as u8, code);
         }
     }
 }

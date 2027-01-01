@@ -327,3 +327,23 @@ fn extended_and_remote_driver_frames_are_unknown() {
     let frame = <DriverFrame as embedded_can::Frame>::new_remote(standard, 8).unwrap();
     assert_eq!(Message::from_can(&frame), Err(Error::UnknownFrame));
 }
+
+/// The codes are written out here, so that a change of one fails.
+#[test]
+fn the_states_and_the_directions_have_these_codes() {
+    for (code, state) in [
+        (0, VehicleState::Standby),
+        (1, VehicleState::Ready),
+        (2, VehicleState::Charging),
+        (3, VehicleState::Fault),
+    ] {
+        assert_eq!(state as u8, code);
+    }
+    for (code, direction) in [
+        (0, Direction::Neutral),
+        (1, Direction::Drive),
+        (2, Direction::Reverse),
+    ] {
+        assert_eq!(direction as u8, code);
+    }
+}
