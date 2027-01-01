@@ -27,6 +27,7 @@ parts. All of them exist in `crates/vcm-control`, except the charge state.
 | Direction | Steps between R, N and D | [[direction#shifting]] |
 | Torque | Turns the pedal position into the torque request, inside the BMS current limits | [[#torque]] |
 | Odometer | Adds up the distance and keeps the reading in the FRAM | [[#odometer]] |
+| Fault log | Keeps the last 128 faults in the FRAM | [[#fault-log]] |
 | Outputs | Stop and reverse lamps, the EV and fan relays, DCDC EN | [[#outputs]] |
 | Faults | Latches each fault and picks the reaction | [[safety#fault-reactions]] |
 | Fault reports | Tells the other nodes which faults are latched | [[#fault-reports]] |
@@ -247,6 +248,29 @@ faults of the [[Monitor firmware#faults|monitor]] have codes of their own, and t
 reports them. It cannot do that when the main MCU has reset while the car was on. The monitor then
 [[firmware#sequence|accepts no message]] from it until the next key cycle, and the report is that the
 monitor is lost.
+
+# Fault log {#fault-log}
+
+A latched fault is gone after the next key cycle. The VCM therefore also stores each one in its FRAM
+when it latches. An entry has:
+
+- The code of the fault. For a trip, a block or an open request of a BMS it also has which BMS it was
+  and the reason.
+- The number of the wake, and the time since that wake.
+- The odometer and the speed of the car, or that they were not known.
+
+The number of the wake goes up by one each time the main MCU starts, also after a reset or new
+firmware. Two entries with different numbers and no key cycle between them therefore show that the
+MCU has reset. The VCM has no clock, so an entry has no date.
+
+Each fault is stored once in a wake. When both BMS controllers give a reason for the same fault, each
+has an entry. When several faults latch at once, the VCM stores one in each step of 10 ms.
+
+The log holds 128 entries, and a new one then replaces the oldest. [[parameters#read-log]] describes how
+the service tool reads and clears it. The manager cannot do that yet.
+
+The log does not change what the car does about a fault. When the FRAM does not answer, the entry is
+lost. A fault that also takes the supply from the VCM may not be stored.
 
 # Charge cable {#charge-cable}
 

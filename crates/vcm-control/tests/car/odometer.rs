@@ -127,12 +127,11 @@ fn an_fram_that_does_not_answer_for_a_while_loses_no_distance() {
 fn a_damaged_reading_stays_unknown_until_it_is_written() {
     let mut memory = Memory::filled(0);
     memory.bytes[1_024..1_056].fill(0x5a);
-    let damaged = memory.bytes.clone();
     let mut car = Car::with_memory(memory).drive(Lever::Pulled);
     car.rpm = Some(RPM);
     car.run(5_000);
     assert_eq!(car.outputs.odometer, None);
-    assert_eq!(car.memory.bytes, damaged);
+    assert_eq!(car.memory.bytes[1_024..1_056], [0x5a; 32]);
     let read = Request::Read(ODOMETER);
     assert_eq!(car.ask(read), Answer::refuse(read, Refusal::NotKnown));
 

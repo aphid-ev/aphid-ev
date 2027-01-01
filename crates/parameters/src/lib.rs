@@ -67,7 +67,8 @@ mod table;
 pub use boot_protocol::{NodeId, SemVer};
 pub use parameter::{Access, Parameter, ParameterId, Persistence, Range, Value};
 pub use protocol::{
-    ANSWER_BASE_ID, Answer, Error, Frame, Info, PROTOCOL_VERSION, REQUEST_BASE_ID, Refusal, Request,
+    ANSWER_BASE_ID, Answer, Error, Frame, Info, LogWord, PROTOCOL_VERSION, REQUEST_BASE_ID,
+    Refusal, Request,
 };
 pub use record::{Record, RecordStore};
 pub use server::{Action, EcuState, LiveWrite, Measurement, NotLive, Server};

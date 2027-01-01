@@ -16,6 +16,8 @@ struct BmsReasons {
     block: Option<BlockReason>,
     open_request: Option<OpenReason>,
     trip: Option<TripReason>,
+    /// The faults that the log has from this BMS, or without a reason.
+    logged: Faults,
 }
 
 impl BmsReasons {
@@ -25,6 +27,7 @@ impl BmsReasons {
             block: None,
             open_request: None,
             trip: None,
+            logged: Faults::new(),
         }
     }
 
@@ -44,6 +47,11 @@ impl BmsReasons {
         if faults.contains(Fault::BmsOpenRequest) {
             self.open_request = self.open_request.or(status.open_request);
         }
+    }
+
+    /// Whether a report with `bms` is about this BMS. One without is about both.
+    fn concerns(&self, bms: Option<(Bms, BmsReason)>) -> bool {
+        bms.is_none_or(|(bms, _)| bms == self.bms)
     }
 
     fn reason(&self, fault: Fault) -> Option<(Bms, BmsReason)> {
@@ -115,6 +123,21 @@ impl FaultReporter {
                 count,
             })
         }))
+    }
+
+    /// The next latched fault that is not in the log yet, and marks it as
+    /// logged. The log gets each of the reports once.
+    pub(crate) fn next_new(&mut self, faults: Faults) -> Option<(Fault, Option<(Bms, BmsReason)>)> {
+        let (fault, bms) = self.reports(faults).find(|&(fault, bms)| {
+            let mut reasons = [&self.front, &self.rear].into_iter();
+            !reasons.any(|reasons| reasons.concerns(bms) && reasons.logged.contains(fault))
+        })?;
+        for reasons in [&mut self.front, &mut self.rear] {
+            if reasons.concerns(bms) {
+                reasons.logged.raise(fault);
+            }
+        }
+        Some((fault, bms))
     }
 
     /// Each latched fault, once for each BMS that gave a reason for it.
@@ -323,5 +346,55 @@ mod tests {
                 FaultStatus::NoFault => panic!("{fault:?} is not sent"),
             }
         }
+    }
+
+    /// The BMS that trips later has an entry of its own.
+    #[test]
+    fn the_log_gets_each_report_once() {
+        let mut reporter = FaultReporter::new();
+        let mut step = |faults, packs: [Option<&BmsStatus>; 2]| {
+            let [front, rear] = packs;
+            reporter.step(Instant::ZERO, faults, front, rear);
+            reporter.next_new(faults)
+        };
+        let trip = |reason| Some(BmsReason::Trip(reason));
+        let front = status(BmsState::Tripped(TripReason::CurrentHigh));
+        let rear = status(BmsState::Tripped(TripReason::OpenRequestIgnored));
+
+        assert_eq!(step(Faults::new(), [None; 2]), None);
+        let faults = Faults::only(Fault::BmsTrip).with(Fault::GearLever);
+        let none: [Option<&BmsStatus>; 2] = [None; 2];
+        assert_eq!(
+            step(faults, [Some(&front), None]),
+            Some((Fault::GearLever, None))
+        );
+        assert_eq!(
+            step(faults, none),
+            Some((
+                Fault::BmsTrip,
+                Some(Bms::Front).zip(trip(TripReason::CurrentHigh))
+            ))
+        );
+        assert_eq!(step(faults, none), None);
+        assert_eq!(
+            step(faults, [Some(&front), Some(&rear)]),
+            Some((
+                Fault::BmsTrip,
+                Some(Bms::Rear).zip(trip(TripReason::OpenRequestIgnored))
+            ))
+        );
+        assert_eq!(step(faults, [Some(&front), Some(&rear)]), None);
+    }
+
+    /// A fault that got its reason late is not stored twice.
+    #[test]
+    fn a_reason_that_comes_later_gives_no_second_entry() {
+        let mut reporter = FaultReporter::new();
+        let faults = Faults::only(Fault::BmsTrip);
+        assert_eq!(reporter.next_new(faults), Some((Fault::BmsTrip, None)));
+
+        let front = status(BmsState::Tripped(TripReason::CurrentHigh));
+        reporter.step(Instant::ZERO, faults, Some(&front), None);
+        assert_eq!(reporter.next_new(faults), None);
     }
 }

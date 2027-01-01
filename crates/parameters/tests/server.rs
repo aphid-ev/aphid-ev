@@ -4,8 +4,8 @@ mod common;
 
 use common::*;
 use parameters::{
-    Access, Action, Answer, EcuState, Info, NotLive, Parameter, ParameterId, Refusal, Request,
-    Server, Table, Value, Values,
+    Access, Action, Answer, EcuState, Info, LogWord, NotLive, Parameter, ParameterId, Refusal,
+    Request, Server, Table, Value, Values,
 };
 
 fn server() -> Server<4> {
@@ -371,4 +371,16 @@ fn a_measured_value_is_checked_and_then_in_use() {
         assert_eq!(server.values().get(START), Some(in_use));
     }
     assert!(is_unsaved(&mut server));
+}
+
+#[test]
+fn an_ecu_without_a_log_does_not_know_its_commands() {
+    let mut server = Server::new(Values::defaults(&MEASURED), VERSION);
+    let word = LogWord { word: 0, place: 1 };
+    for request in [Request::LogInfo, Request::ReadLog(word), Request::ClearLog] {
+        assert_eq!(
+            server.handle(request, EcuState::Safe),
+            refused(request, Refusal::UnknownCommand)
+        );
+    }
 }

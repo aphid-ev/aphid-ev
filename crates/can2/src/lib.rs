@@ -35,6 +35,7 @@
 
 mod bms;
 mod fault;
+mod fault_record;
 mod feed;
 mod quantity;
 
@@ -45,6 +46,7 @@ pub use bms::{
 };
 pub use boot_protocol::NodeId;
 pub use fault::{BmsReason, Fault, FaultCode, FaultReport, FaultStatus, FaultText, Severity};
+pub use fault_record::FaultRecord;
 pub use feed::{Feed, Numbered};
 pub use quantity::{CellVoltage, Celsius, CurrentLimit, PackVoltage, StateOfCharge, StringCurrent};
 
@@ -254,26 +256,30 @@ pub struct TripStatus {
 impl TripStatus {
     /// Stands for an unknown odometer. As a reading it would be 4.29 million km.
     const UNKNOWN_ODOMETER: u32 = u32::MAX;
+
+    fn encode_odometer(odometer: Option<Distance>) -> u32 {
+        odometer.map_or(Self::UNKNOWN_ODOMETER, Distance::as_metres)
+    }
+
+    fn decode_odometer(metres: u32) -> Option<Distance> {
+        (metres != Self::UNKNOWN_ODOMETER).then_some(Distance::from_metres(metres))
+    }
 }
 
 impl Content for TripStatus {
     fn to_bytes(self) -> [u8; 6] {
         let [high, low] = self.power.as_decawatts().to_be_bytes();
-        let [a, b, c, d] = self
-            .odometer
-            .map_or(Self::UNKNOWN_ODOMETER, Distance::as_metres)
-            .to_be_bytes();
+        let [a, b, c, d] = Self::encode_odometer(self.odometer).to_be_bytes();
 
         [high, low, a, b, c, d]
     }
 
     fn from_bytes(data: [u8; 6]) -> Result<Self, Error> {
         let [high, low, a, b, c, d] = data;
-        let metres = u32::from_be_bytes([a, b, c, d]);
 
         Ok(Self {
             power: Power::from_decawatts(i16::from_be_bytes([high, low])),
-            odometer: (metres != Self::UNKNOWN_ODOMETER).then_some(Distance::from_metres(metres)),
+            odometer: Self::decode_odometer(u32::from_be_bytes([a, b, c, d])),
         })
     }
 }

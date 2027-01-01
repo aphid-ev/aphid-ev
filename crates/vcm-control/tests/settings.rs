@@ -405,3 +405,49 @@ fn a_damaged_odometer_is_unknown_and_no_fault() {
     assert_eq!(settings.odometer(), None);
     assert_eq!(settings.faults(), Faults::new());
 }
+
+/// If the next start went on from zero, one failed read would replace the
+/// reading.
+#[test]
+fn an_odometer_that_could_not_be_read_once_is_still_there() {
+    let mut memory = Memory::filled(0);
+    let reading = Outputs {
+        odometer: Some(Distance::from_metres(1_000)),
+        ..open()
+    };
+    Settings::load(&mut memory, VERSION).store(&reading, &mut memory);
+
+    memory.connected = false;
+    let mut settings = Settings::load(&mut memory, VERSION);
+    memory.connected = true;
+    assert_eq!(settings.odometer(), None);
+    let unknown = Outputs {
+        odometer: None,
+        ..open()
+    };
+    settings.store(&unknown, &mut memory);
+    assert_eq!(odometer(&mut memory), reading.odometer);
+}
+
+/// The bytes come from a separate implementation in Python. A change of them
+/// loses the reading and the number of the wake in a car that drives.
+#[test]
+fn the_odometer_and_the_wake_have_these_bytes() {
+    const ODOMETER: [u8; 16] = [
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x4c, 0x4b, 0xbb, 0xc1, 0x07, 0x78,
+        0x46,
+    ];
+    const WAKE: [u8; 16] = [
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x80, 0xbe, 0xc0,
+        0xbe,
+    ];
+    let mut memory = Memory::filled(0);
+    let driven = Outputs {
+        odometer: Some(Distance::from_metres(5_000_123)),
+        ..open()
+    };
+    Settings::load(&mut memory, VERSION).store(&driven, &mut memory);
+
+    assert_eq!(memory.bytes[1_024..1_040], ODOMETER);
+    assert_eq!(memory.bytes[1_056..1_072], WAKE);
+}

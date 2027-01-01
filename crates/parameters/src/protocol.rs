@@ -29,6 +29,9 @@ const SAVE: u8 = 3;
 const RESTORE_DEFAULTS: u8 = 4;
 const FIRMWARE_VERSION: u8 = 5;
 const MEASURE: u8 = 6;
+const LOG_INFO: u8 = 7;
+const READ_LOG: u8 = 8;
+const CLEAR_LOG: u8 = 9;
 
 const STATUS_OK: u8 = 0;
 
@@ -89,6 +92,30 @@ impl Frame {
     }
 }
 
+/// One word of an entry in the fault log. In the frame, the word is in byte 1
+/// and the place in byte 2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LogWord {
+    /// Which word of the entry. `can2::FaultRecord` has what each one means.
+    pub word: u8,
+    /// Where the entry is in the log: its number modulo the capacity in
+    /// [`Answer::LogInfo`].
+    pub place: u8,
+}
+
+impl From<ParameterId> for LogWord {
+    fn from(id: ParameterId) -> Self {
+        let [word, place] = id.get().to_be_bytes();
+        Self { word, place }
+    }
+}
+
+impl From<LogWord> for ParameterId {
+    fn from(LogWord { word, place }: LogWord) -> Self {
+        Self::new(u16::from_be_bytes([word, place]))
+    }
+}
+
 /// What the service tool asks of an ECU.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Request {
@@ -106,6 +133,11 @@ pub enum Request {
     /// Sets a parameter with [`Access::Measured`](crate::Access::Measured) to
     /// what the ECU measures now.
     Measure(ParameterId),
+    /// How much the fault log holds. Only the VCM has a log, and another ECU
+    /// does not know the three commands for it.
+    LogInfo,
+    ReadLog(LogWord),
+    ClearLog,
     /// A command from a later version. The ECU answers that it does not know
     /// it.
     Unknown {
@@ -132,6 +164,9 @@ impl Request {
             Self::RestoreDefaults => (RESTORE_DEFAULTS, 0, 0),
             Self::FirmwareVersion => (FIRMWARE_VERSION, 0, 0),
             Self::Measure(id) => (MEASURE, id.get(), 0),
+            Self::LogInfo => (LOG_INFO, 0, 0),
+            Self::ReadLog(word) => (READ_LOG, ParameterId::from(word).get(), 0),
+            Self::ClearLog => (CLEAR_LOG, 0, 0),
             Self::Unknown { command, id } => (command, id.get(), 0),
         };
         Frame::new(REQUEST_BASE_ID, node, [command, 0], id, bits)
@@ -154,6 +189,9 @@ impl Request {
             RESTORE_DEFAULTS => Self::RestoreDefaults,
             FIRMWARE_VERSION => Self::FirmwareVersion,
             MEASURE => Self::Measure(id),
+            LOG_INFO => Self::LogInfo,
+            READ_LOG => Self::ReadLog(id.into()),
+            CLEAR_LOG => Self::ClearLog,
             command => Self::Unknown { command, id },
         };
 
@@ -176,7 +214,8 @@ pub enum Refusal {
     OnlyMeasured = 7,
     /// The ECU cannot measure the parameter at all, or not now.
     NotMeasurable = 8,
-    /// The ECU does not know the value of this live parameter.
+    /// The ECU does not know the value of this live parameter, or the entry of
+    /// the log is damaged or empty.
     NotKnown = 9,
 }
 
@@ -235,6 +274,18 @@ pub enum Answer {
         id: ParameterId,
         bits: u32,
     },
+    /// In the frame, `capacity` is in bytes 1 to 2. Entry `newest` is the last
+    /// one, and the entries before it follow down to 1, at most `capacity` of
+    /// them. 0 is an empty log.
+    LogInfo {
+        capacity: u16,
+        newest: u32,
+    },
+    LogWord {
+        word: LogWord,
+        bits: u32,
+    },
+    LogCleared,
     /// The request changed nothing. `command` and `id` are those of the
     /// request.
     Refused {
@@ -256,6 +307,9 @@ impl Answer {
             Request::RestoreDefaults => (RESTORE_DEFAULTS, none),
             Request::FirmwareVersion => (FIRMWARE_VERSION, none),
             Request::Measure(id) => (MEASURE, id),
+            Request::LogInfo => (LOG_INFO, none),
+            Request::ReadLog(word) => (READ_LOG, word.into()),
+            Request::ClearLog => (CLEAR_LOG, none),
             Request::Unknown { command, id } => (command, id),
         };
         Self::Refused {
@@ -285,6 +339,11 @@ impl Answer {
                 u32::from_be_bytes([version.major, version.minor, version.patch, 0]),
             ),
             Self::Measured { id, bits } => (MEASURE, STATUS_OK, id.get(), bits),
+            Self::LogInfo { capacity, newest } => (LOG_INFO, STATUS_OK, capacity, newest),
+            Self::LogWord { word, bits } => {
+                (READ_LOG, STATUS_OK, ParameterId::from(word).get(), bits)
+            }
+            Self::LogCleared => (CLEAR_LOG, STATUS_OK, 0, 0),
             Self::Refused {
                 command,
                 id,
@@ -317,6 +376,15 @@ impl Answer {
                 patch: c,
             }),
             (STATUS_OK, MEASURE) => Self::Measured { id, bits },
+            (STATUS_OK, LOG_INFO) => Self::LogInfo {
+                capacity: id.get(),
+                newest: bits,
+            },
+            (STATUS_OK, READ_LOG) => Self::LogWord {
+                word: id.into(),
+                bits,
+            },
+            (STATUS_OK, CLEAR_LOG) => Self::LogCleared,
             (STATUS_OK, _) => return Err(Error::BadValue),
             (status, command) => Self::Refused {
                 command,

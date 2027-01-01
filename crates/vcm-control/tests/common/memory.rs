@@ -25,7 +25,7 @@ pub struct Memory {
 impl Memory {
     pub fn filled(byte: u8) -> Self {
         Self {
-            bytes: vec![byte; 2_048],
+            bytes: vec![byte; 8_192],
             power: None,
             connected: true,
         }

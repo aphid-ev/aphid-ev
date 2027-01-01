@@ -1,6 +1,7 @@
 //! What the main application sets each step. The binary applies all of it
 //! every time.
 
+use crate::fault_log::NewFault;
 use can2::{ContactorCommand, FaultStatus};
 use ecu_core::{Distance, Duration, Speed};
 use ev_can::TorqueRequest;
@@ -36,12 +37,20 @@ pub struct Outputs {
     /// For [`Settings::store`](crate::Settings::store). `None` while it is not
     /// known.
     pub odometer: Option<Distance>,
+    /// A fault for the log, see [`Settings::store`](crate::Settings::store).
+    /// When several latch at once, each step has the next one.
+    pub new_fault: Option<NewFault>,
     /// Sent on CAN2 for the display and the manager, in the steps that have
     /// one.
     pub fault_status: Option<FaultStatus>,
 }
 
 impl Outputs {
+    /// Whether the car stands still. Not while its speed is not known.
+    pub fn is_standing(&self) -> bool {
+        self.speed == Some(Speed::ZERO)
+    }
+
     /// Whether the parameters that need open contactors can be written, see
     /// [`Settings`](crate::Settings).
     pub const fn ecu_state(&self) -> EcuState {

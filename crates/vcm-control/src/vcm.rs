@@ -5,6 +5,7 @@ use crate::contactors::{Conditions, ContactorSequence, Pack, State, WAKE_TIMEOUT
 use crate::direction::{DirectionSelector, ShiftConditions};
 use crate::driver::{AcceleratorCheck, BrakeCheck, HomeSwitchCheck};
 use crate::fault::{Fault, Faults, Reaction};
+use crate::fault_log::NewFault;
 use crate::inputs::{Inputs, Received, ReceivedBms};
 use crate::odometer::Odometer;
 use crate::outputs::{EvCanFrames, Outputs, Pins, SLOW_KEEPALIVE_PERIOD};
@@ -84,6 +85,7 @@ impl BmsLink {
 /// message, which the step reads only while the unit is present.
 #[derive(Debug, Clone)]
 pub struct Vcm {
+    woke: Instant,
     faults: Faults,
     reporter: FaultReporter,
     monitor: Link<MonitorToMain>,
@@ -115,6 +117,7 @@ impl Vcm {
     /// The application as it wakes at `now`.
     pub const fn new(now: Instant) -> Self {
         Self {
+            woke: now,
             faults: Faults::new(),
             reporter: FaultReporter::new(),
             monitor: Link::new(now, Some(MONITOR_FIRST_MESSAGE)),
@@ -404,6 +407,15 @@ impl Application for Vcm {
             self.front_bms.status.latest(now),
             self.rear_bms.status.latest(now),
         );
+        // After the step of the reporter, which takes the reasons of the BMS.
+        let new_fault = self
+            .reporter
+            .next_new(self.faults)
+            .map(|(fault, bms)| NewFault {
+                fault,
+                bms,
+                since_wake: now - self.woke,
+            });
 
         Outputs {
             pins,
@@ -421,6 +433,7 @@ impl Application for Vcm {
             ev_can: self.ev_can_frames(now, torque),
             speed,
             odometer,
+            new_fault,
             fault_status,
         }
     }
