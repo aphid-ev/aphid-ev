@@ -296,9 +296,8 @@ stateDiagram-v2
 
 The VCM starts sending contactor commands with every output open as soon as
 it wakes. That traffic wakes both BMS controllers. Both have to send valid
-fast status within **500 ms**. A BMS can only do that when its bootloader
-starts the application at once, which is
-[[bootloader#power-on|planned]]. The VCM also sends the fault clear bit until the checks pass, so
+fast status within **500 ms**. The bootloader of a BMS takes about 100 ms of that:
+50 ms for [[bms#pack-id|PACK ID]] and a [[bootloader#power-on|wait of 50 ms]] for an update. The VCM also sends the fault clear bit until the checks pass, so
 that a BMS that is still awake from the last key cycle releases a trip whose cause has gone.
 All of these have to hold at the same time within the 500 ms. A check that fails then is a
 fault:
@@ -306,8 +305,8 @@ fault:
 - Neither BMS reports a trip or an open request.
 - Neither BMS is blocked. A BMS starts blocked and needs the first command and its
   first reading of the cells to follow. With the 50 ms for [[bms#pack-id|PACK ID]] and the
-  times under [[bms#isospi]] this takes about 150 ms, by calculation. It has to be done
-  within the same 500 ms. The open request for a lost measurement goes away with the block.
+  times under [[bms#isospi]] this takes about 150 ms after the bootloader, by calculation. It has
+  to be done within the same 500 ms. The open request for a lost measurement goes away with the block.
 - Neither BMS sees safe power. Safe power present before the monitor has
   enabled it means a stuck high-side switch, which the monitor could not
   cut.

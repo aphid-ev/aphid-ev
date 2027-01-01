@@ -275,8 +275,8 @@ monitor therefore forgets the numbers of the main MCU when it loses it in
 not, until the next key cycle.
 
 After a wake the main application gives the monitor 1 s until its first message counts.
-The monitor's bootloader waits 500 ms at the start, and that of the main MCU is
-[[bootloader#power-on|planned]] to wait less. The start times have not been measured. The
+The monitor's bootloader [[bootloader#power-on|waits]] 500 ms at the start, and that of the main MCU
+50 ms. The start times have not been measured. The
 contactors [[contactors#closing|stay open]] until that message. The monitor waits for the
 main application without a limit, with safe power off.
 

@@ -21,18 +21,17 @@ enum Commands {
     ///
     /// Asks the application of the node to reset into its bootloader. An ECU
     /// refuses while a reset would be unsafe, so take the car out of ready
-    /// mode first, with the contactors open. An application that does not know
-    /// the request has to be reset by hand, or by switching it off and on,
-    /// while the update waits. A node left in its bootloader by an earlier,
-    /// interrupted update is found without a reset. An image for another type of ECU than
-    /// the node is refused.
+    /// mode first, with the contactors open. An application that ignores the
+    /// request is caught when the ECU is switched off and on. A node left in its
+    /// bootloader by an earlier, interrupted update is found without a reset. An
+    /// image for another type of ECU than the node is refused.
     Flash {
         /// The node's ID: 0 for the VCM main MCU, 1 for the front BMS, 2 for
         /// the rear BMS, 3 for the display and 4 for the VCM monitor.
         #[arg(short, long, value_parser = clap::value_parser!(u8).range(0..15))]
         node: u8,
         /// How long to wait for the node, in seconds.
-        #[arg(long, default_value_t = 30)]
+        #[arg(long, default_value_t = 60)]
         wait: u64,
         /// The sealed raw image, such as can-echo.bin.
         image: PathBuf,
@@ -76,14 +75,15 @@ async fn flash(node: u8, wait: u64, path: &PathBuf) -> Result<(), String> {
 
     let mut bus = UsbBus::open().map_err(|e| e.to_string())?;
 
-    update::update(&mut bus, node, &image, &timeouts, report)
+    update::update(&mut bus, node, &image, &timeouts, |step| report(node, step))
         .await
         .map_err(|e| e.to_string())
 }
 
-fn report(step: Step) {
+fn report(node: NodeId, step: Step) {
     match step {
-        Step::Catching => println!("Asking the node to reset. Reset it by hand if it does not."),
+        Step::Catching => println!("Asking the node to reset."),
+        Step::NoAnswer => println!("No answer yet. {}", rescue(node)),
         Step::Caught { wakeup: None } => println!("Found the node in its bootloader."),
         Step::Caught {
             wakeup: Some(Ok(old)),
@@ -98,6 +98,26 @@ fn report(step: Step) {
         Step::Programming { done, total } => println!("Programmed {done} of {total} bytes."),
         Step::Starting => println!("Starting the application."),
         Step::Done => println!("Done."),
+    }
+}
+
+/// How to switch an ECU off and on that ignores the reset request. Only the VCM
+/// main MCU switches off while this program sends. The VCM holds its supply
+/// while the monitor is updated, and traffic on CAN2 keeps the others awake.
+fn rescue(node: NodeId) -> &'static str {
+    match node.ecu() {
+        Some(EcuType::VcmMain) => {
+            "If the ECU ignores the request, turn the key off, wait 20 s and turn it to RUN. \
+             This keeps trying."
+        }
+        Some(EcuType::VcmMonitor) => {
+            "If the ECU ignores the request, stop this, turn the key off and wait 20 s. Run the \
+             same command again and then turn the key to RUN."
+        }
+        Some(EcuType::Bms | EcuType::Display) | None => {
+            "If the ECU ignores the request, stop this, turn the key off and wait 20 s. Run the \
+             same command again with the key still off. It wakes the ECU."
+        }
     }
 }
 

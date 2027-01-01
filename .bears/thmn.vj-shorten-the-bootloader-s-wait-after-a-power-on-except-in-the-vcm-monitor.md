@@ -1,10 +1,10 @@
 ---
 id: thmn.vj
 title: Shorten the bootloader's wait after a power-on, except in the VCM monitor
-status: open
+status: done
 priority: P1
 created: "2026-12-21T23:20:22.034253936Z"
-updated: "2026-12-30T11:51:25.006192022Z"
+updated: "2027-01-01T14:08:29.188603618Z"
 tags:
   - bootloader
   - crates
@@ -13,6 +13,7 @@ depends_on:
   - thmn.89
   - thmn.56
   - thmn.9y
+attempts: 1
 ---
 
 ## Summary
@@ -31,16 +32,16 @@ The monitor is reached through the main MCU, which has to pass its own wait, sta
 `ecus/bootloader`, `crates/boot-protocol`, `apps/manager` (the update, the fake node and the help text of `flash`), the `bootloader` and `contactors` wiki pages.
 
 ## Acceptance criteria
-- [ ] With a valid image, the waits are the ones in the table. **Wakeup** is sent at the start of each.
-- [ ] Without a valid image the node stays in the bootloader after any reset.
-- [ ] The wait after a power-on belongs to the build for the board, with the mechanism of `thmn.9y`.
-- [ ] The reset flags are cleared before the application starts, so the next reset is not taken for a power-on. The application can still read the cause of the reset, or the wiki says that it cannot.
-- [ ] The choice of the wait is a function of the reset cause, the image check and the wait of the board in `crates/boot-protocol`, with host tests.
-- [ ] While it looks for a node, the manager sends **Catch bootloader** every 10 ms from the start, and not only after a **Wakeup**. The probe stays at 100 ms.
-- [ ] Host tests with a fake node that ignores the reset request and starts from a power-on with a wait of 50 ms: it is caught, also when its **Wakeup** is lost.
-- [ ] `manager flash` first asks the application to reset. When that does not work, it tells the user to switch the ECU off and on while it keeps trying.
-- [ ] The section "Planned: no wait after a power-on" on the wiki describes this instead, and how to rescue a node.
-- [ ] The size of the bootloader is reported before and after.
+- [x] With a valid image, the waits are the ones in the table. **Wakeup** is sent at the start of each.
+- [x] Without a valid image the node stays in the bootloader after any reset.
+- [x] The wait after a power-on belongs to the build for the board, with the mechanism of `thmn.9y`.
+- [x] The reset flags are cleared before the application starts, so the next reset is not taken for a power-on. The application can still read the cause of the reset, or the wiki says that it cannot.
+- [x] The choice of the wait is a function of the reset cause, the image check and the wait of the board in `crates/boot-protocol`, with host tests.
+- [x] While it looks for a node, the manager sends **Catch bootloader** every 10 ms from the start, and not only after a **Wakeup**. The probe stays at 100 ms.
+- [x] Host tests with a fake node that ignores the reset request and starts from a power-on with a wait of 50 ms: it is caught, also when its **Wakeup** is lost.
+- [x] `manager flash` first asks the application to reset. When that does not work, it tells the user to switch the ECU off and on while it keeps trying.
+- [x] The section "Planned: no wait after a power-on" on the wiki describes this instead, and how to rescue a node.
+- [x] The size of the bootloader is reported before and after.
 
 ## Implementation notes
 - The reset causes are in `RCC_CSR`. Take the flags from RM0440. A power-on sets the reset pin's flag too, so that flag alone does not mean a reset by the pin.

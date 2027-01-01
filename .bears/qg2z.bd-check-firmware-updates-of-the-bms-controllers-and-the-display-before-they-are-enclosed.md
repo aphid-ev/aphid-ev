@@ -29,7 +29,7 @@ Use low voltage only, with no cells connected. Do steps 1 to 6 for both BMS mast
 2. Connect every node and the CAN/USB interface to CAN2. Update one node with `manager flash --node <id> <image>`, with node 1 for the front BMS, 2 for the rear BMS and 3 for the display.
 3. Pull the USB cable halfway through an update, switch the node off and on, and run the update again.
 4. Flash an image that hangs, and replace it over CAN.
-5. Flash an image that runs and feeds the watchdog but ignores the reset request. Start an update, switch the node off and on, and let the update finish.
+5. Flash an image that runs and feeds the watchdog but ignores the reset request. Update it with the steps under "Rescuing a node" on the `bootloader` wiki page.
 6. Let a node with a valid image go to sleep, and start an update.
 7. Request an update of a BMS while one of its contactor outputs is on.
 8. Measure the time from the first CAN2 frame to the first valid fast status of a BMS that wakes from sleep.

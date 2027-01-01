@@ -12,8 +12,8 @@ mod watchdog;
 use app::App;
 use board::{Board, Ports};
 use boot_protocol::{
-    BLOCK_TIMEOUT_MS, Block, Command, Error, Frame, IDLE_TIMEOUT_MS, MAX_BLOCK_LEN, Timeout,
-    WAKEUP_WINDOW_MS, check_program,
+    BLOCK_TIMEOUT_MS, Block, Command, Error, Frame, IDLE_TIMEOUT_MS, MAX_BLOCK_LEN, ResetCause,
+    Timeout, check_program,
 };
 use can::Can;
 use cortex_m_rt::entry;
@@ -50,10 +50,11 @@ const BOOTLOADER_SIZE: u32 = 8 * 1024;
 
 enum State {
     Init,
-    /// Waiting for **Catch bootloader**. `valid` is whether the image passed
-    /// validation in `Init`; nothing writes flash before this state ends.
+    /// Waiting for **Catch bootloader**. Only entered with an image that has
+    /// passed validation in `Init`; nothing writes flash before this state
+    /// ends.
     Wait {
-        valid: bool,
+        window: Timeout,
     },
     Bootloader,
     /// No command for [`IDLE_TIMEOUT_MS`].
@@ -89,6 +90,7 @@ fn main() -> ! {
     let mut flash = Flash::new(p.FLASH);
     let watchdog = Watchdog::new(p.IWDG);
 
+    let reset_cause = take_reset_cause(&mut rcc);
     init_clock(&mut rcc, &mut pwr, &mut flash);
 
     let mut ticks = Ticks::new(cp.SYST);
@@ -100,8 +102,8 @@ fn main() -> ! {
     let mut state = State::Init;
     loop {
         state = match state {
-            State::Init => state_init(&mut can, &mut ticks, &app, &mut crc),
-            State::Wait { valid } => state_wait(&mut can, &mut ticks, valid),
+            State::Init => state_init(&mut can, &mut ticks, &app, &mut crc, reset_cause),
+            State::Wait { window } => state_wait(&mut can, &mut ticks, window),
             State::Bootloader => state_bootloader(&mut can, &mut ticks, &app),
             State::Sleep => {
                 board.sleep(&ports, &mut ticks);
@@ -124,6 +126,19 @@ fn main() -> ! {
                 State::Bootloader
             }
         };
+    }
+}
+
+/// Reads what reset the MCU and clears the flags, so that the next reset is
+/// not taken for a power-on. Only a power-on or a brown-out sets BORRSTF.
+fn take_reset_cause(rcc: &mut RCC) -> ResetCause {
+    let power_on = rcc.csr().read().borrstf().is_reset();
+    rcc.csr().modify(|_, w| w.rmvf().set_bit());
+
+    if power_on {
+        ResetCause::PowerOn
+    } else {
+        ResetCause::Other
     }
 }
 
@@ -187,22 +202,27 @@ fn respond(can: &mut Can, ticks: &mut Ticks, result: boot_protocol::Result<()>) 
     can.send(&Frame::response(result), ticks).ok();
 }
 
-fn state_init(can: &mut Can, ticks: &mut Ticks, app: &App, crc: &mut Crc) -> State {
+/// Without a valid image the node stays in the bootloader, so it can still be
+/// flashed.
+fn state_init(
+    can: &mut Can,
+    ticks: &mut Ticks,
+    app: &App,
+    crc: &mut Crc,
+    reset_cause: ResetCause,
+) -> State {
     let image = app.validate(crc);
 
     let wakeup = Frame::wakeup(can.node(), &image);
     can.send(&wakeup, ticks).ok();
 
-    State::Wait {
-        valid: image.is_ok(),
+    match reset_cause.wakeup_window(&image, Board::POWER_ON_WINDOW_MS) {
+        Some(window) => State::Wait { window },
+        None => State::Bootloader,
     }
 }
 
-/// Without a valid image the node stays in the bootloader when the window
-/// closes, so it can still be flashed.
-fn state_wait(can: &mut Can, ticks: &mut Ticks, valid: bool) -> State {
-    let mut window = Timeout::new(WAKEUP_WINDOW_MS);
-
+fn state_wait(can: &mut Can, ticks: &mut Ticks, mut window: Timeout) -> State {
     loop {
         if let Some(frame) = can.receive()
             && frame.is_catch(can.node())
@@ -211,11 +231,7 @@ fn state_wait(can: &mut Can, ticks: &mut Ticks, valid: bool) -> State {
         };
 
         if ticks.poll(&mut window) {
-            return if valid {
-                State::Application
-            } else {
-                State::Bootloader
-            };
+            return State::Application;
         }
     }
 }
