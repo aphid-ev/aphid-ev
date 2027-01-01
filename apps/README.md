@@ -8,9 +8,11 @@ firmware. Nothing in it draws or prints.
 `manager-cli/` — the command line of the manager. Start it with
 `just manager cli --help`.
 
-`manager/` — the window of the manager, with GPUI and gpui-kit. It is not built
+`manager/` — the window of the manager, with GPUI and gpui-kit. It has no pages
 yet. The [manager wiki page](https://bladlus.se/wiki/manager/) describes its
-design.
+design. Start it with `just manager run`. `just manager plot` shows the live
+plot with made-up data and prints the time per frame. On Linux it needs the
+libraries that `.github/workflows/host.yml` installs.
 
 `display-sim/` — the driver display in a window (egui), for trying the graphics
 without hardware. It runs the same crates as the firmware on simulated Aphid-CAN

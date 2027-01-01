@@ -11,4 +11,6 @@ aphid-can = { path = "../../crates/aphid-can" }
 display-control = { path = "../../crates/display-control" }
 display-ui = { path = "../../crates/display-ui" }
 ecu-core = { path = "../../crates/ecu-core" }
-eframe = { version = "0.38.1", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+# Not 0.37 or 0.38: their `epaint` needs a newer `unicode-properties` than the
+# exact version that GPUI 0.3 pins, and one lock file holds both apps.
+eframe = { version = "0.36.2", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }

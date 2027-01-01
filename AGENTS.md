@@ -35,7 +35,8 @@ product: there is no series production, EMC test or UL review.
 - `ecus/bootloader/` — bootloader shared by all ECUs, plain Rust without embassy.
 - `ecus/can-usb/host/` — host-side USB library for the CAN/USB interface (host workspace member).
 - `apps/manager-core/` — library of the manager: firmware updates and later parameters and live data over CAN.
-- `apps/manager-cli/` — command line of the manager, for scripts and agents. The window, `apps/manager/`, will use GPUI and is not built yet.
+- `apps/manager-cli/` — command line of the manager, for scripts and agents.
+- `apps/manager/` — window of the manager (GPUI and gpui-kit). It has no pages yet.
 - `apps/display-sim/` — the driver display in a window on the PC, with simulated Aphid-CAN messages.
 - `tools/` — host CLIs used by the build.
 
@@ -53,7 +54,7 @@ recipes, so a change that passes `just <component> ci` locally passes CI.
 - `just <ecu> erc | drc | export` — KiCad checks and schematic export.
 - `just fab <board>` — the files to order a board from JLCPCB, in `fab/`.
 - `just bootloader ci` — build the bootloader for every board.
-- `just manager cli <arguments>` — the manager's command line, see `--help`.
+- `just manager run` — the manager's window. `just manager cli <arguments>` is its command line, see `--help`.
 - `just wiring check | render` and `just site build | serve`.
 - `just docs` — generate all artifacts and build the site.
 
