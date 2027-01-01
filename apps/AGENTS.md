@@ -7,8 +7,8 @@ programs:
   access, parameter handling and the firmware update.
 - `manager-cli` is the command line, for the user, scripts and agents. It must
   build without GPUI.
-- `manager` is the window, which is not built yet. It uses GPUI and gpui-kit,
-  not egui.
+- `manager` is the window. It uses GPUI and gpui-kit, not egui. Both change
+  quickly, so look their API up in the sources of the version in `Cargo.lock`.
 
 `display-sim` is the driver display in a window and stays on egui.
 
