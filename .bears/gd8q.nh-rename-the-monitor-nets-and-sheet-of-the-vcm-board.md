@@ -1,15 +1,16 @@
 ---
 id: gd8q.nh
 title: Rename the monitor nets and sheet of the VCM board
-status: open
+status: done
 priority: P1
 created: "2027-01-01T14:58:56.190508494Z"
-updated: "2027-01-01T14:58:56.190508494Z"
+updated: "2027-01-01T15:10:10.024762856Z"
 tags:
   - vcm
   - hw
 depends_on:
   - gd8q.6w
+attempts: 1
 ---
 
 ## Summary

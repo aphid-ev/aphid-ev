@@ -1671,7 +1671,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "aphid:+3V3_MON"
+		(symbol "aphid:+3V3_SPV"
 			(power global)
 			(pin_numbers
 				(hide yes)
@@ -1696,7 +1696,7 @@
 					)
 				)
 			)
-			(property "Value" "+3V3_MON"
+			(property "Value" "+3V3_SPV"
 				(at 0 3.556 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1728,7 +1728,7 @@
 					)
 				)
 			)
-			(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+			(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1750,7 +1750,7 @@
 					)
 				)
 			)
-			(symbol "+3V3_MON_0_1"
+			(symbol "+3V3_SPV_0_1"
 				(polyline
 					(pts
 						(xy -0.762 1.27) (xy 0 2.54)
@@ -1788,7 +1788,7 @@
 					)
 				)
 			)
-			(symbol "+3V3_MON_1_1"
+			(symbol "+3V3_SPV_1_1"
 				(pin power_in line
 					(at 0 0 90)
 					(length 0)
@@ -7832,7 +7832,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "3.3V_MON"
+		(property "Value" "3.3V_SPV"
 			(at 167.64 135.1279 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7980,7 +7980,7 @@
 		)
 	)
 	(symbol
-		(lib_id "aphid:+3V3_MON")
+		(lib_id "aphid:+3V3_SPV")
 		(at 156.21 137.16 0)
 		(unit 1)
 		(body_style 1)
@@ -8002,7 +8002,7 @@
 				)
 			)
 		)
-		(property "Value" "+3V3_MON"
+		(property "Value" "+3V3_SPV"
 			(at 156.21 132.08 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8034,7 +8034,7 @@
 				)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+		(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 			(at 156.21 137.16 0)
 			(hide yes)
 			(show_name no)

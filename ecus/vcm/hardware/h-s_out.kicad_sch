@@ -2995,7 +2995,7 @@
 		)
 		(uuid "daacf91a-ff61-4a6e-8f38-2f38eb37623a")
 	)
-	(hierarchical_label "SAFE_PWR_MON_AIN"
+	(hierarchical_label "SAFE_PWR_SPV_AIN"
 		(shape output)
 		(at 247.65 113.03 0)
 		(effects

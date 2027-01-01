@@ -8,23 +8,23 @@
 //! | Signal | Pin | Notes |
 //! | --- | --- | --- |
 //! | `HS2_ISENSE` | PA0, ADC1 | sense pin of high-side chip 2 |
-//! | `SAFE_PWR_MON_AIN` | PA1 | SAFE PWR through a divider, not read yet |
-//! | `LINK_MON_TO_MAIN` | PA2, USART2 TX | |
-//! | `LINK_MAIN_TO_MON` | PA3, USART2 RX | |
+//! | `SAFE_PWR_SPV_AIN` | PA1 | SAFE PWR through a divider, not read yet |
+//! | `LINK_SPV_TO_MAIN` | PA2, USART2 TX | |
+//! | `LINK_MAIN_TO_SPV` | PA3, USART2 RX | |
 //! | `SAFE_PWR_CMD` | PA4 | high = on, pulled down on the board |
 //! | `HS2_SENSE_EN` | PA5 | high = the sense pin is on |
 //! | `HS2_SEL0` / `HS2_SEL1` | PA6 / PA7 | output on the sense pin |
 //! | `HS2_FAULT_NRST` | PB0 | high = an overloaded output stays off |
-//! | `BRAKE1_MON_DIN` / `BRAKE2_MON_DIN` | PA8 / PA9 | high = closed |
-//! | `INTLK_MON_DIN` | PA10 | high = closed |
-//! | `ACCEL_HOME_MON_DIN` | PA12 | low = closed, pulled up on the board |
-//! | `ACCEL_5V_MON_AIN` | PB11, ADC1 | |
-//! | `ACCEL1_MON_AIN` | PB12, ADC1 | |
-//! | `ACCEL2_MON_AIN` | PB15, ADC2 | |
-//! | `MON_LED` | PA15 | off, it has no use yet |
+//! | `BRAKE1_SPV_DIN` / `BRAKE2_SPV_DIN` | PA8 / PA9 | high = closed |
+//! | `INTLK_SPV_DIN` | PA10 | high = closed |
+//! | `ACCEL_HOME_SPV_DIN` | PA12 | low = closed, pulled up on the board |
+//! | `ACCEL_5V_SPV_AIN` | PB11, ADC1 | |
+//! | `ACCEL1_SPV_AIN` | PB12, ADC1 | |
+//! | `ACCEL2_SPV_AIN` | PB15, ADC2 | |
+//! | `SPV_LED` | PA15 | off, it has no use yet |
 //! | `MAIN_NRST_CMD` | PB5 | open drain, low = main MCU in reset |
 //! | `EV_CAN_STB` | PB7 | high = main MCU off EV-CAN, pulled up on the board |
-//! | `EV_CAN_MON_RX` / `EV_CAN_MON_TX` | PB8 / PB9, FDCAN1 | PB8 is also BOOT0, see the option bytes on the wiki |
+//! | `EV_CAN_SPV_RX` / `EV_CAN_SPV_TX` | PB8 / PB9, FDCAN1 | PB8 is also BOOT0, see the option bytes on the wiki |
 //! | HSE | PF0 / PF1 | 16 MHz crystal |
 
 use ecu_common::BusMode;

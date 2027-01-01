@@ -971,7 +971,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "aphid:+3V3_MON"
+		(symbol "aphid:+3V3_SPV"
 			(power global)
 			(pin_numbers
 				(hide yes)
@@ -996,7 +996,7 @@
 					)
 				)
 			)
-			(property "Value" "+3V3_MON"
+			(property "Value" "+3V3_SPV"
 				(at 0 3.556 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1028,7 +1028,7 @@
 					)
 				)
 			)
-			(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+			(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1050,7 +1050,7 @@
 					)
 				)
 			)
-			(symbol "+3V3_MON_0_1"
+			(symbol "+3V3_SPV_0_1"
 				(polyline
 					(pts
 						(xy -0.762 1.27) (xy 0 2.54)
@@ -1088,7 +1088,7 @@
 					)
 				)
 			)
-			(symbol "+3V3_MON_1_1"
+			(symbol "+3V3_SPV_1_1"
 				(pin power_in line
 					(at 0 0 90)
 					(length 0)
@@ -2731,7 +2731,7 @@
 		)
 		(uuid "76434956-183f-47b5-ac27-5e2554b5f53d")
 	)
-	(hierarchical_label "ACCEL_HOME_MON_DIN"
+	(hierarchical_label "ACCEL_HOME_SPV_DIN"
 		(shape output)
 		(at 190.5 143.51 180)
 		(effects
@@ -2753,7 +2753,7 @@
 		)
 		(uuid "88d8b634-a221-4c3e-9c3d-f48722d36215")
 	)
-	(hierarchical_label "ACCEL2_MON_AIN"
+	(hierarchical_label "ACCEL2_SPV_AIN"
 		(shape output)
 		(at 60.96 142.24 180)
 		(effects
@@ -2764,7 +2764,7 @@
 		)
 		(uuid "9d8f7712-8647-4a88-b88c-82d3a2183a1b")
 	)
-	(hierarchical_label "ACCEL_5V_MON_AIN"
+	(hierarchical_label "ACCEL_5V_SPV_AIN"
 		(shape output)
 		(at 190.5 57.15 180)
 		(effects
@@ -2786,7 +2786,7 @@
 		)
 		(uuid "f03d16c1-3729-421e-baa0-f05f5d5688e9")
 	)
-	(hierarchical_label "ACCEL1_MON_AIN"
+	(hierarchical_label "ACCEL1_SPV_AIN"
 		(shape output)
 		(at 60.96 57.15 180)
 		(effects
@@ -5846,7 +5846,7 @@
 		)
 	)
 	(symbol
-		(lib_id "aphid:+3V3_MON")
+		(lib_id "aphid:+3V3_SPV")
 		(at 198.12 151.13 0)
 		(unit 1)
 		(body_style 1)
@@ -5868,7 +5868,7 @@
 				)
 			)
 		)
-		(property "Value" "+3V3_MON"
+		(property "Value" "+3V3_SPV"
 			(at 198.12 146.05 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5900,7 +5900,7 @@
 				)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+		(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 			(at 198.12 151.13 0)
 			(hide yes)
 			(show_name no)
@@ -6798,7 +6798,7 @@
 		)
 	)
 	(symbol
-		(lib_id "aphid:+3V3_MON")
+		(lib_id "aphid:+3V3_SPV")
 		(at 198.12 64.77 0)
 		(unit 1)
 		(body_style 1)
@@ -6820,7 +6820,7 @@
 				)
 			)
 		)
-		(property "Value" "+3V3_MON"
+		(property "Value" "+3V3_SPV"
 			(at 198.12 59.69 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6852,7 +6852,7 @@
 				)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+		(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 			(at 198.12 64.77 0)
 			(hide yes)
 			(show_name no)
@@ -7645,7 +7645,7 @@
 		)
 	)
 	(symbol
-		(lib_id "aphid:+3V3_MON")
+		(lib_id "aphid:+3V3_SPV")
 		(at 68.58 64.77 0)
 		(unit 1)
 		(body_style 1)
@@ -7667,7 +7667,7 @@
 				)
 			)
 		)
-		(property "Value" "+3V3_MON"
+		(property "Value" "+3V3_SPV"
 			(at 68.58 59.69 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7699,7 +7699,7 @@
 				)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+		(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 			(at 68.58 64.77 0)
 			(hide yes)
 			(show_name no)
@@ -8411,7 +8411,7 @@
 		)
 	)
 	(symbol
-		(lib_id "aphid:+3V3_MON")
+		(lib_id "aphid:+3V3_SPV")
 		(at 68.58 149.86 0)
 		(unit 1)
 		(body_style 1)
@@ -8433,7 +8433,7 @@
 				)
 			)
 		)
-		(property "Value" "+3V3_MON"
+		(property "Value" "+3V3_SPV"
 			(at 68.58 144.78 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8465,7 +8465,7 @@
 				)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+		(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 			(at 68.58 149.86 0)
 			(hide yes)
 			(show_name no)
