@@ -21,6 +21,8 @@ pub use frame::{
 pub use sequence::Sequence;
 
 use can2::Direction;
+pub use can2::vcm::MainState;
+use can2::vcm::MonitorMode;
 use ecu_core::{Duration, Millivolts};
 use postcard::experimental::max_size::MaxSize;
 use serde::{Deserialize, Serialize};
@@ -65,19 +67,6 @@ pub struct Accelerator {
     pub signal1: Millivolts,
     pub signal2: Millivolts,
     pub supply: Millivolts,
-}
-
-/// The main application's operating state, from the `vcm` wiki page.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
-#[cfg_attr(feature = "defmt", derive(defmt::Format))]
-pub enum MainState {
-    #[default]
-    Off,
-    On,
-    Ready,
-    Drive,
-    Charge,
-    Fault,
 }
 
 /// A fault that the monitor has found, from the `monitor-firmware` wiki
@@ -167,6 +156,18 @@ impl MonitorState {
         match self {
             Self::Stopping(fault) | Self::Fault(fault) => Some(fault),
             Self::Init | Self::Active => None,
+        }
+    }
+}
+
+/// The state as the VCM sends it in its live data, without the fault.
+impl From<MonitorState> for MonitorMode {
+    fn from(state: MonitorState) -> Self {
+        match state {
+            MonitorState::Init => Self::Init,
+            MonitorState::Active => Self::Active,
+            MonitorState::Stopping(_) => Self::Stopping,
+            MonitorState::Fault(_) => Self::Fault,
         }
     }
 }

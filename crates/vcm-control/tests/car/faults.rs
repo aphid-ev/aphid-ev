@@ -447,6 +447,9 @@ fn the_fault_that_the_monitor_cuts_safe_power_for_is_reported() {
     car.time_until(|car| !car.monitor_outputs.safe_power);
     assert!(car.is_open());
     assert!(car.vcm.faults().contains(Fault::MonitorTorqueRequestLost));
+    // The monitor has also taken the main MCU off EV-CAN, so the inverter is
+    // lost a moment later.
+    car.run(200);
     let codes: Vec<_> = car.reports().iter().map(|report| report.code).collect();
     assert!(codes.contains(&FaultCode::Known(Fault::MonitorTorqueRequestLost)));
 }

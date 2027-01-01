@@ -4,6 +4,7 @@
 //! is charged welds, and so may one that opens under load. The `contactors`
 //! wiki page has every step with its wait and its check.
 
+use can2::vcm::ContactorStep;
 use can2::{
     BlockReason, BmsMeasurements, BmsState, BmsStatus, ContactorCommand, Contactors, RearContactors,
 };
@@ -269,6 +270,29 @@ pub enum State {
     Opening,
     /// Every contactor stays open until the next key cycle.
     Fault,
+}
+
+/// The step as the VCM sends it in its live data.
+impl From<State> for ContactorStep {
+    fn from(state: State) -> Self {
+        match state {
+            State::Waking => Self::Waking,
+            State::Open => Self::Open,
+            State::Enabling => Self::Enabling,
+            State::CheckingPositives => Self::CheckingPositives,
+            State::OpeningNegatives => Self::OpeningNegatives,
+            State::CheckingNegatives => Self::CheckingNegatives,
+            State::OpeningPositives => Self::OpeningPositives,
+            State::ClosingRear => Self::ClosingRear,
+            State::Precharging { .. } => Self::Precharging,
+            State::ClosingFront => Self::ClosingFront,
+            State::OpeningPrecharge => Self::OpeningPrecharge,
+            State::Closed => Self::Closed,
+            State::Unloading => Self::Unloading,
+            State::Opening => Self::Opening,
+            State::Fault => Self::Fault,
+        }
+    }
 }
 
 impl State {

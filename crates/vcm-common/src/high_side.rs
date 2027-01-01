@@ -6,6 +6,8 @@
 //! monitor one for chip 2. The figures are on the `vcm-electrical` wiki page
 //! under "Current sense".
 
+pub use can2::vcm::Load;
+use can2::vcm::{Loads, Pins};
 use ecu_core::{Debounce, Duration, Instant, Milliamperes, Millivolts};
 use serde::{Deserialize, Serialize};
 
@@ -86,31 +88,27 @@ impl<T> Channels<T> {
     }
 }
 
-/// What the sense pin last said about an output.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "defmt", derive(defmt::Format))]
-pub enum Load {
-    /// The output is off, has just switched on, or has not been read yet.
-    #[default]
-    Unknown,
-    /// The load current. Only a rough figure for a small load: at 50 mA it
-    /// can be wrong by 60 %.
-    Current(Milliamperes),
-    /// The chip limits the current or has shut the output down.
-    Overload,
+/// Which outputs of chip 1, at the main MCU, are switched on.
+impl From<&Pins> for Channels<bool> {
+    fn from(pins: &Pins) -> Self {
+        Self {
+            out0: pins.stop,
+            out1: pins.reverse,
+            out2: pins.ev_ctrl,
+            out3: pins.fan_ctrl,
+        }
+    }
 }
 
-impl Load {
-    /// The meaning of a voltage at the ADC pin, for an output that is on.
-    fn from_sense(sense: Millivolts) -> Self {
-        if sense > OVERLOAD_ABOVE {
-            return Self::Overload;
+/// The loads of chip 1, at the main MCU.
+impl From<&Channels<Load>> for Loads {
+    fn from(loads: &Channels<Load>) -> Self {
+        Self {
+            stop: loads.out0,
+            reverse: loads.out1,
+            ev_ctrl: loads.out2,
+            fan_ctrl: loads.out3,
         }
-        let current = u64::from(sense.get()) * SENSE_RATIO / SENSE_RESISTOR;
-        // Always fits: the voltage is at most `OVERLOAD_ABOVE`.
-        i32::try_from(current).map_or(Self::Overload, |current| {
-            Self::Current(Milliamperes::new(current))
-        })
     }
 }
 
@@ -164,12 +162,24 @@ impl HighSideSense {
 
         if now - self.selected_at >= SETTLE_TIME {
             if self.steady.get(self.selected).output() {
-                *self.loads.get_mut(self.selected) = Load::from_sense(sense);
+                *self.loads.get_mut(self.selected) = Self::load_at(sense);
             }
             self.selected = self.selected.next();
             self.selected_at = now;
         }
         self.selected
+    }
+
+    /// The meaning of a voltage at the ADC pin, for an output that is on.
+    fn load_at(sense: Millivolts) -> Load {
+        if sense > OVERLOAD_ABOVE {
+            return Load::Overload;
+        }
+        let current = u64::from(sense.get()) * SENSE_RATIO / SENSE_RESISTOR;
+        // Always fits: the voltage is at most `OVERLOAD_ABOVE`.
+        i32::try_from(current).map_or(Load::Overload, |current| {
+            Load::Current(Milliamperes::new(current))
+        })
     }
 
     /// What the last reading of each output said.
@@ -243,7 +253,7 @@ mod tests {
     #[test]
     fn half_a_volt_is_about_one_ampere() {
         for (sense, amperes) in [(500, 1), (1_000, 2), (2_000, 4)] {
-            let Load::Current(current) = Load::from_sense(mv(sense)) else {
+            let Load::Current(current) = HighSideSense::load_at(mv(sense)) else {
                 panic!("no current at {sense} mV");
             };
             let expected = amperes * 1_000;
@@ -252,14 +262,20 @@ mod tests {
                 "{current:?} at {sense} mV"
             );
         }
-        assert_eq!(Load::from_sense(mv(0)), Load::Current(Milliamperes::new(0)));
+        assert_eq!(
+            HighSideSense::load_at(mv(0)),
+            Load::Current(Milliamperes::new(0))
+        );
     }
 
     #[test]
     fn a_reading_above_2_3_v_is_an_overload() {
-        assert!(matches!(Load::from_sense(mv(2_300)), Load::Current(_)));
-        assert_eq!(Load::from_sense(mv(2_301)), Load::Overload);
-        assert_eq!(Load::from_sense(mv(u32::MAX)), Load::Overload);
+        assert!(matches!(
+            HighSideSense::load_at(mv(2_300)),
+            Load::Current(_)
+        ));
+        assert_eq!(HighSideSense::load_at(mv(2_301)), Load::Overload);
+        assert_eq!(HighSideSense::load_at(mv(u32::MAX)), Load::Overload);
     }
 
     #[test]

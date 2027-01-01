@@ -2,12 +2,9 @@
 
 use crate::fault::{Fault, Faults, Reaction};
 use can2::{
-    BlockReason, Bms, BmsReason, BmsState, BmsStatus, FAULT_STATUS_PERIOD_MS, FaultReport,
-    FaultStatus, OpenReason, TripReason,
+    BlockReason, Bms, BmsReason, BmsState, BmsStatus, FaultReport, FaultStatus, OpenReason,
+    TripReason,
 };
-use ecu_core::{Duration, Instant, Timeout};
-
-const PERIOD: Duration = Duration::from_millis(FAULT_STATUS_PERIOD_MS);
 
 /// The first reason that one BMS gave for each fault that has one.
 #[derive(Debug, Clone)]
@@ -73,8 +70,6 @@ pub(crate) struct FaultReporter {
     /// The position and the count in the last message.
     position: u8,
     count: u8,
-    /// Runs from the last message.
-    period: Option<Timeout>,
 }
 
 impl FaultReporter {
@@ -84,36 +79,33 @@ impl FaultReporter {
             rear: BmsReasons::new(Bms::Rear),
             position: 0,
             count: 0,
-            period: None,
         }
     }
 
-    /// Runs every step, with the last status of each BMS that is present. Gives
-    /// the message to send in this step, every [`FAULT_STATUS_PERIOD_MS`].
-    pub(crate) fn step(
+    /// Runs every step, with the last status of each BMS that is present.
+    pub(crate) fn update(
         &mut self,
-        now: Instant,
         faults: Faults,
         front: Option<&BmsStatus>,
         rear: Option<&BmsStatus>,
-    ) -> Option<FaultStatus> {
+    ) {
         for (reasons, status) in [(&mut self.front, front), (&mut self.rear, rear)] {
             if let Some(status) = status {
                 reasons.update(faults, status);
             }
         }
-        if self.period.is_some_and(|period| !period.is_expired(now)) {
-            return None;
-        }
-        self.period = Some(Timeout::started(now, PERIOD));
+    }
 
+    /// The next message, which goes out every
+    /// [`FAULT_STATUS_PERIOD_MS`](can2::FAULT_STATUS_PERIOD_MS).
+    pub(crate) fn next_message(&mut self, faults: Faults) -> FaultStatus {
         let count = u8::try_from(self.reports(faults).count()).unwrap_or(u8::MAX);
         if self.count != count || self.position >= count {
             self.count = count;
             self.position = 0;
         }
         let report = self.reports(faults).nth(self.position.into());
-        Some(report.map_or(FaultStatus::NoFault, |(fault, bms)| {
+        report.map_or(FaultStatus::NoFault, |(fault, bms)| {
             self.position += 1;
             FaultStatus::Latched(FaultReport {
                 code: can2::FaultCode::Known(fault),
@@ -122,7 +114,7 @@ impl FaultReporter {
                 position: self.position,
                 count,
             })
-        }))
+        })
     }
 
     /// The next latched fault that is not in the log yet, and marks it as
@@ -174,29 +166,17 @@ mod tests {
     /// count.
     type Row = (Fault, Option<(Bms, BmsReason)>, u8, u8);
 
-    struct Bench {
-        reporter: FaultReporter,
-        now: u32,
-    }
+    struct Bench(FaultReporter);
 
     impl Bench {
         fn new() -> Self {
-            Self {
-                reporter: FaultReporter::new(),
-                now: 0,
-            }
+            Self(FaultReporter::new())
         }
 
-        /// Steps until a message goes out.
         fn next(&mut self, faults: Faults, packs: [Option<&BmsStatus>; 2]) -> FaultStatus {
-            loop {
-                let now = Instant::from_millis(self.now);
-                self.now += 10;
-                let [front, rear] = packs;
-                if let Some(status) = self.reporter.step(now, faults, front, rear) {
-                    return status;
-                }
-            }
+            let [front, rear] = packs;
+            self.0.update(faults, front, rear);
+            self.0.next_message(faults)
         }
 
         fn rows(&mut self, faults: Faults, count: usize) -> Vec<Row> {
@@ -212,15 +192,6 @@ mod tests {
                     other => panic!("{other:?}"),
                 })
                 .collect()
-        }
-    }
-
-    #[test]
-    fn a_message_goes_out_every_200_ms_also_without_a_fault() {
-        let mut reporter = FaultReporter::new();
-        for now in (0..2_000).step_by(10) {
-            let sent = reporter.step(Instant::from_millis(now), Faults::new(), None, None);
-            assert_eq!(sent, (now % 200 == 0).then_some(FaultStatus::NoFault));
         }
     }
 
@@ -354,7 +325,7 @@ mod tests {
         let mut reporter = FaultReporter::new();
         let mut step = |faults, packs: [Option<&BmsStatus>; 2]| {
             let [front, rear] = packs;
-            reporter.step(Instant::ZERO, faults, front, rear);
+            reporter.update(faults, front, rear);
             reporter.next_new(faults)
         };
         let trip = |reason| Some(BmsReason::Trip(reason));
@@ -394,7 +365,7 @@ mod tests {
         assert_eq!(reporter.next_new(faults), Some((Fault::BmsTrip, None)));
 
         let front = status(BmsState::Tripped(TripReason::CurrentHigh));
-        reporter.step(Instant::ZERO, faults, Some(&front), None);
+        reporter.update(faults, Some(&front), None);
         assert_eq!(reporter.next_new(faults), None);
     }
 }

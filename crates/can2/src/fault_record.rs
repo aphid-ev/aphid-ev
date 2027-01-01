@@ -1,5 +1,6 @@
 //! A fault in the log of the VCM.
 
+use crate::vcm::Motion;
 use crate::{Bms, BmsReason, FaultCode, TripStatus};
 use ecu_core::{Distance, Duration, Speed};
 
@@ -37,13 +38,9 @@ pub struct FaultRecord {
 impl FaultRecord {
     /// The number of words.
     pub const WORDS: usize = 5;
-    const UNKNOWN_SPEED: u16 = u16::MAX;
 
     pub fn to_words(&self) -> [u32; Self::WORDS] {
-        let [speed_high, speed_low] = self
-            .speed
-            .map_or(Self::UNKNOWN_SPEED, Speed::as_deci_kmh)
-            .to_be_bytes();
+        let [speed_high, speed_low] = Motion::encode_speed(self.speed);
         let bms = BmsReason::encode(self.bms);
 
         [
@@ -63,13 +60,12 @@ impl FaultRecord {
             return None;
         }
         let code = FaultCode::from(code);
-        let speed = u16::from_be_bytes([speed_high, speed_low]);
 
         Some(Self {
             number,
             code,
             bms: BmsReason::decode(code, bms),
-            speed: (speed != Self::UNKNOWN_SPEED).then_some(Speed::from_deci_kmh(speed)),
+            speed: Motion::decode_speed([speed_high, speed_low]),
             wake,
             since_wake: Duration::from_millis(since_wake),
             odometer: TripStatus::decode_odometer(odometer),

@@ -31,6 +31,7 @@ parts. All of them exist in `crates/vcm-control`, except the charge state.
 | Outputs | Stop and reverse lamps, the EV and fan relays, DCDC EN | [[#outputs]] |
 | Faults | Latches each fault and picks the reaction | [[safety#fault-reactions]] |
 | Fault reports | Tells the other nodes which faults are latched | [[#fault-reports]] |
+| Live data | Tells the manager what the VCM reads, decides and sets | [[#live-data]] |
 
 Charging adds these parts, which are planned:
 
@@ -272,6 +273,30 @@ the service tool reads and clears it. The manager cannot do that yet.
 The log does not change what the car does about a fault. When the FRAM does not answer, the entry is
 lost. A fault that also takes the supply from the VCM may not be stored.
 
+# Live data {#live-data}
+
+The VCM sends its inputs, its outputs and its internal values on [[EV-CAN#can2-messages|CAN2]], for a
+page in the manager. The manager does not show them yet. No other unit uses them, and nothing turns them
+on or off.
+
+| Message | Period | Content |
+| --- | --- | --- |
+| State | 100 ms | The 13 switch inputs, the output pins, the [[vcm#operating-states|operating state]], the selected direction and the step of the [[contactors#states|contactor sequence]] |
+| Motion | 50 ms | The speed of the motor, the speed of the car and the torque request |
+| Accelerator | 100 ms | Both signals and the supply in volts at the sensor, and the pedal position |
+| Monitor | 100 ms | The same three voltages as the [[Monitor firmware|monitor]] measures them, its state, the interlock, and whether it switches safe power on |
+| Voltages | 200 ms | The protected 12 V supply, safe power, and the proximity pilot at the MCU |
+| Loads | 200 ms | The [[VCM electrical#current-sense|current]] of the stop lamps, the reverse lamp, the EV relay and the fan relay, or that the switch has an overload |
+
+- **Switch inputs.** The message has the level at the MCU, before the firmware filters it.
+- **Unknown values.** The message says when the VCM does not know a value. The speed is unknown
+  while the inverter is silent, and the pedal position while the signals are not plausible. The
+  current of an output is unknown while the output is off.
+- **Inverter.** The speed of the motor comes from a field that is not verified, see [[EV-CAN]].
+- **Place on the bus.** In each step of 10 ms the VCM sends the contactor command first. After it comes
+  at most one message of live data or fault status. The next command therefore waits for no more
+  messages than it did without the live data.
+
 # Charge cable {#charge-cable}
 
 The car must not drive away with the charge cable plugged in. The VCM reads the
@@ -307,7 +332,7 @@ The car must not drive away with the charge cable plugged in. The VCM reads the
 - Every output is off once the EV relay is.
 - **Overload.** The VCM reads the [[VCM electrical#current-sense|current]] of the stop lamps, the
   reverse lamp, the EV relay and the fan relay. An overload gives no warning and no reaction,
-  because the switch protects itself. The service tool is planned to show it.
+  because the switch protects itself. It is in the [[#live-data|live data]].
 - The outputs while charging are not decided here.
 
 ## Stop lamps {#stop-lamps}

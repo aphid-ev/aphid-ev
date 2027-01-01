@@ -1,5 +1,6 @@
 //! The snapshot the main application takes each step.
 
+pub use can2::vcm::Switches;
 use can2::{AliveCounter, Bms, BmsMeasurements, BmsStatus, Numbered};
 use ecu_core::{Distance, Millivolts};
 use ev_can::InverterStatus;
@@ -15,48 +16,6 @@ pub struct Inputs {
     /// The odometer reading that the service tool has written since the last
     /// step, which [`Settings::answer`](crate::Settings::answer) sets.
     pub new_odometer: Option<Distance>,
-}
-
-/// The level of each switch input at the MCU pin, true for high.
-///
-/// The 12 V inputs read high while their switch is closed. ACCEL HOME, LOCK FB
-/// and CHG STOP are switches to ground with pull-ups, so they read low while
-/// closed.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct Switches {
-    /// The key in RUN.
-    pub ign: bool,
-    /// The key in START.
-    pub crank: bool,
-    pub brake1: bool,
-    pub brake2: bool,
-    /// The gear lever's pair toward D; D2 is the normally closed switch.
-    pub d1: bool,
-    pub d2: bool,
-    /// The gear lever's pair toward R; R2 is the normally closed switch.
-    pub r1: bool,
-    pub r2: bool,
-    /// Low while the accelerator pedal is at its rest stop.
-    pub pedal_home: bool,
-    pub park_brake: bool,
-    /// High while the HV interlock loop is closed.
-    pub interlock: bool,
-    pub lock_fb: bool,
-    pub chg_stop: bool,
-}
-
-impl Switches {
-    /// The brake is applied when either switch is closed, also while they
-    /// disagree.
-    pub const fn is_brake_applied(&self) -> bool {
-        self.brake1 || self.brake2
-    }
-
-    /// The home switch of the accelerator pedal is closed.
-    pub const fn is_pedal_home(&self) -> bool {
-        !self.pedal_home
-    }
 }
 
 /// The voltage at each ADC pin, in millivolts. The dividers in front of the
