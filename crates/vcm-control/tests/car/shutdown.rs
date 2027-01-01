@@ -312,6 +312,29 @@ fn the_contactors_close_again_after_the_update() {
     }
 }
 
+/// The update as the `bootloader` wiki page describes it, with the emergency stop
+/// pressed before the key is turned on.
+#[test]
+fn the_contactors_stay_open_with_the_emergency_stop_pressed() {
+    let mut car = Car::new();
+    car.interlock = false;
+    car.run(2_000);
+    assert_eq!(car.state(), MainState::Fault);
+    assert_eq!(reset_after(&mut car), 20);
+
+    car.log.clear();
+    car.reset_main(10_000);
+    for _ in 0..1_000 {
+        car.step();
+        assert!(car.is_open() && !car.requests_safe_power());
+        assert_eq!(car.monitor_state(), MonitorState::Init);
+    }
+    // Releasing it is not enough, the key has to be off as well.
+    car.interlock = true;
+    car.run(5_000);
+    assert!(car.is_open());
+}
+
 /// The reset clears them, and the log takes one in each step.
 #[test]
 fn every_fault_is_in_the_log_before_the_reset() {

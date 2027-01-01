@@ -191,6 +191,48 @@ The programming device never runs a bootloader. Its own catch identifier
 the response identifier. That overlap is harmless, and a node with a
 bootloader must never use ID 15.
 
+# Updating an ECU in the car {#update}
+
+The same procedure works for every ECU:
+
+1. Park the car, take it out of gear and unplug the charge cable.
+2. Press the emergency stop. It opens the [[safety#interlock|interlock loop]], so the contactors
+   cannot close.
+3. Turn the key to RUN. Do not turn it to START.
+4. Connect the [[can-usb]] to the [[EV-CAN#service-socket|service socket]] under the dash.
+5. Flash the ECU with its [[#node-ids|node ID]]:
+   `cargo run -p manager -- flash --node <id> <image>`. To update several ECUs, repeat this step.
+   The order does not matter unless the release notes give one. Leave the key in RUN until the last
+   one is done.
+6. Turn the key off and release the emergency stop. Wait at least 10 s, so that the VCM goes to
+   sleep. That clears the faults.
+7. Turn the key to RUN and check that no fault is shown.
+
+The VCM latches the fault of an open interlock in step 3, and that of a lost BMS when a BMS is
+updated. Both are expected, and both end up in the [[main-firmware#fault-log|fault log]].
+
+If an update stops halfway, run the same command again. The ECU waits in its bootloader.
+
+## Without the emergency stop {#update-without-stop}
+
+An update does not require the emergency stop. Pressing it keeps the contactors open during and after
+the update, and lets the same steps work for every ECU. Without it, the key position depends on
+the ECU:
+
+| ECU | Key | What happens |
+| --- | --- | --- |
+| VCM main MCU | RUN | The VCM opens the contactors before it resets. After the update it closes them again by itself. |
+| VCM monitor MCU | RUN | The VCM opens the contactors and forwards the update to CAN1. The contactors stay open until the key has been off. |
+| BMS | Off | With the key in RUN the contactors are closed, and the BMS refuses the request. With the key off it sleeps, and the request wakes it. |
+| Display | RUN, with the car standing still | The contactors stay closed. |
+
+The VCM sleeps with the key off and does not wake on CAN2, so neither of its MCUs can be updated
+then. In Ready, after START, the VCM refuses the request.
+
+The monitor is on CAN1, which is not on the service socket. Its update still goes through the
+socket: the VCM main MCU forwards the reset request and the frames of the bootloader for node 4.
+Nobody has to connect to CAN1.
+
 # Programming sequence
 
 1. The programming device asks the application to
