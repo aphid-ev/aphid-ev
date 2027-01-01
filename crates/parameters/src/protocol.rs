@@ -12,6 +12,8 @@
 //! Bytes that a command does not use are sent as zero and ignored by the
 //! decoder.
 
+use strum::FromRepr;
+
 use crate::{NodeId, ParameterId, SemVer, Value};
 
 /// A [`Request`], `REQUEST_BASE_ID + node`, from the service tool to a node.
@@ -22,16 +24,22 @@ pub const ANSWER_BASE_ID: u16 = 0x710;
 /// The version that [`Info`] reports.
 pub const PROTOCOL_VERSION: u8 = 1;
 
-const INFO: u8 = 0;
-const READ: u8 = 1;
-const WRITE: u8 = 2;
-const SAVE: u8 = 3;
-const RESTORE_DEFAULTS: u8 = 4;
-const FIRMWARE_VERSION: u8 = 5;
-const MEASURE: u8 = 6;
-const LOG_INFO: u8 = 7;
-const READ_LOG: u8 = 8;
-const CLEAR_LOG: u8 = 9;
+/// Byte 0 of a frame. A code keeps its meaning for good. It is not in the
+/// public types, because an ECU also answers a command that it does not know.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr)]
+#[repr(u8)]
+enum Command {
+    Info = 0,
+    Read = 1,
+    Write = 2,
+    Save = 3,
+    RestoreDefaults = 4,
+    FirmwareVersion = 5,
+    Measure = 6,
+    LogInfo = 7,
+    ReadLog = 8,
+    ClearLog = 9,
+}
 
 const STATUS_OK: u8 = 0;
 
@@ -154,22 +162,34 @@ impl Request {
         }
     }
 
+    /// The bytes 0 to 2 of the frame: the command, and the ID or what is in its
+    /// place.
+    fn head(self) -> (u8, ParameterId) {
+        let none = ParameterId::new(0);
+        let (command, id) = match self {
+            Self::Info => (Command::Info, none),
+            Self::Read(id) => (Command::Read, id),
+            Self::Write { id, .. } => (Command::Write, id),
+            Self::Save => (Command::Save, none),
+            Self::RestoreDefaults => (Command::RestoreDefaults, none),
+            Self::FirmwareVersion => (Command::FirmwareVersion, none),
+            Self::Measure(id) => (Command::Measure, id),
+            Self::LogInfo => (Command::LogInfo, none),
+            Self::ReadLog(word) => (Command::ReadLog, word.into()),
+            Self::ClearLog => (Command::ClearLog, none),
+            Self::Unknown { command, id } => return (command, id),
+        };
+        (command as u8, id)
+    }
+
     /// The frame that sends this request to `node`.
     pub fn to_frame(self, node: NodeId) -> Frame {
-        let (command, id, bits) = match self {
-            Self::Info => (INFO, 0, 0),
-            Self::Read(id) => (READ, id.get(), 0),
-            Self::Write { id, bits } => (WRITE, id.get(), bits),
-            Self::Save => (SAVE, 0, 0),
-            Self::RestoreDefaults => (RESTORE_DEFAULTS, 0, 0),
-            Self::FirmwareVersion => (FIRMWARE_VERSION, 0, 0),
-            Self::Measure(id) => (MEASURE, id.get(), 0),
-            Self::LogInfo => (LOG_INFO, 0, 0),
-            Self::ReadLog(word) => (READ_LOG, ParameterId::from(word).get(), 0),
-            Self::ClearLog => (CLEAR_LOG, 0, 0),
-            Self::Unknown { command, id } => (command, id.get(), 0),
+        let (command, id) = self.head();
+        let bits = match self {
+            Self::Write { bits, .. } => bits,
+            _ => 0,
         };
-        Frame::new(REQUEST_BASE_ID, node, [command, 0], id, bits)
+        Frame::new(REQUEST_BASE_ID, node, [command, 0], id.get(), bits)
     }
 
     /// The request in `frame`, and the node it is for.
@@ -178,21 +198,23 @@ impl Request {
         let [command, id_high, id_low, _, a, b, c, d] = frame.data;
         let id = ParameterId::new(u16::from_be_bytes([id_high, id_low]));
 
+        let Some(command) = Command::from_repr(command) else {
+            return Ok((node, Self::Unknown { command, id }));
+        };
         let request = match command {
-            INFO => Self::Info,
-            READ => Self::Read(id),
-            WRITE => Self::Write {
+            Command::Info => Self::Info,
+            Command::Read => Self::Read(id),
+            Command::Write => Self::Write {
                 id,
                 bits: u32::from_be_bytes([a, b, c, d]),
             },
-            SAVE => Self::Save,
-            RESTORE_DEFAULTS => Self::RestoreDefaults,
-            FIRMWARE_VERSION => Self::FirmwareVersion,
-            MEASURE => Self::Measure(id),
-            LOG_INFO => Self::LogInfo,
-            READ_LOG => Self::ReadLog(id.into()),
-            CLEAR_LOG => Self::ClearLog,
-            command => Self::Unknown { command, id },
+            Command::Save => Self::Save,
+            Command::RestoreDefaults => Self::RestoreDefaults,
+            Command::FirmwareVersion => Self::FirmwareVersion,
+            Command::Measure => Self::Measure(id),
+            Command::LogInfo => Self::LogInfo,
+            Command::ReadLog => Self::ReadLog(id.into()),
+            Command::ClearLog => Self::ClearLog,
         };
 
         Ok((node, request))
@@ -200,7 +222,7 @@ impl Request {
 }
 
 /// Why an ECU refused a request. The discriminants are wire values.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr)]
 #[repr(u8)]
 pub enum Refusal {
     UnknownCommand = 1,
@@ -223,18 +245,7 @@ impl TryFrom<u8> for Refusal {
     type Error = Error;
 
     fn try_from(status: u8) -> Result<Self, Error> {
-        Ok(match status {
-            1 => Self::UnknownCommand,
-            2 => Self::UnknownParameter,
-            3 => Self::OutOfBounds,
-            4 => Self::NotInSafeState,
-            5 => Self::NotStored,
-            6 => Self::Conflict,
-            7 => Self::OnlyMeasured,
-            8 => Self::NotMeasurable,
-            9 => Self::NotKnown,
-            _ => return Err(Error::BadValue),
-        })
+        Self::from_repr(status).ok_or(Error::BadValue)
     }
 }
 
@@ -298,20 +309,7 @@ pub enum Answer {
 impl Answer {
     /// Refuses `request`.
     pub fn refuse(request: Request, reason: Refusal) -> Self {
-        let none = ParameterId::new(0);
-        let (command, id) = match request {
-            Request::Info => (INFO, none),
-            Request::Read(id) => (READ, id),
-            Request::Write { id, .. } => (WRITE, id),
-            Request::Save => (SAVE, none),
-            Request::RestoreDefaults => (RESTORE_DEFAULTS, none),
-            Request::FirmwareVersion => (FIRMWARE_VERSION, none),
-            Request::Measure(id) => (MEASURE, id),
-            Request::LogInfo => (LOG_INFO, none),
-            Request::ReadLog(word) => (READ_LOG, word.into()),
-            Request::ClearLog => (CLEAR_LOG, none),
-            Request::Unknown { command, id } => (command, id),
-        };
+        let (command, id) = request.head();
         Self::Refused {
             command,
             id,
@@ -321,36 +319,35 @@ impl Answer {
 
     /// The frame that sends this answer from `node`.
     pub fn to_frame(self, node: NodeId) -> Frame {
-        let (command, status, id, bits) = match self {
+        let (command, id, bits) = match self {
             Self::Info(info) => (
-                INFO,
-                STATUS_OK,
+                Command::Info,
                 u16::from_be_bytes([info.protocol_version, info.unsaved_changes.into()]),
                 info.fingerprint,
             ),
-            Self::Read { id, bits } => (READ, STATUS_OK, id.get(), bits),
-            Self::Written { id, bits } => (WRITE, STATUS_OK, id.get(), bits),
-            Self::Saved => (SAVE, STATUS_OK, 0, 0),
-            Self::DefaultsRestored => (RESTORE_DEFAULTS, STATUS_OK, 0, 0),
+            Self::Read { id, bits } => (Command::Read, id.get(), bits),
+            Self::Written { id, bits } => (Command::Write, id.get(), bits),
+            Self::Saved => (Command::Save, 0, 0),
+            Self::DefaultsRestored => (Command::RestoreDefaults, 0, 0),
             Self::FirmwareVersion(version) => (
-                FIRMWARE_VERSION,
-                STATUS_OK,
+                Command::FirmwareVersion,
                 0,
                 u32::from_be_bytes([version.major, version.minor, version.patch, 0]),
             ),
-            Self::Measured { id, bits } => (MEASURE, STATUS_OK, id.get(), bits),
-            Self::LogInfo { capacity, newest } => (LOG_INFO, STATUS_OK, capacity, newest),
-            Self::LogWord { word, bits } => {
-                (READ_LOG, STATUS_OK, ParameterId::from(word).get(), bits)
-            }
-            Self::LogCleared => (CLEAR_LOG, STATUS_OK, 0, 0),
+            Self::Measured { id, bits } => (Command::Measure, id.get(), bits),
+            Self::LogInfo { capacity, newest } => (Command::LogInfo, capacity, newest),
+            Self::LogWord { word, bits } => (Command::ReadLog, ParameterId::from(word).get(), bits),
+            Self::LogCleared => (Command::ClearLog, 0, 0),
             Self::Refused {
                 command,
                 id,
                 reason,
-            } => (command, reason as u8, id.get(), 0),
+            } => {
+                let head = [command, reason as u8];
+                return Frame::new(ANSWER_BASE_ID, node, head, id.get(), 0);
+            }
         };
-        Frame::new(ANSWER_BASE_ID, node, [command, status], id, bits)
+        Frame::new(ANSWER_BASE_ID, node, [command as u8, STATUS_OK], id, bits)
     }
 
     /// The answer in `frame`, and the node that sent it.
@@ -360,37 +357,41 @@ impl Answer {
         let id = ParameterId::new(u16::from_be_bytes([id_high, id_low]));
         let bits = u32::from_be_bytes([a, b, c, d]);
 
-        let answer = match (status, command) {
-            (STATUS_OK, INFO) => Self::Info(Info {
+        if status != STATUS_OK {
+            let reason = Refusal::try_from(status)?;
+            let refused = Self::Refused {
+                command,
+                id,
+                reason,
+            };
+            return Ok((node, refused));
+        }
+        let command = Command::from_repr(command).ok_or(Error::BadValue)?;
+        let answer = match command {
+            Command::Info => Self::Info(Info {
                 protocol_version: id_high,
                 unsaved_changes: id_low & 1 != 0,
                 fingerprint: bits,
             }),
-            (STATUS_OK, READ) => Self::Read { id, bits },
-            (STATUS_OK, WRITE) => Self::Written { id, bits },
-            (STATUS_OK, SAVE) => Self::Saved,
-            (STATUS_OK, RESTORE_DEFAULTS) => Self::DefaultsRestored,
-            (STATUS_OK, FIRMWARE_VERSION) => Self::FirmwareVersion(SemVer {
+            Command::Read => Self::Read { id, bits },
+            Command::Write => Self::Written { id, bits },
+            Command::Save => Self::Saved,
+            Command::RestoreDefaults => Self::DefaultsRestored,
+            Command::FirmwareVersion => Self::FirmwareVersion(SemVer {
                 major: a,
                 minor: b,
                 patch: c,
             }),
-            (STATUS_OK, MEASURE) => Self::Measured { id, bits },
-            (STATUS_OK, LOG_INFO) => Self::LogInfo {
+            Command::Measure => Self::Measured { id, bits },
+            Command::LogInfo => Self::LogInfo {
                 capacity: id.get(),
                 newest: bits,
             },
-            (STATUS_OK, READ_LOG) => Self::LogWord {
+            Command::ReadLog => Self::LogWord {
                 word: id.into(),
                 bits,
             },
-            (STATUS_OK, CLEAR_LOG) => Self::LogCleared,
-            (STATUS_OK, _) => return Err(Error::BadValue),
-            (status, command) => Self::Refused {
-                command,
-                id,
-                reason: Refusal::try_from(status)?,
-            },
+            Command::ClearLog => Self::LogCleared,
         };
 
         Ok((node, answer))
