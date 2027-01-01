@@ -2,10 +2,10 @@
 id: gd8q
 title: Name the VCM's second MCU the supervisor
 type: epic
-status: open
+status: done
 priority: P1
 created: "2027-01-01T14:58:28.005643933Z"
-updated: "2027-01-01T14:58:56.257113363Z"
+updated: "2027-01-01T15:11:11.692103273Z"
 tags:
   - crates
   - vcm

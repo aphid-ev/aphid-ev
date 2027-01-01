@@ -114,7 +114,7 @@ bootloader, `apps/` and `tools/`.
   cannot be passed as a time. Leave a plain integer plain when its name
   already says what it is, like a counter.
 - **Make illegal states unrepresentable, with care.** Prefer an enum whose
-  variants carry their data, like `MonitorState::Fault(MonitorFault)`, over
+  variants carry their data, like `SupervisorState::Fault(SupervisorFault)`, over
   flags and options that must agree. Stop when the types are harder to
   read than the check they replace. A value from outside, such as a CAN
   frame or a parameter, is checked where it is decoded.

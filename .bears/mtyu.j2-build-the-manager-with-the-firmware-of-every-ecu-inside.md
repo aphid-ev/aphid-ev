@@ -21,7 +21,7 @@ A release build of the manager contains the sealed image of every ECU, built fro
 `apps/manager`, its `justfile` module, the root `justfile`, `apps/README.md`.
 
 ## Acceptance criteria
-- [ ] A `just` recipe builds and seals the firmware of the VCM main and monitor, the BMS and the display, and then builds the manager with the images through `include_bytes!`.
+- [ ] A `just` recipe builds and seals the firmware of the VCM main and supervisor, the BMS and the display, and then builds the manager with the images through `include_bytes!`.
 - [ ] A normal build has no images and needs no Arm toolchain. `just host ci` stays as it is, and `manager flash <file>` works in both builds.
 - [ ] The release build fails when an image is missing, does not validate, has the wrong ECU type or another version than its `Cargo.toml`.
 - [ ] A command lists the embedded images with version, size and CRC.
