@@ -22,7 +22,7 @@ The VCM, both BMS controllers, the inverter and the dongle run together on a ben
 
 ## Scope
 - A bench harness built from the wiring model.
-- Low voltage: CAN1 and CAN2 traffic, wake-up and shutdown, firmware updates of every ECU from the manager.
+- Low voltage: EV-CAN and Aphid-CAN traffic, wake-up and shutdown, firmware updates of every ECU from the manager.
 - HV with current limited: precharge, contactor close and open, the inverter spinning the motor unloaded.
 - Fault injection: each fault reaction from M1, one at a time.
 - Fixes go back into the epic that owns the code.

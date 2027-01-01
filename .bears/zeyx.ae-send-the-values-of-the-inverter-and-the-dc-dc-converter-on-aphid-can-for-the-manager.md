@@ -1,10 +1,10 @@
 ---
 id: zeyx.ae
-title: Send the values of the inverter and the DC/DC converter on CAN2 for the manager
+title: Send the values of the inverter and the DC/DC converter on Aphid-CAN for the manager
 status: open
 priority: P3
 created: "2027-01-01T01:31:20.544350539Z"
-updated: "2027-01-01T01:31:20.544350539Z"
+updated: "2027-01-01T15:03:19.055998877Z"
 tags:
   - crates
   - vcm
@@ -18,7 +18,7 @@ depends_on:
 The live data of the VCM from `6y59.5n` gets the values that the inverter and the DC/DC converter report on EV-CAN, so that the manager can show them. They were left out of `6y59.5n` because nobody has verified the fields, and the manager would show numbers that may be wrong. The user asked for this task on 2027-01-01.
 
 ## Component
-`crates/can2` for the messages, `crates/ev-can`, `crates/vcm-control`, the `ev-can` and `main-firmware` wiki pages.
+`crates/aphid-can` for the messages, `crates/ev-can`, `crates/vcm-control`, the `ev-can`, `aphid-can` and `main-firmware` wiki pages.
 
 ## Acceptance criteria
 - [ ] From the inverter: the voltage and the current of the DC link, the temperatures of the motor and the inverter, and its error code.

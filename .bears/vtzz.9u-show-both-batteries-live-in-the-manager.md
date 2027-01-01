@@ -27,7 +27,7 @@ A page in the manager with the front and the rear pack beside each other: curren
 - [ ] Host tests against the fake bus: both packs, one silent pack, an unknown cell and a tripped BMS.
 
 ## Implementation notes
-- The data is already on CAN2, in `BmsStatus`, `BmsMeasurements`, the cell extremes and the cell values of `crates/can2`. All groups of cell values take 540 ms.
+- The data is already on Aphid-CAN, in `BmsStatus`, `BmsMeasurements`, the cell extremes and the cell values of `crates/aphid-can`. All groups of cell values take 540 ms.
 
 ## Verification
 `just host ci`.

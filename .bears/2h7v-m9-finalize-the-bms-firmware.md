@@ -20,12 +20,12 @@ Master firmware that measures every cell, enforces the pack limits, drives its c
 
 ## Scope
 - Behaviour in a `crates/` BMS library with host tests: cell and temperature limits, state of charge, the current-limit calculation, balancing decisions, and the rules for when the contactors follow the VCM.
-- `ecus/bms/firmware`: isoSPI driver for the slave front ends, shunt ADC, contactor drivers and CAN2 messages from M1. Creating it also stops `just bms ci-firmware` falling back to the host workspace.
+- `ecus/bms/firmware`: isoSPI driver for the slave front ends, shunt ADC, contactor drivers and Aphid-CAN messages from M1. Creating it also stops `just bms ci-firmware` falling back to the host workspace.
 - Linked behind the bootloader from M3.
 
 ## Decisions
-- The BMS sleeps by the rule on the `ev-can` wiki page, with the type from `c89b.48`. The other BMS does not keep it awake.
-- The first valid fast status is on CAN2 within 500 ms of the first contactor command, from sleep. If traffic arrives while the BMS goes to sleep and its supply stays on, it makes a new application without a reset, because a reset has the bootloader's wait.
+- The BMS sleeps by the rule on the `aphid-can` wiki page, with the type from `c89b.48`. The other BMS does not keep it awake.
+- The first valid fast status is on Aphid-CAN within 500 ms of the first contactor command, from sleep. If traffic arrives while the BMS goes to sleep and its supply stays on, it makes a new application without a reset, because a reset has the bootloader's wait.
 - The BMS never resets on a request over CAN while a contactor is closed (`thmn.89`). The user decided this on 2026-12-22.
 - A broken `V_out` lead is detected while the pack is closed and stored in the FRAM, as under "Broken `V_out` lead" on the `contactors` wiki page. The VCM's fault clear bit does not clear it. The user chose this on 2026-12-23.
 - The BMS reads the auxiliary contacts with a pulse at start and 40 ms after each change of a main output, and reports `contact_mismatch`, as under "Auxiliary contacts" on the `contactors` wiki page. It reports a mismatch until the first reading. A parameter turns the check off for contactors without the contact. The user decided this on 2026-12-23.
@@ -41,7 +41,7 @@ Master firmware that measures every cell, enforces the pack limits, drives its c
   - The charge voltage is not sent to the BMS. A charge to less than 4.10 V stops when the highest cell reaches the voltage. This can be improved later if it is needed.
   - `R` has higher values for cold cells until a module has been measured.
   - Balancing runs for at most 10 hours after a charge. The 12 V load is measured in the finished car, in `pcez.47`.
-- Each pack has its own shunt, and each BMS uses only its own measurements. The user decided this on 2026-12-29, because the current over CAN2 made the firmware more complex and a second shunt costs little. It replaced the string charge message. See `2h7v.z7`.
+- Each pack has its own shunt, and each BMS uses only its own measurements. The user decided this on 2026-12-29, because the current over Aphid-CAN made the firmware more complex and a second shunt costs little. It replaced the string charge message. See `2h7v.z7`.
 - The VCM runs the whole contactor sequence, precharge included. The user confirmed this on 2026-12-29. The front BMS only refuses to close its pack when it has not been precharged.
 - A BMS starts blocked after every wake and reset, as under "BMS rules" on the `contactors` wiki page.
 - The figures marked as proposals on the `bms` page are start values. The user accepted them on 2026-12-28. The measurement in `2h7v.gd` and the cell datasheet confirm or replace them.

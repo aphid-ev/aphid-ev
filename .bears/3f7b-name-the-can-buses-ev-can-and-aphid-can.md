@@ -2,10 +2,10 @@
 id: 3f7b
 title: Name the CAN buses EV-CAN and Aphid-CAN
 type: epic
-status: open
+status: done
 priority: P1
 created: "2027-01-01T14:58:27.987703999Z"
-updated: "2027-01-01T14:58:27.987703999Z"
+updated: "2027-01-01T15:03:26.748911153Z"
 tags:
   - crates
   - vcm
