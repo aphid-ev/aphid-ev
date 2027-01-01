@@ -15,8 +15,6 @@ on:
       - host.just
       - justfile
       - rust-toolchain.toml
-      # A test compares it with the texts in crates/can2.
-      - site/content/wiki/faults.md
       - .github/actions/**
       - .github/workflows/host.yml
   pull_request:

@@ -2,10 +2,10 @@
 id: thmn
 title: "M3: Finalize the bootloader and the flashing tool"
 type: epic
-status: open
+status: done
 priority: P1
 created: "2026-11-22T10:51:40.495571138Z"
-updated: "2026-11-22T10:51:40.495571138Z"
+updated: "2027-01-01T14:37:51.991009414Z"
 tags:
   - bootloader
   - crates
@@ -40,9 +40,11 @@ Out of scope: the GUI for updates (M4).
 An ECU must stay in the bootloader when its application fails validation, so it can always be reflashed. The bootloader never erases its own region.
 
 ## Acceptance
-- [ ] `just bootloader ci` builds every family.
-- [ ] Image validation and the update sequence are covered by host tests, including an interrupted update.
-- [ ] The flash layout is the same in the bootloader, every application's `memory.x` and the image tool.
+- [x] `just bootloader ci` builds every family.
+- [x] Image validation and the update sequence are covered by host tests, including an interrupted update.
+- [x] The flash layout is the same in the bootloader, every application's `memory.x` and the image tool.
+
+This covers the STM32G4 boards: both MCUs of the VCM, and the BMS. The bootloader for the STM32U5 of the display is `c89b.rq`. The checks on hardware are in `6y59.2k` and `qg2z.bd`.
 
 ## Verified on hardware
 - On every MCU family: flash `can-echo` over CAN with the CLI, see it echo, then interrupt an update halfway and recover by reflashing.

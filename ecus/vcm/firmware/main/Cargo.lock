@@ -85,6 +85,7 @@ dependencies = [
  "defmt 1.2.0",
  "postcard",
  "serde",
+ "strum",
 ]
 
 [[package]]

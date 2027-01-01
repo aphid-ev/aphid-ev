@@ -21,8 +21,11 @@ monorepo.
   an inlined file is missing, so run `just docs`, or `just wiring render`
   before `just site build`.
 - Facts that are defined in code (CAN messages, parameters, pinouts) should be
-  generated or linked, not retyped. If a page needs a table that only exists
-  in code, say so instead of copying values by hand.
+  generated or linked, not retyped. `tools/wiki-tables` writes tables from the
+  shared crates to `includes/generated/`, and a page includes one with
+  `![[generated/<name>.md]]` on a line of its own. Add a table there instead of
+  copying values by hand. The files are not committed; `just site build` and
+  `just site serve` write them first.
 - Vendor datasheets and CAD files are kept outside the repository. Copy the
   relevant facts into a wiki page and cite the source.
 - Run the `unslop` skill over any prose you write or rewrite here before

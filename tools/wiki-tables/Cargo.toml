@@ -1,0 +1,12 @@
+[package]
+name = "wiki-tables"
+version = "0.1.0"
+description = "Writes the tables on the wiki whose facts are defined in the shared crates"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+boot-protocol = { path = "../../crates/boot-protocol" }
+can2 = { path = "../../crates/can2" }
+strum = { version = "0.28.0", default-features = false }

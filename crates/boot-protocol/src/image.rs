@@ -11,6 +11,7 @@
 //! All fields are little-endian, as the MCU reads them.
 
 use crate::{NodeId, SemVer};
+use strum::{FromRepr, VariantArray};
 
 /// Where the header starts, counted from the start of the application
 /// region. The vector table of every supported chip ends before it.
@@ -34,7 +35,7 @@ const UNSEALED: u32 = 0xffff_ffff;
 
 /// What the ECU type field holds when the image does not say which ECU it is
 /// for.
-const NO_ECU: u8 = 0xff;
+pub const NO_ECU: u8 = 0xff;
 
 /// CRC-32/ISO-HDLC, the common CRC-32 of zlib and Ethernet. The STM32G4 CRC
 /// unit computes it with input and output reversed, so the bootloader does not
@@ -48,7 +49,7 @@ const CRC32: crc::Crc<u32, crc::NoTable> =
 /// The VCM main MCU and the BMS are the same chip with the same flash layout,
 /// so nothing else in an image tells them apart.
 #[repr(u8)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr, VariantArray)]
 pub enum EcuType {
     VcmMain = 1,
     VcmMonitor = 2,
@@ -63,7 +64,7 @@ impl EcuType {
             Self::VcmMain => "VCM main",
             Self::VcmMonitor => "VCM monitor",
             Self::Bms => "BMS",
-            Self::Display => "display",
+            Self::Display => "Display",
         }
     }
 }
@@ -77,13 +78,7 @@ impl TryFrom<u8> for EcuType {
     type Error = UnknownEcu;
 
     fn try_from(code: u8) -> Result<Self, UnknownEcu> {
-        Ok(match code {
-            1 => Self::VcmMain,
-            2 => Self::VcmMonitor,
-            3 => Self::Bms,
-            4 => Self::Display,
-            _ => return Err(UnknownEcu(code)),
-        })
+        Self::from_repr(code).ok_or(UnknownEcu(code))
     }
 }
 
@@ -195,26 +190,30 @@ impl ImageHeader {
 
 /// Why an image failed validation. The discriminants are the wire values of
 /// the status byte in **Wakeup**, where 0 means the image is valid.
+/// [`ImageError::meaning`] describes each one.
 #[repr(u8)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr, VariantArray)]
 pub enum ImageError {
-    /// No header magic: erased flash, or an image built without a header.
     Missing = 1,
-    /// The length is not sealed, is shorter than the header, runs past the
-    /// region or is not a multiple of four.
     Length = 2,
-    /// The image does not match its CRC: an interrupted or corrupted update.
     Checksum = 3,
 }
 
 impl ImageError {
-    pub const fn from_code(code: u8) -> Option<Self> {
-        Some(match code {
-            1 => Self::Missing,
-            2 => Self::Length,
-            3 => Self::Checksum,
-            _ => return None,
-        })
+    /// What is wrong, as the `bootloader` wiki page says it. The page has the
+    /// limits of the length.
+    pub const fn meaning(self) -> &'static str {
+        match self {
+            Self::Missing => {
+                "No header magic. The region is erased, or the image was built without a header"
+            }
+            Self::Length => {
+                "The length is not sealed, is too short, does not fit in the region or is not a multiple of 4"
+            }
+            Self::Checksum => {
+                "The image does not match its CRC or has a flash word that cannot be read, usually after an interrupted update"
+            }
+        }
     }
 }
 
@@ -616,10 +615,10 @@ mod tests {
     #[test]
     fn image_error_codes_round_trip() {
         for code in 1..=3 {
-            assert_eq!(ImageError::from_code(code).map(|e| e as u8), Some(code));
+            assert_eq!(ImageError::from_repr(code).map(|e| e as u8), Some(code));
         }
-        assert_eq!(ImageError::from_code(0), None);
-        assert_eq!(ImageError::from_code(4), None);
+        assert_eq!(ImageError::from_repr(0), None);
+        assert_eq!(ImageError::from_repr(4), None);
     }
 
     #[test]

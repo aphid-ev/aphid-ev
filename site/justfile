@@ -1,11 +1,15 @@
 # Documentation site. Recipes run in site/.
 
+# Write the tables that are generated from the shared crates, for the pages to include
+tables:
+    cargo run --quiet -p wiki-tables -- includes/generated
+
 # Render the site into site/dist, with .br/.gz siblings for aphid-server
-build:
+build: tables
     aphid build --precompress
 
 # Serve with live reload
-serve:
+serve: tables
     aphid serve
 
 # Check the hoster stack file against the release hoster.lhelge.se runs

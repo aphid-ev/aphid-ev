@@ -276,6 +276,7 @@ dependencies = [
  "defmt",
  "postcard",
  "serde",
+ "strum",
 ]
 
 [[package]]
@@ -3605,6 +3606,15 @@ dependencies = [
  "raw-window-handle",
  "static_assertions",
  "web-sys",
+]
+
+[[package]]
+name = "wiki-tables"
+version = "0.1.0"
+dependencies = [
+ "boot-protocol",
+ "can2",
+ "strum",
 ]
 
 [[package]]
