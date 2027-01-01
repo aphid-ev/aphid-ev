@@ -4,7 +4,7 @@
 use crate::manual::Manual;
 use can2::Message;
 use display_control::demo::Demo;
-use display_control::{Display, Distance, Inputs, View};
+use display_control::{Display, Inputs, View};
 use display_ui::assets::{Assets, ROUND_480, ROUND_720};
 use display_ui::{Picture, Rgb565};
 use ecu_core::{Application, Instant};
@@ -66,7 +66,7 @@ impl Simulator {
             source: Source::Demo,
             manual: Manual::default(),
             demo: Demo::new(Instant::ZERO),
-            display: Display::new(Instant::ZERO, Some(Distance::ZERO)),
+            display: Display::new(Instant::ZERO),
             panel,
             pictures: Self::pictures(panel),
             view: View::default(),
@@ -145,9 +145,9 @@ impl Simulator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use can2::{Direction, EnergyStatus, StateOfCharge, VehicleState, VehicleStatus};
+    use can2::{Direction, StateOfCharge, TripStatus, VehicleState, VehicleStatus};
     use display_control::NeedleSpeed;
-    use ecu_core::{Power, Speed};
+    use ecu_core::{Distance, Power, Speed};
 
     const REFRESH: Duration = Duration::from_micros(16_667);
 
@@ -168,7 +168,6 @@ mod tests {
     fn driving(deci_kmh: u16) -> VehicleStatus {
         VehicleStatus {
             speed: Speed::from_deci_kmh(deci_kmh),
-            distance: 0,
             state_of_charge: StateOfCharge::from_half_percent(100),
             state: VehicleState::Ready,
             direction: Direction::Reverse,
@@ -186,6 +185,7 @@ mod tests {
         assert_eq!(view.state_of_charge, StateOfCharge::from_half_percent(100));
         assert_eq!(view.direction, Direction::Reverse);
         assert!(view.ready);
+        assert_eq!(view.odometer, Some(Distance::from_kilometres(61_234)));
     }
 
     #[test]
@@ -195,7 +195,10 @@ mod tests {
             ..driving(0)
         });
         let power = Power::from_decawatts(-660);
-        simulator.manual.energy = EnergyStatus { power };
+        simulator.manual.trip = TripStatus {
+            power,
+            odometer: None,
+        };
         run(&mut simulator, 1.0);
 
         let View::Charging(view) = simulator.view() else {

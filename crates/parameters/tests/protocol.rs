@@ -110,6 +110,7 @@ fn refusals_have_these_codes() {
         Refusal::Conflict,
         Refusal::OnlyMeasured,
         Refusal::NotMeasurable,
+        Refusal::NotKnown,
     ];
 
     for (code, refusal) in (1..).zip(refusals) {
@@ -117,7 +118,7 @@ fn refusals_have_these_codes() {
         assert_eq!(Refusal::try_from(code), Ok(refusal));
     }
     assert_eq!(Refusal::try_from(0), Err(Error::BadValue));
-    assert_eq!(Refusal::try_from(9), Err(Error::BadValue));
+    assert_eq!(Refusal::try_from(10), Err(Error::BadValue));
 }
 
 #[test]
@@ -139,7 +140,7 @@ fn a_request_with_an_unknown_command_is_decoded_to_be_refused() {
 
 #[test]
 fn an_answer_with_an_unknown_command_or_status_is_an_error() {
-    for (command, status) in [(7, 0), (1, 9), (1, 0xff)] {
+    for (command, status) in [(7, 0), (1, 10), (1, 0xff)] {
         let frame = Frame {
             id: 0x710,
             data: [command, 0, 0, status, 0, 0, 0, 0],

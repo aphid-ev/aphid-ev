@@ -2,50 +2,44 @@
 
 use crate::inputs::Inputs;
 use crate::needle::Needle;
-use crate::odometer::{Distance, Odometer};
 use crate::outputs::{Charging, Driving, Outputs, View};
-use can2::{EnergyStatus, Feed, VehicleState, VehicleStatus};
-use ecu_core::{Application, Duration, Instant, SleepRule, SleepStatus};
+use can2::{Feed, TripStatus, VehicleState, VehicleStatus};
+use ecu_core::{Application, Distance, Duration, Instant, SleepRule, SleepStatus};
 
 /// How long the last [`VehicleStatus`] is shown.
 pub const VEHICLE_STATUS_TIMEOUT: Duration = Duration::from_millis(500);
-/// How long the last [`EnergyStatus`] is shown.
-pub const ENERGY_STATUS_TIMEOUT: Duration = Duration::from_millis(1_000);
+/// How long the last [`TripStatus`] is shown.
+pub const TRIP_STATUS_TIMEOUT: Duration = Duration::from_millis(1_000);
 
 /// The driver display.
 #[derive(Debug, Clone)]
 pub struct Display {
     vehicle: Feed<VehicleStatus>,
-    energy: Feed<EnergyStatus>,
+    trip: Feed<TripStatus>,
     /// `None` while no speed is shown, so the needle comes back at the
     /// received speed and not at an old one.
     needle: Option<Needle>,
-    odometer: Odometer,
+    /// The last reading from the VCM, which is kept when the VCM is lost.
+    odometer: Option<Distance>,
     sleep: SleepRule,
 }
 
 impl Display {
-    /// A display that wakes at `now`. `odometer` is the stored reading, or
-    /// `None` when it could not be read.
-    pub const fn new(now: Instant, odometer: Option<Distance>) -> Self {
+    /// A display that wakes at `now`.
+    pub const fn new(now: Instant) -> Self {
         Self {
             // Before the first message the display is blank, as after a
             // loss, so the first message needs no deadline.
             vehicle: Feed::new(now, None, VEHICLE_STATUS_TIMEOUT),
-            energy: Feed::new(now, None, ENERGY_STATUS_TIMEOUT),
+            trip: Feed::new(now, None, TRIP_STATUS_TIMEOUT),
             needle: None,
-            odometer: Odometer::new(odometer),
+            odometer: None,
             sleep: SleepRule::new(now),
         }
     }
 
-    fn view(
-        &mut self,
-        now: Instant,
-        status: Option<VehicleStatus>,
-        odometer: Option<Distance>,
-        turn_signal: bool,
-    ) -> View {
+    fn view(&mut self, now: Instant, status: Option<VehicleStatus>, turn_signal: bool) -> View {
+        let odometer = self.odometer;
         match status {
             None => {
                 self.needle = None;
@@ -58,7 +52,7 @@ impl Display {
                 self.needle = None;
                 View::Charging(Charging {
                     state_of_charge: status.state_of_charge,
-                    power: self.energy.latest(now).map(|energy| energy.power),
+                    power: self.trip.latest(now).map(|trip| trip.power),
                     turn_signal,
                 })
             }
@@ -88,8 +82,10 @@ impl Application for Display {
         if let Some(status) = inputs.vehicle_status {
             self.vehicle.receive(now, status);
         }
-        if let Some(status) = inputs.energy_status {
-            self.energy.receive(now, status);
+        if let Some(status) = inputs.trip_status
+            && self.trip.receive(now, status)
+        {
+            self.odometer = status.message.odometer;
         }
 
         if inputs.keep_awake {
@@ -97,11 +93,8 @@ impl Application for Display {
         }
 
         let status = self.vehicle.latest(now).copied();
-        let odometer = self.odometer.follow(status.map(|status| status.distance));
-
-        let view = self.view(now, status, odometer, inputs.turn_signal);
-        // The display is never busy: the binary finishes each write to the
-        // FRAM before it looks at `sleep`.
+        let view = self.view(now, status, inputs.turn_signal);
+        // The display is never busy, because it stores nothing.
         let sleep = self.sleep.status(now, false);
 
         Outputs {
@@ -109,7 +102,6 @@ impl Application for Display {
                 SleepStatus::Awake => view,
                 SleepStatus::Quiet | SleepStatus::MaySleep => View::Off,
             },
-            odometer,
             sleep: sleep == SleepStatus::MaySleep,
         }
     }
@@ -129,7 +121,6 @@ mod tests {
     fn driving(deci_kmh: u16) -> VehicleStatus {
         VehicleStatus {
             speed: Speed::from_deci_kmh(deci_kmh),
-            distance: 0,
             state_of_charge: StateOfCharge::from_half_percent(150),
             state: VehicleState::Ready,
             direction: Direction::Drive,
@@ -138,16 +129,14 @@ mod tests {
 
     const CHARGING: VehicleStatus = VehicleStatus {
         speed: Speed::ZERO,
-        distance: 0,
         state_of_charge: Some(StateOfCharge::FULL),
         state: VehicleState::Charging,
         direction: Direction::Neutral,
     };
 
-    /// The stored reading that the tests start with.
     const READING: Option<Distance> = Some(Distance::from_metres(5_000));
     const BLANK: View = View::Blank {
-        odometer: READING,
+        odometer: None,
         turn_signal: false,
     };
 
@@ -160,7 +149,7 @@ mod tests {
     impl Bench {
         fn new() -> Self {
             Self {
-                display: Display::new(ms(0), READING),
+                display: Display::new(ms(0)),
                 counter: AliveCounter::default(),
             }
         }
@@ -193,12 +182,13 @@ mod tests {
     #[test]
     fn it_is_blank_until_the_first_vehicle_status() {
         let mut bench = Bench::new();
-        let energy = EnergyStatus {
+        let trip = TripStatus {
             power: Power::from_decawatts(100),
+            odometer: None,
         };
 
         assert_eq!(bench.quiet(0), BLANK);
-        assert_eq!(bench.send(10, Message::EnergyStatus(energy)), BLANK);
+        assert_eq!(bench.send(10, Message::TripStatus(trip)), BLANK);
         assert!(matches!(bench.status(20, driving(0)), View::Driving(_)));
     }
 
@@ -211,7 +201,7 @@ mod tests {
                 state_of_charge: StateOfCharge::from_half_percent(150),
                 direction: Direction::Drive,
                 ready: true,
-                odometer: READING,
+                odometer: None,
                 turn_signal: false,
             })
         );
@@ -272,27 +262,54 @@ mod tests {
         assert_eq!(view.speed, NeedleSpeed::from_metres_per_hour(20_000));
     }
 
-    #[test]
-    fn the_odometer_adds_what_the_vcm_counts() {
-        let at = |distance| VehicleStatus {
-            distance,
-            ..driving(500)
-        };
-        let reading = |view| match view {
-            View::Driving(Driving { odometer, .. }) | View::Blank { odometer, .. } => {
-                odometer.map(Distance::as_metres)
-            }
+    /// The reading on the screen after a message with `odometer`.
+    fn shown(view: View) -> Option<Distance> {
+        match view {
+            View::Driving(Driving { odometer, .. }) | View::Blank { odometer, .. } => odometer,
             View::Off | View::Charging(_) => None,
-        };
-        let mut bench = Bench::new();
+        }
+    }
 
-        assert_eq!(reading(bench.status(0, at(700))), Some(5_000));
-        // Nine lost messages lose no distance.
-        assert_eq!(reading(bench.status(490, at(712))), Some(5_012));
-        // A longer silence does.
-        assert_eq!(reading(bench.quiet(990)), Some(5_012));
-        assert_eq!(reading(bench.status(1_000, at(725))), Some(5_012));
-        assert_eq!(reading(bench.status(1_050, at(726))), Some(5_013));
+    fn trip(odometer: Option<Distance>) -> Message {
+        Message::TripStatus(TripStatus {
+            odometer,
+            ..TripStatus::default()
+        })
+    }
+
+    #[test]
+    fn it_shows_the_last_odometer_also_when_the_vcm_is_lost() {
+        let mut bench = Bench::new();
+        assert_eq!(shown(bench.status(0, driving(500))), None);
+
+        assert_eq!(shown(bench.send(10, trip(READING))), READING);
+        assert_eq!(shown(bench.status(450, driving(500))), READING);
+        let blank = bench.quiet(950);
+        assert!(matches!(blank, View::Blank { .. }));
+        assert_eq!(shown(blank), READING);
+
+        // The VCM has started again, with the reading from its FRAM.
+        bench.status(1_000, driving(0));
+        let next = Some(Distance::from_metres(5_001));
+        assert_eq!(shown(bench.send(1_010, trip(next))), next);
+    }
+
+    #[test]
+    fn it_hides_an_odometer_that_the_vcm_does_not_know() {
+        let mut bench = Bench::new();
+        bench.send(0, trip(READING));
+
+        assert_eq!(shown(bench.send(200, trip(None))), None);
+    }
+
+    /// Old content sent again changes nothing.
+    #[test]
+    fn a_repeated_trip_status_does_not_change_the_odometer() {
+        let mut bench = Bench::new();
+        bench.send(0, trip(READING));
+
+        let other = trip(Some(Distance::ZERO));
+        assert_eq!(shown(bench.repeat(200, other)), READING);
     }
 
     #[test]
@@ -304,7 +321,6 @@ mod tests {
         assert_eq!(bench.quiet(1_999), BLANK);
         let dark = |sleep| Outputs {
             view: View::Off,
-            odometer: READING,
             sleep,
         };
         assert_eq!(bench.step(2_000, &quiet), dark(false));
@@ -331,7 +347,7 @@ mod tests {
 
     /// As with the service tool and the car off.
     #[test]
-    fn it_shows_the_odometer_while_only_requests_keep_it_awake() {
+    fn it_is_blank_while_only_requests_keep_it_awake() {
         let request = Inputs {
             keep_awake: true,
             ..Inputs::default()
@@ -382,7 +398,7 @@ mod tests {
     }
 
     #[test]
-    fn charging_power_blanks_1_s_after_the_last_energy_status() {
+    fn charging_power_blanks_1_s_after_the_last_trip_status() {
         let power = Power::from_decawatts(-660);
         let shown = |power| {
             View::Charging(Charging {
@@ -395,7 +411,13 @@ mod tests {
 
         assert_eq!(bench.status(0, CHARGING), shown(None));
         assert_eq!(
-            bench.send(100, Message::EnergyStatus(EnergyStatus { power })),
+            bench.send(
+                100,
+                Message::TripStatus(TripStatus {
+                    power,
+                    odometer: None
+                })
+            ),
             shown(Some(power))
         );
         bench.status(900, CHARGING);

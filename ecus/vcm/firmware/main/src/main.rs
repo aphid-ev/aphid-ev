@@ -16,7 +16,6 @@ use ecu_common::{Clock, Io, StepLoop};
 use ecu_core::Instant;
 use embassy_executor::Spawner;
 use messages::{ANSWER, RECEIVED, REQUEST, TO_BMS, TO_DISPLAY, TO_EV_CAN, TO_MONITOR};
-use parameters::EcuState;
 use vcm_common::high_side::{Channels, Load};
 use vcm_common::link::MainState;
 use vcm_control::{Config, Inputs, Outputs, Settings, Vcm};
@@ -29,8 +28,8 @@ struct MainIo {
     analog: AnalogPins,
     fram: Fram,
     settings: Settings,
-    /// After the last step.
-    ecu_state: EcuState,
+    /// What the last step returned.
+    last: Outputs,
     /// What was last logged.
     state: MainState,
     overloaded: Channels<bool>,
@@ -61,17 +60,18 @@ impl MainIo {
 
 impl Io<Vcm> for MainIo {
     fn inputs(&mut self, _now: Instant) -> Inputs {
-        let inputs = Inputs {
+        let mut inputs = Inputs {
             switches: self.switches.read(),
             analog: self.analog.sample(),
             received: RECEIVED.take(),
+            new_odometer: None,
         };
         // Between two steps, which all use one set of parameters. A save moves
         // about 1.7 KB on SPI, which takes 0.8 ms.
         if let Some(request) = REQUEST.try_take() {
             let answer = self
                 .settings
-                .answer(request, &inputs, self.ecu_state, &mut self.fram);
+                .answer(request, &mut inputs, &self.last, &mut self.fram);
             ANSWER.signal(answer);
         }
         inputs
@@ -83,14 +83,17 @@ impl Io<Vcm> for MainIo {
 
     fn apply(&mut self, outputs: Outputs) {
         self.controls.apply(&outputs.pins, outputs.high_side_select);
-        self.ecu_state = outputs.ecu_state();
         TO_EV_CAN.signal(outputs.ev_can);
         if let Some(status) = outputs.fault_status {
             TO_DISPLAY.signal(status);
         }
         TO_BMS.signal(outputs.contactors);
         TO_MONITOR.signal(outputs.monitor);
+        // At most one short write, after everything that is urgent. An FRAM
+        // that does not answer takes no longer.
+        self.settings.store(&outputs, &mut self.fram);
         self.log(&outputs);
+        self.last = outputs;
     }
 }
 
@@ -109,6 +112,7 @@ async fn main(spawner: Spawner) {
 
     let settings = Settings::load(&mut board.fram, boot_protocol::package_version!());
     let faults = settings.faults();
+    let odometer = settings.odometer();
     if !faults.is_empty() {
         warn!("The parameters could not be loaded");
     }
@@ -119,11 +123,13 @@ async fn main(spawner: Spawner) {
         analog: board.analog,
         fram: board.fram,
         settings,
-        ecu_state: EcuState::NotSafe,
+        last: Outputs::default(),
         state: MainState::Off,
         overloaded: Channels::default(),
     };
     // No other task is guarded, see `messages`.
-    let vcm = Vcm::new(Clock::now()).with_faults(faults);
+    let vcm = Vcm::new(Clock::now())
+        .with_faults(faults)
+        .with_odometer(odometer);
     StepLoop::new(board.watchdog, vcm, io, []).run().await
 }

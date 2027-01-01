@@ -30,6 +30,7 @@ pub mod direction;
 pub mod driver;
 pub mod fault;
 pub mod inputs;
+pub mod odometer;
 pub mod outputs;
 pub mod proximity;
 mod report;

@@ -1,7 +1,7 @@
 //! The snapshot the main application takes each step.
 
 use can2::{AliveCounter, Bms, BmsMeasurements, BmsStatus, Numbered};
-use ecu_core::Millivolts;
+use ecu_core::{Distance, Millivolts};
 use ev_can::InverterStatus;
 use vcm_common::link::{Accelerator, MonitorToMain};
 
@@ -12,6 +12,9 @@ pub struct Inputs {
     pub switches: Switches,
     pub analog: Analog,
     pub received: Received,
+    /// The odometer reading that the service tool has written since the last
+    /// step, which [`Settings::answer`](crate::Settings::answer) sets.
+    pub new_odometer: Option<Distance>,
 }
 
 /// The level of each switch input at the MCU pin, true for high.

@@ -1,87 +1,59 @@
 //! The distance the car has driven: how it is counted, and where it is kept
-//! while the display is off.
+//! while the VCM sleeps. The `main-firmware` wiki page has the rules under
+//! "Odometer".
 
-use core::ops::Add;
-use ecu_core::Duration;
+use ecu_core::{Distance, Instant, Speed};
 use embedded_storage::Storage;
 use parameters::{
     Access, Loaded, Parameter, ParameterId, Persistence, Range, Store, StoreError, Table, Value,
     Values,
 };
 
-/// A distance in metres. It adds up to 4.29 million km and stays there.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Distance(u32);
-
-impl Distance {
-    pub const ZERO: Self = Self(0);
-
-    pub const fn from_metres(metres: u32) -> Self {
-        Self(metres)
-    }
-
-    pub const fn as_metres(self) -> u32 {
-        self.0
-    }
-
-    /// Whole kilometres, as an odometer shows them.
-    pub const fn as_kilometres(self) -> u32 {
-        self.0 / 1_000
-    }
-}
-
-impl Add for Distance {
-    type Output = Self;
-
-    fn add(self, other: Self) -> Self {
-        Self(self.0.saturating_add(other.0))
-    }
-}
-
-/// Adds up the changes of the VCM's distance counter.
+/// Adds up the distance from the speed of the car, in either direction.
 #[derive(Debug, Clone)]
-pub(crate) struct Odometer {
+pub struct Odometer {
     /// `None` when the stored reading could not be read. It then stays
     /// unknown, because counting from zero would replace the real one.
     reading: Option<Distance>,
-    /// The VCM's counter in the last message, while that is recent.
-    counter: Option<u16>,
+    /// Driven since the last whole metre, in 0.1 km/h times milliseconds.
+    rest: u32,
+    last_step: Instant,
 }
 
 impl Odometer {
-    /// The largest change of the counter that is counted, in metres. A
-    /// larger one means that the VCM has started again from zero. It is
-    /// 144 km/h for [`Odometer::LONGEST_GAP`], and the car is limited to
-    /// about 100 km/h.
-    const LARGEST_STEP: u16 = 20;
-    /// The longest time without a message that `LARGEST_STEP` has room for.
-    const LONGEST_GAP: Duration = Duration::from_millis(500);
+    /// One metre in the unit of `rest`.
+    const METRE: u32 = 36_000;
 
-    pub(crate) const fn new(reading: Option<Distance>) -> Self {
-        const {
-            assert!(
-                crate::VEHICLE_STATUS_TIMEOUT.as_millis() <= Self::LONGEST_GAP.as_millis(),
-                "a message can be older than the largest step allows"
-            );
-        }
+    pub const fn new(now: Instant, reading: Option<Distance>) -> Self {
         Self {
             reading,
-            counter: None,
+            rest: 0,
+            last_step: now,
         }
     }
 
-    /// Takes the VCM's counter and returns the reading. `counter` is `None`
-    /// while no recent message has it, and the first one after that only
-    /// says where to count from.
-    pub(crate) fn follow(&mut self, counter: Option<u16>) -> Option<Distance> {
-        if let (Some(before), Some(after)) = (self.counter, counter) {
-            let step = after.wrapping_sub(before);
-            if step <= Self::LARGEST_STEP {
-                let step = Distance::from_metres(step.into());
-                self.reading = self.reading.map(|reading| reading + step);
-            }
+    /// Goes on from `reading`, which the service tool has written.
+    pub fn set(&mut self, reading: Distance) {
+        self.reading = Some(reading);
+        self.rest = 0;
+    }
+
+    /// Adds the distance since the last step at `speed`, and returns the
+    /// reading. Nothing is added while the speed is not known.
+    pub fn step(&mut self, now: Instant, speed: Option<Speed>) -> Option<Distance> {
+        let time = now - self.last_step;
+        self.last_step = now;
+        if let Some(speed) = speed {
+            let driven =
+                u64::from(self.rest) + u64::from(speed.as_deci_kmh()) * u64::from(time.as_millis());
+            let metre = u64::from(Self::METRE);
+            // The remainder is below one metre, so it fits.
+            self.rest = u32::try_from(driven % metre).unwrap_or(0);
+            let metres = u32::try_from(driven / metre).unwrap_or(u32::MAX);
+            self.reading = self
+                .reading
+                .map(|reading| reading + Distance::from_metres(metres));
         }
-        self.counter = counter;
         self.reading
     }
 }
@@ -131,7 +103,7 @@ impl OdometerStore {
     pub fn load<M: Storage>(&mut self, memory: &mut M) -> Option<Distance> {
         let (values, loaded) = self.store.load(memory, Self::TABLE);
         self.stored = match (loaded, values.get(Self::READING)) {
-            (Loaded::Saved { .. }, Some(Value::U32(metres))) => Some(Distance(metres)),
+            (Loaded::Saved { .. }, Some(Value::U32(metres))) => Some(Distance::from_metres(metres)),
             _ => None,
         };
         match loaded {
@@ -140,9 +112,7 @@ impl OdometerStore {
         }
     }
 
-    /// Stores `reading` if it has changed. Call it with
-    /// [`Outputs::odometer`](crate::Outputs::odometer) after every step,
-    /// before the display goes to sleep. After an error the next call tries
+    /// Stores `reading` if it has changed. After an error the next call tries
     /// again. An unknown reading is not stored.
     pub fn save<M: Storage>(
         &mut self,
@@ -172,84 +142,113 @@ mod tests {
         Some(Distance::from_metres(metres))
     }
 
-    #[test]
-    fn the_first_message_only_says_where_to_count_from() {
-        let mut odometer = Odometer::new(metres(5_000));
+    const fn ms(millis: u32) -> Instant {
+        Instant::from_millis(millis)
+    }
 
-        assert_eq!(odometer.follow(None), metres(5_000));
-        assert_eq!(odometer.follow(Some(10)), metres(5_000));
-        assert_eq!(odometer.follow(Some(13)), metres(5_003));
-        assert_eq!(odometer.follow(Some(13)), metres(5_003));
-        assert_eq!(odometer.follow(Some(33)), metres(5_023));
+    const fn deci_kmh(speed: u16) -> Option<Speed> {
+        Some(Speed::from_deci_kmh(speed))
+    }
+
+    /// Steps of 10 ms from `start` for `seconds`, at one speed.
+    fn drive(odometer: &mut Odometer, start: u32, seconds: u32, speed: Option<Speed>) -> u32 {
+        for step in 1..=seconds * 100 {
+            odometer.step(ms(start.wrapping_add(step * 10)), speed);
+        }
+        start.wrapping_add(seconds * 1_000)
     }
 
     #[test]
-    fn it_counts_from_the_new_value_after_a_gap() {
-        let mut odometer = Odometer::new(metres(0));
-        odometer.follow(Some(100));
-        odometer.follow(None);
+    fn it_adds_up_the_speed_over_time() {
+        for (speed, seconds, expected) in [
+            (360, 10, 100),
+            (1_000, 3_600, 100_000),
+            (1, 3_600, 100),
+            (0, 3_600, 0),
+        ] {
+            let mut odometer = Odometer::new(ms(0), metres(5_000));
+            let now = drive(&mut odometer, 0, seconds, deci_kmh(speed));
 
-        assert_eq!(odometer.follow(Some(110)), metres(0));
-        assert_eq!(odometer.follow(Some(111)), metres(1));
+            assert_eq!(odometer.step(ms(now), None), metres(5_000 + expected));
+        }
+    }
+
+    /// 0.1 km/h moves the car 0.28 mm in a step.
+    #[test]
+    fn what_is_left_of_a_metre_is_kept_between_steps() {
+        let mut odometer = Odometer::new(ms(0), metres(0));
+        let now = drive(&mut odometer, 0, 35, deci_kmh(1));
+        assert_eq!(odometer.step(ms(now), None), metres(0));
+        // Also while the speed is not known.
+        let now = drive(&mut odometer, now, 100, None);
+        drive(&mut odometer, now, 1, deci_kmh(1));
+        assert_eq!(odometer.reading, metres(1));
     }
 
     #[test]
-    fn it_counts_across_the_wrap_of_the_counter() {
-        let mut odometer = Odometer::new(metres(0));
-        odometer.follow(Some(u16::MAX - 1));
+    fn nothing_is_added_while_the_speed_is_not_known() {
+        let mut odometer = Odometer::new(ms(0), metres(7));
+        let now = drive(&mut odometer, 0, 60, None);
+        assert_eq!(odometer.reading, metres(7));
 
-        assert_eq!(odometer.follow(Some(3)), metres(5));
+        // The minute without a speed is not made up for.
+        assert_eq!(odometer.step(ms(now + 10), deci_kmh(1_000)), metres(7));
     }
 
     #[test]
-    fn a_counter_that_starts_again_adds_nothing() {
-        for before in [21, 300, 40_000, u16::MAX - 20] {
-            let mut odometer = Odometer::new(metres(7));
-            odometer.follow(Some(before));
+    fn it_counts_while_the_clock_wraps() {
+        let start = u32::MAX - 5_000;
+        let mut odometer = Odometer::new(ms(start), metres(0));
+        drive(&mut odometer, start, 10, deci_kmh(360));
 
-            assert_eq!(odometer.follow(Some(0)), metres(7), "from {before}");
-            assert_eq!(odometer.follow(Some(2)), metres(9), "from {before}");
+        assert_eq!(odometer.reading, metres(100));
+    }
+
+    #[test]
+    fn it_goes_on_from_a_reading_that_is_set() {
+        for before in [metres(900), None] {
+            let mut odometer = Odometer::new(ms(0), before);
+            // 99.9 m, so that a remainder is left.
+            let now = drive(&mut odometer, 0, 9, deci_kmh(399));
+            odometer.set(Distance::from_kilometres(80_000));
+            assert_eq!(odometer.step(ms(now), deci_kmh(0)), metres(80_000_000));
+            drive(&mut odometer, now, 10, deci_kmh(360));
+
+            assert_eq!(odometer.reading, metres(80_000_100));
         }
     }
 
     #[test]
-    fn a_step_larger_than_the_limit_adds_nothing() {
-        let mut odometer = Odometer::new(metres(0));
-        odometer.follow(Some(0));
-
-        assert_eq!(odometer.follow(Some(21)), metres(0));
-        assert_eq!(odometer.follow(Some(41)), metres(20));
-    }
-
-    #[test]
     fn an_unknown_reading_stays_unknown() {
-        let mut odometer = Odometer::new(None);
-        odometer.follow(Some(0));
+        let mut odometer = Odometer::new(ms(0), None);
+        drive(&mut odometer, 0, 100, deci_kmh(1_000));
 
-        assert_eq!(odometer.follow(Some(5)), None);
+        assert_eq!(odometer.reading, None);
     }
 
     #[test]
     fn it_stops_at_the_largest_distance() {
-        let mut odometer = Odometer::new(metres(u32::MAX - 3));
-        odometer.follow(Some(0));
+        let mut odometer = Odometer::new(ms(0), metres(u32::MAX - 3));
+        drive(&mut odometer, 0, 10, deci_kmh(360));
 
-        assert_eq!(odometer.follow(Some(5)), metres(u32::MAX));
+        assert_eq!(odometer.reading, metres(u32::MAX));
     }
 
     proptest! {
         #[test]
-        fn it_never_decreases_and_never_jumps(
+        fn it_never_decreases(
             start: u32,
-            counters in proptest::collection::vec(any::<Option<u16>>(), 1..200),
+            steps in proptest::collection::vec(
+                (any::<u32>(), proptest::option::of(any::<u16>())),
+                1..200,
+            ),
         ) {
-            let mut odometer = Odometer::new(metres(start));
-            let mut before = start;
-            for counter in counters {
-                let after = odometer.follow(counter).unwrap().as_metres();
+            let mut odometer = Odometer::new(ms(0), metres(start));
+            let mut before = metres(start);
+            for (now, speed) in steps {
+                let after = odometer.step(ms(now), speed.map(Speed::from_deci_kmh));
 
                 prop_assert!(after >= before);
-                prop_assert!(after - before <= 20);
                 before = after;
             }
         }
@@ -361,12 +360,11 @@ mod tests {
 
         memory.connected = false;
         let mut store = OdometerStore::new(ADDRESS);
-        let mut odometer = Odometer::new(store.load(&mut memory));
+        let mut odometer = Odometer::new(ms(0), store.load(&mut memory));
         memory.connected = true;
-        for counter in 0..10 {
-            store
-                .save(&mut memory, odometer.follow(Some(counter)))
-                .unwrap();
+        for second in 1..10 {
+            let reading = odometer.step(ms(second * 1_000), deci_kmh(360));
+            store.save(&mut memory, reading).unwrap();
         }
 
         assert_eq!(memory.load(), metres(1_000));

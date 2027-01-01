@@ -47,7 +47,7 @@ pub use heartbeat::{Heartbeat, HeartbeatStatus};
 pub use sleep::{SleepRule, SleepStatus};
 pub use time::{Duration, Instant};
 pub use units::{
-    Acceleration, Fraction, Milliamperes, Millimetres, MillinewtonMetres, Millivolts, Power, Ratio,
-    Speed,
+    Acceleration, Distance, Fraction, Milliamperes, Millimetres, MillinewtonMetres, Millivolts,
+    Power, Ratio, Speed,
 };
 pub use vital::{Vital, Vitals};

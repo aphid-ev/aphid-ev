@@ -1,17 +1,14 @@
 //! What the display shows.
 
 use crate::needle::NeedleSpeed;
-use crate::odometer::Distance;
 use can2::{Direction, StateOfCharge};
-use ecu_core::Power;
+use ecu_core::{Distance, Power};
 
 /// Everything the application decides in one step.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Outputs {
     pub view: View,
-    /// The reading to store. `None` while it is not known.
-    pub odometer: Option<Distance>,
-    /// The display may go to sleep. The binary stores the odometer first.
+    /// The display may go to sleep.
     pub sleep: bool,
 }
 
@@ -22,9 +19,11 @@ pub enum View {
     /// Nothing keeps the display awake, so the backlight is off.
     #[default]
     Off,
-    /// Nothing recent from the VCM, so only what the display knows by itself
-    /// is shown.
+    /// Nothing recent from the VCM, so only what cannot be wrong without it is
+    /// shown.
     Blank {
+        /// The last reading. `None` when none has arrived since the display
+        /// woke, or the VCM does not know it.
         odometer: Option<Distance>,
         /// The green turn signal lamp. It does not come from the VCM.
         turn_signal: bool,
@@ -42,7 +41,7 @@ pub struct Driving {
     pub direction: Direction,
     /// The green READY.
     pub ready: bool,
-    /// `None` when the stored reading could not be read.
+    /// As in [`View::Blank`].
     pub odometer: Option<Distance>,
     /// The green turn signal lamp.
     pub turn_signal: bool,

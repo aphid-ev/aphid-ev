@@ -19,7 +19,7 @@ use can2::Message;
 use core::cell::Cell;
 use defmt::{error, info, unwrap, warn};
 use display_control::demo::Demo;
-use display_control::{Display, Distance, Inputs, View};
+use display_control::{Display, Inputs, View};
 use display_ui::{Refreshes, Rgb565, TestPattern};
 use ecu_core::Application;
 use embassy_executor::Spawner;
@@ -64,8 +64,7 @@ async fn main(spawner: Spawner) {
 async fn application() {
     let now = || ecu_core::Instant::from_millis(Instant::now().as_millis() as u32);
     let mut demo = Demo::new(now());
-    // The kit has no FRAM, so the odometer starts from zero.
-    let mut display = Display::new(now(), Some(Distance::ZERO));
+    let mut display = Display::new(now());
     let mut ticker = Ticker::every(Duration::from_millis(10));
 
     loop {

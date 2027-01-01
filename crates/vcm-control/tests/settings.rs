@@ -3,10 +3,10 @@
 mod common;
 
 use common::memory::{Memory, VERSION};
-use ecu_core::{Fraction, Millivolts, Speed};
-use parameters::{Answer, EcuState, ParameterId, Refusal, Request, Value};
+use ecu_core::{Distance, Fraction, Millivolts, Speed};
+use parameters::{Answer, ParameterId, Persistence, Refusal, Request, Value};
 use vcm_control::settings::TABLE;
-use vcm_control::{Config, Fault, Faults, Inputs, Settings};
+use vcm_control::{Config, Fault, Faults, Inputs, Outputs, Settings};
 
 const REST: ParameterId = ParameterId::new(1);
 const FULL: ParameterId = ParameterId::new(2);
@@ -14,6 +14,24 @@ const FORWARD_TORQUE: ParameterId = ParameterId::new(8);
 const FORWARD_START: ParameterId = ParameterId::new(9);
 const FORWARD_END: ParameterId = ParameterId::new(10);
 const TRAVEL_START: ParameterId = ParameterId::new(14);
+const ODOMETER: ParameterId = ParameterId::new(26);
+
+/// What a step returns while the car stands with open contactors.
+fn open() -> Outputs {
+    Outputs {
+        contactors_open: true,
+        ..closed()
+    }
+}
+
+/// The same with closed contactors.
+fn closed() -> Outputs {
+    Outputs {
+        speed: Some(Speed::ZERO),
+        odometer: Some(Distance::ZERO),
+        ..Outputs::default()
+    }
+}
 
 /// The home switch closed, and ACCEL 1 at `millivolts` at a sensor with 5 V.
 fn pedal_at(millivolts: u32) -> Inputs {
@@ -32,7 +50,7 @@ fn pedal_at(millivolts: u32) -> Inputs {
 }
 
 fn ask(settings: &mut Settings, memory: &mut Memory, request: Request) -> Answer {
-    settings.answer(request, &pedal_at(680), EcuState::Safe, memory)
+    settings.answer(request, &mut pedal_at(680), &open(), memory)
 }
 
 /// Settings with a torque that is not the default, saved in `memory`.
@@ -87,7 +105,11 @@ fn a_power_loss_during_a_save_leaves_the_old_or_the_new_values() {
     let mut before = Memory::filled(0);
     save_torque(&mut before, 100_000);
     save_torque(&mut before, 110_000);
-    let copy = 6 + 6 * TABLE.parameters().len() + 4;
+    let saved = TABLE
+        .parameters()
+        .iter()
+        .filter(|parameter| parameter.persistence == Persistence::Saved);
+    let copy = 6 + 6 * saved.count() + 4;
     for written in 0..=copy {
         let mut memory = before.clone();
         let mut settings = Settings::load(&mut memory, VERSION);
@@ -187,10 +209,10 @@ fn a_write_that_does_not_fit_with_another_parameter_is_refused() {
 fn only_the_pedal_and_the_defaults_need_open_contactors() {
     let mut memory = Memory::filled(0);
     let mut settings = Settings::load(&mut memory, VERSION);
-    let inputs = pedal_at(700);
+    let mut inputs = pedal_at(700);
     for parameter in TABLE.parameters() {
         let request = Request::write(parameter.id, parameter.range.default());
-        let answer = settings.answer(request, &inputs, EcuState::NotSafe, &mut memory);
+        let answer = settings.answer(request, &mut inputs, &closed(), &mut memory);
         let expected = match parameter.id {
             REST => Answer::refuse(request, Refusal::OnlyMeasured),
             FULL => Answer::refuse(request, Refusal::NotInSafeState),
@@ -203,7 +225,7 @@ fn only_the_pedal_and_the_defaults_need_open_contactors() {
     }
     for request in [Request::Measure(REST), Request::RestoreDefaults] {
         assert_eq!(
-            settings.answer(request, &inputs, EcuState::NotSafe, &mut memory),
+            settings.answer(request, &mut inputs, &closed(), &mut memory),
             Answer::refuse(request, Refusal::NotInSafeState)
         );
     }
@@ -222,16 +244,16 @@ fn the_rest_position_is_taken_from_the_pedal() {
     let mut open_wire = pedal_at(750);
     open_wire.analog.accel2 = Millivolts::ZERO;
     // Above 20 % of the supply the monitor does not take it as released.
-    for inputs in [open_switch, open_wire, pedal_at(1_100)] {
+    for mut inputs in [open_switch, open_wire, pedal_at(1_100)] {
         assert_eq!(
-            settings.answer(request, &inputs, EcuState::Safe, &mut memory),
+            settings.answer(request, &mut inputs, &open(), &mut memory),
             refused
         );
         assert_eq!(*settings.config(), Config::default());
     }
 
     assert_eq!(
-        settings.answer(request, &pedal_at(750), EcuState::Safe, &mut memory),
+        settings.answer(request, &mut pedal_at(750), &open(), &mut memory),
         Answer::Measured {
             id: REST,
             bits: 1_500
@@ -257,8 +279,129 @@ fn a_rest_position_that_does_not_fit_with_the_pedal_map_is_refused() {
 
     let request = Request::Measure(REST);
     assert_eq!(
-        settings.answer(request, &pedal_at(500), EcuState::Safe, &mut memory),
+        settings.answer(request, &mut pedal_at(500), &open(), &mut memory),
         Answer::refuse(request, Refusal::Conflict)
     );
     assert_eq!(settings.config().pedal.rest, Config::default().pedal.rest);
+}
+
+fn write_odometer(kilometres: u32) -> Request {
+    Request::write(ODOMETER, Value::U32(kilometres))
+}
+
+fn odometer(memory: &mut Memory) -> Option<Distance> {
+    Settings::load(memory, VERSION).odometer()
+}
+
+#[test]
+fn the_odometer_is_written_only_while_the_car_stands() {
+    let mut memory = Memory::filled(0);
+    let mut settings = Settings::load(&mut memory, VERSION);
+    let request = write_odometer(84_000);
+    for speed in [None, Some(Speed::from_deci_kmh(1))] {
+        let last = Outputs { speed, ..open() };
+        let mut inputs = Inputs::default();
+        assert_eq!(
+            settings.answer(request, &mut inputs, &last, &mut memory),
+            Answer::refuse(request, Refusal::NotInSafeState)
+        );
+        assert_eq!(inputs, Inputs::default());
+    }
+    assert_eq!(odometer(&mut memory), Some(Distance::ZERO));
+
+    let mut inputs = Inputs::default();
+    assert_eq!(
+        settings.answer(request, &mut inputs, &closed(), &mut memory),
+        Answer::Written {
+            id: ODOMETER,
+            bits: 84_000
+        }
+    );
+    let reading = Some(Distance::from_kilometres(84_000));
+    assert_eq!(inputs.new_odometer, reading);
+    assert_eq!(odometer(&mut memory), reading);
+    // It is no change that has to be saved.
+    let Answer::Info(info) = ask(&mut settings, &mut memory, Request::Info) else {
+        panic!("no info");
+    };
+    assert!(!info.unsaved_changes);
+}
+
+#[test]
+fn an_odometer_that_is_out_of_bounds_or_cannot_be_stored_is_not_in_use() {
+    let mut memory = Memory::filled(0);
+    let mut settings = Settings::load(&mut memory, VERSION);
+    for (kilometres, connected, reason) in [
+        (1_000_000, true, Refusal::OutOfBounds),
+        (999_999, false, Refusal::NotStored),
+    ] {
+        memory.connected = connected;
+        let request = write_odometer(kilometres);
+        let mut inputs = Inputs::default();
+        assert_eq!(
+            settings.answer(request, &mut inputs, &closed(), &mut memory),
+            Answer::refuse(request, reason)
+        );
+        assert_eq!(inputs, Inputs::default());
+    }
+    memory.connected = true;
+    assert_eq!(odometer(&mut memory), Some(Distance::ZERO));
+}
+
+#[test]
+fn the_odometer_is_read_in_kilometres_and_refused_while_it_is_not_known() {
+    let mut memory = Memory::filled(0);
+    let mut settings = Settings::load(&mut memory, VERSION);
+    let request = Request::Read(ODOMETER);
+    for (reading, answer) in [
+        (
+            Some(Distance::from_metres(12_999)),
+            Answer::Read {
+                id: ODOMETER,
+                bits: 12,
+            },
+        ),
+        (None, Answer::refuse(request, Refusal::NotKnown)),
+    ] {
+        let last = Outputs {
+            odometer: reading,
+            ..closed()
+        };
+        assert_eq!(
+            settings.answer(request, &mut Inputs::default(), &last, &mut memory),
+            answer
+        );
+    }
+}
+
+/// The parameters and the odometer do not write over each other.
+#[test]
+fn a_save_and_a_restore_leave_the_odometer_alone() {
+    let mut memory = Memory::filled(0);
+    save_torque(&mut memory, 120_000);
+    let mut settings = Settings::load(&mut memory, VERSION);
+    let driven = Outputs {
+        odometer: Some(Distance::from_metres(5_000_123)),
+        ..open()
+    };
+    settings.store(&driven, &mut memory);
+    settings.store(&driven, &mut memory);
+    for request in [Request::Save, Request::RestoreDefaults, Request::Save] {
+        ask(&mut settings, &mut memory, request);
+    }
+
+    let settings = Settings::load(&mut memory, VERSION);
+    assert_eq!(settings.odometer(), driven.odometer);
+    assert_eq!(torque(&settings), 150_000);
+    assert_eq!(settings.faults(), Faults::new());
+}
+
+/// A damaged odometer is no reason to keep the contactors open.
+#[test]
+fn a_damaged_odometer_is_unknown_and_no_fault() {
+    let mut memory = Memory::filled(0);
+    memory.bytes[1_024..1_056].fill(0x5a);
+    let settings = Settings::load(&mut memory, VERSION);
+    assert_eq!(settings.odometer(), None);
+    assert_eq!(settings.faults(), Faults::new());
 }

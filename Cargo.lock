@@ -712,8 +712,6 @@ version = "0.1.0"
 dependencies = [
  "can2",
  "ecu-core",
- "embedded-storage",
- "parameters",
  "proptest",
 ]
 

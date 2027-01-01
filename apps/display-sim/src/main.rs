@@ -7,7 +7,7 @@
 mod manual;
 mod simulator;
 
-use can2::{Direction, EnergyStatus, StateOfCharge, VehicleState};
+use can2::{Direction, StateOfCharge, TripStatus, VehicleState};
 use display_control::{Distance, View};
 use ecu_core::{Power, Speed};
 use eframe::egui::{self, Color32, ColorImage, TextureHandle, TextureOptions, Ui};
@@ -198,10 +198,22 @@ impl Manual {
             .then(|| StateOfCharge::from_half_percent(half_percent))
             .flatten();
 
-        let mut kilowatts = f32::from(self.energy.power.as_decawatts()) / 100.0;
+        let mut kilowatts = f32::from(self.trip.power.as_decawatts()) / 100.0;
         ui.add(egui::Slider::new(&mut kilowatts, -50.0..=100.0).text("kW out"));
-        self.energy = EnergyStatus {
+
+        let odometer = self.trip.odometer;
+        let mut known = odometer.is_some();
+        let mut kilometres = odometer.unwrap_or_default().as_kilometres();
+        ui.checkbox(&mut known, "Odometer known");
+        ui.add_enabled(
+            known,
+            egui::DragValue::new(&mut kilometres)
+                .range(0..=999_999)
+                .suffix(" km"),
+        );
+        self.trip = TripStatus {
             power: Power::from_decawatts((kilowatts * 100.0).round() as i16),
+            odometer: known.then_some(Distance::from_kilometres(kilometres)),
         };
 
         ui.horizontal(|ui| {

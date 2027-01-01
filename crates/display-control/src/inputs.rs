@@ -1,13 +1,13 @@
 //! The snapshot the application takes each step.
 
-use can2::{AliveCounter, EnergyStatus, Message, Numbered, VehicleStatus};
+use can2::{AliveCounter, Message, Numbered, TripStatus, VehicleStatus};
 
 /// The newest valid message of each kind received since the last step, or
 /// `None` when none arrived, and what does not come from a message.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Inputs {
     pub vehicle_status: Option<Numbered<VehicleStatus>>,
-    pub energy_status: Option<Numbered<EnergyStatus>>,
+    pub trip_status: Option<Numbered<TripStatus>>,
     /// A valid message arrived from the VCM, or a request from the service
     /// tool.
     pub keep_awake: bool,
@@ -26,8 +26,8 @@ impl Inputs {
             Message::VehicleStatus(message) => {
                 self.vehicle_status = Some(Numbered { message, counter });
             }
-            Message::EnergyStatus(message) => {
-                self.energy_status = Some(Numbered { message, counter });
+            Message::TripStatus(message) => {
+                self.trip_status = Some(Numbered { message, counter });
             }
             _ => {}
         }
@@ -46,12 +46,13 @@ mod tests {
             speed: Speed::from_deci_kmh(speed),
             ..VehicleStatus::default()
         };
-        let energy = EnergyStatus {
+        let trip = TripStatus {
             power: Power::from_decawatts(-660),
+            odometer: None,
         };
         let mut inputs = Inputs::default();
         inputs.receive(Message::VehicleStatus(status(100)), AliveCounter::new(1));
-        inputs.receive(Message::EnergyStatus(energy), AliveCounter::new(7));
+        inputs.receive(Message::TripStatus(trip), AliveCounter::new(7));
         inputs.receive(Message::VehicleStatus(status(200)), AliveCounter::new(2));
 
         assert_eq!(
@@ -61,8 +62,8 @@ mod tests {
                     message: status(200),
                     counter: AliveCounter::new(2),
                 }),
-                energy_status: Some(Numbered {
-                    message: energy,
+                trip_status: Some(Numbered {
+                    message: trip,
                     counter: AliveCounter::new(7),
                 }),
                 keep_awake: true,

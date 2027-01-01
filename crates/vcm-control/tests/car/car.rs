@@ -253,7 +253,7 @@ pub struct Car {
     pub config: Config,
     /// The FRAM of the VCM, and the parameters from it. They are in use from
     /// the first request.
-    memory: Memory,
+    pub memory: Memory,
     settings: Settings,
     /// What the main MCU read in its last step.
     inputs: Inputs,
@@ -352,7 +352,9 @@ impl Car {
         let settings = Settings::load(&mut memory, VERSION);
         Self {
             now: 0,
-            vcm: Vcm::new(Instant::ZERO).with_faults(settings.faults()),
+            vcm: Vcm::new(Instant::ZERO)
+                .with_faults(settings.faults())
+                .with_odometer(settings.odometer()),
             config: settings.config().clone(),
             memory,
             settings,
@@ -610,6 +612,7 @@ impl Car {
     fn step_main(&mut self, inverter: Option<Frame>, can2: &[Frame], serial: &[u8]) {
         let mut inputs = Inputs {
             received: self.receive(inverter, can2, serial),
+            new_odometer: self.inputs.new_odometer.take(),
             ..Inputs::default()
         };
         inputs.switches.ign = self.key;
@@ -633,7 +636,11 @@ impl Car {
 
         let now = Instant::from_millis(self.now);
         let mut outputs = self.vcm.step(now, &inputs, &self.config);
-        self.inputs = inputs;
+        self.inputs = Inputs {
+            new_odometer: None,
+            ..inputs
+        };
+        self.settings.store(&outputs, &mut self.memory);
         if let Some(bug) = self.bug {
             bug(&mut outputs);
         }
@@ -667,10 +674,9 @@ impl Car {
         let frame = request.to_frame(NodeId::VCM);
         let (node, request) = Request::from_frame(&frame).unwrap();
         assert_eq!(node, NodeId::VCM);
-        let state = self.outputs.ecu_state();
-        let answer = self
-            .settings
-            .answer(request, &self.inputs, state, &mut self.memory);
+        let answer =
+            self.settings
+                .answer(request, &mut self.inputs, &self.outputs, &mut self.memory);
         self.config = self.settings.config().clone();
         let frame = answer.to_frame(NodeId::VCM);
         assert_eq!(Answer::from_frame(&frame), Ok((NodeId::VCM, answer)));

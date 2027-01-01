@@ -1,9 +1,8 @@
 use super::*;
-use ecu_core::{Fraction, Power, Speed};
+use ecu_core::{Distance, Fraction, Power, Speed};
 
 const STATUS: VehicleStatus = VehicleStatus {
     speed: Speed::from_deci_kmh(513),
-    distance: 12_345,
     state_of_charge: StateOfCharge::from_half_percent(153),
     state: VehicleState::Ready,
     direction: Direction::Drive,
@@ -30,20 +29,21 @@ fn vehicle_status_has_these_bytes() {
     assert_eq!(message.id(), 0x600);
     assert_eq!(
         message.encode(AliveCounter::new(10)),
-        [0x02, 0x01, 0x30, 0x39, 0x99, 0x14, 0x0a, 0x7e]
+        [0x02, 0x01, 0x00, 0x00, 0x99, 0x14, 0x0a, 0x2e]
     );
 }
 
 #[test]
-fn energy_status_has_these_bytes() {
-    let message = Message::EnergyStatus(EnergyStatus {
+fn trip_status_has_these_bytes() {
+    let message = Message::TripStatus(TripStatus {
         power: Power::from_decawatts(-330),
+        odometer: Some(Distance::from_metres(123_456_789)),
     });
 
     assert_eq!(message.id(), 0x610);
     assert_eq!(
         message.encode(AliveCounter::new(3)),
-        [0xfe, 0xb6, 0x00, 0x00, 0x00, 0x00, 0x03, 0x52]
+        [0xfe, 0xb6, 0x07, 0x5b, 0xcd, 0x15, 0x03, 0x49]
     );
 }
 
@@ -59,7 +59,6 @@ fn vehicle_status_round_trips() {
             for state_of_charge in [None, Some(StateOfCharge::EMPTY), Some(StateOfCharge::FULL)] {
                 let message = Message::VehicleStatus(VehicleStatus {
                     speed: Speed::from_deci_kmh(u16::MAX),
-                    distance: u16::MAX,
                     state_of_charge,
                     state,
                     direction,
@@ -76,10 +75,17 @@ fn vehicle_status_round_trips() {
 }
 
 #[test]
-fn energy_status_round_trips() {
-    for decawatts in [i16::MIN, -330, 0, 8_000, i16::MAX] {
-        let message = Message::EnergyStatus(EnergyStatus {
+fn trip_status_round_trips() {
+    for (decawatts, metres) in [
+        (i16::MIN, None),
+        (-330, Some(0)),
+        (0, Some(1)),
+        (8_000, Some(99_999_999)),
+        (i16::MAX, Some(u32::MAX - 1)),
+    ] {
+        let message = Message::TripStatus(TripStatus {
             power: Power::from_decawatts(decawatts),
+            odometer: metres.map(Distance::from_metres),
         });
         let counter = AliveCounter::default();
 
@@ -108,7 +114,7 @@ fn every_flipped_bit_is_rejected() {
 fn a_frame_does_not_pass_as_another_message() {
     let data = Message::VehicleStatus(STATUS).encode(AliveCounter::default());
 
-    assert_eq!(Message::decode(ENERGY_STATUS_ID, &data), Err(Error::BadCrc));
+    assert_eq!(Message::decode(TRIP_STATUS_ID, &data), Err(Error::BadCrc));
 }
 
 #[test]
@@ -140,20 +146,11 @@ fn unknown_values_are_rejected() {
 
 #[test]
 fn reserved_bits_are_ignored() {
-    let data = sealed(VEHICLE_STATUS_ID, [0, 0, 0, 0, 0xff, 0x03, 0xf0]);
+    let data = sealed(VEHICLE_STATUS_ID, [0, 0, 1, 2, 0xff, 0x03, 0xf0]);
     assert_eq!(
         Message::decode(VEHICLE_STATUS_ID, &data),
         Ok((
             Message::VehicleStatus(VehicleStatus::default()),
-            AliveCounter::default()
-        ))
-    );
-
-    let data = sealed(ENERGY_STATUS_ID, [0, 0, 1, 2, 3, 4, 0]);
-    assert_eq!(
-        Message::decode(ENERGY_STATUS_ID, &data),
-        Ok((
-            Message::EnergyStatus(EnergyStatus::default()),
             AliveCounter::default()
         ))
     );
@@ -216,7 +213,7 @@ fn every_message() -> [Message; 12] {
         Message::CellValues(Bms::Front, values),
         Message::CellValues(Bms::Rear, values),
         Message::VehicleStatus(VehicleStatus::default()),
-        Message::EnergyStatus(EnergyStatus::default()),
+        Message::TripStatus(TripStatus::default()),
         Message::FaultStatus(FaultStatus::default()),
     ]
 }
@@ -245,7 +242,7 @@ fn only_messages_from_the_vcm_keep_a_node_awake() {
             message,
             Message::ContactorCommand(_)
                 | Message::VehicleStatus(_)
-                | Message::EnergyStatus(_)
+                | Message::TripStatus(_)
                 | Message::FaultStatus(_)
         );
         assert_eq!(message.keeps_awake(), from_vcm);

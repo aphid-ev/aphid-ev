@@ -6,13 +6,13 @@
 //! and [`Config`] is what the step function takes.
 
 use ecu_core::{
-    Acceleration, Bounds, Duration, Fraction, Milliamperes, Millimetres, MillinewtonMetres, Ratio,
-    Speed,
+    Acceleration, Bounds, Distance, Duration, Fraction, Milliamperes, Millimetres,
+    MillinewtonMetres, Ratio, Speed,
 };
 use embedded_storage::Storage;
 use parameters::{
-    Access, Action, Answer, EcuState, Loaded, Measurement, Parameter, ParameterId, Persistence,
-    Range, Request, SemVer, Server, Store, Table, Value, Values,
+    Access, Action, Answer, LiveWrite, Loaded, Measurement, Parameter, ParameterId, Persistence,
+    Range, Refusal, Request, SemVer, Server, Store, Table, Value, Values,
 };
 
 use crate::config::Config;
@@ -20,6 +20,8 @@ use crate::direction::STANDSTILL_SPEED;
 use crate::driver::{BRAKE_DISAGREEMENT_TIME, PEDAL_FULL, PEDAL_REST, PedalCalibration};
 use crate::fault::{Fault, Faults};
 use crate::inputs::Inputs;
+use crate::odometer::OdometerStore;
+use crate::outputs::Outputs;
 use crate::speed::{Drivetrain, FINAL_DRIVE_RATIO, GEAR_RATIO, TYRE_CIRCUMFERENCE};
 use crate::stop_lamps::{DECELERATION, MEASURING_TIME, StopLampParameters};
 use crate::torque::TorqueParameters;
@@ -29,10 +31,13 @@ use crate::torque::filter::{FALLING, GROWING, TimeConstants};
 use crate::torque::pedal_map::{DRIVE_START, PedalMap, SHAPE};
 use crate::torque::regeneration::{BRAKING, FULL_FROM, RELEASED, Regeneration, ZERO_BELOW};
 
-/// Two copies of 512 bytes from the start of the FRAM, which hold up to 83
+/// The parameters: two copies of 512 bytes from the start of the FRAM, which hold up to 83
 /// parameters each. The place stays the same in every version of the firmware,
 /// or a new version does not find what an old one saved.
 pub const STORE: Store<512> = Store::new(0);
+
+/// Where the odometer is in the FRAM, after the parameters.
+pub const ODOMETER_ADDRESS: u32 = 1_024;
 
 /// A parameter with its ID on the bus and in the FRAM.
 struct Setting<T: 'static> {
@@ -68,7 +73,22 @@ const DCDC: Setting<Milliamperes> = Setting::new(23, &DCDC_CURRENT);
 const LAMP_DECELERATION: Setting<Acceleration> = Setting::new(24, &DECELERATION);
 const LAMP_TIME: Setting<Duration> = Setting::new(25, &MEASURING_TIME);
 
-const COUNT: usize = 25;
+/// The reading of the odometer in kilometres, which the VCM itself changes. It
+/// is stored on its own, see [`OdometerStore`].
+const ODOMETER: Parameter = Parameter {
+    id: ParameterId::new(26),
+    name: "odometer",
+    unit: "km",
+    range: Range::U32 {
+        default: 0,
+        min: 0,
+        max: 999_999,
+    },
+    access: Access::Always,
+    persistence: Persistence::Live,
+};
+
+const COUNT: usize = 26;
 
 /// Every parameter of the main application.
 ///
@@ -102,6 +122,7 @@ pub static TABLE: Table<COUNT> = Table::new([
     DCDC.row(Access::Always),
     LAMP_DECELERATION.row(Access::Always),
     LAMP_TIME.row(Access::Always),
+    ODOMETER,
 ])
 .with_rule(|values| Config::from(values).check().is_ok());
 
@@ -383,17 +404,21 @@ impl FromValue for Acceleration {
     }
 }
 
-/// The parameters in use, and what the service tool may do with them.
-#[derive(Debug, Clone)]
+/// What the FRAM holds: the parameters in use, with what the service tool may do
+/// with them, and the odometer.
+#[derive(Debug)]
 pub struct Settings {
     server: Server<COUNT>,
     /// The values of the server.
     config: Config,
     faults: Faults,
+    odometer_store: OdometerStore,
+    /// What was stored at start.
+    odometer: Option<Distance>,
 }
 
 impl Settings {
-    /// Loads the parameters at start. `firmware` is the version of the running
+    /// Loads the parameters and the odometer at start. `firmware` is the version of the running
     /// firmware.
     ///
     /// A new FRAM is no fault, and the defaults are then in use. They are also
@@ -411,10 +436,14 @@ impl Settings {
         let mut faults = Faults::new();
         faults.raise_if(Fault::ParametersNotLoaded, !is_complete);
 
+        let mut odometer_store = OdometerStore::new(ODOMETER_ADDRESS);
+
         Self {
             config: Config::from(&values),
             server: Server::new(values, firmware),
             faults,
+            odometer: odometer_store.load(memory),
+            odometer_store,
         }
     }
 
@@ -429,28 +458,72 @@ impl Settings {
         self.faults
     }
 
+    /// The odometer that [`Settings::load`] found, for
+    /// [`Vcm::with_odometer`](crate::Vcm::with_odometer). `None` when it could
+    /// not be read. A new FRAM has zero.
+    pub const fn odometer(&self) -> Option<Distance> {
+        self.odometer
+    }
+
+    /// Stores what the last step has changed, which is the odometer. Call it
+    /// after every step. While the FRAM does not answer, each call tries again.
+    pub fn store<M: Storage>(&mut self, outputs: &Outputs, memory: &mut M) {
+        let _ = self.odometer_store.save(memory, outputs.odometer);
+    }
+
     /// Handles a request between two steps. `inputs` are those of the next step,
-    /// and `state` is that of the last one, from
-    /// [`Outputs::ecu_state`](crate::Outputs::ecu_state).
+    /// which gets a new odometer reading through them. `last` is what the last
+    /// step returned.
     pub fn answer<M: Storage>(
         &mut self,
         request: Request,
-        inputs: &Inputs,
-        state: EcuState,
+        inputs: &mut Inputs,
+        last: &Outputs,
         memory: &mut M,
     ) -> Answer {
-        let answer = match self.server.handle(request, state) {
+        if let Some(reading) = last.odometer {
+            let kilometres = Value::U32(reading.as_kilometres());
+            // The table has this live parameter.
+            let _ = self.server.update_live(ODOMETER.id, kilometres);
+        } else if request == Request::Read(ODOMETER.id) {
+            return Answer::refuse(request, Refusal::NotKnown);
+        }
+
+        let answer = match self.server.handle(request, last.ecu_state()) {
             Action::Answer(answer) => answer,
             Action::Save => self.server.save(&STORE, memory),
             Action::Measure(measurement) => {
                 let measured = self.measure(&measurement, inputs);
                 self.server.finish_measurement(measurement, measured)
             }
-            // The table has no live parameter.
-            Action::WriteLive(write) => self.server.finish_live_write(write, Err(())),
+            Action::WriteLive(write) => self.write_odometer(write, inputs, last, memory),
         };
         self.config = Config::from(self.server.values());
         answer
+    }
+
+    /// The only live parameter is the odometer. It is not written while the car
+    /// moves, or may move.
+    fn write_odometer<M: Storage>(
+        &mut self,
+        write: LiveWrite,
+        inputs: &mut Inputs,
+        last: &Outputs,
+        memory: &mut M,
+    ) -> Answer {
+        if last.speed != Some(Speed::ZERO) {
+            let request = Request::write(write.id(), write.value());
+            return Answer::refuse(request, Refusal::NotInSafeState);
+        }
+        let Value::U32(kilometres) = write.value() else {
+            return self.server.finish_live_write(write, Err(()));
+        };
+        let reading = Some(Distance::from_kilometres(kilometres));
+        let stored = self.odometer_store.save(memory, reading);
+        if stored.is_ok() {
+            inputs.new_odometer = reading;
+        }
+        self.server.finish_live_write(write, stored)
     }
 
     fn measure(&self, measurement: &Measurement, inputs: &Inputs) -> Option<Value> {
@@ -507,6 +580,7 @@ mod tests {
                 "mm/s²",
             ),
             (25, "time over which the deceleration is measured", "ms"),
+            (26, "odometer", "km"),
         ];
 
         let table: Vec<_> = TABLE
@@ -538,7 +612,7 @@ mod tests {
     }
 
     /// The fields in the order and the units of the table.
-    fn fields(config: &Config) -> [i64; COUNT] {
+    fn fields(config: &Config) -> [i64; COUNT - 1] {
         let fraction = |fraction: Fraction| i64::from(fraction.as_hundredths_of_percent());
         let ratio = |ratio: Ratio| i64::from(ratio.as_thousandths());
         let speed = |speed: Speed| i64::from(speed.as_deci_kmh());
@@ -592,7 +666,8 @@ mod tests {
     /// Finds two settings that are mixed up, and a bound with the wrong unit.
     #[test]
     fn each_parameter_changes_only_its_own_field() {
-        for (index, parameter) in TABLE.parameters().iter().enumerate() {
+        let is_saved = |parameter: &&Parameter| parameter.persistence == Persistence::Saved;
+        for (index, parameter) in TABLE.parameters().iter().filter(is_saved).enumerate() {
             for value in [parameter.range.min(), parameter.range.max()] {
                 let mut values = Values::defaults(&TABLE);
                 assert!(values.set_checked(parameter.id, value));

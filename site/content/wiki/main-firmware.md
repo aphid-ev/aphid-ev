@@ -26,6 +26,7 @@ parts. All of them exist in `crates/vcm-control`, except the charge state.
 | Proximity pilot | Tells whether a charge cable is plugged in | [[#charge-cable]] |
 | Direction | Steps between R, N and D | [[direction#shifting]] |
 | Torque | Turns the pedal position into the torque request, inside the BMS current limits | [[#torque]] |
+| Odometer | Adds up the distance and keeps the reading in the FRAM | [[#odometer]] |
 | Outputs | Stop and reverse lamps, the EV and fan relays, DCDC EN | [[#outputs]] |
 | Faults | Latches each fault and picks the reaction | [[safety#fault-reactions]] |
 | Fault reports | Tells the other nodes which faults are latched | [[#fault-reports]] |
@@ -124,6 +125,28 @@ that is set too high shows a speed that is too low, and the speed limit then act
 
 Change the maximum torque and the regeneration with the gear. Third gear gives about 40 % less force
 at the wheels for the same motor torque.
+
+## Odometer {#odometer}
+
+The VCM adds up the distance from the speed of the car, in both directions. Without a valid motor
+speed it adds nothing. The [[display]] shows the reading.
+
+The reading is stored in the FRAM each time it changes by a metre. FRAM does not wear out
+from frequent writes the way flash does. It holds two copies, in the format under
+[[parameters#stored-values]], so a loss of power during a write loses that metre at most. A new FRAM
+starts from zero.
+
+When the FRAM does not answer at start, or neither copy is valid, the reading is unknown. The VCM
+then stores nothing, because counting from zero would write over the real reading after one
+failed read. The car drives as usual, and the display shows no odometer.
+
+The service tool can write the reading in whole kilometres, up to 999,999 km, for example to carry on
+from the old speedometer. The VCM refuses the write while the car moves or its speed is not known.
+Turn the key to RUN first, because the inverter has to send its speed. The reading is stored at once
+and needs no save. This is also how an unknown reading is replaced.
+
+The VCM does not send the reading to the display yet. That comes with the vehicle and the trip
+status under [[display#can]].
 
 ## Regeneration {#regeneration}
 

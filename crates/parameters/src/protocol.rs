@@ -176,6 +176,8 @@ pub enum Refusal {
     OnlyMeasured = 7,
     /// The ECU cannot measure the parameter at all, or not now.
     NotMeasurable = 8,
+    /// The ECU does not know the value of this live parameter.
+    NotKnown = 9,
 }
 
 impl TryFrom<u8> for Refusal {
@@ -191,6 +193,7 @@ impl TryFrom<u8> for Refusal {
             6 => Self::Conflict,
             7 => Self::OnlyMeasured,
             8 => Self::NotMeasurable,
+            9 => Self::NotKnown,
             _ => return Err(Error::BadValue),
         })
     }

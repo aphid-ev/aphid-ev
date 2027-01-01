@@ -298,8 +298,6 @@ version = "0.1.0"
 dependencies = [
  "can2",
  "ecu-core",
- "embedded-storage",
- "parameters",
 ]
 
 [[package]]
@@ -872,16 +870,6 @@ checksum = "fd402d00b0fb94c5aee000029204a46884b1262e0c443f166d86d2c0747e1a1a"
 dependencies = [
  "cortex-m",
  "defmt",
-]
-
-[[package]]
-name = "parameters"
-version = "0.1.0"
-dependencies = [
- "boot-protocol",
- "crc",
- "embedded-can",
- "embedded-storage",
 ]
 
 [[package]]
