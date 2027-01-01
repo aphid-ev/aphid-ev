@@ -21,6 +21,7 @@ A replaced board or a damaged FRAM loses calibrations such as the pedal and the 
 - [ ] A text file per ECU with its node, firmware version, fingerprint, the date, and the ID, name, unit and value of each parameter.
 - [ ] Writing back shows the changes first and asks. It goes by ID, reports each value that the ECU refuses, continues with the rest, and saves only when the user says so.
 - [ ] A live parameter, such as the odometer, is in the file but is not written back unless the user names it.
+- [ ] A parameter that can only be measured, such as the rest position of the pedal, is in the file but cannot be written back. The manager says that it has to be measured again.
 - [ ] A file from another type of ECU is refused. A file from the other BMS asks first, because the calibration belongs to one board.
 - [ ] Host tests against the fake bus, with a file from an older table.
 

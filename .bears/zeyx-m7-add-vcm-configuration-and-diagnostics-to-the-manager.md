@@ -28,7 +28,7 @@ From the manager, the user can read and change the VCM's parameters (pedal calib
 - The service tool shows the loads of the high-side outputs, and which are overloaded, from `vcm_common::high_side`. An overload gives no warning and no reaction while driving, because the chip protects itself. The user decided this on 2026-12-30. The monitor has the load of SAFE PWR in `vcm_supervisor::Outputs`, but the serial link does not carry it to the main MCU yet.
 
 ## Safety
-Parameters that bound torque or limits are validated in the VCM against fixed bounds, not only in the app. Changing them while driving is refused.
+Parameters that bound torque or limits are validated in the VCM against fixed bounds, not only in the app. They can be changed while driving, so that a passenger can tune the car. Only the pedal calibration and the restore of the defaults need open contactors, and the VCM refuses them otherwise. The user decided this on 2027-01-01.
 
 ## Acceptance
 - [ ] Core logic tested against the fake bus in `just host ci`.
