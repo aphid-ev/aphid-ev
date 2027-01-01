@@ -4,7 +4,7 @@ title: Check firmware updates of the BMS controllers and the display before they
 status: open
 priority: P1
 created: "2026-12-30T12:20:30.782962322Z"
-updated: "2027-01-01T10:17:21.326756484Z"
+updated: "2027-01-01T16:04:07.444210155Z"
 tags:
   - manual
   - bms
@@ -17,6 +17,7 @@ depends_on:
   - thmn.6u
   - yng2
   - 2h7v.xm
+  - 2h7v.jq
 ---
 
 ## Summary

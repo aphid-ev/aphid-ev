@@ -5,9 +5,13 @@ on:
     branches: [main]
     paths: &paths
       - ecus/bms/**
+      - ecus/common/**
       - ecus/libraries/**
       - ecus/*.just
       - crates/**
+      - tools/boot-image/**
+      - Cargo.toml
+      - Cargo.lock
       - justfile
       - rust-toolchain.toml
       - .github/actions/**
@@ -28,3 +32,6 @@ jobs:
       component: bms
       # ERC and DRC are off until the system design is settled. Task: v438
       hardware: false
+      workspace: |
+        ecus/bms/firmware
+        .

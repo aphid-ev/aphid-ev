@@ -23,11 +23,13 @@ current, counts the [[bms#charge-counter|charge]], tracks the
 [[contactors#aux-contacts|auxiliary contacts]], and makes the
 [[safety#cell-protection|open requests and trips]]. It also estimates the
 [[bms#soc|state of charge]], [[bms#balancing|balances]] the cells and makes all the
-[[contactors#aphid-can|messages of a BMS]]. `ecus/common` has the clocks, the CAN
-setup, the mailbox for received messages and the step loop. Both VCM binaries run
-their application in that loop, connected to the pins of the board. Neither has run on
-a board. The [[display]] binary shows the dial with
-simulated messages on a development kit.
+[[contactors#aphid-can|messages of a BMS]]. It scales the readings of the
+[[bms#measurement|isolated amplifiers]] and decides when the BMS [[Aphid-CAN#sleep|sleeps]]. `ecus/common` has the clocks, the CAN
+setup, the mailbox for received messages and the step loop. Both VCM binaries and the BMS
+binary run their application in that loop, connected to the pins of the board. None of them has
+run on a board. The BMS binary cannot read the [[bms#isospi|cell boards]] yet, so it stays blocked
+and closes no contactor. The [[display]] binary shows the dial with simulated messages on a
+development kit.
 
 # Crates {#crates}
 
@@ -37,7 +39,7 @@ simulated messages on a development kit.
 | `crates/ev-can` | VCM main and supervisor | The messages on [[EV-CAN]] |
 | `crates/aphid-can` | VCM main, BMS, display, manager | The messages between the DIY ECUs, with their alive counter and CRC, the check for repeated or missing messages, see [[Aphid-CAN#messages]], and the list of the VCM's faults with their texts, see [[main-firmware#fault-reports]] |
 | `crates/parameters` | Every ECU that has parameters, manager | The parameter model, the protocol and the storage format, see [[Parameters]] |
-| `crates/drivers` | VCM main, later the BMS and the display | The drivers for the chips around the MCU. So far that is the FRAM that stores the parameters, see [[parameters#storage]] |
+| `crates/drivers` | VCM main, BMS, later the display | The drivers for the chips around the MCU. So far that is the FRAM that stores the parameters, see [[parameters#storage]] |
 | `crates/boot-protocol` | Bootloader, every application, manager | The [[bootloader]] protocol and the image header |
 | `crates/vcm-common` | VCM main and supervisor | The serial link between the two MCUs, the scaling of the board's dividers, the diagnosis of the high-side switches, the supervisor's fixed limits |
 | `crates/vcm-control` | VCM main | The main application |

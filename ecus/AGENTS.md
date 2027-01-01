@@ -10,7 +10,7 @@ Applies to everything under `ecus/`. The bootloader has additional rules in
   the VCM, which has one per MCU in `firmware/main` and `firmware/supervisor`.
   Run cargo from inside the workspace, or use `just <ecu> build | check`. Do
   not add firmware crates to the root workspace.
-- The VCM firmwares run behind the bootloader, and so will that of the BMS. Such
+- The VCM and BMS firmwares run behind the bootloader. Such
   a firmware has its own `memory.x` at the application offset, which includes
   `image_header.x` from `crates/boot-protocol`. It calls `image_header!` with its
   ECU type, and its `build` recipe seals the image with `seal.just`. It does not
