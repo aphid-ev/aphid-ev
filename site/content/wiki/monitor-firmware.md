@@ -76,7 +76,7 @@ stateDiagram-v2
     Fault --> [*]: Next key cycle
 ```
 
-## Init
+## Init {#init}
 
 `High side output: off`
 
@@ -110,6 +110,9 @@ released.
 In `Init` these conditions only refuse the request. They do not latch a
 fault, so a main application that is still starting, or a key turned
 with the interlock open, is not a fault.
+
+The main MCU may also reset in `Init`, such as for an update. The firmware then waits
+for its first message again. See [[firmware#sequence]].
 
 When the main application releases safe power, at key off or at the end of
 a charge, the firmware switches the high side output off and returns to

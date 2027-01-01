@@ -247,7 +247,7 @@ A message has:
 
 [[faults|Fault codes]] lists all faults, each with its code, a name, a description and probable causes. The
 faults of the [[Monitor firmware#faults|monitor]] have codes of their own, and the main application
-reports them. It cannot do that when the main MCU has reset while the car was on. The monitor then
+reports them. It cannot do that when the main MCU has reset while safe power was on. The monitor then
 [[firmware#sequence|accepts no message]] from it until the next key cycle, and the report is that the
 monitor is lost.
 

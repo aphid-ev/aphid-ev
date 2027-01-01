@@ -98,7 +98,7 @@ impl Fault {
                 description: "The main processor of the VCM got no valid message from the monitor for 100 ms, or none within 1 s after the VCM woke.",
                 causes: &[
                     "The monitor has reset or stopped.",
-                    "The main processor has reset while the car was on. The monitor ignores it until the next key cycle.",
+                    "The main processor has reset while the supply of the contactor coils was on. The monitor ignores it until the next key cycle.",
                     "The monitor has no working firmware.",
                 ],
             },

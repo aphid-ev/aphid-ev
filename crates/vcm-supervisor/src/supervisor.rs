@@ -9,7 +9,7 @@
 
 use crate::accelerator::AcceleratorCheck;
 use crate::monitor::{DirectionMonitor, DriveConditions, TorqueMonitor};
-use ecu_core::{Application, Duration, Fresh, Instant, Millivolts};
+use ecu_core::{Application, Duration, Fresh, HeartbeatStatus, Instant, Millivolts};
 use ev_can::{InverterStatus, Message, TorqueRequest};
 use vcm_common::high_side::{Channel, Channels, HighSideSense, Load};
 use vcm_common::link::{
@@ -160,6 +160,12 @@ impl Application for Supervisor {
     fn step(&mut self, now: Instant, inputs: &Inputs, _config: &()) -> Outputs {
         if let Some(message) = inputs.main {
             self.main.receive(now, message);
+        }
+        // A main MCU that has reset, such as for an update, begins its numbers
+        // again. Only with safe power off and no fault: a reset while safe power
+        // is on stays a fault until the next key cycle.
+        if self.state == MonitorState::Init && self.main.status(now) == HeartbeatStatus::Lost {
+            self.main.wait_again(now);
         }
         if let Some(request) = inputs.torque_request {
             self.torque.receive(now, request);
@@ -1199,6 +1205,39 @@ mod tests {
             outputs.main.state,
             MonitorState::Fault(MonitorFault::MainLost)
         );
+    }
+
+    /// The main MCU starts again, with a link of its own.
+    fn reset_main(bench: &mut Bench, now: u32) {
+        bench.link = Link::new(ms(now), None);
+        bench.from_monitor = None;
+    }
+
+    #[test]
+    fn a_main_application_that_resets_in_init_can_activate_again() {
+        let mut bench = Bench::active();
+        bench.run(110, 200, RELEASING, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Init);
+        bench.run(210, 900, SILENT, true, pedal(0));
+
+        reset_main(&mut bench, 910);
+        let outputs = bench.run(910, 1_000, RELEASING, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Init);
+        assert!(!outputs.safe_power);
+        bench.step(1_010, REQUESTING, true, pedal(0));
+        assert_eq!(bench.state(), MonitorState::Active);
+    }
+
+    #[test]
+    fn a_main_application_that_resets_in_active_stays_a_fault() {
+        let mut bench = Bench::active();
+        bench.run(110, 900, SILENT, true, pedal(0));
+        reset_main(&mut bench, 910);
+        for now in (910..3_000).step_by(10) {
+            let outputs = bench.step(now, REQUESTING, true, pedal(0));
+            assert_eq!(bench.state(), MonitorState::Fault(MonitorFault::MainLost));
+            assert!(!outputs.safe_power);
+        }
     }
 
     #[test]

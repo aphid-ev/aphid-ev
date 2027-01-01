@@ -259,7 +259,8 @@ A reset releases every output of the VCM at once. Without the shutdown the
 EV relay would drop out under load and pull in again when the application
 starts, and the inverter and the OBC/DC-DC would see their 12 V feed come
 and go. After the update the application starts as after any wake. With the
-key still in RUN it closes the contactors again.
+key still in RUN it closes the contactors again, unless the monitor is in its
+[[Monitor firmware#states|Fault]] state. That takes a key cycle.
 
 ## Planned: no wait after a power-on {#power-on}
 

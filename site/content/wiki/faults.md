@@ -25,7 +25,7 @@ fault report also says which BMS it was and the reason that it gave.
 | Code | Fault | What the VCM has seen | Probable causes |
 | --- | --- | --- | --- |
 | 1 | Interlock open | The main processor of the VCM reads the high voltage interlock loop as open. | The emergency switch is pressed. The service disconnect of the front pack is pulled. A high voltage connector or enclosure is open. A wire or the fuse of the loop is broken. |
-| 2 | Monitor lost | The main processor of the VCM got no valid message from the monitor for 100 ms, or none within 1 s after the VCM woke. | The monitor has reset or stopped. The main processor has reset while the car was on. The monitor ignores it until the next key cycle. The monitor has no working firmware. |
+| 2 | Monitor lost | The main processor of the VCM got no valid message from the monitor for 100 ms, or none within 1 s after the VCM woke. | The monitor has reset or stopped. The main processor has reset while the supply of the contactor coils was on. The monitor ignores it until the next key cycle. The monitor has no working firmware. |
 | 3 | Inverter lost | The inverter stopped sending its status on EV-CAN for 100 ms. | The inverter has lost its 12 V supply. A wire of EV-CAN is broken or shorted. |
 | 4 | Front BMS lost | The BMS of the front pack stopped sending on CAN2 for 100 ms. | The BMS has reset or lost its 12 V supply. A wire of CAN2 is broken or shorted. |
 | 5 | Rear BMS lost | The BMS of the rear pack stopped sending on CAN2 for 100 ms. | The BMS has reset or lost its 12 V supply. A wire of CAN2 is broken or shorted. |
