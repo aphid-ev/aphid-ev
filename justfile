@@ -14,6 +14,8 @@ bin := env('HOME') / '.local/bin'
 
 # Host workspace: shared crates, host library, desktop app, tools
 mod host 'host.just'
+# Manager: the programs that manage the ECUs over CAN
+mod manager 'apps/manager.just'
 # Documentation site (aphid)
 mod site
 # Vehicle wiring model (wirebug)

@@ -1,14 +1,23 @@
 # App guidelines
 
-The manager is an egui/eframe desktop app in the host workspace.
+Every app is in the host workspace. The manager is one library with two
+programs:
 
-- Keep the UI thin. Bus access, parameter handling and the firmware-update
-  procedure live in a UI-free core library with a CLI front end, so they can
-  be tested and scripted without a window.
+- `manager-core` is everything that is not about drawing or printing: bus
+  access, parameter handling and the firmware update.
+- `manager-cli` is the command line, for the user, scripts and agents. It must
+  build without GPUI.
+- `manager` is the window, which is not built yet. It uses GPUI and gpui-kit,
+  not egui.
+
+`display-sim` is the driver display in a window and stays on egui.
+
+- Keep both programs thin. Logic that the other program could need belongs in
+  `manager-core`, where it is tested without a window.
 - Use the shared crates in `crates/` for every message, parameter and protocol
   definition. Do not redefine IDs or layouts here.
-- The core must be testable without hardware: put the CAN transport behind a
-  trait and test against a fake bus.
+- The core must be testable without hardware: keep the CAN transport behind the
+  `Bus` trait and test against the fake bus.
 - A firmware update can leave an ECU without a valid application. Keep the
   update flow resumable and never skip verification steps to simplify the UI.
 - Never open a real CAN interface or write to an ECU unless asked to.

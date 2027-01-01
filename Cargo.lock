@@ -1663,13 +1663,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "manager"
+name = "manager-cli"
+version = "0.1.0"
+dependencies = [
+ "boot-protocol",
+ "clap",
+ "manager-core",
+ "tokio",
+]
+
+[[package]]
+name = "manager-core"
 version = "0.1.0"
 dependencies = [
  "boot-protocol",
  "can-usb-host",
  "can-usb-protocol",
- "clap",
  "thiserror 2.0.21",
  "tokio",
 ]
