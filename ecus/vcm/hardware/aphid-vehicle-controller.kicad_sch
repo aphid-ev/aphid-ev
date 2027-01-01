@@ -1708,7 +1708,7 @@
 				(justify left)
 			)
 		)
-		(pin "EV_CAN_MON_RX" output
+		(pin "EV_CAN_SPV_RX" output
 			(at 149.86 54.61 180)
 			(uuid "644d8693-4dde-4f00-bd23-a6fa025387c9")
 			(effects
@@ -1718,7 +1718,7 @@
 				(justify left)
 			)
 		)
-		(pin "EV_CAN_MON_TX" input
+		(pin "EV_CAN_SPV_TX" input
 			(at 149.86 52.07 180)
 			(uuid "561e6258-e3f2-49ca-a2b3-7f301d9d1b4b")
 			(effects
@@ -1954,7 +1954,7 @@
 				(justify left)
 			)
 		)
-		(pin "SAFE_PWR_MON_AIN" output
+		(pin "SAFE_PWR_SPV_AIN" output
 			(at 149.86 119.38 180)
 			(uuid "9e49c0fc-c02f-45d9-ab8f-f56ad3623da0")
 			(effects
@@ -2120,7 +2120,7 @@
 				(justify right)
 			)
 		)
-		(pin "ACCEL1_MON_AIN" output
+		(pin "ACCEL1_SPV_AIN" output
 			(at 149.86 77.47 180)
 			(uuid "92cacdab-c09c-42c9-a127-9251f872106d")
 			(effects
@@ -2150,7 +2150,7 @@
 				(justify right)
 			)
 		)
-		(pin "ACCEL2_MON_AIN" output
+		(pin "ACCEL2_SPV_AIN" output
 			(at 149.86 80.01 180)
 			(uuid "d6d74d79-6dbe-4c96-9f3c-c038deb0bbb1")
 			(effects
@@ -2190,7 +2190,7 @@
 				(justify left)
 			)
 		)
-		(pin "ACCEL_5V_MON_AIN" output
+		(pin "ACCEL_5V_SPV_AIN" output
 			(at 149.86 82.55 180)
 			(uuid "fa1fb657-1ea9-4c80-9c67-dfa988729d48")
 			(effects
@@ -2220,7 +2220,7 @@
 				(justify left)
 			)
 		)
-		(pin "ACCEL_HOME_MON_DIN" output
+		(pin "ACCEL_HOME_SPV_DIN" output
 			(at 149.86 85.09 180)
 			(uuid "d1310630-71f4-4ad8-b0a5-f684eea34de1")
 			(effects
@@ -2586,7 +2586,7 @@
 				(justify right)
 			)
 		)
-		(pin "LINK_MON_TO_MAIN" input
+		(pin "LINK_SPV_TO_MAIN" input
 			(at 92.71 246.38 0)
 			(uuid "64d711a9-61d1-46c1-91e3-65255cdd9664")
 			(effects
@@ -2596,7 +2596,7 @@
 				(justify right)
 			)
 		)
-		(pin "LINK_MAIN_TO_MON" output
+		(pin "LINK_MAIN_TO_SPV" output
 			(at 92.71 243.84 0)
 			(uuid "b22d2f43-ddb2-4625-83d3-1aaf9f4f9376")
 			(effects
@@ -2858,7 +2858,7 @@
 				(justify right)
 			)
 		)
-		(pin "BRAKE1_MON_DIN" output
+		(pin "BRAKE1_SPV_DIN" output
 			(at 149.86 173.99 180)
 			(uuid "01c16057-8a0c-43e5-a6a7-a5d81897a8ac")
 			(effects
@@ -2888,7 +2888,7 @@
 				(justify right)
 			)
 		)
-		(pin "BRAKE2_MON_DIN" output
+		(pin "BRAKE2_SPV_DIN" output
 			(at 149.86 179.07 180)
 			(uuid "6809b9ed-c593-4dcd-9a16-9a7cf7a9b8f7")
 			(effects
@@ -2998,7 +2998,7 @@
 				(justify right)
 			)
 		)
-		(pin "INTLK_MON_DIN" output
+		(pin "INTLK_SPV_DIN" output
 			(at 149.86 167.64 180)
 			(uuid "44deb324-de5c-45d4-b584-5524015fb517")
 			(effects
@@ -3468,7 +3468,7 @@
 			(color 0 0 0 0)
 		)
 		(uuid "de3f6686-136b-4e72-913e-b14f46f4b1e0")
-		(property "Sheetname" "Monitor"
+		(property "Sheetname" "Supervisor"
 			(at 53.34 257.0984 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3479,7 +3479,7 @@
 				(justify left bottom)
 			)
 		)
-		(property "Sheetfile" "monitor.kicad_sch"
+		(property "Sheetfile" "supervisor.kicad_sch"
 			(at 53.34 319.3546 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3490,7 +3490,7 @@
 				(justify left top)
 			)
 		)
-		(pin "ACCEL1_MON_AIN" input
+		(pin "ACCEL1_SPV_AIN" input
 			(at 92.71 278.13 0)
 			(uuid "bedf527d-e754-43f5-8ca5-de2706930444")
 			(effects
@@ -3500,7 +3500,7 @@
 				(justify right)
 			)
 		)
-		(pin "ACCEL2_MON_AIN" input
+		(pin "ACCEL2_SPV_AIN" input
 			(at 92.71 280.67 0)
 			(uuid "f811818d-7ec7-4ada-8cfb-86cc8739ba50")
 			(effects
@@ -3510,7 +3510,7 @@
 				(justify right)
 			)
 		)
-		(pin "ACCEL_5V_MON_AIN" input
+		(pin "ACCEL_5V_SPV_AIN" input
 			(at 92.71 283.21 0)
 			(uuid "da663ec1-0a16-4099-a2a0-7800bd57ad65")
 			(effects
@@ -3520,7 +3520,7 @@
 				(justify right)
 			)
 		)
-		(pin "BRAKE1_MON_DIN" input
+		(pin "BRAKE1_SPV_DIN" input
 			(at 92.71 313.69 0)
 			(uuid "60f6612e-f2a8-44fc-9426-aefe85842eeb")
 			(effects
@@ -3530,7 +3530,7 @@
 				(justify right)
 			)
 		)
-		(pin "BRAKE2_MON_DIN" input
+		(pin "BRAKE2_SPV_DIN" input
 			(at 92.71 316.23 0)
 			(uuid "2d2ed9e8-00d2-4f04-9c18-c19f880c8c08")
 			(effects
@@ -3540,7 +3540,7 @@
 				(justify right)
 			)
 		)
-		(pin "EV_CAN_MON_RX" input
+		(pin "EV_CAN_SPV_RX" input
 			(at 92.71 274.32 0)
 			(uuid "ea5eac1f-0104-4505-bddd-22c4cbc50d35")
 			(effects
@@ -3550,7 +3550,7 @@
 				(justify right)
 			)
 		)
-		(pin "EV_CAN_MON_TX" output
+		(pin "EV_CAN_SPV_TX" output
 			(at 92.71 271.78 0)
 			(uuid "e3f7b5d8-297d-4f04-9018-660dee67a212")
 			(effects
@@ -3620,7 +3620,7 @@
 				(justify right)
 			)
 		)
-		(pin "INTLK_MON_DIN" input
+		(pin "INTLK_SPV_DIN" input
 			(at 92.71 309.88 0)
 			(uuid "380f373d-7575-4c43-943d-fe5be1a1710b")
 			(effects
@@ -3640,7 +3640,7 @@
 				(justify right)
 			)
 		)
-		(pin "LINK_MAIN_TO_MON" input
+		(pin "LINK_MAIN_TO_SPV" input
 			(at 92.71 265.43 0)
 			(uuid "72e7cbfa-818a-4b90-a11f-76160deb84fc")
 			(effects
@@ -3650,7 +3650,7 @@
 				(justify right)
 			)
 		)
-		(pin "LINK_MON_TO_MAIN" output
+		(pin "LINK_SPV_TO_MAIN" output
 			(at 92.71 262.89 0)
 			(uuid "386ff988-acfb-48d3-ba9e-4d0d2a155cfc")
 			(effects
@@ -3670,7 +3670,7 @@
 				(justify right)
 			)
 		)
-		(pin "SAFE_PWR_MON_AIN" input
+		(pin "SAFE_PWR_SPV_AIN" input
 			(at 92.71 292.1 0)
 			(uuid "09f82451-73bb-4127-ac63-db18390c6ece")
 			(effects
@@ -3680,7 +3680,7 @@
 				(justify right)
 			)
 		)
-		(pin "ACCEL_HOME_MON_DIN" input
+		(pin "ACCEL_HOME_SPV_DIN" input
 			(at 92.71 285.75 0)
 			(uuid "835f405e-f937-4d4f-803d-884b5f132747")
 			(effects

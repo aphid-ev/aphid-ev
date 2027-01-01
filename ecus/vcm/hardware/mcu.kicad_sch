@@ -5721,7 +5721,7 @@
 		)
 		(uuid "2a1b3101-ad33-47da-9565-0b92fa17675b")
 	)
-	(hierarchical_label "LINK_MON_TO_MAIN"
+	(hierarchical_label "LINK_SPV_TO_MAIN"
 		(shape input)
 		(at 201.93 57.15 0)
 		(effects
@@ -5974,7 +5974,7 @@
 		)
 		(uuid "9b1195b8-bbcc-4fe5-a246-de4ec4807caf")
 	)
-	(hierarchical_label "LINK_MAIN_TO_MON"
+	(hierarchical_label "LINK_MAIN_TO_SPV"
 		(shape output)
 		(at 201.93 54.61 0)
 		(effects
@@ -8297,7 +8297,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "MON_TX"
+		(property "Value" "SPV_TX"
 			(at 180.34 50.0379 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10525,7 +10525,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "MON_RX"
+		(property "Value" "SPV_RX"
 			(at 172.72 50.0379 0)
 			(show_name no)
 			(do_not_autoplace no)

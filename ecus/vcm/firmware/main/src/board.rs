@@ -35,8 +35,8 @@
 //! | `SAFE_PWR_AIN` | PA6, ADC2 | |
 //! | `VIN_AIN` | PA7, ADC2 | the protected B+ supply |
 //! | `PP_AIN` | PB15, ADC2 | |
-//! | `LINK_MAIN_TO_MON` | PA9, USART1 TX | |
-//! | `LINK_MON_TO_MAIN` | PA10, USART1 RX | |
+//! | `LINK_MAIN_TO_SPV` | PA9, USART1 TX | |
+//! | `LINK_SPV_TO_MAIN` | PA10, USART1 RX | |
 //! | `APHID_CAN_RX` / `APHID_CAN_TX` | PB8 / PB9, FDCAN1 | PB8 is also BOOT0, see the option bytes on the wiki |
 //! | `EV_CAN_RX` / `EV_CAN_TX` | PB12 / PB13, FDCAN2 | the supervisor holds the transceiver in standby |
 //! | `FRAM_SCK` / `FRAM_MISO` / `FRAM_MOSI` | PC10 / PC11 / PC12, SPI3 | |

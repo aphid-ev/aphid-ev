@@ -2635,7 +2635,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "aphid:+3V3_MON"
+		(symbol "aphid:+3V3_SPV"
 			(power global)
 			(pin_numbers
 				(hide yes)
@@ -2660,7 +2660,7 @@
 					)
 				)
 			)
-			(property "Value" "+3V3_MON"
+			(property "Value" "+3V3_SPV"
 				(at 0 3.556 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2692,7 +2692,7 @@
 					)
 				)
 			)
-			(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+			(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2714,7 +2714,7 @@
 					)
 				)
 			)
-			(symbol "+3V3_MON_0_1"
+			(symbol "+3V3_SPV_0_1"
 				(polyline
 					(pts
 						(xy -0.762 1.27) (xy 0 2.54)
@@ -2752,7 +2752,7 @@
 					)
 				)
 			)
-			(symbol "+3V3_MON_1_1"
+			(symbol "+3V3_SPV_1_1"
 				(pin power_in line
 					(at 0 0 90)
 					(length 0)
@@ -4120,7 +4120,7 @@
 		)
 		(uuid "f89c0b17-d7f0-4fb8-a23a-85c9b3e48b57")
 	)
-	(label "MON_NRST"
+	(label "SPV_NRST"
 		(at 104.14 59.69 0)
 		(effects
 			(font
@@ -4130,7 +4130,7 @@
 		)
 		(uuid "0d167470-2f14-4ed7-9bbd-81ce7a2b7efc")
 	)
-	(label "MON_SWDIO"
+	(label "SPV_SWDIO"
 		(at 67.31 161.29 180)
 		(effects
 			(font
@@ -4140,7 +4140,7 @@
 		)
 		(uuid "4f381b19-1600-4ca7-ab85-737a1249281d")
 	)
-	(label "MON_SWDIO"
+	(label "SPV_SWDIO"
 		(at 193.04 87.63 180)
 		(effects
 			(font
@@ -4150,7 +4150,7 @@
 		)
 		(uuid "5161eb96-d712-4c8e-be00-ebf1a2782b46")
 	)
-	(label "MON_SWO"
+	(label "SPV_SWO"
 		(at 67.31 163.83 180)
 		(effects
 			(font
@@ -4160,7 +4160,7 @@
 		)
 		(uuid "76648815-f7ba-498f-94d6-a7508453ac0d")
 	)
-	(label "MON_SWO"
+	(label "SPV_SWO"
 		(at 104.14 90.17 0)
 		(effects
 			(font
@@ -4170,7 +4170,7 @@
 		)
 		(uuid "7cde54be-c96c-4bb0-b541-7755c7a30cbf")
 	)
-	(label "MON_OSC_IN"
+	(label "SPV_OSC_IN"
 		(at 104.14 64.77 0)
 		(effects
 			(font
@@ -4180,7 +4180,7 @@
 		)
 		(uuid "7e4169d6-5412-4c72-839e-f809e188b83f")
 	)
-	(label "MON_SWCLK"
+	(label "SPV_SWCLK"
 		(at 193.04 90.17 180)
 		(effects
 			(font
@@ -4190,7 +4190,7 @@
 		)
 		(uuid "84d4b984-8454-463d-8899-52cc3e59e509")
 	)
-	(label "MON_SWCLK"
+	(label "SPV_SWCLK"
 		(at 67.31 158.75 180)
 		(effects
 			(font
@@ -4200,7 +4200,7 @@
 		)
 		(uuid "9953ab0b-403a-4f99-a144-ed411ce01ec9")
 	)
-	(label "MON_LED"
+	(label "SPV_LED"
 		(at 193.04 92.71 180)
 		(effects
 			(font
@@ -4210,7 +4210,7 @@
 		)
 		(uuid "9a1bc3a9-716e-4460-960f-5f000e82f08c")
 	)
-	(label "MON_OSC_OUT"
+	(label "SPV_OSC_OUT"
 		(at 104.14 67.31 0)
 		(effects
 			(font
@@ -4220,7 +4220,7 @@
 		)
 		(uuid "b241dfb8-0b8d-4723-9fd8-561c751d4d6c")
 	)
-	(label "MON_OSC_OUT"
+	(label "SPV_OSC_OUT"
 		(at 73.66 38.1 180)
 		(effects
 			(font
@@ -4230,7 +4230,7 @@
 		)
 		(uuid "b5b45d63-691f-4077-a889-f27a1d961b31")
 	)
-	(label "MON_OSC_IN"
+	(label "SPV_OSC_IN"
 		(at 19.05 38.1 0)
 		(effects
 			(font
@@ -4240,7 +4240,7 @@
 		)
 		(uuid "c17b30ec-9960-432f-a553-3575812f2ad9")
 	)
-	(label "MON_LED"
+	(label "SPV_LED"
 		(at 29.21 80.01 270)
 		(effects
 			(font
@@ -4250,7 +4250,7 @@
 		)
 		(uuid "c8b6cc4d-7e17-4a97-be80-222e69f06d11")
 	)
-	(label "VDDA_MON"
+	(label "VDDA_SPV"
 		(at 267.97 135.89 180)
 		(effects
 			(font
@@ -4260,7 +4260,7 @@
 		)
 		(uuid "d5800618-38da-4443-b985-a736512d5391")
 	)
-	(label "VDDA_MON"
+	(label "VDDA_SPV"
 		(at 104.14 54.61 0)
 		(effects
 			(font
@@ -4270,7 +4270,7 @@
 		)
 		(uuid "db97747c-85b0-4b4f-9169-563aecaddac9")
 	)
-	(label "MON_NRST"
+	(label "SPV_NRST"
 		(at 92.71 153.67 180)
 		(effects
 			(font
@@ -4280,7 +4280,7 @@
 		)
 		(uuid "ee3c8f69-986a-4a1f-9148-4bede2f38062")
 	)
-	(label "VDDA_MON"
+	(label "VDDA_SPV"
 		(at 142.24 33.02 270)
 		(effects
 			(font
@@ -4290,7 +4290,7 @@
 		)
 		(uuid "f2f5201f-da6e-4614-8c01-b9999ba7ce74")
 	)
-	(hierarchical_label "ACCEL_5V_MON_AIN"
+	(hierarchical_label "ACCEL_5V_SPV_AIN"
 		(shape input)
 		(at 116.84 110.49 180)
 		(effects
@@ -4334,7 +4334,7 @@
 		)
 		(uuid "38bd0a90-2a18-4806-ba3d-5841962c4ca3")
 	)
-	(hierarchical_label "INTLK_MON_DIN"
+	(hierarchical_label "INTLK_SPV_DIN"
 		(shape input)
 		(at 157.48 80.01 0)
 		(effects
@@ -4345,7 +4345,7 @@
 		)
 		(uuid "486c411a-5ec6-447c-a3d7-08be5c9d10af")
 	)
-	(hierarchical_label "EV_CAN_MON_TX"
+	(hierarchical_label "EV_CAN_SPV_TX"
 		(shape output)
 		(at 116.84 105.41 180)
 		(effects
@@ -4356,7 +4356,7 @@
 		)
 		(uuid "5bad487c-8265-4d55-b894-69d4e50c4940")
 	)
-	(hierarchical_label "ACCEL_HOME_MON_DIN"
+	(hierarchical_label "ACCEL_HOME_SPV_DIN"
 		(shape input)
 		(at 157.48 85.09 0)
 		(effects
@@ -4367,7 +4367,7 @@
 		)
 		(uuid "71d41f8c-0d03-40e0-a7f5-10cb144eb8c8")
 	)
-	(hierarchical_label "BRAKE1_MON_DIN"
+	(hierarchical_label "BRAKE1_SPV_DIN"
 		(shape input)
 		(at 157.48 74.93 0)
 		(effects
@@ -4400,7 +4400,7 @@
 		)
 		(uuid "9229660f-c264-481e-a715-4089a2e3db24")
 	)
-	(hierarchical_label "ACCEL2_MON_AIN"
+	(hierarchical_label "ACCEL2_SPV_AIN"
 		(shape input)
 		(at 116.84 120.65 180)
 		(effects
@@ -4411,7 +4411,7 @@
 		)
 		(uuid "9761b601-5a03-4757-87ff-cc3ab71007d7")
 	)
-	(hierarchical_label "SAFE_PWR_MON_AIN"
+	(hierarchical_label "SAFE_PWR_SPV_AIN"
 		(shape input)
 		(at 157.48 57.15 0)
 		(effects
@@ -4444,7 +4444,7 @@
 		)
 		(uuid "a62db8e2-df0f-4a04-9acc-9e5e741e7ede")
 	)
-	(hierarchical_label "LINK_MON_TO_MAIN"
+	(hierarchical_label "LINK_SPV_TO_MAIN"
 		(shape output)
 		(at 157.48 59.69 0)
 		(effects
@@ -4466,7 +4466,7 @@
 		)
 		(uuid "be5beb90-08d5-4c99-b641-bcebbd39e6ea")
 	)
-	(hierarchical_label "BRAKE2_MON_DIN"
+	(hierarchical_label "BRAKE2_SPV_DIN"
 		(shape input)
 		(at 157.48 77.47 0)
 		(effects
@@ -4477,7 +4477,7 @@
 		)
 		(uuid "c9574859-6f54-48a8-8f5f-12c77198b8fe")
 	)
-	(hierarchical_label "ACCEL1_MON_AIN"
+	(hierarchical_label "ACCEL1_SPV_AIN"
 		(shape input)
 		(at 116.84 113.03 180)
 		(effects
@@ -4488,7 +4488,7 @@
 		)
 		(uuid "cb78c6ba-d094-47f2-bcbf-47281f10e57a")
 	)
-	(hierarchical_label "LINK_MAIN_TO_MON"
+	(hierarchical_label "LINK_MAIN_TO_SPV"
 		(shape input)
 		(at 157.48 62.23 0)
 		(effects
@@ -4499,7 +4499,7 @@
 		)
 		(uuid "cc521f00-b67c-4a02-924f-81327ef1e7ec")
 	)
-	(hierarchical_label "EV_CAN_MON_RX"
+	(hierarchical_label "EV_CAN_SPV_RX"
 		(shape input)
 		(at 116.84 102.87 180)
 		(effects
@@ -4774,7 +4774,7 @@
 		)
 	)
 	(symbol
-		(lib_id "aphid:+3V3_MON")
+		(lib_id "aphid:+3V3_SPV")
 		(at 132.08 41.91 0)
 		(unit 1)
 		(body_style 1)
@@ -4796,7 +4796,7 @@
 				)
 			)
 		)
-		(property "Value" "+3V3_MON"
+		(property "Value" "+3V3_SPV"
 			(at 132.08 36.83 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4828,7 +4828,7 @@
 				)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+		(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 			(at 132.08 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -4945,7 +4945,7 @@
 		)
 	)
 	(symbol
-		(lib_id "aphid:+3V3_MON")
+		(lib_id "aphid:+3V3_SPV")
 		(at 218.44 123.19 0)
 		(unit 1)
 		(body_style 1)
@@ -4967,7 +4967,7 @@
 				)
 			)
 		)
-		(property "Value" "+3V3_MON"
+		(property "Value" "+3V3_SPV"
 			(at 218.44 118.11 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4999,7 +4999,7 @@
 				)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+		(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 			(at 218.44 123.19 0)
 			(hide yes)
 			(show_name no)
@@ -5824,7 +5824,7 @@
 		)
 	)
 	(symbol
-		(lib_id "aphid:+3V3_MON")
+		(lib_id "aphid:+3V3_SPV")
 		(at 68.58 140.97 0)
 		(unit 1)
 		(body_style 1)
@@ -5846,7 +5846,7 @@
 				)
 			)
 		)
-		(property "Value" "+3V3_MON"
+		(property "Value" "+3V3_SPV"
 			(at 68.58 135.89 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5878,7 +5878,7 @@
 				)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+		(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 			(at 68.58 140.97 0)
 			(hide yes)
 			(show_name no)
@@ -5902,7 +5902,7 @@
 		)
 	)
 	(symbol
-		(lib_id "aphid:+3V3_MON")
+		(lib_id "aphid:+3V3_SPV")
 		(at 241.3 27.94 0)
 		(unit 1)
 		(body_style 1)
@@ -5924,7 +5924,7 @@
 				)
 			)
 		)
-		(property "Value" "+3V3_MON"
+		(property "Value" "+3V3_SPV"
 			(at 241.3 22.86 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5956,7 +5956,7 @@
 				)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+		(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 			(at 241.3 27.94 0)
 			(hide yes)
 			(show_name no)
@@ -5980,7 +5980,7 @@
 		)
 	)
 	(symbol
-		(lib_id "aphid:+3V3_MON")
+		(lib_id "aphid:+3V3_SPV")
 		(at 213.36 27.94 0)
 		(unit 1)
 		(body_style 1)
@@ -6002,7 +6002,7 @@
 				)
 			)
 		)
-		(property "Value" "+3V3_MON"
+		(property "Value" "+3V3_SPV"
 			(at 213.36 22.86 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6034,7 +6034,7 @@
 				)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+		(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 			(at 213.36 27.94 0)
 			(hide yes)
 			(show_name no)
@@ -6135,7 +6135,7 @@
 		)
 	)
 	(symbol
-		(lib_id "aphid:+3V3_MON")
+		(lib_id "aphid:+3V3_SPV")
 		(at 227.33 27.94 0)
 		(unit 1)
 		(body_style 1)
@@ -6157,7 +6157,7 @@
 				)
 			)
 		)
-		(property "Value" "+3V3_MON"
+		(property "Value" "+3V3_SPV"
 			(at 227.33 22.86 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6189,7 +6189,7 @@
 				)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+		(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 			(at 227.33 27.94 0)
 			(hide yes)
 			(show_name no)
@@ -6537,7 +6537,7 @@
 		)
 	)
 	(symbol
-		(lib_id "aphid:+3V3_MON")
+		(lib_id "aphid:+3V3_SPV")
 		(at 36.83 146.05 0)
 		(unit 1)
 		(body_style 1)
@@ -6559,7 +6559,7 @@
 				)
 			)
 		)
-		(property "Value" "+3V3_MON"
+		(property "Value" "+3V3_SPV"
 			(at 36.83 140.97 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6591,7 +6591,7 @@
 				)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+		(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 			(at 36.83 146.05 0)
 			(hide yes)
 			(show_name no)
@@ -7523,7 +7523,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "DBG MON"
+		(property "Value" "DBG SPV"
 			(at 25.4 167.6399 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7712,7 +7712,7 @@
 		)
 	)
 	(symbol
-		(lib_id "aphid:+3V3_MON")
+		(lib_id "aphid:+3V3_SPV")
 		(at 255.27 27.94 0)
 		(unit 1)
 		(body_style 1)
@@ -7734,7 +7734,7 @@
 				)
 			)
 		)
-		(property "Value" "+3V3_MON"
+		(property "Value" "+3V3_SPV"
 			(at 255.27 22.86 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7766,7 +7766,7 @@
 				)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+		(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 			(at 255.27 27.94 0)
 			(hide yes)
 			(show_name no)
@@ -8254,7 +8254,7 @@
 		)
 	)
 	(symbol
-		(lib_id "aphid:+3V3_MON")
+		(lib_id "aphid:+3V3_SPV")
 		(at 269.24 27.94 0)
 		(unit 1)
 		(body_style 1)
@@ -8276,7 +8276,7 @@
 				)
 			)
 		)
-		(property "Value" "+3V3_MON"
+		(property "Value" "+3V3_SPV"
 			(at 269.24 22.86 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8308,7 +8308,7 @@
 				)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3_MON\""
+		(property "Description" "Power symbol creates a global label with name \"+3V3_SPV\""
 			(at 269.24 27.94 0)
 			(hide yes)
 			(show_name no)
