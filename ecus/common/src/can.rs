@@ -18,9 +18,9 @@ const BIT_TIMING: NominalBitTiming = NominalBitTiming {
 pub enum BusMode {
     /// Sends, receives and acknowledges.
     Normal,
-    /// Bus monitoring: only receives. The controller never drives the bus,
-    /// so it does not acknowledge either.
-    Monitoring,
+    /// Restricted operation: receives and acknowledges. The controller cannot
+    /// send a data frame or an error frame.
+    Restricted,
 }
 
 impl BusMode {
@@ -53,7 +53,7 @@ impl From<BusMode> for OperatingMode {
     fn from(mode: BusMode) -> Self {
         match mode {
             BusMode::Normal => Self::NormalOperationMode,
-            BusMode::Monitoring => Self::BusMonitoringMode,
+            BusMode::Restricted => Self::RestrictedOperationMode,
         }
     }
 }

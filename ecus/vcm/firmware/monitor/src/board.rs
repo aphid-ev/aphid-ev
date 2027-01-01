@@ -115,7 +115,7 @@ impl Board {
         let (to_main, from_main) = defmt::unwrap!(link).split();
 
         let can = CanConfigurator::new(p.FDCAN1, p.PB8, p.PB9, Irqs);
-        let (_, ev_can, _) = BusMode::Monitoring.start(can).split();
+        let (_, ev_can, _) = BusMode::Restricted.start(can).split();
 
         Self {
             controls,
