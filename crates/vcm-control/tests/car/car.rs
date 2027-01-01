@@ -702,6 +702,15 @@ impl Car {
         answer
     }
 
+    /// The main MCU resets and its application starts after `silence`. The
+    /// monitor runs on.
+    pub fn reset_main(&mut self, silence: u32) {
+        self.main_hangs = true;
+        self.run(silence);
+        self.main_hangs = false;
+        self.vcm = Vcm::new(Instant::from_millis(self.now));
+    }
+
     /// The same car after the VCM has slept and woken again.
     pub fn restarted(&self) -> Self {
         Self::with_memory(self.memory.clone())

@@ -264,6 +264,12 @@ still sends but no longer receives keeps sending the same echo, so the
 other side loses it like an MCU that has stopped. The reactions are in the table under
 [[safety#fault-reactions]].
 
+An MCU that resets begins its numbers again at 0, and the other MCU drops them as old. The
+monitor therefore forgets the numbers of the main MCU when it loses it in
+[[Monitor firmware#init|Init]], with safe power off. A main application that starts after an
+[[bootloader#reset-request|update]] is then accepted. After a reset with safe power on it is
+not, until the next key cycle.
+
 After a wake the main application gives the monitor 1 s until its first message counts.
 The monitor's bootloader waits 500 ms at the start, and that of the main MCU is
 [[bootloader#power-on|planned]] to wait less. The start times have not been measured. The

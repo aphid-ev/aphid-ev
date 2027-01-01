@@ -44,6 +44,17 @@ impl<R: Message> Link<R> {
         }
     }
 
+    /// Starts to wait for the other MCU again, without a deadline, as if it had
+    /// not sent anything. An MCU that has reset begins its numbers at zero, and
+    /// its messages count only after this.
+    ///
+    /// Call it once after the other MCU is lost, and not in every step: the
+    /// first message of the other MCU has to be echoed before the next counts.
+    pub fn wait_again(&mut self, now: Instant) {
+        self.tracker.forget_other();
+        self.other = Heartbeat::new(now, None, LINK_TIMEOUT);
+    }
+
     /// The last message that counted, while the other MCU is present at
     /// `now`.
     pub fn latest(&self, now: Instant) -> Option<&R> {
@@ -121,6 +132,44 @@ mod tests {
 
         assert_eq!(main.status(ms(100)), HeartbeatStatus::Missing);
         assert_eq!(monitor.status(ms(60_000)), HeartbeatStatus::Waiting);
+    }
+
+    #[test]
+    fn an_end_that_has_reset_counts_only_after_the_other_waits_again() {
+        let mut main = Link::new(ms(0), Some(LINK_TIMEOUT));
+        let mut monitor = Link::new(ms(0), None);
+        exchange(&mut main, &mut monitor, 0, 500);
+
+        let mut main = Link::new(ms(1_000), None);
+        exchange(&mut main, &mut monitor, 1_000, 1_200);
+        assert_eq!(monitor.status(ms(1_200)), HeartbeatStatus::Lost);
+
+        monitor.wait_again(ms(1_210));
+        assert_eq!(monitor.status(ms(1_210)), HeartbeatStatus::Waiting);
+        exchange(&mut main, &mut monitor, 1_210, 1_230);
+        assert_eq!(monitor.status(ms(1_230)), HeartbeatStatus::Present);
+        assert_eq!(main.status(ms(1_230)), HeartbeatStatus::Present);
+    }
+
+    /// Its echo is from before, and the numbers of the monitor have gone on.
+    #[test]
+    fn an_end_that_does_not_receive_does_not_count_after_a_new_wait() {
+        let mut main = Link::new(ms(0), Some(LINK_TIMEOUT));
+        let mut monitor = Link::new(ms(0), None);
+        exchange(&mut main, &mut monitor, 0, 500);
+
+        for now in (510..=1_000).step_by(10) {
+            monitor.send();
+            if monitor.status(ms(now)) == HeartbeatStatus::Lost {
+                monitor.wait_again(ms(now));
+            }
+            let message = MainToMonitor {
+                header: main.send(),
+                ..MainToMonitor::default()
+            };
+            monitor.receive(ms(now), message);
+        }
+        assert_eq!(monitor.status(ms(1_000)), HeartbeatStatus::Waiting);
     }
 
     #[test]

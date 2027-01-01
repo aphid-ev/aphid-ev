@@ -296,6 +296,22 @@ fn the_monitor_latches_no_fault_during_the_reset() {
     }
 }
 
+/// The numbers on the serial link are compared within half their range, which is
+/// 328 s. The times are on both sides of it.
+#[test]
+fn the_contactors_close_again_after_the_update() {
+    for awake in [1_000, 100_000, 350_000] {
+        let mut car = Car::closed();
+        car.run(awake);
+        reset_after(&mut car);
+        car.reset_main(10_000);
+        car.run_to(|state| state == State::Closed);
+        car.run(1_000);
+        assert!(car.vcm.faults().is_empty(), "{awake}");
+        assert_eq!(car.monitor_state(), MonitorState::Active, "{awake}");
+    }
+}
+
 /// The reset clears them, and the log takes one in each step.
 #[test]
 fn every_fault_is_in_the_log_before_the_reset() {

@@ -45,6 +45,13 @@ impl Tracker {
         }
     }
 
+    /// Forgets what the other MCU has sent, so that its numbers may begin again.
+    /// Our own go on, so an echo from before this is still found to be old.
+    pub fn forget_other(&mut self) {
+        self.received = None;
+        self.counted_echo = None;
+    }
+
     /// The header for the next message to send.
     pub fn send(&mut self) -> Header {
         let sequence = self.sent.map_or(Sequence::ZERO, Sequence::next);

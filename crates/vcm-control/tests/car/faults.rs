@@ -7,10 +7,10 @@ use can2::{
     BlockReason, Bms, BmsReason, BmsState, Contactors, Direction, FaultCode, FaultReport,
     OpenReason, Severity, TripReason,
 };
-use ecu_core::{Instant, MillinewtonMetres};
+use ecu_core::MillinewtonMetres;
 use vcm_common::link::{MainState, MonitorFault, MonitorState, STOP_TIMEOUT, STOP_TORQUE_TIMEOUT};
 use vcm_control::contactors::State;
-use vcm_control::{Fault, Faults, Outputs, Vcm};
+use vcm_control::{Fault, Faults, Outputs};
 
 use crate::car::{Car, FRONT, Lever, REAR};
 
@@ -459,10 +459,7 @@ fn the_fault_that_the_monitor_cuts_safe_power_for_is_reported() {
 #[test]
 fn a_main_application_that_resets_while_driving_reports_a_lost_monitor() {
     let mut car = under_load();
-    car.main_hangs = true;
-    car.run(300);
-    car.main_hangs = false;
-    car.vcm = Vcm::new(Instant::from_millis(car.now));
+    car.reset_main(300);
     car.log.clear();
     car.run(1_010);
     assert_eq!(car.vcm.contactor_state(), State::Fault);
