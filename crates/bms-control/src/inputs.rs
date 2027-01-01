@@ -7,6 +7,7 @@ use crate::voltages::LeadState;
 use aphid_can::{AliveCounter, Bms, CellVoltage, Celsius, ContactorCommand, Numbered};
 use boot_protocol::Frame as BootFrame;
 use ecu_core::{Instant, Millivolts};
+use parameters::Request;
 
 /// How many milliseconds of current one step can take. Twice the period of
 /// the step, so that a late step loses no charge.
@@ -96,21 +97,32 @@ pub struct Received {
     /// The programming device has asked this BMS to reset into its
     /// bootloader.
     pub reset_requested: bool,
+    /// The VCM has sent a valid message, or the service tool a frame.
+    pub keep_awake: bool,
 }
 
 impl Received {
     /// Sorts a decoded Aphid-CAN message into its slot. A newer message of the
-    /// same kind replaces the older one. Messages the application does not
-    /// use are dropped.
+    /// same kind replaces the older one. Any other message from the VCM only
+    /// keeps the BMS awake, and one from a BMS is dropped.
     pub fn receive_aphid_can(&mut self, message: aphid_can::Message, counter: AliveCounter) {
+        self.keep_awake |= message.keeps_awake();
         if let aphid_can::Message::ContactorCommand(message) = message {
             self.contactor_command = Some(Numbered { message, counter });
         }
     }
 
+    /// Takes a request of the service tool for a parameter of any node. The
+    /// BMS does not answer it, but stays awake.
+    pub fn receive_request(&mut self, _: &Request) {
+        self.keep_awake = true;
+    }
+
     /// Takes a frame of the bootloader's protocol from Aphid-CAN. Only a
-    /// **Reset request** for the node of `bms`, which is this one, counts.
+    /// **Reset request** for the node of `bms`, which is this one, asks for a
+    /// reset. Every frame of the programming device keeps the BMS awake.
     pub fn receive_boot(&mut self, bms: Bms, frame: &BootFrame) {
+        self.keep_awake |= frame.is_from_programmer();
         self.reset_requested |= frame.as_reset_request() == Some(bms.node());
     }
 }
@@ -118,7 +130,7 @@ impl Received {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use boot_protocol::NodeId;
+    use boot_protocol::{NodeId, SemVer};
 
     #[test]
     fn the_newest_contactor_command_wins_with_its_counter() {
@@ -142,7 +154,23 @@ mod tests {
     }
 
     #[test]
-    fn other_messages_are_dropped() {
+    fn the_vcm_and_the_service_tool_keep_the_bms_awake() {
+        let awake = Received {
+            keep_awake: true,
+            ..Received::default()
+        };
+        let mut received = Received::default();
+        let message = aphid_can::Message::TripStatus(aphid_can::TripStatus::default());
+        received.receive_aphid_can(message, AliveCounter::default());
+        assert_eq!(received, awake);
+
+        let mut received = Received::default();
+        received.receive_request(&Request::Info);
+        assert_eq!(received, awake);
+    }
+
+    #[test]
+    fn the_messages_of_a_bms_are_dropped() {
         let mut received = Received::default();
         for message in [
             aphid_can::Message::BmsStatus(Bms::Rear, aphid_can::BmsStatus::default()),
@@ -162,13 +190,17 @@ mod tests {
             (Bms::Rear, NodeId::REAR_BMS),
         ] {
             let mut received = Received::default();
-            for node in (0..16).filter_map(NodeId::new) {
+            // The Wakeup of a node that starts.
+            received.receive_boot(bms, &BootFrame::wakeup(own, &Ok(SemVer::NONE)));
+            assert_eq!(received, Received::default());
+            for node in (0..15).filter_map(NodeId::new) {
                 received.receive_boot(bms, &BootFrame::catch(node));
                 if node != own {
                     received.receive_boot(bms, &BootFrame::reset_request(node));
                 }
             }
-            assert_eq!(received, Received::default());
+            assert!(received.keep_awake);
+            assert!(!received.reset_requested);
 
             received.receive_boot(bms, &BootFrame::reset_request(own));
             assert!(received.reset_requested);

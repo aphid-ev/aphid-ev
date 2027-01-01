@@ -10,7 +10,7 @@ use bms_control::inputs::{
 use bms_control::state_of_charge::ChargeEstimate;
 use bms_control::voltages::LeadState;
 use bms_control::{BmsController, Config, Inputs, Outputs};
-use ecu_core::{Application, Duration, Instant, Milliamperes};
+use ecu_core::{Application, Duration, Instant, Milliamperes, SleepStatus};
 
 use crate::bus::{Bus, Sender};
 use crate::errors::Errors;
@@ -284,6 +284,9 @@ impl Running {
     }
 
     fn send(&mut self, bms: Bms, bus: &mut Bus) {
+        if self.outputs.sleep != SleepStatus::Awake {
+            return;
+        }
         let Outputs {
             status,
             measurements,

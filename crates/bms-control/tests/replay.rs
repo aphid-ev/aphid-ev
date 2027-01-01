@@ -31,6 +31,7 @@ fn drive() -> Vec<(Instant, Inputs)> {
                 positive: closed,
             });
             inputs.safe_power = closed;
+            inputs.received.keep_awake = true;
             inputs.received.contactor_command = Some(Numbered {
                 message: ContactorCommand {
                     front: Contactors {

@@ -15,7 +15,7 @@ use crate::protection::Protection;
 use crate::state_of_charge::{ChargeEstimate, ChargeEstimator};
 use crate::voltages::{OutputLead, StackCheck};
 use aphid_can::{Bms, BmsMeasurements, BmsState, BmsStatus};
-use ecu_core::{Application, Fraction, Instant, Milliamperes};
+use ecu_core::{Application, Fraction, Instant, Milliamperes, SleepRule, SleepStatus};
 
 /// Measures the string current and the charge out of the battery with the
 /// shunt in the pack.
@@ -68,6 +68,10 @@ impl CurrentMeter {
 /// The application of one BMS controller. A new one is made at every wake.
 #[derive(Debug, Clone)]
 pub struct BmsController {
+    bms: Bms,
+    sleep: SleepRule,
+    /// The last step allowed the BMS to sleep.
+    may_sleep: bool,
     contactors: ContactorControl,
     contacts: ContactCheck,
     output_lead: OutputLead,
@@ -86,6 +90,9 @@ impl BmsController {
     /// in the FRAM.
     pub const fn new(now: Instant, bms: Bms, stored: Stored) -> Self {
         Self {
+            bms,
+            sleep: SleepRule::new(now),
+            may_sleep: false,
             contactors: ContactorControl::new(now, bms),
             contacts: ContactCheck::new(now),
             output_lead: OutputLead::new(stored.output_lead),
@@ -110,6 +117,14 @@ impl BmsController {
         self.meter.counter
     }
 
+    /// What to keep in the FRAM until the next wake.
+    fn to_store(&self) -> Stored {
+        Stored {
+            output_lead: self.output_lead.state(),
+            charge: self.estimate().copied(),
+        }
+    }
+
     /// The state of charge of every cell. `None` until every cell has been
     /// read once.
     pub const fn estimate(&self) -> Option<&ChargeEstimate> {
@@ -125,6 +140,12 @@ impl Application for BmsController {
     /// Runs one step at `now`, every 10 ms. The `config` has passed
     /// [`Config::check`].
     fn step(&mut self, now: Instant, inputs: &Inputs, config: &Config) -> Outputs {
+        // Traffic kept the supply on while the BMS went to sleep. It starts
+        // over as after a wake, without the wait of a reset in the bootloader.
+        if self.may_sleep {
+            *self = Self::new(now, self.bms, self.to_store());
+        }
+
         // As the last step left them, which is how they were while the
         // inputs were measured.
         let before = self.contactors.outputs();
@@ -202,8 +223,16 @@ impl Application for BmsController {
         let cells = self.measurements.cell_sum(now);
         let due = self.messages.step(now, &self.measurements);
 
+        if inputs.received.keep_awake {
+            self.sleep.keep_awake(now);
+        }
+        let sleep = self.sleep.status(now, !contactors.is_open());
+        self.may_sleep = sleep == SleepStatus::MaySleep;
+        let stored = self.to_store();
+
         Outputs {
             contactors,
+            sleep,
             status: BmsStatus {
                 state: self.contactors.state(),
                 contactors,
@@ -226,7 +255,8 @@ impl Application for BmsController {
             cell_values: due.values,
             balancing,
             read_contacts: contacts.read,
-            output_lead: self.output_lead.state(),
+            output_lead: stored.output_lead,
+            charge: stored.charge,
             reset,
         }
     }
@@ -297,6 +327,7 @@ mod tests {
                     counter: AliveCounter::default(),
                 }),
                 reset_requested: false,
+                keep_awake: true,
             },
             ..Inputs::default()
         };
@@ -544,6 +575,70 @@ mod tests {
         // Without the request this is the step that closes.
         bus.run(1, inputs(CLOSED, 0));
         assert_eq!(bus.outputs.map(|outputs| outputs.contactors), [CLOSED; 2]);
+    }
+
+    /// `inputs` when nothing on Aphid-CAN keeps the BMS awake.
+    fn silent(inputs: Inputs) -> Inputs {
+        Inputs {
+            received: Received::default(),
+            ..inputs
+        }
+    }
+
+    #[test]
+    fn a_bms_goes_quiet_after_1_s_and_sleeps_after_5_s() {
+        let mut bus = Bus::new();
+        bus.close_after(50, 0);
+        bus.run(1_000, inputs(CLOSED, 0));
+        let sleep = |bus: &Bus| bus.outputs.map(|outputs| outputs.sleep);
+        let quiet = silent(inputs(CLOSED, 0));
+        for (steps, expected) in [
+            (99, SleepStatus::Awake),
+            (1, SleepStatus::Quiet),
+            (399, SleepStatus::Quiet),
+            (1, SleepStatus::MaySleep),
+        ] {
+            bus.run(steps, quiet);
+            assert_eq!(sleep(&bus), [expected; 2]);
+        }
+        // The lost command has opened them long before.
+        for outputs in bus.outputs {
+            assert_eq!(outputs.contactors, Contactors::OPEN);
+        }
+    }
+
+    /// The step after the attempt to sleep runs only if the supply stayed on.
+    #[test]
+    fn a_bms_that_traffic_keeps_on_starts_over_with_what_it_stored() {
+        let mut bus = Bus::new();
+        bus.close_after(50, 0);
+        bus.run(1_000, inputs(CLOSED, 50_000));
+        bus.run(11, inputs(CLOSED, 640_000));
+        let tripped = BmsState::Tripped(TripReason::CurrentHigh);
+        assert_eq!(bus.outputs[0].status.state, tripped);
+
+        bus.run(500, silent(inputs(Contactors::OPEN, 0)));
+        let [before, _] = bus.outputs;
+        assert_eq!(before.sleep, SleepStatus::MaySleep);
+        assert_eq!(before.status.state, tripped);
+        assert!(bus.counted()[0] > 0);
+
+        let no_cells = Inputs {
+            boards: Inputs::default().boards,
+            ..silent(inputs(Contactors::OPEN, 0))
+        };
+        bus.run(1, no_cells);
+        let [after, _] = bus.outputs;
+        assert_eq!(after.sleep, SleepStatus::Awake);
+        let blocked = BmsState::Blocked(BlockReason::Started);
+        assert_eq!(after.status.state, blocked);
+        assert_eq!(after.output_lead, Some(LeadState::Intact));
+        assert_eq!(bus.counted(), [0; 2]);
+
+        // The charge comes from before, halfway to rested cells.
+        bus.run(1, inputs(Contactors::OPEN, 0));
+        let charge = |outputs: &Outputs| outputs.charge.unwrap().lowest().charge();
+        assert!((charge(&bus.outputs[0]) - charge(&before)).abs() < 0.05);
     }
 
     /// An update may be what repairs the fault.
@@ -896,6 +991,7 @@ mod tests {
                     state_of_charge: None,
                     ..outputs.status
                 },
+                charge: None,
                 ..*outputs
             };
             let [empty, full] = [0.0, 1.0].map(run);

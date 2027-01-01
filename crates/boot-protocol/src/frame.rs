@@ -88,6 +88,17 @@ impl Frame {
         Self::fixed(CATCH_BASE_ID + node.get() as u16, [])
     }
 
+    /// Whether only the programming device sends a frame with this identifier.
+    /// Such a frame keeps a node on Aphid-CAN awake. One from a node does not.
+    pub fn is_from_programmer(&self) -> bool {
+        // Catch and command for node 15 are Wakeup and Response.
+        !matches!(self.id, WAKEUP_ID | RESPONSE_ID)
+            && matches!(
+                self.id & !0x0f,
+                CATCH_BASE_ID | COMMAND_BASE_ID | BLOCK_DATA_BASE_ID | RESET_REQUEST_BASE_ID
+            )
+    }
+
     /// **Reset request**, sent by the programming device to the application
     /// of `node`, which resets into its bootloader.
     pub fn reset_request(node: NodeId) -> Self {
@@ -268,6 +279,33 @@ impl SubBlock {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_frames_of_the_programmer_are_from_it() {
+        for node in (0..15).filter_map(NodeId::new) {
+            let id = u16::from(node.get());
+            for frame in [
+                Some(Frame::catch(node)),
+                Some(Frame::reset_request(node)),
+                Frame::new(COMMAND_BASE_ID + id, &[0]),
+                Frame::new(BLOCK_DATA_BASE_ID + id, &[0]),
+            ] {
+                assert!(frame.unwrap().is_from_programmer());
+            }
+        }
+        // The last two are the answer of a parameter and a bus test.
+        for id in [
+            WAKEUP_ID,
+            RESPONSE_ID,
+            0x000,
+            0x100,
+            0x711,
+            crate::BUS_TEST_ID,
+        ] {
+            let frame = Frame::new(id, &[0]).unwrap();
+            assert!(!frame.is_from_programmer(), "{id:#x}");
+        }
+    }
 
     #[test]
     fn a_reset_request_round_trips() {

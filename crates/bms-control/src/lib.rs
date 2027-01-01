@@ -14,6 +14,7 @@
 //! current is outside its limits. A filter for each cell estimates the state of
 //! charge, and the cells are balanced to the voltage that the VCM sends. For an
 //! update it resets into its bootloader, unless an output to a contactor is on.
+//! It goes to sleep when nothing on Aphid-CAN keeps it awake.
 
 // Tests link the standard test harness, so std is only excluded otherwise.
 #![cfg_attr(not(test), no_std)]
@@ -28,6 +29,7 @@
     )
 )]
 
+pub mod amplifiers;
 pub mod auxiliary;
 pub mod balancing;
 pub mod cell_messages;

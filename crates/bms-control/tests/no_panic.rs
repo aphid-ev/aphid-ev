@@ -17,7 +17,7 @@ use bms_control::protection::{ProtectionConfig, TRIP_CURRENT};
 use bms_control::state_of_charge::{CellEstimate, ChargeConfig, ChargeEstimate};
 use bms_control::voltages::LeadState;
 use bms_control::{BmsController, Config, Inputs, Outputs};
-use ecu_core::{Application, Fraction, Instant, Milliamperes, Millivolts};
+use ecu_core::{Application, Fraction, Instant, Milliamperes, Millivolts, SleepStatus};
 use proptest::prelude::*;
 
 fn board() -> impl Strategy<Value = BoardReading> {
@@ -155,14 +155,14 @@ fn inputs() -> impl Strategy<Value = Inputs> {
         currents,
         (any::<bool>(), voltages(), contacts()),
         boards,
-        (contactor_command(), any::<bool>()),
+        (contactor_command(), any::<bool>(), any::<bool>()),
     )
         .prop_map(
             |(
                 currents,
                 (safe_power, voltages, contacts),
                 boards,
-                (contactor_command, reset_requested),
+                (contactor_command, reset_requested, keep_awake),
             )| {
                 let mut inputs = Inputs {
                     voltages,
@@ -172,6 +172,7 @@ fn inputs() -> impl Strategy<Value = Inputs> {
                     received: Received {
                         contactor_command,
                         reset_requested,
+                        keep_awake,
                     },
                     ..Inputs::default()
                 };
@@ -191,7 +192,7 @@ fn check(bms: Bms, before: Contactors, inputs: &Inputs, outputs: &Outputs, confi
         outputs.reset,
         inputs.received.reset_requested && before.is_open()
     );
-    if outputs.reset {
+    if outputs.reset || outputs.sleep == SleepStatus::MaySleep {
         assert!(outputs.contactors.is_open());
     }
     if outputs.status.state != BmsState::Following {

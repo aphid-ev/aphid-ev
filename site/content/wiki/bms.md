@@ -341,7 +341,7 @@ reading by 0.4 %. The 1 kΩ in front of the 1 MΩ at each ADC pin lowers it by 0
 | Shunt, 50 ppm/°C over 40 °C | 0.2 % |
 | Amplifier gain, 0.2 % and 35 ppm/°C over 40 °C | 0.3 % |
 | ADC reference, 0.14 % and 100 ppm/°C over 20 °C | 0.3 % |
-| ADC, 5.6 LSB of 12 bits | 0.6 % |
+| ADC, two readings with 9 mV together | 0.6 % |
 | **Sum** | **1.5 %** |
 
 The trip at 350 A then acts between 345 A and 355 A, and the 250 A limit lies between 246 A
@@ -368,11 +368,19 @@ The amplifiers and the MCU run on the same 3.3 V rail. The amplifiers draw up to
 122 mA together, the same at 3.3 V as at 5 V, so 3.3 V gives less heat.
 
 Each amplifier has two outputs around 1.44 V. Both go through 1 kΩ to an ADC
-pin, with 10 nF and 1 MΩ from the pin to ground. The ADC measures the
-difference between them. The internal reference of the STM32G491 is set to
-2.9 V. Its midpoint of 1.45 V fits the 1.39 to 1.49 V of the amplifiers, and the
-ADC allows 0.18 V from the midpoint. No operational amplifier is needed. The
-2.9 V setting needs at least 3.135 V on the 3.3 V rail.
+pin, with 10 nF and 1 MΩ from the pin to ground. The ADC measures each pin against
+ground, and the firmware subtracts the two readings. The internal reference of the
+STM32G491 is set to 2.9 V. No operational amplifier is needed. The 2.9 V setting needs
+at least 3.135 V on the 3.3 V rail.
+
+The differential mode of the ADC is not used. The check of the mean below needs both pins
+against ground anyway, and the difference follows from the same two readings. The offset of the
+ADC cancels. The gain error of 8.1 LSB and twice the nonlinearity of 4.4 LSB are left, which is
+9 mV at 350 A. The differential mode has up to 6 LSB of twice the size, or 8.5 mV (ST DS13122
+Rev 4, table 63).
+
+The current has a reading every millisecond, from ADC2. ADC1 reads the two voltages, safe power
+and VREFINT once in each step of 10 ms. VREFINT is a second reference in the MCU.
 
 A channel is unknown when one of these holds:
 
@@ -381,8 +389,9 @@ A channel is unknown when one of these holds:
 | The common DIAG line is low | The isolated supply of an amplifier is dead. The three open-drain outputs share one MCU input with a 47 kΩ pull-up. |
 | The mean of the two outputs is outside 1.3 to 1.6 V | The amplifier has no 3.3 V supply, or a connection to the ADC is broken. DIAG cannot show a lost 3.3 V supply. |
 | A voltage reads more than ±280 V | The input is open at the 20 kΩ resistor. |
+| The 2.9 V reference is more than 50 mV off, measured with VREFINT | The 3.3 V rail is too low for the reference. The limit is a proposal: the two references differ by up to about 33 mV. |
 
-For the mean, the ADC also measures each of the two pins against ground.
+A voltage between 0 and -280 V is given as 0 V.
 
 An intact `V_out` with nothing connected passes these checks and reads 0 V. A
 broken lead passes them too, and is found as described above.
@@ -556,8 +565,10 @@ current and every contactor in both packs opens.
 
 Safe power goes through 100 kΩ over 10 kΩ with 100 nF to an ADC input, as on the
 VCM. 12 V reads as 1.09 V. The delay is 0.9 ms, against the 100 ms that the
-[[contactors]] page allows. The input is ahead of the diodes to the coils, so a coil cannot disturb it. The
-threshold is set in the firmware.
+[[contactors]] page allows. The input is ahead of the diodes to the coils, so a coil cannot disturb it.
+
+Safe power counts as present from 8 V, a proposal. The DCNHE250 can release at 7 V, and the BMS
+then has to see that safe power is gone.
 
 # isoSPI {#isospi}
 
@@ -745,7 +756,8 @@ drive EN and STB_N:
 - The transceiver has no time-out for an MCU that does not put it to sleep. A board
   whose MCU does not start stays on.
 - A bus frame just before the go-to-sleep command keeps the transceiver awake. The
-  MCU then still runs, and has to handle the wake or try again.
+  MCU then still runs. After 50 ms it sets STB_N high again, and the application starts over
+  as after a wake, [[contactors#bms-rules|blocked]].
 
 ## Sleep current
 
@@ -786,8 +798,8 @@ switches the converter off. The contactors are then open. The next traffic on Ap
 starts the board again.
 
 Between the reset level and 3.135 V the MCU runs, but its ADC reference is not
-valid. The firmware measures its own supply and reports the voltages and the
-current as unknown in that range.
+valid. The firmware compares the reference with VREFINT and reports the voltages and the
+current as unknown when it is [[#measurement|more than 50 mV off]].
 
 # State of charge {#soc}
 
@@ -1396,9 +1408,9 @@ The pins and their functions are from ST DS13122 Rev 4, table 12.
 
 | Signal | Pins | Function |
 | --- | --- | --- |
-| String current, two outputs | PA0, PA1 | ADC1 or ADC2, channels 1 and 2, differential |
-| `V_stack`, two outputs | PC0, PC1 | ADC1 or ADC2, channels 6 and 7, differential |
-| `V_out`, two outputs | PC2, PC3 | ADC1 or ADC2, channels 8 and 9, differential |
+| String current: positive output, negative output | PA0, PA1 | ADC2, channels 1 and 2 |
+| `V_stack`: positive output, negative output | PC0, PC1 | ADC1, channels 6 and 7 |
+| `V_out`: positive output, negative output | PC2, PC3 | ADC1, channels 8 and 9 |
 | Safe power | PA2 | ADC1 channel 3 |
 | DIAG of the amplifiers | PB1 | Input |
 | Contactor switches: positive, negative, precharge | PC6, PC7, PC8 | Output |

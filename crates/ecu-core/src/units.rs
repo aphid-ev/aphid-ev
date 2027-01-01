@@ -63,6 +63,23 @@ impl Mul<Fraction> for Millivolts {
     }
 }
 
+/// A voltage between two pins in microvolts. Signed, because either pin can
+/// be the higher one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct Microvolts(i32);
+
+impl Microvolts {
+    pub const fn new(microvolts: i32) -> Self {
+        Self(microvolts)
+    }
+
+    pub const fn get(self) -> i32 {
+        self.0
+    }
+}
+
 /// A current in milliamperes. Signed, because a battery current flows both
 /// ways; the crate that uses it says which way is positive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
