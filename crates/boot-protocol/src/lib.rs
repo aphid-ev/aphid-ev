@@ -24,6 +24,8 @@ pub use image::{EcuType, ImageError, ImageHeader, UnknownEcu, parse_version_part
 pub use reset::{POWER_ON_WINDOW_MS, ResetCause, WAKEUP_WINDOW_MS};
 pub use timeout::*;
 
+use strum::{FromRepr, VariantArray};
+
 /// Sent by a node on startup. Carries no node ID in the identifier.
 pub const WAKEUP_ID: u16 = 0x7ff;
 /// Catch bootloader, `CATCH_BASE_ID + node`.
@@ -83,49 +85,41 @@ pub const MAX_BLOCK_LEN: usize = 256 * SUB_BLOCK_LEN;
 /// Block offsets are multiples of this, the flash programming granularity.
 pub const PROGRAM_ALIGNMENT: u32 = 8;
 
-/// Codes carried by an error response. The discriminants are wire values.
+/// Codes carried by an error response. The discriminants are wire values, and
+/// [`Error::meaning`] describes each one.
 #[repr(u8)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr, VariantArray)]
 pub enum Error {
-    /// Block data ran past the length given in **Program block**, or the
-    /// block is empty, longer than [`MAX_BLOCK_LEN`] or does not fit in the
-    /// application region.
     Overflow = 1,
-    /// The assembled block did not match the CRC in **Program block**.
     Checksum = 2,
-    /// The node could not build a response frame.
     Header = 3,
-    /// The CAN peripheral rejected a transmission.
     FdCan = 4,
-    /// **Erase flash** carried the wrong key.
     InvalidKey = 5,
-    /// Block offset is not aligned to [`PROGRAM_ALIGNMENT`].
     Alignment = 6,
-    /// The flash peripheral reported an erase or programming failure.
     Program = 7,
-    /// **Start application** found no valid image, so the node stays in the
-    /// bootloader.
     InvalidImage = 8,
-    /// No **Block data** arrived for [`BLOCK_TIMEOUT_MS`] while the node
-    /// collected a block. The block is dropped and nothing is written.
     Timeout = 9,
 }
 
 impl Error {
-    /// Decodes an error code, as the programming device sees it.
-    pub const fn from_code(code: u8) -> Option<Self> {
-        Some(match code {
-            1 => Self::Overflow,
-            2 => Self::Checksum,
-            3 => Self::Header,
-            4 => Self::FdCan,
-            5 => Self::InvalidKey,
-            6 => Self::Alignment,
-            7 => Self::Program,
-            8 => Self::InvalidImage,
-            9 => Self::Timeout,
-            _ => return None,
-        })
+    /// What went wrong, as the `bootloader` wiki page says it. The page has the
+    /// limits that a block has to keep to.
+    pub const fn meaning(self) -> &'static str {
+        match self {
+            Self::Overflow => {
+                "Block data ran past the length in **Program block**, or the block is empty, too long or does not fit in the application region"
+            }
+            Self::Checksum => "The assembled block did not match the CRC in **Program block**",
+            Self::Header => "The node could not build a response frame",
+            Self::FdCan => "The CAN peripheral rejected a transmission",
+            Self::InvalidKey => "**Erase flash** carried the wrong key",
+            Self::Alignment => "The block offset is not aligned to a double word of the flash",
+            Self::Program => "The flash peripheral reported an erase or programming failure",
+            Self::InvalidImage => "**Start application** found no valid image",
+            Self::Timeout => {
+                "The block data stopped coming while the node collected a block. The block is dropped"
+            }
+        }
     }
 }
 
@@ -169,6 +163,20 @@ impl NodeId {
     pub const fn get(self) -> u8 {
         self.0
     }
+
+    /// Who has this address, as the `bootloader` wiki page says it. `None` for
+    /// an address that is free.
+    pub const fn role(self) -> Option<&'static str> {
+        match self {
+            Self::VCM => Some("Bus master, the VCM main MCU"),
+            Self::FRONT_BMS => Some("Front BMS"),
+            Self::REAR_BMS => Some("Rear BMS"),
+            Self::DISPLAY => Some("Display"),
+            Self::VCM_MONITOR => Some("VCM monitor MCU"),
+            Self::PROGRAMMER => Some("Programming device"),
+            _ => None,
+        }
+    }
 }
 
 /// An application version, from its image header and reported in the wakeup
@@ -201,6 +209,14 @@ impl SemVer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_an_ecu_or_the_programmer_has_a_role() {
+        for node in (0..16).filter_map(NodeId::new) {
+            let in_use = node.ecu().is_some() || node == NodeId::PROGRAMMER;
+            assert_eq!(node.role().is_some(), in_use, "{node:?}");
+        }
+    }
 
     #[test]
     fn node_ids_stop_at_fifteen() {
@@ -290,11 +306,11 @@ mod tests {
     #[test]
     fn error_codes_round_trip() {
         for code in 1..=9 {
-            assert_eq!(Error::from_code(code).map(|e| e as u8), Some(code));
+            assert_eq!(Error::from_repr(code).map(|e| e as u8), Some(code));
         }
         // 0 is the status of a command that succeeded.
-        assert_eq!(Error::from_code(0), None);
-        assert_eq!(Error::from_code(10), None);
+        assert_eq!(Error::from_repr(0), None);
+        assert_eq!(Error::from_repr(10), None);
     }
 
     #[test]

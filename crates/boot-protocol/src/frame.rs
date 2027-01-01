@@ -77,7 +77,7 @@ impl Frame {
                 minor,
                 patch,
             }),
-            code => Err(ImageError::from_code(code)?),
+            code => Err(ImageError::from_repr(code)?),
         };
 
         Some((NodeId::new(node)?, image))
@@ -218,7 +218,7 @@ impl Frame {
 
         match self.data() {
             [0] => Some(Ok(())),
-            [code] => Error::from_code(*code).map(Err),
+            [code] => Error::from_repr(*code).map(Err),
             _ => None,
         }
     }
@@ -425,7 +425,7 @@ mod tests {
         ];
         frames.extend(
             (1..=u8::MAX)
-                .map_while(Error::from_code)
+                .map_while(Error::from_repr)
                 .map(|error| Frame::response(Err(error))),
         );
 

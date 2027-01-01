@@ -14,8 +14,8 @@ protocol between the bootloader and the programming device.
 The protocol is implemented once, in
 [`crates/boot-protocol`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/boot-protocol).
 The bootloader in `ecus/bootloader` uses it, and so does the programming
-device's side in `apps/manager`. The identifiers and error codes below are copied from that crate by
-hand, so check the crate when the two disagree.
+device's side in `apps/manager`. The tables of frames, codes and node IDs
+below are generated from that crate.
 
 A bootloader that is already in an ECU can only be replaced with a debug
 probe. The protocol is therefore frozen once the first bootloader is in an
@@ -120,13 +120,7 @@ BMS are the same chip with the same flash layout, so an image for one of
 them passes every other check on the other. The types and the
 [[#node-ids|node IDs]] they belong to:
 
-| ECU type | ECU | Node IDs |
-| --- | --- | --- |
-| 1 | VCM main MCU | 0 |
-| 2 | VCM monitor MCU | 4 |
-| 3 | BMS | 1 and 2 |
-| 4 | Display | 3 |
-| `0xff` | Not given | Any |
+![[generated/bootloader-ecu-types.md]]
 
 The [[#tool|programming tool]] refuses an image of another type than the
 node, or of a type it does not know. The bootloader ignores the field. A
@@ -163,15 +157,9 @@ fields, and the bootloader rejects it.
 Each node has an ID from 0 to 15. The per-node identifiers below add the
 node ID to a base, so the frames for node 3 at base `0x7f0` use `0x7f3`.
 
-| Node ID | Role |
-| --- | --- |
-| 0 | Bus master, the VCM main MCU |
-| 1 | Front BMS |
-| 2 | Rear BMS |
-| 3 | Display |
-| 4 | VCM monitor MCU |
-| 5 to 14 | Free |
-| 15 | Programming device |
+![[generated/bootloader-node-ids.md]]
+
+The IDs that are not in the table are free.
 
 Each board has its own build of the bootloader, which sets the ID:
 
@@ -416,14 +404,7 @@ after the command.
 
 # Frames
 
-| Identifier | Frame | Sent by | DLC |
-| --- | --- | --- | --- |
-| `0x7ff` | Wakeup | Node | 5 |
-| `0x7f0` + node | Catch bootloader | Programming device | 0 |
-| `0x7ef` | Command response | Node | 0 or 1 |
-| `0x7e0` + node | Bootloader command | Programming device | 0, 4 or 8 |
-| `0x7d0` + node | Block data | Programming device | 2 to 8 |
-| `0x7b0` + node | Reset request | Programming device | 4 |
+![[generated/bootloader-frames.md]]
 
 `0x7cf` and `0x7ce` are not bootloader frames. They are
 kept free for bus tests such as `can-usb ping` against `can-echo` (see
@@ -442,12 +423,7 @@ The node sends this frame once when it starts, before the
 The version comes from the image header. It reads 0.0.0 when the image is
 not valid. The image status says why:
 
-| Status | Name | Meaning |
-| --- | --- | --- |
-| 0 | Valid | The image passed the check, and the node starts it after the wait |
-| 1 | Missing | No header magic. The region is erased, or the image was built without a header |
-| 2 | Length | The length is not sealed, is shorter than `0x210`, does not fit in the region or is not a multiple of 4 |
-| 3 | Checksum | The image does not match its CRC or has a flash word that cannot be read, usually after an interrupted update |
+![[generated/bootloader-image-status.md]]
 
 ## `0x7f0 + node` catch bootloader
 
@@ -484,18 +460,7 @@ an erase.
 The frame carries one status byte. 0 means the command succeeded. Any other
 value is an error code:
 
-| Status | Name | Meaning |
-| --- | --- | --- |
-| 0 | Success | The node carried out the command |
-| 1 | Overflow | Block data ran past the length in **Program block**, or the block is empty, longer than 1792 bytes or does not fit in the application region |
-| 2 | Checksum | The assembled block did not match the CRC in **Program block** |
-| 3 | Header | The node could not build a response frame |
-| 4 | FdCan | The CAN peripheral rejected a transmission |
-| 5 | InvalidKey | **Erase flash** carried the wrong key |
-| 6 | Alignment | The block offset is not a multiple of 8 |
-| 7 | Program | The flash peripheral reported an erase or programming failure |
-| 8 | InvalidImage | **Start application** found no valid image |
-| 9 | Timeout | No block data arrived for 500 ms while the node collected a block |
+![[generated/bootloader-errors.md]]
 
 ## `0x7e0 + node` bootloader command
 

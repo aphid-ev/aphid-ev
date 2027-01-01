@@ -94,6 +94,7 @@ name = "boot-protocol"
 version = "0.1.0"
 dependencies = [
  "crc",
+ "strum",
 ]
 
 [[package]]

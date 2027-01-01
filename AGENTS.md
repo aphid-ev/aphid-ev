@@ -81,7 +81,8 @@ install tools, restore caches and call `just`.
   how to build it. Do not write design documentation elsewhere. Use the
   `unslop` skill on documentation prose you write.
 - **Generated files are not committed.** Schematic exports and wiring renders
-  land in `site/static/generated/`, which is ignored and rebuilt by CI.
+  land in `site/static/generated/` and tables from the shared crates in
+  `site/includes/generated/`. Both are ignored and rebuilt by CI.
 - **Never flash, power or otherwise drive hardware unless asked to.** `flash`
   recipes are for the user to run.
 - **The VCM and BMS are safety-relevant.** Call out any change that touches

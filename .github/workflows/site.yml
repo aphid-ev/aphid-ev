@@ -1,9 +1,9 @@
 name: Site
 
 # Builds the documentation site with its generated artifacts: wiring diagrams
-# from wiring/ and schematics from every ecus/*/hardware. A change that only
-# touches site/ restores the schematic exports from cache and never starts
-# KiCad.
+# from wiring/, schematics from every ecus/*/hardware and tables from the shared
+# crates. A change that only touches site/ restores the schematic exports from
+# cache and never starts KiCad.
 #
 # On main, the built site is packed into an aphid-server image (site/Dockerfile),
 # pushed to ghcr.io/aphid-ev/site and deployed by digest to hoster with
@@ -16,6 +16,12 @@ on:
     paths: &paths
       - site/**
       - wiring/**
+      # The tables that tools/wiki-tables writes.
+      - crates/**
+      - tools/wiki-tables/**
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
       - ecus/*/hardware/**
       - ecus/libraries/**
       - ecus/hardware.just
@@ -60,6 +66,8 @@ jobs:
         with:
           tools: aphid wirebug hoster
           kicad: ${{ steps.hardware.outputs.cache-hit != 'true' }}
+
+      - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
 
       - name: Check stack file
         run: just site check-stack

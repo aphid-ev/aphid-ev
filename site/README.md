@@ -12,7 +12,8 @@ just docs              # regenerate schematics and wiring first, then build
 ```
 
 `static/generated/` holds schematic exports and wiring renders produced from
-`ecus/*/hardware/` and `wiring/`. It is not committed.
+`ecus/*/hardware/` and `wiring/`. `includes/generated/` holds tables that
+`tools/wiki-tables` writes from the shared crates. Neither is committed.
 
 Each push to `main` deploys the site to
 [hoster](https://docs.hoster.lhelge.se), served by

@@ -79,8 +79,13 @@ impl FaultText {
 }
 
 impl Fault {
-    /// The `faults` wiki page has the same texts. A test compares the two, and
-    /// prints the row that the page should have.
+    /// Whether the monitor MCU finds the fault, and not the main MCU. The codes
+    /// from 64 are its own.
+    pub const fn is_from_monitor(self) -> bool {
+        self as u8 >= 64
+    }
+
+    /// `tools/wiki-tables` writes the table on the `faults` wiki page from this.
     pub const fn text(self) -> FaultText {
         match self {
             Self::InterlockOpen => FaultText {
@@ -519,7 +524,6 @@ mod tests {
     use crate::tests::sealed;
     use crate::{AliveCounter, FAULT_STATUS_ID, Message};
     use ecu_core::Fault as _;
-    use std::format;
 
     /// The codes are written out here, so that a change of one fails. A new
     /// fault is added to this table, and no line of it ever changes.
@@ -595,23 +599,6 @@ mod tests {
                 assert!(sentence.is_ascii(), "{fault:?}: {sentence}");
             }
         }
-    }
-
-    #[test]
-    fn the_wiki_page_has_the_same_faults() {
-        let page = include_str!("../../../site/content/wiki/faults.md");
-        for &fault in Fault::ALL {
-            let FaultText {
-                name,
-                description,
-                causes,
-            } = fault.text();
-            let causes = causes.join(" ");
-            let row = format!("| {} | {name} | {description} | {causes} |", fault as u8);
-            assert!(page.lines().any(|line| line == row), "missing:\n{row}");
-        }
-        let is_row = |line: &&str| line.starts_with("| ") && line.as_bytes()[2].is_ascii_digit();
-        assert_eq!(page.lines().filter(is_row).count(), Fault::ALL.len());
     }
 
     #[test]

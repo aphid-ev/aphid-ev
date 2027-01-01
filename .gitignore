@@ -7,6 +7,7 @@ battery-sim.csv
 # Site and generated artifacts (rebuilt by `just docs` and by CI)
 /site/dist/
 /site/static/generated/
+/site/includes/generated/
 /wiring/out/
 
 # Files to order boards (`just fab`)
