@@ -142,9 +142,11 @@ index a slice with a value that can be out of range.
 - The other tasks receive CAN frames and bytes on the serial link. They
   decode what arrives and pass it to the first task. None of them decides
   anything.
+- In the main MCU of the VCM they also pass frames between the two CAN buses, in the
+  [[main-firmware#service-mode|service mode]]. The first task says in each step which frames may.
 - In the two VCM binaries no other task is guarded. If one that receives stops, its
   messages stop, and the application already treats that as a fault.
-- A CAN controller that is off the bus recovers by itself. Up to four frames from before
+- A CAN controller that is off the bus recovers by itself. Up to five frames from before
   then go out first. A BMS that has missed the commands for 100 ms is blocked, so
   an old command closes no contactor.
 

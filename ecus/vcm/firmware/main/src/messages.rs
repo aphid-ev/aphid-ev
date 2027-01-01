@@ -10,7 +10,8 @@ use boot_protocol::Frame as BootFrame;
 use can2::{AliveCounter, ContactorCommand, Message as Can2Message, Numbered};
 use defmt::warn;
 use ecu_common::Mailbox;
-use embassy_stm32::can::{CanRx, CanTx};
+use embassy_futures::select::{Either, select};
+use embassy_stm32::can::{BufferedCanReceiver, BufferedCanSender, CanRx, CanTx};
 use embassy_stm32::mode::Async;
 use embassy_stm32::usart::{RingBufferedUartRx, UartTx};
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
@@ -21,6 +22,9 @@ use parameters::{Answer, Frame, NodeId, Request};
 use vcm_common::link::{MainToMonitor, Message, MonitorToMainDecoder};
 use vcm_control::inputs::Received;
 use vcm_control::outputs::EvCanFrames;
+use vcm_control::service::Bus;
+
+use crate::gateway::FORWARDER;
 
 /// The messages that have arrived since the last step.
 pub static RECEIVED: Mailbox<Received> = Mailbox::new();
@@ -41,21 +45,25 @@ pub static TO_MONITOR: Signal<CriticalSectionRawMutex, MainToMonitor> = Signal::
 #[embassy_executor::task]
 pub async fn receive_ev_can(mut can: CanRx<'static>) -> ! {
     loop {
-        if let Ok(envelope) = can.read().await
-            && let Ok(message) = EvCanMessage::from_can(&envelope.frame)
-        {
+        let Ok(envelope) = can.read().await else {
+            continue;
+        };
+        FORWARDER.pass(Bus::Can1, &envelope.frame);
+        if let Ok(message) = EvCanMessage::from_can(&envelope.frame) {
             RECEIVED.put(|received| received.receive_ev_can(message));
         }
     }
 }
 
-/// Receives CAN2, as [`receive_ev_can`] does EV-CAN.
+/// Receives CAN2, as [`receive_ev_can`] does EV-CAN. An update of the monitor fills
+/// the bus, so the driver's interrupt takes the frames out of the controller.
 #[embassy_executor::task]
-pub async fn receive_can2(mut can: CanRx<'static>) -> ! {
+pub async fn receive_can2(can: BufferedCanReceiver) -> ! {
     loop {
-        let Ok(envelope) = can.read().await else {
+        let Ok(envelope) = can.receive().await else {
             continue;
         };
+        FORWARDER.pass(Bus::Can2, &envelope.frame);
         if let Ok((message, counter)) = Can2Message::from_can(&envelope.frame) {
             RECEIVED.put(|received| received.receive_can2(message, counter));
         } else if let Ok(frame) = Frame::from_can(&envelope.frame)
@@ -65,19 +73,30 @@ pub async fn receive_can2(mut can: CanRx<'static>) -> ! {
         } else if let Id::Standard(id) = envelope.frame.id()
             && let Some(frame) = BootFrame::new(id.as_raw(), envelope.frame.data())
         {
-            RECEIVED.put(|received| received.receive_boot(&frame));
+            // No message of the car has the identifier of a job.
+            RECEIVED.put(|received| {
+                received.receive_boot(&frame);
+                received.service.receive_can2(frame.id());
+            });
         }
     }
 }
 
-/// Sends the frames of each step on EV-CAN.
+/// Sends the frames of each step on EV-CAN, and between them those that the
+/// gateway passes.
 ///
 /// While the controller is off the bus this waits, with up to three frames in
 /// the controller. They go out when it is back, followed by the newest.
 #[embassy_executor::task]
 pub async fn send_ev_can(mut can: CanTx<'static>) -> ! {
     loop {
-        let frames = TO_EV_CAN.wait().await;
+        let frames = match select(TO_EV_CAN.wait(), FORWARDER.next(Bus::Can1)).await {
+            Either::First(frames) => frames,
+            Either::Second(frame) => {
+                can.write(&frame).await;
+                continue;
+            }
+        };
         for message in frames.messages() {
             // `None` only for a message that the VCM does not send.
             if let Some(frame) = message.to_can() {
@@ -92,26 +111,33 @@ pub async fn send_ev_can(mut can: CanTx<'static>) -> ! {
 /// command closes a contactor.
 ///
 /// The controller sends in the order of the writes. The contactor command of a
-/// step is written first, and at most two other frames after it, so that a
-/// command has at most those two ahead of it.
+/// step is written first, then at most two other frames, and then those that the
+/// gateway passes. A command waits behind at most the three frames in the
+/// controller and the [`CAN2_SEND_BUFFER`](crate::board::CAN2_SEND_BUFFER).
 #[embassy_executor::task]
-pub async fn send_can2(mut can: CanTx<'static>) -> ! {
+pub async fn send_can2(mut can: BufferedCanSender) -> ! {
     let mut commands = AliveCounter::default();
     loop {
-        let command = Can2Message::ContactorCommand(TO_BMS.wait().await);
+        let command = match select(TO_BMS.wait(), FORWARDER.next(Bus::Can2)).await {
+            Either::First(command) => Can2Message::ContactorCommand(command),
+            Either::Second(frame) => {
+                can.write(frame).await;
+                continue;
+            }
+        };
         if let Some(frame) = command.to_can(commands) {
-            can.write(&frame).await;
+            can.write(frame).await;
         }
         commands = commands.next();
         if let Some(Numbered { message, counter }) = STATUS.try_take()
             && let Some(frame) = message.to_can(counter)
         {
-            can.write(&frame).await;
+            can.write(frame).await;
         }
         if let Some(answer) = ANSWER.try_take()
             && let Some(frame) = answer.to_frame(NodeId::VCM).to_can()
         {
-            can.write(&frame).await;
+            can.write(frame).await;
         }
     }
 }

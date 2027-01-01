@@ -271,7 +271,7 @@ application, which resets into its bootloader. The request goes out together
 with the [[#probe|probe]] every 100 ms until the node answers. The bootloader
 ignores it.
 
-`can-echo` and the application of the VCM main MCU answer the request today. The
+`can-echo` and the applications of both VCM MCUs answer the request today. The
 other applications will. Each ECU refuses it when a reset would be unsafe:
 
 | ECU | Refuses the request |

@@ -47,7 +47,9 @@
 use ecu_common::BusMode;
 use ecu_core::AdcReference;
 use embassy_stm32::adc::{Adc, AdcConfig, SampleTime, VrefInt};
-use embassy_stm32::can::{self, CanConfigurator, CanRx, CanTx};
+use embassy_stm32::can::{
+    self, BufferedCanReceiver, BufferedCanSender, CanConfigurator, CanRx, CanTx, RxBuf, TxBuf,
+};
 use embassy_stm32::gpio::{AnyPin, Input, Level, Output, Pull, Speed};
 use embassy_stm32::mode::{Async, Blocking};
 use embassy_stm32::peripherals::{
@@ -87,6 +89,18 @@ static LINK_BUFFER: ConstStaticCell<[u8; 128]> = ConstStaticCell::new([0; 128]);
 /// 40 MHz, but 36 MHz would leave only 5 ns to read its answer.
 const FRAM_CLOCK: Hertz = Hertz(18_000_000);
 
+/// How many frames for CAN2 wait outside the controller. Few, so that a contactor
+/// command is not held up.
+pub const CAN2_SEND_BUFFER: usize = 1;
+/// How many frames from CAN2 can wait for their task. The controller holds only
+/// three, which a full bus fills in 0.7 ms, and a step can take longer. These last
+/// for 3.5 ms.
+const CAN2_RECEIVE_BUFFER: usize = 16;
+
+static CAN2_TO_SEND: ConstStaticCell<TxBuf<CAN2_SEND_BUFFER>> = ConstStaticCell::new(TxBuf::new());
+static CAN2_RECEIVED: ConstStaticCell<RxBuf<CAN2_RECEIVE_BUFFER>> =
+    ConstStaticCell::new(RxBuf::new());
+
 /// The FRAM, alone on its bus.
 pub type Fram = drivers::fram::Fram<
     ExclusiveDevice<Spi<'static, Blocking, spi::mode::Master>, Output<'static>, NoDelay>,
@@ -99,8 +113,8 @@ pub struct Board {
     pub analog: AnalogPins,
     pub to_ev_can: CanTx<'static>,
     pub from_ev_can: CanRx<'static>,
-    pub to_can2: CanTx<'static>,
-    pub from_can2: CanRx<'static>,
+    pub to_can2: BufferedCanSender,
+    pub from_can2: BufferedCanReceiver,
     pub to_monitor: UartTx<'static, Async>,
     pub from_monitor: RingBufferedUartRx<'static>,
     pub fram: Fram,
@@ -174,7 +188,9 @@ impl Board {
         let (to_monitor, from_monitor) = defmt::unwrap!(link).split();
 
         let can2 = CanConfigurator::new(p.FDCAN1, p.PB8, p.PB9, Irqs);
-        let (to_can2, from_can2, _) = BusMode::Normal.start(can2).split();
+        let can2 = BusMode::Normal
+            .start(can2)
+            .buffered(CAN2_TO_SEND.take(), CAN2_RECEIVED.take());
         let ev_can = CanConfigurator::new(p.FDCAN2, p.PB12, p.PB13, Irqs);
         let (to_ev_can, from_ev_can, _) = BusMode::Normal.start(ev_can).split();
 
@@ -190,8 +206,8 @@ impl Board {
             analog,
             to_ev_can,
             from_ev_can,
-            to_can2,
-            from_can2,
+            to_can2: can2.writer(),
+            from_can2: can2.reader(),
             to_monitor,
             from_monitor: from_monitor.into_ring_buffered(LINK_BUFFER.take()),
             fram: Fram::new(fram),
