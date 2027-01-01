@@ -74,7 +74,8 @@ vehicle-level fault behaviour is described under
 
 The VCM main processor decides how to react to a fault. The monitor and
 the BMS controllers act on their own only for the faults they detect
-themselves. [[contactors#roles]] describes who switches what, and
+themselves. [[faults|Fault codes]] lists the faults of the VCM with their
+probable causes. [[contactors#roles]] describes who switches what, and
 [[contactors#opening]] the two ways to open:
 
 - A controlled open first commands zero torque and zero charge current,
