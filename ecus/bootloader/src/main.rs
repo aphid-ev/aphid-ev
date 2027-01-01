@@ -7,6 +7,7 @@ mod can;
 mod crc;
 mod flash;
 mod ticks;
+mod watchdog;
 
 use app::App;
 use board::{Board, Ports};
@@ -21,6 +22,7 @@ use flash::{Flash, FlashLayout};
 use pac::{PWR, RCC, SCB};
 use panic_halt as _;
 use ticks::Ticks;
+use watchdog::Watchdog;
 
 /// Peripherals for the chip being built for.
 ///
@@ -85,6 +87,7 @@ fn main() -> ! {
 
     let app = App::new(&FLASH_LAYOUT);
     let mut flash = Flash::new(p.FLASH);
+    let watchdog = Watchdog::new(p.IWDG);
 
     init_clock(&mut rcc, &mut pwr, &mut flash);
 
@@ -105,7 +108,9 @@ fn main() -> ! {
                 State::Bootloader
             }
             State::Start => state_start(&mut can, &mut ticks, &app, &mut crc),
-            State::Application => state_application(can, crc, ticks, &mut rcc, &mut scb, app),
+            State::Application => {
+                state_application(can, crc, ticks, watchdog, &mut rcc, &mut scb, app)
+            }
             // Both of these answer the programmer, whether they worked or
             // not, so it is never left waiting on a command that finished.
             State::Erase => {
@@ -297,12 +302,15 @@ fn state_write(
 }
 
 /// Hands the chip over with every peripheral the bootloader used back in its
-/// reset state, except for the supply that `Board` holds on. The clock tree, flash wait states, PWR and SYSCFG stay as
-/// `init_clock` set them, as the wiki documents.
+/// reset state, except for the supply that `Board` holds on. The clock tree,
+/// flash wait states, PWR and SYSCFG stay as `init_clock` set them, as the wiki
+/// documents. The watchdog runs from here on, and the application has to feed
+/// it.
 fn state_application(
     can: Can,
     crc: Crc,
     ticks: Ticks,
+    watchdog: Watchdog,
     rcc: &mut RCC,
     scb: &mut SCB,
     app: App,
@@ -310,6 +318,7 @@ fn state_application(
     can.reset(rcc);
     crc.reset(rcc);
     ticks.reset();
+    watchdog.start();
 
     app.bootload(scb)
 }

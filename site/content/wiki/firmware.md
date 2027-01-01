@@ -131,11 +131,13 @@ index a slice with a value that can be out of range.
 - The watchdog resets the MCU 100 ms after it was last fed. A hung MCU holds
   its outputs until then. A BMS opens its contactors after the same time
   without commands.
+- The [[bootloader#watchdog|bootloader]] has already started the watchdog when
+  the binary starts. The first step must come within 480 ms.
 - Nothing else feeds the watchdog. A binary can name other tasks that must
   not stop, such as the CAN receiver, each with the longest time it may be
   silent. The loop stops feeding the watchdog when one of them no longer
   reports in time, so the reset comes 100 ms after that.
-  The [[bootloader#watchdog|bootloader]] will then wait for an update.
+  After a reset the [[bootloader#watchdog|bootloader]] waits 500 ms for an update.
 - A task that waits for frames also reports while the bus is quiet. A silent
   bus is for the application to react to, not a reason to reset.
 - The watchdog stands still while a debugger halts the core.

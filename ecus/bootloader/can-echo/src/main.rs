@@ -11,6 +11,9 @@
 //! can be flashed without a reset by hand. can-echo runs on any node and does
 //! not know which one it is on, so it takes a request for every node.
 //!
+//! The bootloader starts the watchdog before it starts this image, so a task
+//! feeds it. A hang anywhere stops that task too.
+//!
 //! It links at the application offset rather than the start of flash — see
 //! memory.x — so it only runs when started by the bootloader, and only once
 //! the image tool has sealed its header.
@@ -24,7 +27,9 @@ use embassy_stm32::can::{
     CanConfigurator, Frame, IT0InterruptHandler, IT1InterruptHandler, OperatingMode, filter,
 };
 use embassy_stm32::time::Hertz;
-use embassy_stm32::{Config, bind_interrupts, peripherals::*};
+use embassy_stm32::wdg::IndependentWatchdog;
+use embassy_stm32::{Config, Peri, bind_interrupts, peripherals::*};
+use embassy_time::{Duration, Timer};
 use embedded_can::{Id, StandardId};
 use panic_halt as _;
 
@@ -33,13 +38,15 @@ use panic_halt as _;
 // so it may be flashed into any node.
 boot_protocol::image_header!(None);
 
+const WATCHDOG_TIMEOUT: Duration = Duration::from_millis(500);
+
 bind_interrupts!(struct CanIrqs {
     FDCAN1_IT0 => IT0InterruptHandler<FDCAN1>;
     FDCAN1_IT1 => IT1InterruptHandler<FDCAN1>;
 });
 
 #[embassy_executor::main]
-async fn main(_spawner: Spawner) {
+async fn main(spawner: Spawner) {
     let mut config = Config::default();
     {
         use embassy_stm32::rcc::*;
@@ -63,6 +70,9 @@ async fn main(_spawner: Spawner) {
     }
     let p = embassy_stm32::init(config);
 
+    // The task is spawned once, so there is room for it.
+    spawner.spawn(feed_watchdog(p.IWDG).unwrap());
+
     let mut can_config = CanConfigurator::new(p.FDCAN1, p.PB8, p.PB9, CanIrqs);
 
     can_config.properties().set_standard_filter(
@@ -84,6 +94,15 @@ async fn main(_spawner: Spawner) {
             // nothing about whether the flashing worked.
             let _dropped = can.write(&echo(envelope.frame)).await;
         }
+    }
+}
+
+#[embassy_executor::task]
+async fn feed_watchdog(iwdg: Peri<'static, IWDG>) {
+    let mut watchdog = IndependentWatchdog::new(iwdg, WATCHDOG_TIMEOUT.as_micros() as u32);
+    loop {
+        watchdog.pet();
+        Timer::after(WATCHDOG_TIMEOUT / 5).await;
     }
 }
 
