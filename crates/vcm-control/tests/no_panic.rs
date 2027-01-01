@@ -4,7 +4,7 @@ use can2::{
     AliveCounter, BlockReason, Bms, BmsMeasurements, BmsState, BmsStatus, Contactors, Message,
     OpenReason, PackVoltage, StateOfCharge, StringCurrent, TripReason,
 };
-use ecu_core::{Application, Distance, Instant, Milliamperes, Millivolts};
+use ecu_core::{Application, Distance, Instant, Milliamperes, MillinewtonMetres, Millivolts};
 use ev_can::InverterStatus;
 use parameters::SemVer;
 use proptest::prelude::*;
@@ -87,13 +87,13 @@ fn analog() -> impl Strategy<Value = Analog> {
 fn inverter_status() -> impl Strategy<Value = InverterStatus> {
     (
         millivolts(),
-        any::<i16>(),
+        any::<i32>().prop_map(MillinewtonMetres::new),
         any::<Option<i16>>(),
         any::<u8>(),
     )
-        .prop_map(|(dc_link, current, rpm, error)| InverterStatus {
+        .prop_map(|(dc_link, torque, rpm, error)| InverterStatus {
             dc_link,
-            current,
+            torque,
             rpm,
             error,
         })

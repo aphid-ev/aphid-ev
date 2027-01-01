@@ -121,7 +121,7 @@ mod tests {
         let mut received = Received::default();
         received.receive_ev_can(ev_can::Message::InverterStatus(InverterStatus {
             dc_link: Millivolts::new(350_000),
-            current: -12,
+            torque: MillinewtonMetres::from_newton_metres(-12),
             rpm: Some(1500),
             error: 0,
         }));
@@ -130,7 +130,7 @@ mod tests {
             received.inverter_status,
             Some(InverterStatus {
                 dc_link: Millivolts::new(350_000),
-                current: -12,
+                torque: MillinewtonMetres::from_newton_metres(-12),
                 rpm: Some(1500),
                 error: 0,
             })
@@ -143,7 +143,7 @@ mod tests {
         for millivolt in [100_000, 200_000] {
             received.receive_ev_can(ev_can::Message::InverterStatus(InverterStatus {
                 dc_link: Millivolts::new(millivolt),
-                current: 0,
+                torque: MillinewtonMetres::ZERO,
                 rpm: Some(0),
                 error: 0,
             }));

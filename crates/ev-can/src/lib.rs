@@ -58,10 +58,13 @@ pub struct InverterStatus {
     /// The published sources disagree on the bytes and the scale, see the
     /// `ev-can` wiki page.
     pub dc_link: Millivolts,
-    pub current: i16,
+    /// The torque that the motor gives, positive forward, in the definition of
+    /// the AZE0. The other published source has a current in A here.
+    pub torque: MillinewtonMetres,
     /// The speed of the motor, positive forward. `None` while the inverter
     /// gives no valid one.
     pub rpm: Option<i16>,
+    /// Six bits. 0 while the inverter has no error.
     pub error: u8,
 }
 
@@ -76,9 +79,11 @@ pub enum Message {
     VcmKeepalive2,
     TorqueRequest(TorqueRequest),
     InverterStatus(InverterStatus),
-    /// Raw temperature bytes. Unverified.
+    /// Raw temperature bytes, from the definition of the AZE0. Neither the bytes
+    /// nor the scale are verified, see the `ev-can` wiki page.
     InverterTemperature {
         motor_temperature: u8,
+        /// Of the power transistors.
         inverter_temperature: u8,
     },
 }
@@ -113,6 +118,25 @@ impl From<MillinewtonMetres> for RawTorque {
 impl From<RawTorque> for MillinewtonMetres {
     fn from(raw: RawTorque) -> Self {
         Self::new(i32::from(raw.0) * RawTorque::STEP)
+    }
+}
+
+/// The torque of the motor as `0x1DA` carries it: signed, 11 bits, 0.5 Nm for
+/// each step, in the low three bits of byte 2 and byte 3.
+struct RawMotorTorque(i16);
+
+impl RawMotorTorque {
+    const STEP: i32 = 500;
+
+    const fn from_bytes(bytes: [u8; 2]) -> Self {
+        // The first shift drops the upper bits of byte 2. The second keeps the sign.
+        Self((i16::from_be_bytes(bytes) << 5) >> 5)
+    }
+}
+
+impl From<RawMotorTorque> for MillinewtonMetres {
+    fn from(raw: RawMotorTorque) -> Self {
+        Self::new(i32::from(raw.0) * RawMotorTorque::STEP)
     }
 }
 
@@ -203,13 +227,14 @@ impl Message {
                     dc_link: Millivolts::new(
                         u32::from(u16::from_be_bytes([data[0], data[1]])) * 500,
                     ),
-                    current: i16::from_le_bytes([data[2], data[3]]),
+                    torque: RawMotorTorque::from_bytes([data[2], data[3]]).into(),
                     rpm: RawSpeed::from_bytes([data[4], data[5]]).rpm(),
-                    error: data[6],
+                    // The low two bits are a counter.
+                    error: data[6] >> 2,
                 }))
             }
             INVERTER_TEMPERATURE_ID => match data {
-                [motor, inverter, ..] => Ok(Self::InverterTemperature {
+                [_, _, inverter, _, motor, ..] => Ok(Self::InverterTemperature {
                     motor_temperature: *motor,
                     inverter_temperature: *inverter,
                 }),
@@ -247,6 +272,7 @@ fn with_crc(mut data: [u8; 8]) -> [u8; 8] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use embedded_can::{ExtendedId, Id, StandardId};
 
     #[test]
     fn torque_request_puts_the_torque_in_the_upper_12_bits() {
@@ -332,7 +358,7 @@ mod tests {
                 Message::decode(INVERTER_STATUS_ID, &data),
                 Ok(Message::InverterStatus(InverterStatus {
                     dc_link: Millivolts::new(0),
-                    current: 0,
+                    torque: MillinewtonMetres::ZERO,
                     rpm,
                     error: 0,
                 })),
@@ -404,7 +430,7 @@ mod tests {
             Err(Error::BadDlc)
         );
         assert_eq!(
-            Message::decode(INVERTER_TEMPERATURE_ID, &[0]),
+            Message::decode(INVERTER_TEMPERATURE_ID, &[0; 4]),
             Err(Error::BadDlc)
         );
     }
@@ -417,7 +443,7 @@ mod tests {
             Message::decode(INVERTER_STATUS_ID, &data),
             Ok(Message::InverterStatus(InverterStatus {
                 dc_link: Millivolts::new(360_000),
-                current: 0,
+                torque: MillinewtonMetres::ZERO,
                 rpm: Some(0),
                 error: 0,
             }))
@@ -425,13 +451,66 @@ mod tests {
     }
 
     #[test]
-    fn keepalives_carry_their_crc() {
+    fn the_torque_of_the_motor_is_in_the_low_11_bits_of_bytes_2_and_3() {
+        for (bytes, millinewton_metres) in [
+            // 100 Nm is 200 steps, 0x0c8. -10 Nm is -20 steps, 0x7ec in 11 bits.
+            ([0x00, 0xc8], 100_000),
+            ([0x07, 0xec], -10_000),
+            ([0x03, 0xff], 511_500),
+            ([0x04, 0x00], -512_000),
+            // The upper bits of byte 2 are not torque.
+            ([0xf8, 0xc8], 100_000),
+        ] {
+            let data = [0, 0, bytes[0], bytes[1], 0, 0, 0, 0];
+            assert_eq!(
+                Message::decode(INVERTER_STATUS_ID, &data),
+                Ok(Message::InverterStatus(InverterStatus {
+                    torque: MillinewtonMetres::new(millinewton_metres),
+                    rpm: Some(0),
+                    ..InverterStatus::default()
+                })),
+                "{bytes:02x?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_counter_of_the_inverter_is_not_an_error() {
+        for (byte, error) in [(0x00, 0), (0x03, 0), (0x04, 1), (0xb0, 0x2c), (0xff, 0x3f)] {
+            let data = [0, 0, 0, 0, 0, 0, byte, 0];
+            assert_eq!(
+                Message::decode(INVERTER_STATUS_ID, &data),
+                Ok(Message::InverterStatus(InverterStatus {
+                    rpm: Some(0),
+                    error,
+                    ..InverterStatus::default()
+                })),
+                "{byte:#04x}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_temperatures_are_in_bytes_2_and_4() {
+        assert_eq!(
+            Message::decode(INVERTER_TEMPERATURE_ID, &[1, 2, 3, 4, 5, 6, 7, 8]),
+            Ok(Message::InverterTemperature {
+                motor_temperature: 5,
+                inverter_temperature: 3,
+            })
+        );
+    }
+
+    #[test]
+    fn the_keep_alives_have_their_bytes() {
         let one = Message::VcmKeepalive1 { counter: 3 }.encode().unwrap();
         let two = Message::VcmKeepalive2.encode().unwrap();
 
-        assert_eq!(one.as_slice()[6], 3);
-        assert_eq!(one.as_slice()[7], nissan_crc(&one.as_slice()[..7]));
-        assert_eq!(two.as_slice().len(), 7);
+        assert_eq!(
+            one.as_slice(),
+            [0x4e, 0x40, 0x00, 0xaa, 0xc0, 0x00, 0x03, 0x61]
+        );
+        assert_eq!(two.as_slice(), [0x00, 0x00, 0x06, 0xc0, 0x00, 0x00, 0x00]);
     }
 
     #[test]
@@ -444,6 +523,92 @@ mod tests {
             .encode()
             .is_none()
         );
+    }
+
+    /// A driver's frame type.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    struct DriverFrame {
+        id: Id,
+        data: Vec<u8>,
+        remote: bool,
+    }
+
+    impl embedded_can::Frame for DriverFrame {
+        fn new(id: impl Into<Id>, data: &[u8]) -> Option<Self> {
+            (data.len() <= 8).then(|| Self {
+                id: id.into(),
+                data: data.to_vec(),
+                remote: false,
+            })
+        }
+
+        fn new_remote(id: impl Into<Id>, dlc: usize) -> Option<Self> {
+            (dlc <= 8).then(|| Self {
+                id: id.into(),
+                data: vec![0; dlc],
+                remote: true,
+            })
+        }
+
+        fn is_extended(&self) -> bool {
+            matches!(self.id, Id::Extended(_))
+        }
+
+        fn is_remote_frame(&self) -> bool {
+            self.remote
+        }
+
+        fn id(&self) -> Id {
+            self.id
+        }
+
+        fn dlc(&self) -> usize {
+            self.data.len()
+        }
+
+        fn data(&self) -> &[u8] {
+            &self.data
+        }
+    }
+
+    const REQUEST: Message = Message::TorqueRequest(TorqueRequest {
+        torque: MillinewtonMetres::from_newton_metres(100),
+        counter: 2,
+    });
+
+    #[test]
+    fn a_sent_message_becomes_a_frame_of_the_driver() {
+        for (message, id) in [
+            (REQUEST, 0x1d4),
+            (Message::VcmKeepalive1 { counter: 3 }, 0x11a),
+            (Message::VcmKeepalive2, 0x50b),
+        ] {
+            let frame: DriverFrame = message.to_can().unwrap();
+            assert_eq!(frame.id, Id::Standard(StandardId::new(id).unwrap()));
+            assert_eq!(frame.data, message.encode().unwrap().as_slice());
+            assert!(!frame.remote);
+        }
+        let frame: DriverFrame = REQUEST.to_can().unwrap();
+        assert_eq!(Message::from_can(&frame), Ok(REQUEST));
+
+        let received = Message::InverterStatus(InverterStatus::default());
+        assert_eq!(received.to_can::<DriverFrame>(), None);
+    }
+
+    #[test]
+    fn extended_and_remote_frames_are_not_messages() {
+        let frame: DriverFrame = REQUEST.to_can().unwrap();
+        let extended = DriverFrame {
+            id: Id::Extended(ExtendedId::new(0x1d4).unwrap()),
+            ..frame.clone()
+        };
+        let remote = DriverFrame {
+            remote: true,
+            ..frame
+        };
+        for frame in [extended, remote] {
+            assert_eq!(Message::from_can(&frame), Err(Error::UnknownFrame));
+        }
     }
 
     #[test]

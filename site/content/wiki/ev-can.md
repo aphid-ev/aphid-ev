@@ -199,10 +199,9 @@ four others.
 Here are the messages seen on the EV-CAN network. For more ECU-specific
 information see the [[inverter|traction inverter]] page.
 
-`crates/ev-can` encodes these messages. It also defines `0x11A` and
-`0x50B`, two keep-alives from the VCM, and `0x55A`, the inverter and motor
-temperatures, taken from the first VCM prototype. None of the three has
-been checked against a real inverter. Bytes marked `???` below are encoded
+`crates/ev-can` has these messages. The two keep-alives, `0x11A` and `0x50B`,
+are taken from the first VCM prototype. They and the temperatures in `0x55A`
+have not been checked against a real inverter. Bytes marked `???` below are encoded
 as the prototype had them and are unverified too.
 
 ## `0x11A` and `0x50B` — Keep-alives {#keep-alives}
@@ -255,7 +254,7 @@ byte 3 is always zero in the Leaf.
 
 | Byte 0 | Byte 1 | Byte 2 | Byte 3 | Byte 4 | Byte 5 | Byte 6 | Byte 7 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| DC voltage MSB | DC voltage LSB | ??? | ??? | Speed, upper 8 bits | Speed, lower 7 bits in bits 7-1 | ??? | ??? |
+| DC voltage MSB | DC voltage LSB | Torque, upper 3 bits in bits 2-0 | Torque, lower 8 bits | Speed, upper 8 bits | Speed, lower 7 bits in bits 7-1 | Error in bits 7-2, counter in bits 1-0 | CRC |
 
 **DC voltage:** unsigned `u16`, scale `0.5 V/bit`, as 8Dromeda describes it. The
 definition of the AZE0 in leaf_can_bus_messages differs: byte 0 alone, `2 V/bit`.
@@ -265,6 +264,34 @@ A measurement on this inverter has to show which is right.
 Published by both sources and not measured here. The inverter sends `0x7FFF` and
 `0x7FFE` in bytes 4 and 5 while the car is turned on. The firmware takes a value
 beyond ±16382 rpm as no speed.
+
+**Torque:** what the motor gives, signed, 11 bits, `0.5 Nm/bit`, as the definition of the
+AZE0 in leaf_can_bus_messages has it. 8Dromeda describes a current in A in the same
+place. The firmware decodes the torque and does not use it.
+
+**Error:** not 0 when the inverter has an error. 8Dromeda names bits 7, 5 and 4, and says
+that the inverter then needs a restart. The firmware does not use it yet.
+
+**Counter and CRC:** from leaf_can_bus_messages. The firmware does not check them.
+
+## `0x55A` — Inverter and motor temperatures
+
+**Sender:** Traction inverter
+**Receiver:** VCM
+**DLC:** 8 bytes
+
+The published sources disagree:
+
+| Byte | AZE0 in leaf_can_bus_messages | 8Dromeda |
+| --- | --- | --- |
+| 1 | Communication board of the inverter | Motor |
+| 2 | Power transistors (IGBT) | Inverter |
+| 3 | Driver board of the transistors, only while driving | |
+| 4 | Motor | |
+| Scale | 0.5 °C/bit | 1 °F/bit |
+
+The firmware takes byte 2 for the inverter and byte 4 for the motor, and does not use them
+yet. A measurement on this inverter has to show which bytes and which scale are right.
 
 # References
 
