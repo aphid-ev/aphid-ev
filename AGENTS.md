@@ -48,7 +48,7 @@ recipes, so a change that passes `just <component> ci` locally passes CI.
 
 - `just host ci` — fmt, clippy and tests for the host workspace.
 - `just <ecu> build | check | flash` — firmware (`can-usb`, `vcm`, `bms`, `display`).
-  `just vcm flash` takes the MCU: `main` or `monitor`.
+  `just vcm flash` takes the MCU: `main` or `supervisor`.
 - `just <ecu> erc | drc | export` — KiCad checks and schematic export.
 - `just fab <board>` — the files to order a board from JLCPCB, in `fab/`.
 - `just bootloader ci` — build the bootloader for every board.

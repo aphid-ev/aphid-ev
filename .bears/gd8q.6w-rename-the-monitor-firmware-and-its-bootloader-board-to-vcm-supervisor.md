@@ -1,16 +1,17 @@
 ---
 id: gd8q.6w
 title: Rename the monitor firmware and its bootloader board to vcm-supervisor
-status: open
+status: done
 priority: P1
 created: "2027-01-01T14:58:56.168753800Z"
-updated: "2027-01-01T14:58:56.168753800Z"
+updated: "2027-01-01T15:09:44.399529638Z"
 tags:
   - vcm
   - bootloader
   - ci
 depends_on:
   - gd8q.pm
+attempts: 1
 ---
 
 ## Summary

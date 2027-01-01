@@ -27,7 +27,7 @@ debug = true
 # Exactly one board must be selected. It sets the node ID, see src/board.rs,
 # and selects the chip.
 vcm-main = ["stm32g491xe"]
-vcm-monitor = ["stm32g431cx"]
+vcm-supervisor = ["stm32g431cx"]
 bms = ["stm32g491xe"]
 
 # The chips, selected by a board. Each picks both the flash layout and the

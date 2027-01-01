@@ -9,7 +9,7 @@ PB8 and PB9 on every board. The boards are listed in the `justfile`.
 | Feature | Chip | Flash | Node ID |
 | --- | --- | --- | --- |
 | `vcm-main` | STM32G491xE | 512 KiB in 2 KiB pages | 0 |
-| `vcm-monitor` | STM32G431 | 128 KiB in 2 KiB pages | 4 |
+| `vcm-supervisor` | STM32G431 | 128 KiB in 2 KiB pages | 4 |
 | `bms` | STM32G491xE | 512 KiB in 2 KiB pages | 1 in the front pack, 2 in the rear |
 
 `can-echo/` is a minimal application for testing a flash over CAN. It links

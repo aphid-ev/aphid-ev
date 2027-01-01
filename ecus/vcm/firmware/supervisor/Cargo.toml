@@ -1,5 +1,5 @@
 [package]
-name = "vcm-monitor"
+name = "vcm-supervisor"
 version = "0.1.0"
 description = "VCM firmware for the supervisor MCU, STM32G431CB"
 edition = "2024"
