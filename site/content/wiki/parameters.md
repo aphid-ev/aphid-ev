@@ -294,8 +294,8 @@ The log has 128 places of 32 bytes. An entry is the five words under [[#read-log
 them, all big-endian. The last 8 bytes of a place are not used. There is only one copy of an entry, so
 a loss of power during a write damages that entry and no other.
 
-The FRAM of a BMS also holds values that are not parameters. `bms-control` has their formats, but
-no firmware uses them yet.
+The FRAM of a BMS also holds values that are not parameters. `bms-control` has their formats.
+The BMS does not use its parameters yet and runs on the defaults.
 
 | Value | Bytes in the FRAM | Written | When it is missing or damaged |
 | --- | --- | --- | --- |
@@ -321,6 +321,5 @@ state of charge or a variance outside 0 to 1, or a value that is not a number co
 
 The FRAM is specified for 10^14 cycles of reading or writing. One write a second, with the reads
 that belong to it, uses each byte at most four times a second, so this limit does not matter. A write
-moves about 2,500 bytes on SPI, which takes 2 ms at 10 MHz. That fits in a step of 10 ms. The
-clock of the SPI in the BMS is not decided, and the time for the CRC has not been measured.
-The VCM runs its FRAM at 18 MHz.
+moves about 2,500 bytes on SPI, which takes 1.1 ms at the 18 MHz that the VCM and the BMS use.
+That fits in a step of 10 ms. The time for the CRC has not been measured.

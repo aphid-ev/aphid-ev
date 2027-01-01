@@ -3,8 +3,30 @@
 
 ecu := 'bms'
 
+# The recipes below replace `build` and `flash` of firmware.just
+set allow-duplicate-recipes := true
+
 import '../firmware.just'
 import '../hardware.just'
+import '../seal.just'
+
+# The image for flashing over CAN is next to the ELF, as bms.bin
+#
+# Build and seal the release firmware
+build: _link (_seal source_directory() / 'firmware/target/thumbv7em-none-eabihf/release/bms')
+
+[working-directory('firmware')]
+_link:
+    cargo build --release
+
+# The bootloader must already be on the MCU, see `just bootloader flash`. It
+# starts only a sealed image, so a plain `cargo run` after a change does not
+# start: cargo links the image again, without the seal.
+#
+# Flash and run on the connected board through probe-rs
+[working-directory('firmware')]
+flash: build
+    cargo run --release
 
 # Run both BMS applications on a simulated battery and write a CSV file, see `just bms sim --help`
 [no-cd]
