@@ -527,8 +527,12 @@ a missing one needs a new board.
 | 3 | CAN1 | Monitor | Tied low |
 
 The STM32G431 has one CAN controller, so the monitor has its own
-transceiver on CAN1. The monitor application keeps the controller in bus
-monitoring mode and never transmits.
+transceiver on CAN1. The monitor application keeps the controller in
+restricted operation mode. It acknowledges frames, but the controller cannot
+send a data frame or an error frame, so an error in the application cannot
+become a torque request. The acknowledgement lets the main MCU send on CAN1
+when the inverter and the charger are off, which an
+update of the monitor needs.
 
 The monitor MCU drives the standby pin of the main MCU's CAN1 transceiver.
 A transceiver in standby cannot transmit, which is how the monitor takes
