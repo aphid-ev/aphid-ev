@@ -8,3 +8,11 @@ repository.workspace = true
 
 [dependencies]
 crc = "3.4.0"
+defmt = { version = "1.2.0", optional = true }
+postcard = { version = "1.2.0", default-features = false, features = ["experimental-derive"], optional = true }
+serde = { version = "1.0.229", features = ["derive"], default-features = false, optional = true }
+
+[features]
+defmt = ["dep:defmt"]
+# The version of a firmware is also on the VCM's serial link.
+postcard = ["dep:serde", "dep:postcard"]

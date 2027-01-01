@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+boot-protocol = { path = "../boot-protocol", features = ["postcard"] }
 can2 = { path = "../can2", features = ["postcard"] }
 cobs = { version = "0.3.0", default-features = false }
 crc = "3.4.0"
@@ -19,4 +20,4 @@ serde = { version = "1.0.229", features = ["derive"], default-features = false }
 proptest = "1.12.0"
 
 [features]
-defmt = ["dep:defmt", "can2/defmt", "ecu-core/defmt"]
+defmt = ["dep:defmt", "boot-protocol/defmt", "can2/defmt", "ecu-core/defmt"]

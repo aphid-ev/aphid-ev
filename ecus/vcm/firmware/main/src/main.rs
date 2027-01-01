@@ -71,11 +71,12 @@ impl Io<Vcm> for MainIo {
         };
         // Between two steps, which all use one set of parameters. The longest
         // request clears the log. It moves about 4.3 KB on SPI, which takes 2 ms.
-        if let Some(request) = REQUEST.try_take() {
-            let answer = self
-                .settings
-                .answer(request, &mut inputs, &self.last, &mut self.fram);
-            ANSWER.signal(answer);
+        if let Some((node, request)) = REQUEST.try_take()
+            && let Some(answer) =
+                self.settings
+                    .answer_from(node, request, &mut inputs, &self.last, &mut self.fram)
+        {
+            ANSWER.signal((node, answer));
         }
         inputs
     }

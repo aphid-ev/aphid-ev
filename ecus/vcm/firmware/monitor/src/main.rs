@@ -93,7 +93,8 @@ async fn main(spawner: Spawner) {
         overloaded: false,
     };
     // No other task is guarded, see `messages`.
-    StepLoop::new(board.watchdog, Supervisor::new(Clock::now()), io, [])
+    let supervisor = Supervisor::new(Clock::now()).with_firmware(boot_protocol::package_version!());
+    StepLoop::new(board.watchdog, supervisor, io, [])
         .run()
         .await
 }

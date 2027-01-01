@@ -182,6 +182,7 @@ mod tests {
     use super::*;
     use crate::link::{Accelerator, Header, MainState, MonitorFault, MonitorState, Sequence};
     use crate::link::{BAUD_RATE, SEND_PERIOD};
+    use boot_protocol::SemVer;
     use can2::Direction;
     use ecu_core::Millivolts;
     use proptest::prelude::*;
@@ -217,6 +218,11 @@ mod tests {
                 signal2: Millivolts::new(0),
                 supply: Millivolts::new(5000),
             },
+            firmware: SemVer {
+                major: 1,
+                minor: 2,
+                patch: 3,
+            },
         }
     }
 
@@ -237,7 +243,7 @@ mod tests {
         0x00, // delimiter
     ];
 
-    const MONITOR_TO_MAIN_BYTES: [u8; 15] = [
+    const MONITOR_TO_MAIN_BYTES: [u8; 18] = [
         0x03, // COBS: zero after 2 bytes
         0x01, // version
         0x07, // sequence 7
@@ -246,9 +252,10 @@ mod tests {
         0x02, // COBS (was 0x00: safe power off); zero after 1 byte
         0x01, // interlock closed
         0x01, // COBS (was 0x00: signal 1 0 mV); zero right after
-        0x05, // COBS (was 0x00: signal 2 0 mV); next zero 4 bytes on
+        0x08, // COBS (was 0x00: signal 2 0 mV); next zero 7 bytes on
         0x88, 0x27, // supply: 5000 mV
-        0x4d, 0x0c, // CRC 0x0c4d
+        0x01, 0x02, 0x03, // firmware 1.2.3
+        0xc0, 0x6f, // CRC 0x6fc0
         0x00, // delimiter
     ];
 
@@ -413,8 +420,10 @@ mod tests {
             echo in proptest::option::of(any::<u16>()),
             signals in any::<[u32; 3]>(),
             flags in any::<[bool; 2]>(),
+            [major, minor, patch] in any::<[u8; 3]>(),
         ) {
             let message = MonitorToMain {
+                firmware: SemVer { major, minor, patch },
                 header: Header {
                     sequence: Sequence::new(sequence),
                     echo: echo.map(Sequence::new),

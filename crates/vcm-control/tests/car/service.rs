@@ -3,13 +3,15 @@
 
 use boot_protocol::{Command, Frame, NodeId, SubBlock};
 use can2::Contactors;
+use parameters::{Answer, LogWord, ParameterId, Refusal, Request, Value};
 use proptest::prelude::*;
 use vcm_common::link::{MainState, MonitorState};
 use vcm_control::contactors::State;
 use vcm_control::service::{Gateway, Job, SERVICE_TIMEOUT};
 use vcm_control::{Fault, Faults};
 
-use crate::car::{Car, FRONT, Lever, MonitorBoot};
+use crate::car::{Car, FRONT, Lever, MONITOR_VERSION, MonitorBoot};
+use crate::common::memory::VERSION;
 use crate::drive::Event;
 
 const MONITOR: NodeId = NodeId::VCM_MONITOR;
@@ -394,6 +396,76 @@ fn a_reset_of_the_main_mcu_ends_the_service_mode() {
             step(&mut car);
             assert_eq!(car.outputs.gateway, Gateway::Closed);
         }
+    }
+}
+
+/// The version of the monitor as the service tool gets it.
+fn monitor_version(car: &mut Car) -> Option<Answer> {
+    car.ask_node(MONITOR, Request::FirmwareVersion)
+}
+
+#[test]
+fn the_vcm_answers_for_the_version_of_its_monitor() {
+    let mut car = Car::closed();
+    let version = Some(Answer::FirmwareVersion(MONITOR_VERSION));
+    assert_eq!(monitor_version(&mut car), version);
+    assert_eq!(
+        car.ask(Request::FirmwareVersion),
+        Answer::FirmwareVersion(VERSION)
+    );
+
+    // Not during its update, and again with the new application.
+    catch(&mut car);
+    run(&mut car, 200);
+    assert_eq!(monitor_version(&mut car), None);
+    update_monitor(&mut car, 1_000);
+    run(&mut car, 200);
+    assert_eq!(monitor_version(&mut car), version);
+}
+
+#[test]
+fn a_monitor_that_is_not_there_has_no_answer() {
+    let other_version: fn(&mut Car) = |car| car.serial_to_main_cut = true;
+    let never_starts: fn(&mut Car) = |car| car.monitor_start = u32::MAX;
+    for break_it in [other_version, never_starts] {
+        let mut car = Car::new();
+        break_it(&mut car);
+        run(&mut car, 2_000);
+        assert_eq!(monitor_version(&mut car), None);
+        assert_eq!(car.ask_node(MONITOR, Request::Info), None);
+    }
+}
+
+#[test]
+fn the_monitor_knows_no_other_command() {
+    let id = ParameterId::new(1);
+    let word = LogWord { word: 0, place: 0 };
+    let mut car = Car::closed();
+    let config = car.config.clone();
+    for request in [
+        Request::Info,
+        Request::Read(id),
+        Request::write(id, Value::U32(1_000)),
+        Request::Save,
+        Request::RestoreDefaults,
+        Request::Measure(id),
+        Request::LogInfo,
+        Request::ReadLog(word),
+        Request::ClearLog,
+        Request::Unknown { command: 200, id },
+    ] {
+        let refusal = Answer::refuse(request, Refusal::UnknownCommand);
+        assert_eq!(car.ask_node(MONITOR, request), Some(refusal));
+    }
+    assert_eq!(car.config, config);
+}
+
+#[test]
+fn the_vcm_answers_for_no_other_node() {
+    let mut car = Car::closed();
+    for node in (0..=15).filter_map(NodeId::new) {
+        let answers = car.ask_node(node, Request::FirmwareVersion).is_some();
+        assert_eq!(answers, [NodeId::VCM, MONITOR].contains(&node));
     }
 }
 

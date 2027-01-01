@@ -11,8 +11,8 @@ use ecu_core::{
 };
 use embedded_storage::Storage;
 use parameters::{
-    Access, Action, Answer, LiveWrite, Loaded, Measurement, Parameter, ParameterId, Persistence,
-    Range, Refusal, Request, SemVer, Server, Store, Table, Value, Values,
+    Access, Action, Answer, LiveWrite, Loaded, Measurement, NodeId, Parameter, ParameterId,
+    Persistence, Range, Refusal, Request, SemVer, Server, Store, Table, Value, Values,
 };
 
 use crate::config::Config;
@@ -491,6 +491,24 @@ impl Settings {
         let _ = self.odometer_store.save(memory, reading);
         if let Some(new) = new_fault {
             self.log.append(memory, new, self.wake, *speed, *odometer);
+        }
+    }
+
+    /// Handles a request to `node`, as [`Settings::answer`] does for the VCM
+    /// itself. The VCM also answers for its monitor, see
+    /// [`Outputs::answer_for_monitor`]. `None` when it has no answer.
+    pub fn answer_from<M: Storage>(
+        &mut self,
+        node: NodeId,
+        request: Request,
+        inputs: &mut Inputs,
+        last: &Outputs,
+        memory: &mut M,
+    ) -> Option<Answer> {
+        match node {
+            NodeId::VCM => Some(self.answer(request, inputs, last, memory)),
+            NodeId::VCM_MONITOR => last.answer_for_monitor(request),
+            _ => None,
         }
     }
 

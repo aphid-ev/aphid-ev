@@ -173,6 +173,9 @@ the main application has. In `Init` it also keeps the main MCU on CAN1 without w
 message. After a fault that takes the main MCU off CAN1, no request can arrive until the next
 key cycle.
 
+The service tool can read the version of the monitor application, see
+[[parameters#commands]].
+
 # Faults {#faults}
 
 The following conditions take the application out of the active state.
