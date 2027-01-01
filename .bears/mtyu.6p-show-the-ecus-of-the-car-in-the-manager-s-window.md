@@ -26,5 +26,8 @@ The first page after connecting: every ECU with its state, its version and what 
 - [ ] A replayed log shows that it cannot be scanned.
 - [ ] Headless tests with the simulated car: all present, one silent, one in its bootloader and one with another major version.
 
+## Implementation notes
+- The mockups are on the `manager` wiki page, and they are a proposal. Deviate from them when there is a good reason, such as complexity or bad usability, and say so in the pull request.
+
 ## Verification
 `just host ci`, and a look at the page with the simulated car.

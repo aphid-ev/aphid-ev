@@ -36,6 +36,10 @@ Decided by the user on 2027-01-01:
 - The simulated car is part of this epic. It answers scans, parameter requests and updates.
 - Only the user runs the manager, on a MacBook and a Linux machine. Windows is left out for now.
 - The design of the window is approved by the user before its pages are built (`mtyu.xe`).
+- The approved design is a proposal and not a specification. A task may deviate from it when there is a good reason, such as complexity or bad usability, and says so in its pull request.
+- A changed parameter goes to the ECU at once. Saving it in the ECU is always a separate step.
+- The window shows values in the unit that is most convenient for the user, such as Nm and not mNm. It rounds an entered value to what the protocol can carry.
+- The window has only a dark theme for now.
 
 Decided earlier:
 - Never open a real interface or write to an ECU unless the user starts it.

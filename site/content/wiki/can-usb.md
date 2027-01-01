@@ -6,7 +6,7 @@ created: 2026-11-22
 ---
 
 The CAN/USB interface is a USB adapter that connects a computer to a CAN
-bus. The computer uses it to log the bus, and the manager app will use it to
+bus. The computer uses it to log the bus, and the [[manager]] will use it to
 flash ECUs over the [[bootloader|CAN bootloader protocol]].
 
 ```mermaid

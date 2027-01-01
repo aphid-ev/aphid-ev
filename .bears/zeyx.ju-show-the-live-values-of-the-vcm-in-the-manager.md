@@ -26,6 +26,8 @@ A page in the manager with the state of the VCM as it is now: the analog and dig
 - [ ] Host tests against the fake bus: normal data, an unknown value, a message that stops, and no VCM.
 
 ## Implementation notes
+- The mockups are on the `manager` wiki page, and they are a proposal. Deviate from them when there is a good reason, such as complexity or bad usability, and say so in the pull request.
+- A change of a torque parameter goes to the VCM at once, and saving is a separate step. The user decided this on 2027-01-01.
 - The parameters of the torque should be reachable without leaving the page, so that a change and its effect are seen together. They can be written while the car drives.
 
 ## Verification
