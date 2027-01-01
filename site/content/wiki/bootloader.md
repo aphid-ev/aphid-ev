@@ -213,6 +213,16 @@ updated. Both are expected, and both end up in the [[main-firmware#fault-log|fau
 
 If an update stops halfway, run the same command again. The ECU waits in its bootloader.
 
+The monitor may not answer. Its application can ignore the reset request, or it can have taken the
+main MCU off CAN1 after a [[Monitor firmware#faults|fault]]. Catch its bootloader when the VCM wakes
+instead:
+
+1. Stop the manager and turn the key off. Wait at least 20 s, so that the VCM goes to sleep.
+2. Start the same command again, with the key still off.
+3. Turn the key to RUN within 30 s, before the manager gives up. The bootloader of the monitor
+   waits 500 ms after a wake. The main MCU waits [[#power-on|a shorter time]], and then forwards
+   the frames.
+
 ## Without the emergency stop {#update-without-stop}
 
 An update does not require the emergency stop. Pressing it keeps the contactors open during and after
@@ -222,7 +232,7 @@ the ECU:
 | ECU | Key | What happens |
 | --- | --- | --- |
 | VCM main MCU | RUN | The VCM opens the contactors before it resets. After the update it closes them again by itself. |
-| VCM monitor MCU | RUN | The VCM opens the contactors and forwards the update to CAN1. The contactors stay open until the key has been off. |
+| VCM monitor MCU | RUN | The VCM opens the contactors and forwards the update to CAN1 in its [[main-firmware#service-mode|service mode]]. The contactors stay open until the key has been off. |
 | BMS | Off | With the key in RUN the contactors are closed, and the BMS refuses the request. With the key off it sleeps, and the request wakes it. |
 | Display | RUN, with the car standing still | The contactors stay closed. |
 

@@ -2,6 +2,7 @@
 //! every time.
 
 use crate::fault_log::NewFault;
+use crate::service::Gateway;
 pub use can2::vcm::{InletLock, Pins};
 use can2::{ContactorCommand, Message, Numbered};
 use ecu_core::{Distance, Duration, Speed};
@@ -48,6 +49,9 @@ pub struct Outputs {
     /// The MCU may reset into its bootloader, with the contactors open and the
     /// EV relay off. The binary resets after it has applied everything else.
     pub reset: bool,
+    /// Which received frames go out on the other bus until the next step. No
+    /// other frame may.
+    pub gateway: Gateway,
 }
 
 impl Outputs {

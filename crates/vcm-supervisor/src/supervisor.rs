@@ -183,7 +183,7 @@ impl Application for Supervisor {
         // again. Only with safe power off and no fault: a reset while safe power
         // is on stays a fault until the next key cycle.
         if self.state == MonitorState::Init && self.main.status(now) == HeartbeatStatus::Lost {
-            self.main.wait_again(now);
+            self.main.wait_again(now, None);
         }
         if let Some(request) = inputs.torque_request {
             self.torque.receive(now, request);

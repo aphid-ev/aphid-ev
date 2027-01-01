@@ -92,9 +92,9 @@ impl Vehicle {
         self.mode == Mode::Ready
     }
 
-    /// Whether a request to reset is accepted, which shuts the car down first.
-    /// Never while the car is ready to drive.
-    pub fn allows_reset(&self) -> bool {
+    /// Whether a service tool may shut the car down, for a reset or for the
+    /// service mode. Never while the car is ready to drive.
+    pub fn allows_shutdown(&self) -> bool {
         match self.mode {
             Mode::Off | Mode::On { .. } | Mode::Fault => true,
             Mode::Ready => false,
@@ -284,13 +284,13 @@ mod tests {
     }
 
     #[test]
-    fn a_reset_is_allowed_in_every_state_but_ready() {
+    fn a_shutdown_is_allowed_in_every_state_but_ready() {
         let allows = |steps: &[VehicleConditions]| {
             let mut vehicle = Vehicle::new();
             for conditions in steps {
                 vehicle.step(conditions);
             }
-            vehicle.allows_reset()
+            vehicle.allows_shutdown()
         };
         assert!(allows(&[]));
         assert!(allows(&[RUN]));

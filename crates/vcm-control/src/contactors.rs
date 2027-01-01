@@ -467,13 +467,17 @@ impl ContactorSequence {
                 faults(conditions.front, Fault::FrontBmsMissing)
                     .union(faults(conditions.rear, Fault::RearBmsMissing))
             }
-            State::Open => conditions.faults_of(|pack| {
-                let mut faults = Faults::new();
-                faults.raise_if(Fault::SafePowerStuck, pack.status.safe_power);
-                faults.raise_if(Fault::StackVoltage, pack.status.stack_voltage_fault);
-                faults.raise_if(Fault::WeldedContactor, pack.has_welded_contact());
+            State::Open => {
+                let mut faults = conditions.faults_of(|pack| {
+                    let mut faults = Faults::new();
+                    faults.raise_if(Fault::SafePowerStuck, pack.status.safe_power);
+                    faults.raise_if(Fault::StackVoltage, pack.status.stack_voltage_fault);
+                    faults.raise_if(Fault::WeldedContactor, pack.has_welded_contact());
+                    faults
+                });
+                faults.raise_if(Fault::SafePowerStuck, conditions.safe_power);
                 faults
-            }),
+            }
             State::Enabling if expired && !conditions.both(|pack| pack.status.safe_power) => {
                 Faults::only(Fault::SafePowerMissing)
             }

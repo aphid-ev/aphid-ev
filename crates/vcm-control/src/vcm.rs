@@ -11,6 +11,7 @@ use crate::odometer::Odometer;
 use crate::outputs::{EvCanFrames, Outputs, Pins, SLOW_KEEPALIVE_PERIOD};
 use crate::proximity::ProximityPilot;
 use crate::report::FaultReporter;
+use crate::service::{Gateway, Job, ServiceMode};
 use crate::shutdown::Shutdown;
 use crate::status::{Status, StatusTurn};
 use crate::stop_lamps::{Braking, StopLamps};
@@ -113,6 +114,9 @@ pub struct Vcm {
     power: PowerHold,
     /// Runs after a request to reset.
     shutdown: Shutdown,
+    service: ServiceMode,
+    /// As the last step returned it.
+    gateway: Gateway,
     /// The current sense of high-side chip 1.
     high_side: HighSideSense,
     /// Counts the steps. Its low two bits are the counter of the torque request.
@@ -148,6 +152,8 @@ impl Vcm {
             contactors: ContactorSequence::new(now),
             power: PowerHold::On,
             shutdown: Shutdown::Idle,
+            service: ServiceMode::Off,
+            gateway: Gateway::Closed,
             high_side: HighSideSense::new(now),
             frame_counter: 0,
             slow_keepalive: None,
@@ -311,17 +317,19 @@ impl Vcm {
         }
     }
 
+    /// Whether the monitor has not sent its first message in time, or has stopped.
+    fn is_monitor_lost(&self, now: Instant) -> bool {
+        matches!(
+            self.monitor.status(now),
+            HeartbeatStatus::Missing | HeartbeatStatus::Lost
+        )
+    }
+
     /// The faults whose cause is present at `now`.
     fn active_faults(&self, now: Instant, inputs: &Inputs) -> Faults {
         let mut active = Faults::new();
         active.raise_if(Fault::InterlockOpen, !inputs.switches.interlock);
-        active.raise_if(
-            Fault::MonitorLost,
-            matches!(
-                self.monitor.status(now),
-                HeartbeatStatus::Missing | HeartbeatStatus::Lost
-            ),
-        );
+        active.raise_if(Fault::MonitorLost, self.is_monitor_lost(now));
         if let Some(fault) = self
             .monitor
             .latest(now)
@@ -354,11 +362,21 @@ impl Application for Vcm {
     /// [`Config::check`].
     fn step(&mut self, now: Instant, inputs: &Inputs, config: &Config) -> Outputs {
         self.receive(now, &inputs.received);
+        let ign = self.key.update(now, inputs.switches.ign);
         // The state is that of the last step. A refused request is forgotten.
-        if inputs.received.reset_requested && self.vehicle.allows_reset() {
+        let allowed = self.vehicle.allows_shutdown();
+        if inputs.received.reset_requested && allowed {
             self.shutdown.start();
         }
-        let key = self.key.update(now, inputs.switches.ign) && !self.shutdown.is_active();
+        self.service
+            .step(now, &inputs.received.service, allowed, ign);
+        // A monitor that is updated is silent, and its new application begins its
+        // numbers again. Safe power is off while the gateway is open.
+        if self.gateway == Gateway::Open(Job::Monitor) && self.is_monitor_lost(now) {
+            self.monitor.wait_again(now, None);
+        }
+        // What the contactors and the driver's controls see.
+        let key = ign && !self.shutdown.is_active() && !self.service.is_active();
         let accelerator = inputs.analog.accelerator();
         let conditions = Conditions {
             close_requested: key,
@@ -430,7 +448,7 @@ impl Application for Vcm {
         let has_failed = self.faults.reaction().is_some_and(Reaction::stops_driving);
         self.power.step(
             now,
-            key,
+            self.service.needs_ev_relay(ign) && !self.shutdown.is_active(),
             contactors.is_open(),
             conditions.is_discharged() || self.shutdown.is_active() && has_failed,
         );
@@ -462,11 +480,29 @@ impl Application for Vcm {
             }
         } else {
             Pins {
-                // The bootloader takes the supply over after the reset.
-                keep_alive: self.shutdown.is_active(),
+                // The bootloader takes the supply over after the reset. The
+                // monitor has no supply of its own.
+                keep_alive: self.shutdown.is_active() || self.service.job().is_some(),
                 ..Pins::default()
             }
         };
+
+        let gateway = match self.service.job() {
+            Some(job)
+                if contactors.is_open() && !conditions.safe_power && !self.shutdown.is_active() =>
+            {
+                Gateway::Open(job)
+            }
+            _ => Gateway::Closed,
+        };
+        // After the update the monitor has as long as after a wake.
+        if self.gateway == Gateway::Open(Job::Monitor)
+            && gateway == Gateway::Closed
+            && self.monitor.latest(now).is_none()
+        {
+            self.monitor.wait_again(now, Some(MONITOR_FIRST_MESSAGE));
+        }
+        self.gateway = gateway;
 
         let high_side_select =
             self.high_side
@@ -507,6 +543,7 @@ impl Application for Vcm {
             status: None,
             // The reset clears the faults, so each one is in the log first.
             reset: self.shutdown.step(self.power.is_on()) && new_fault.is_none(),
+            gateway: self.gateway,
         };
         outputs.status = self.status.next().map(|(status, counter)| Numbered {
             message: self.status_message(now, status, inputs, &outputs, config),
@@ -519,6 +556,7 @@ impl Application for Vcm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::ServiceFrames;
     use can2::{AliveCounter, BmsState, Numbered, PackVoltage, StringCurrent};
     use core::ops::Deref;
     use ecu_core::Millivolts;
@@ -633,6 +671,7 @@ mod tests {
             rear_bms: reporting(),
             monitor: Some(MonitorToMain::default()),
             reset_requested: false,
+            service: ServiceFrames::default(),
         };
         inputs
     }

@@ -8,8 +8,8 @@
 //!
 //! Safety-relevant: the contactor sequence, the fault reactions, the
 //! heartbeat timeouts, the pedal position, the brake state, the direction
-//! rules, the vehicle states, the torque request, the shutdown before a reset and
-//! the writes to parameters live here. Change them only with a test that covers the change.
+//! rules, the vehicle states, the torque request, the shutdown before a reset, the
+//! service mode with its gateway and the writes to parameters live here. Change them only with a test that covers the change.
 
 // Tests link the standard test harness, so std is only excluded otherwise.
 #![cfg_attr(not(test), no_std)]
@@ -35,6 +35,7 @@ pub mod odometer;
 pub mod outputs;
 pub mod proximity;
 mod report;
+pub mod service;
 pub mod settings;
 pub mod shutdown;
 pub mod speed;

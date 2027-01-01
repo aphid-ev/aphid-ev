@@ -532,7 +532,7 @@ restricted operation mode. It acknowledges frames, but the controller cannot
 send a data frame or an error frame, so an error in the application cannot
 become a torque request. The acknowledgement lets the main MCU send on CAN1
 when the inverter and the charger are off, which an
-update of the monitor needs.
+[[main-firmware#service-mode|update of the monitor]] needs.
 
 The monitor MCU drives the standby pin of the main MCU's CAN1 transceiver.
 A transceiver in standby cannot transmit, which is how the monitor takes

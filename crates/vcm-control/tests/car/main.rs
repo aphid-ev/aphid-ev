@@ -13,5 +13,6 @@ mod live;
 mod odometer;
 mod pins;
 mod properties;
+mod service;
 mod shutdown;
 mod tuning;

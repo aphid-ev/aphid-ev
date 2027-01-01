@@ -9,6 +9,7 @@ use ev_can::InverterStatus;
 use proptest::prelude::*;
 use vcm_common::link::{Accelerator, Header, MonitorFault, MonitorState, MonitorToMain, Sequence};
 use vcm_control::inputs::{Analog, Received, Switches};
+use vcm_control::service::{Job, ServiceFrames};
 use vcm_control::{Config, Inputs, Vcm};
 
 fn millivolts() -> impl Strategy<Value = Millivolts> {
@@ -198,19 +199,26 @@ fn bms_message() -> impl Strategy<Value = Message> {
     ]
 }
 
+fn service_frames() -> impl Strategy<Value = ServiceFrames> {
+    let job = prop_oneof![Just(Job::Inverter), Just(Job::Monitor)];
+    proptest::option::weighted(0.05, job).prop_map(|requested| ServiceFrames { requested })
+}
+
 fn received() -> impl Strategy<Value = Received> {
     (
         proptest::option::of(inverter_status()),
         proptest::collection::vec((bms_message(), any::<u8>()), 0..8),
         proptest::option::of(monitor()),
         proptest::bool::weighted(0.05),
+        service_frames(),
     )
         .prop_map(
-            |(inverter_status, bms_messages, monitor, reset_requested)| {
+            |(inverter_status, bms_messages, monitor, reset_requested, service)| {
                 let mut received = Received {
                     inverter_status,
                     monitor,
                     reset_requested,
+                    service,
                     ..Received::default()
                 };
                 for (message, counter) in bms_messages {
