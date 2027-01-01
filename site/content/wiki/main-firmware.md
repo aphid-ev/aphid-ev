@@ -220,8 +220,7 @@ A message has:
 | The car keeps driving, but does not start again after the key has been off | Recorded, and the next close is refused |
 | The car drives and starts as usual, and needs a repair | Recorded, and the next close is not refused |
 
-[`crates/can2`](https://github.com/aphid-ev/aphid-ev/blob/main/crates/can2/src/fault.rs) has the
-list of all faults, each with its code, a name, a description and probable causes. The
+[[faults|Fault codes]] lists all faults, each with its code, a name, a description and probable causes. The
 faults of the [[Monitor firmware#faults|monitor]] have codes of their own, and the main application
 reports them. It cannot do that when the main MCU has reset while the car was on. The monitor then
 [[firmware#sequence|accepts no message]] from it until the next key cycle, and the report is that the
