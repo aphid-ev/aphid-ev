@@ -25,7 +25,7 @@ The service tool's side of the parameter protocol, and a scan that shows which E
 
 ## Implementation notes
 - `Table<N>` has a length in its type, and no ECU has a table yet. The app needs a view that hides the length, such as a slice of `Parameter`. Test with a table of its own.
-- The VCM monitor has no parameters and is not on Aphid-CAN. The scan shows that its version is unknown until the VCM reports it.
+- The VCM supervisor has no parameters and is not on Aphid-CAN. The scan shows that its version is unknown until the VCM reports it.
 
 ## Edge cases
 - Traffic from the ECUs between a request and its answer.

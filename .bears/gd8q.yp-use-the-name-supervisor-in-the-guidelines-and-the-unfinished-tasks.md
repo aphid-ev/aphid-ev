@@ -1,14 +1,15 @@
 ---
 id: gd8q.yp
 title: Use the name supervisor in the guidelines and the unfinished tasks
-status: open
+status: done
 priority: P2
 created: "2027-01-01T14:58:56.235286862Z"
-updated: "2027-01-01T14:58:56.235286862Z"
+updated: "2027-01-01T15:11:11.689846820Z"
 tags:
   - site
 depends_on:
   - gd8q.zp
+attempts: 1
 ---
 
 ## Summary
