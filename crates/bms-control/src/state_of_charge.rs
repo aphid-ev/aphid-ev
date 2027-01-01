@@ -5,7 +5,7 @@
 //! MCU calculate the same bits. The `bms` wiki page has the equations
 //! under "State of charge".
 
-use can2::{CellVoltage, StateOfCharge};
+use aphid_can::{CellVoltage, StateOfCharge};
 use ecu_core::{Bounds, Duration, Fraction, Instant, Milliamperes, Millivolts, OutOfBounds};
 
 use crate::balancing::DUTY;

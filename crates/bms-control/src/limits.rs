@@ -6,7 +6,7 @@
 
 use core::ops::Div;
 
-use can2::Celsius;
+use aphid_can::Celsius;
 use ecu_core::{Bounds, Duration, Fraction, Instant, Milliamperes, Millivolts, OutOfBounds};
 
 use crate::measurements::{CellSample, Measured, PackSample};
@@ -449,7 +449,7 @@ impl CurrentLimits {
 mod tests {
     use super::*;
     use crate::inputs::BOARDS;
-    use can2::CellVoltage;
+    use aphid_can::CellVoltage;
 
     const fn amperes(amperes: i32) -> Milliamperes {
         Milliamperes::new(amperes * 1_000)

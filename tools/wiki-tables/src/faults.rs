@@ -1,6 +1,6 @@
 //! The tables of the `faults` page.
 
-use can2::Fault;
+use aphid_can::Fault;
 use strum::VariantArray;
 
 use crate::table::Table;

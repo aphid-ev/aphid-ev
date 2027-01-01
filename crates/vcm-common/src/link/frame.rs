@@ -182,8 +182,8 @@ mod tests {
     use super::*;
     use crate::link::{Accelerator, Header, MainState, MonitorFault, MonitorState, Sequence};
     use crate::link::{BAUD_RATE, SEND_PERIOD};
+    use aphid_can::Direction;
     use boot_protocol::SemVer;
-    use can2::Direction;
     use ecu_core::Millivolts;
     use proptest::prelude::*;
 

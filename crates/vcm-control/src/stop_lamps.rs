@@ -2,7 +2,7 @@
 //! lamps": with a brake applied, and while the regeneration slows the car
 //! down by itself.
 
-use can2::Direction;
+use aphid_can::Direction;
 use ecu_core::{Acceleration, Bounds, Duration, Instant, MillinewtonMetres, OutOfBounds};
 
 use crate::speed::Drivetrain;

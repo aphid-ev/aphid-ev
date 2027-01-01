@@ -4,7 +4,7 @@ use crate::auxiliary::MainContacts;
 use crate::current::RawCurrent;
 use crate::state_of_charge::ChargeEstimate;
 use crate::voltages::LeadState;
-use can2::{AliveCounter, CellVoltage, Celsius, ContactorCommand, Numbered};
+use aphid_can::{AliveCounter, CellVoltage, Celsius, ContactorCommand, Numbered};
 use ecu_core::{Instant, Millivolts};
 
 /// How many milliseconds of current one step can take. Twice the period of
@@ -95,11 +95,11 @@ pub struct Received {
 }
 
 impl Received {
-    /// Sorts a decoded CAN2 message into its slot. A newer message of the
+    /// Sorts a decoded Aphid-CAN message into its slot. A newer message of the
     /// same kind replaces the older one. Messages the application does not
     /// use are dropped.
-    pub fn receive_can2(&mut self, message: can2::Message, counter: AliveCounter) {
-        if let can2::Message::ContactorCommand(message) = message {
+    pub fn receive_aphid_can(&mut self, message: aphid_can::Message, counter: AliveCounter) {
+        if let aphid_can::Message::ContactorCommand(message) = message {
             self.contactor_command = Some(Numbered { message, counter });
         }
     }
@@ -108,7 +108,7 @@ impl Received {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use can2::Bms;
+    use aphid_can::Bms;
 
     #[test]
     fn the_newest_contactor_command_wins_with_its_counter() {
@@ -118,8 +118,8 @@ mod tests {
         };
         let mut received = Received::default();
         for (count, message) in [(3, close), (4, ContactorCommand::default())] {
-            let message = can2::Message::ContactorCommand(message);
-            received.receive_can2(message, AliveCounter::new(count));
+            let message = aphid_can::Message::ContactorCommand(message);
+            received.receive_aphid_can(message, AliveCounter::new(count));
         }
 
         assert_eq!(
@@ -135,11 +135,11 @@ mod tests {
     fn other_messages_are_dropped() {
         let mut received = Received::default();
         for message in [
-            can2::Message::BmsStatus(Bms::Rear, can2::BmsStatus::default()),
+            aphid_can::Message::BmsStatus(Bms::Rear, aphid_can::BmsStatus::default()),
             // Each BMS uses only what it measures itself.
-            can2::Message::BmsMeasurements(Bms::Front, can2::BmsMeasurements::default()),
+            aphid_can::Message::BmsMeasurements(Bms::Front, aphid_can::BmsMeasurements::default()),
         ] {
-            received.receive_can2(message, AliveCounter::default());
+            received.receive_aphid_can(message, AliveCounter::default());
         }
 
         assert_eq!(received, Received::default());

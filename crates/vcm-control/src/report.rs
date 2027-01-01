@@ -1,7 +1,7 @@
-//! What the other nodes on CAN2 learn about the latched faults.
+//! What the other nodes on Aphid-CAN learn about the latched faults.
 
 use crate::fault::{Fault, Faults, Reaction};
-use can2::{
+use aphid_can::{
     BlockReason, Bms, BmsReason, BmsState, BmsStatus, FaultReport, FaultStatus, OpenReason,
     TripReason,
 };
@@ -97,7 +97,7 @@ impl FaultReporter {
     }
 
     /// The next message, which goes out every
-    /// [`FAULT_STATUS_PERIOD_MS`](can2::FAULT_STATUS_PERIOD_MS).
+    /// [`FAULT_STATUS_PERIOD_MS`](aphid_can::FAULT_STATUS_PERIOD_MS).
     pub(crate) fn next_message(&mut self, faults: Faults) -> FaultStatus {
         let count = u8::try_from(self.reports(faults).count()).unwrap_or(u8::MAX);
         if self.count != count || self.position >= count {
@@ -108,7 +108,7 @@ impl FaultReporter {
         report.map_or(FaultStatus::NoFault, |(fault, bms)| {
             self.position += 1;
             FaultStatus::Latched(FaultReport {
-                code: can2::FaultCode::Known(fault),
+                code: aphid_can::FaultCode::Known(fault),
                 severity: Reaction::from(fault).into(),
                 bms,
                 position: self.position,
@@ -153,7 +153,7 @@ impl FaultReporter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use can2::{FaultCode, Severity};
+    use aphid_can::{FaultCode, Severity};
 
     fn status(state: BmsState) -> BmsStatus {
         BmsStatus {

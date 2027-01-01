@@ -104,7 +104,7 @@ impl Frame {
 /// and the place in byte 2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LogWord {
-    /// Which word of the entry. `can2::FaultRecord` has what each one means.
+    /// Which word of the entry. `aphid_can::FaultRecord` has what each one means.
     pub word: u8,
     /// Where the entry is in the log: its number modulo the capacity in
     /// [`Answer::LogInfo`].

@@ -1,6 +1,6 @@
 //! Parameters that are changed, saved and lost, in the simulated car.
 
-use can2::{FaultCode, Severity};
+use aphid_can::{FaultCode, Severity};
 use ecu_core::Fraction;
 use parameters::{Answer, ParameterId, Refusal, Request, Value};
 use vcm_common::link::{MainState, MonitorState};

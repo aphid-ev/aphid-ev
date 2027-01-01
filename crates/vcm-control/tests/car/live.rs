@@ -1,12 +1,12 @@
-//! The live data of the VCM, as the manager reads it from CAN2.
+//! The live data of the VCM, as the manager reads it from Aphid-CAN.
 
 use std::collections::BTreeSet;
 
-use can2::vcm::{
+use aphid_can::vcm::{
     Accelerator, ContactorStep, Load, Loads, Monitor, MonitorMode, Motion, Pins, State, Switches,
     Voltages,
 };
-use can2::{Direction, Message, OpenReason};
+use aphid_can::{Direction, Message, OpenReason};
 use ecu_core::{Fraction, MillinewtonMetres, Millivolts, Speed};
 use vcm_common::link::MainState;
 
@@ -43,7 +43,8 @@ impl Live {
                 other => panic!("{other:?}"),
             }
         }
-        let all = (can2::VCM_STATE_ID..=can2::VCM_LOADS_ID).chain([can2::FAULT_STATUS_ID]);
+        let all =
+            (aphid_can::VCM_STATE_ID..=aphid_can::VCM_LOADS_ID).chain([aphid_can::FAULT_STATUS_ID]);
         assert_eq!(seen, all.collect());
         live
     }

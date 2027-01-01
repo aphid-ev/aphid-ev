@@ -21,6 +21,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "aphid-can"
+version = "0.1.0"
+dependencies = [
+ "boot-protocol",
+ "crc",
+ "defmt 1.2.0",
+ "ecu-core",
+ "embedded-can",
+ "postcard",
+ "serde",
+ "strum",
+]
+
+[[package]]
 name = "as-slice"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -93,20 +107,6 @@ name = "byteorder"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b"
-
-[[package]]
-name = "can2"
-version = "0.1.0"
-dependencies = [
- "boot-protocol",
- "crc",
- "defmt 1.2.0",
- "ecu-core",
- "embedded-can",
- "postcard",
- "serde",
- "strum",
-]
 
 [[package]]
 name = "cc"
@@ -1238,8 +1238,8 @@ checksum = "77439c1b53d2303b20d9459b1ade71a83c716e3f9c34f3228c00e6f185d6c002"
 name = "vcm-common"
 version = "0.1.0"
 dependencies = [
+ "aphid-can",
  "boot-protocol",
- "can2",
  "cobs",
  "crc",
  "defmt 1.2.0",
@@ -1275,8 +1275,8 @@ dependencies = [
 name = "vcm-supervisor"
 version = "0.1.0"
 dependencies = [
+ "aphid-can",
  "boot-protocol",
- "can2",
  "ecu-core",
  "ev-can",
  "vcm-common",

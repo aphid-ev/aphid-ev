@@ -3,8 +3,8 @@
 
 use crate::fault_log::NewFault;
 use crate::service::Gateway;
-pub use can2::vcm::{InletLock, Pins};
-use can2::{ContactorCommand, Message, Numbered};
+pub use aphid_can::vcm::{InletLock, Pins};
+use aphid_can::{ContactorCommand, Message, Numbered};
 use ecu_core::{Distance, Duration, Speed};
 use ev_can::TorqueRequest;
 use parameters::{Answer, EcuState, Refusal, Request, SemVer};
@@ -21,7 +21,7 @@ pub const SLOW_KEEPALIVE_PERIOD: Duration = Duration::from_millis(100);
 pub struct Outputs {
     pub pins: Pins,
     pub ev_can: EvCanFrames,
-    /// Sent to both BMS controllers on CAN2.
+    /// Sent to both BMS controllers on Aphid-CAN.
     pub contactors: ContactorCommand,
     /// Whether every contactor is commanded open and has had the time to open.
     pub contactors_open: bool,
@@ -42,7 +42,7 @@ pub struct Outputs {
     /// A fault for the log, see [`Settings::store`](crate::Settings::store).
     /// When several latch at once, each step has the next one.
     pub new_fault: Option<NewFault>,
-    /// Sent on CAN2 for the display and the manager, in the steps that have
+    /// Sent on Aphid-CAN for the display and the manager, in the steps that have
     /// one. There is at most one, so that the contactor command of the next step
     /// does not wait.
     pub status: Option<Numbered<Message>>,
@@ -58,7 +58,7 @@ pub struct Outputs {
 }
 
 impl Outputs {
-    /// Answers a request to the monitor, which is not on CAN2. Only its version is
+    /// Answers a request to the monitor, which is not on Aphid-CAN. Only its version is
     /// known here, and the monitor has no parameters. `None` while the monitor
     /// is not there, as from any node that is missing.
     pub fn answer_for_monitor(&self, request: Request) -> Option<Answer> {

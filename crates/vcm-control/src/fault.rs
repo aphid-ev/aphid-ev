@@ -4,8 +4,8 @@
 //! Every fault latches until the next key cycle, when the VCM wakes with a
 //! new application state.
 
-pub use can2::Fault;
-use can2::Severity;
+pub use aphid_can::Fault;
+use aphid_can::Severity;
 
 /// What the main application does about a latched fault. Each reaction
 /// includes the ones before it, so the most severe latched fault decides.

@@ -1,7 +1,7 @@
 //! What the display shows.
 
 use crate::needle::NeedleSpeed;
-use can2::{Direction, StateOfCharge};
+use aphid_can::{Direction, StateOfCharge};
 use ecu_core::{Distance, Power};
 
 /// Everything the application decides in one step.

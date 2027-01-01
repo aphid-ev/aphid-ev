@@ -1,7 +1,7 @@
 //! Driver display firmware, for the development kit STM32U5G9J-DK1.
 //!
 //! It shows a test pattern for five seconds and then the dial, with messages
-//! from the demo in place of CAN2. The log says once a second whether the
+//! from the demo in place of Aphid-CAN. The log says once a second whether the
 //! drawing keeps up with the screen.
 //!
 //! Behaviour belongs in the crates under `crates/`. This binary connects it
@@ -14,8 +14,8 @@ mod board;
 mod kit_panel;
 mod screen;
 
+use aphid_can::Message;
 use board::{Board, ScreenPeripherals};
-use can2::Message;
 use core::cell::Cell;
 use defmt::{error, info, unwrap, warn};
 use display_control::demo::Demo;

@@ -1,8 +1,8 @@
 //! The snapshot the main application takes each step.
 
+pub use aphid_can::vcm::Switches;
+use aphid_can::{AliveCounter, Bms, BmsMeasurements, BmsStatus, Numbered};
 use boot_protocol::{Frame as BootFrame, NodeId};
-pub use can2::vcm::Switches;
-use can2::{AliveCounter, Bms, BmsMeasurements, BmsStatus, Numbered};
 use ecu_core::{Distance, Millivolts};
 use ev_can::InverterStatus;
 use vcm_common::link::{Accelerator, MonitorToMain};
@@ -61,7 +61,7 @@ pub struct Received {
     /// bootloader.
     pub reset_requested: bool,
     /// What a service tool has sent. The binary passes the identifier of every
-    /// frame from CAN2 to [`ServiceFrames::receive_can2`].
+    /// frame from Aphid-CAN to [`ServiceFrames::receive_aphid_can`].
     pub service: ServiceFrames,
 }
 
@@ -83,21 +83,21 @@ impl Received {
         }
     }
 
-    /// Sorts a decoded CAN2 message into its slot, as
+    /// Sorts a decoded Aphid-CAN message into its slot, as
     /// [`Received::receive_ev_can`] does.
-    pub fn receive_can2(&mut self, message: can2::Message, counter: AliveCounter) {
+    pub fn receive_aphid_can(&mut self, message: aphid_can::Message, counter: AliveCounter) {
         match message {
-            can2::Message::BmsStatus(bms, message) => {
+            aphid_can::Message::BmsStatus(bms, message) => {
                 self.bms_mut(bms).status = Some(Numbered { message, counter });
             }
-            can2::Message::BmsMeasurements(bms, message) => {
+            aphid_can::Message::BmsMeasurements(bms, message) => {
                 self.bms_mut(bms).measurements = Some(Numbered { message, counter });
             }
             _ => {}
         }
     }
 
-    /// Takes a frame of the bootloader's protocol from CAN2. Only a **Reset
+    /// Takes a frame of the bootloader's protocol from Aphid-CAN. Only a **Reset
     /// request** for the main MCU counts.
     pub fn receive_boot(&mut self, frame: &BootFrame) {
         self.reset_requested |= frame.as_reset_request() == Some(NodeId::VCM);
@@ -167,8 +167,8 @@ mod tests {
             inverter_temperature: 35,
         });
 
-        received.receive_can2(
-            can2::Message::ContactorCommand(can2::ContactorCommand::default()),
+        received.receive_aphid_can(
+            aphid_can::Message::ContactorCommand(aphid_can::ContactorCommand::default()),
             AliveCounter::default(),
         );
 
@@ -203,9 +203,9 @@ mod tests {
         };
         let mut received = Received::default();
         let counter = AliveCounter::new(3);
-        received.receive_can2(can2::Message::BmsStatus(Bms::Front, status), counter);
-        received.receive_can2(
-            can2::Message::BmsMeasurements(Bms::Rear, measurements),
+        received.receive_aphid_can(aphid_can::Message::BmsStatus(Bms::Front, status), counter);
+        received.receive_aphid_can(
+            aphid_can::Message::BmsMeasurements(Bms::Rear, measurements),
             counter,
         );
 

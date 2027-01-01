@@ -1,28 +1,31 @@
 //! The step function does not panic, whatever it is given.
 
-use can2::Message;
+use aphid_can::Message;
 use display_control::demo::Demo;
 use display_control::{Display, Inputs};
 use ecu_core::{Application, Distance, Instant, Power, Speed};
 use proptest::prelude::*;
 
 /// A vehicle or trip status with any content that decodes.
-fn message() -> impl Strategy<Value = (Message, can2::AliveCounter)> {
-    let id = prop_oneof![Just(can2::VEHICLE_STATUS_ID), Just(can2::TRIP_STATUS_ID)];
+fn message() -> impl Strategy<Value = (Message, aphid_can::AliveCounter)> {
+    let id = prop_oneof![
+        Just(aphid_can::VEHICLE_STATUS_ID),
+        Just(aphid_can::TRIP_STATUS_ID)
+    ];
     let state = (0u8..4, 0u8..3).prop_map(|(state, direction)| state << 4 | direction << 2);
     let charge = prop_oneof![0u8..=200, Just(0xff)];
     (id, any::<[u8; 4]>(), charge, state, 0u8..16).prop_map(
         |(id, [a, b, c, d], charge, state, counter)| {
-            let counter = can2::AliveCounter::new(counter);
-            let message = if id == can2::VEHICLE_STATUS_ID {
-                Message::VehicleStatus(can2::VehicleStatus {
+            let counter = aphid_can::AliveCounter::new(counter);
+            let message = if id == aphid_can::VEHICLE_STATUS_ID {
+                Message::VehicleStatus(aphid_can::VehicleStatus {
                     speed: Speed::from_deci_kmh(u16::from_be_bytes([a, b])),
-                    state_of_charge: can2::StateOfCharge::from_half_percent(charge),
-                    state: can2::VehicleState::try_from(state >> 4).unwrap(),
-                    direction: can2::Direction::try_from(state >> 2 & 3).unwrap(),
+                    state_of_charge: aphid_can::StateOfCharge::from_half_percent(charge),
+                    state: aphid_can::VehicleState::try_from(state >> 4).unwrap(),
+                    direction: aphid_can::Direction::try_from(state >> 2 & 3).unwrap(),
                 })
             } else {
-                Message::TripStatus(can2::TripStatus {
+                Message::TripStatus(aphid_can::TripStatus {
                     power: Power::from_decawatts(i16::from_be_bytes([a, b])),
                     odometer: (c > 0)
                         .then_some(Distance::from_metres(u32::from_be_bytes([a, b, c, d]))),

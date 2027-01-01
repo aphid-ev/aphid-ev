@@ -1,7 +1,7 @@
 //! The angles of the needles, and the pixels they cover at an angle.
 
 use crate::assets::Needle;
-use can2::StateOfCharge;
+use aphid_can::StateOfCharge;
 use core::ops::Range;
 use display_control::NeedleSpeed;
 

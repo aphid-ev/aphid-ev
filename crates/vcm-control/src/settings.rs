@@ -1,6 +1,6 @@
 //! The parameters of the main application as the service tool sees them: the
 //! [`TABLE`] with their IDs, their place in the FRAM, and the answers to the
-//! requests on CAN2. The [`parameters`] crate has the protocol.
+//! requests on Aphid-CAN. The [`parameters`] crate has the protocol.
 //!
 //! The bounds and the defaults are beside the logic that uses each parameter,
 //! and [`Config`] is what the step function takes.

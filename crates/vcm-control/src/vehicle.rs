@@ -1,7 +1,7 @@
 //! The operating states, from the `vcm` wiki page, and how long the VCM holds
 //! the car powered after the key is off. Charging is not here yet.
 
-use can2::Direction;
+use aphid_can::Direction;
 use ecu_core::{Duration, Instant, Timeout};
 use vcm_common::link::MainState;
 

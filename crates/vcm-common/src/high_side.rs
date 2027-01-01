@@ -6,8 +6,8 @@
 //! monitor one for chip 2. The figures are on the `vcm-electrical` wiki page
 //! under "Current sense".
 
-pub use can2::vcm::Load;
-use can2::vcm::{Loads, Pins};
+pub use aphid_can::vcm::Load;
+use aphid_can::vcm::{Loads, Pins};
 use ecu_core::{Debounce, Duration, Instant, Milliamperes, Millivolts};
 use serde::{Deserialize, Serialize};
 

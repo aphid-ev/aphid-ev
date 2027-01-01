@@ -4,7 +4,7 @@
 //! sequence connects the pack without precharge. The `contactors` wiki page
 //! has the rules and the states under "BMS rules".
 
-use can2::{
+use aphid_can::{
     BlockReason, Bms, BmsState, CellVoltage, ContactorCommand, Contactors, Feed, Numbered,
     TripReason,
 };
@@ -170,7 +170,7 @@ impl ContactorControl {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use can2::{AliveCounter, RearContactors};
+    use aphid_can::{AliveCounter, RearContactors};
 
     const fn voltages(stack: u32, output: u32) -> PackVoltages {
         PackVoltages {

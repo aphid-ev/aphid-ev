@@ -10,7 +10,7 @@
 //! nor the way the current limits are calculated. The `safety` wiki page has
 //! the rules under "Cell protection".
 
-use can2::{Celsius, OpenReason};
+use aphid_can::{Celsius, OpenReason};
 use ecu_core::{
     Bounds, Debounce, Duration, Fraction, Instant, Milliamperes, Millivolts, OutOfBounds,
 };
@@ -308,7 +308,7 @@ mod tests {
     use crate::inputs::{BOARDS, BoardReading, CELLS_PER_BOARD, CellReading, SENSORS_PER_BOARD};
     use crate::limits::LimitConfig;
     use crate::measurements::{CellSample, Measured, PackSample};
-    use can2::CellVoltage;
+    use aphid_can::CellVoltage;
 
     const QUIET: Verdict = Verdict {
         short_circuit: false,

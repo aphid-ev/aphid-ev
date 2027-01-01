@@ -3,15 +3,15 @@
 //! with the real rules of `bms-control`. The inverter is simulated. All of them
 //! exchange the encoded bytes of the serial link and the two CAN buses.
 
+use aphid_can::{
+    AliveCounter, Bms, BmsMeasurements, BmsState, BmsStatus, ContactorCommand, Contactors,
+    CurrentLimit, FaultReport, FaultStatus, Numbered, OpenReason, PackVoltage, StringCurrent,
+};
 use bms_control::contactors::{Conditions, ContactorControl};
 use bms_control::inputs::PackVoltages;
 use bms_control::measurements::Freshness;
 use bms_control::protection::{CURRENT_TRIP_DELAY, OPEN_TIMEOUT, TRIP_CURRENT};
 use boot_protocol::{Command, Frame as BootFrame, SemVer};
-use can2::{
-    AliveCounter, Bms, BmsMeasurements, BmsState, BmsStatus, ContactorCommand, Contactors,
-    CurrentLimit, FaultReport, FaultStatus, Numbered, OpenReason, PackVoltage, StringCurrent,
-};
 use ecu_core::{Application, Debounce, Duration, Fraction, Instant, Milliamperes, Millivolts};
 use ev_can::{INVERTER_DIAGNOSTIC_ANSWER_ID, INVERTER_DIAGNOSTIC_REQUEST_ID, INVERTER_STATUS_ID};
 use parameters::{Answer, NodeId, Request};
@@ -198,8 +198,8 @@ impl Pack {
             current: StringCurrent::from_deciamperes(inputs.current),
         };
         [
-            can2::Message::BmsStatus(self.bms, status),
-            can2::Message::BmsMeasurements(self.bms, measurements),
+            aphid_can::Message::BmsStatus(self.bms, status),
+            aphid_can::Message::BmsMeasurements(self.bms, measurements),
         ]
         .iter()
         .map(|message| (message.id(), message.encode(counter).to_vec()))
@@ -336,11 +336,11 @@ pub struct Car {
     pub bug: Option<fn(&mut Outputs)>,
     /// The programming device asks for a reset in every step.
     pub reset_requested: bool,
-    /// What the service tool sends on CAN2 in every step.
+    /// What the service tool sends on Aphid-CAN in every step.
     pub tool: Vec<BootFrame>,
     /// What the gateway put on each bus in the last step.
-    pub to_can1: Vec<BootFrame>,
-    pub to_can2: Vec<BootFrame>,
+    pub to_ev_can: Vec<BootFrame>,
+    pub to_aphid_can: Vec<BootFrame>,
     /// `None` while the application of the monitor runs.
     pub monitor_boot: Option<MonitorBoot>,
     /// The application of the monitor runs, but ignores a request to reset.
@@ -365,7 +365,7 @@ pub struct Car {
     /// What the main MCU sent in the last step.
     serial: Vec<u8>,
     ev_can: Vec<Frame>,
-    can2: Vec<Frame>,
+    aphid_can: Vec<Frame>,
     pub command: ContactorCommand,
     pub outputs: Outputs,
     pub counter: AliveCounter,
@@ -427,8 +427,8 @@ impl Car {
             bug: None,
             reset_requested: false,
             tool: Vec::new(),
-            to_can1: Vec::new(),
-            to_can2: Vec::new(),
+            to_ev_can: Vec::new(),
+            to_aphid_can: Vec::new(),
             monitor_boot: None,
             monitor_ignores_reset: false,
             safe_power_reading_stuck: false,
@@ -443,7 +443,7 @@ impl Car {
             monitor_decoder: MainToMonitorDecoder::new(),
             serial: Vec::new(),
             ev_can: Vec::new(),
-            can2: Vec::new(),
+            aphid_can: Vec::new(),
             command: ContactorCommand::default(),
             outputs: Outputs::default(),
             counter: AliveCounter::default(),
@@ -562,31 +562,31 @@ impl Car {
     /// One step of 10 ms. What the main MCU sends takes one step to arrive.
     /// The other units answer in the step where they get it.
     pub fn step(&mut self) {
-        let command = std::mem::take(&mut self.can2);
-        let can2 = self.step_packs(&command);
+        let command = std::mem::take(&mut self.aphid_can);
+        let aphid_can = self.step_packs(&command);
 
         let inverter = self.inverter_frame();
         let mut ev_can = std::mem::take(&mut self.ev_can);
         ev_can.extend(inverter.clone());
         let main = std::mem::take(&mut self.serial);
-        self.to_can1 = self.forward(Bus::Can2, &self.tool);
+        self.to_ev_can = self.forward(Bus::AphidCan, &self.tool);
         let mut answers = self.inverter_answers();
         answers.extend(self.step_bootloader());
         let monitor = self.step_monitor(&ev_can, &main);
         if self.monitor_outputs.reset && !self.monitor_ignores_reset {
             answers.push(self.reset_monitor());
         }
-        self.to_can2 = self.forward(Bus::Can1, &answers);
+        self.to_aphid_can = self.forward(Bus::EvCan, &answers);
 
         if !self.main_hangs {
-            self.step_main(inverter, &can2, &monitor);
+            self.step_main(inverter, &aphid_can, &monitor);
         }
         self.now += 10;
     }
 
     /// The frames from a bus that the gateway puts on the other one.
     fn forward(&self, from: Bus, frames: &[BootFrame]) -> Vec<BootFrame> {
-        if self.main_hangs || self.monitor_outputs.main_can1_standby {
+        if self.main_hangs || self.monitor_outputs.main_ev_can_standby {
             return Vec::new();
         }
         frames
@@ -598,7 +598,7 @@ impl Car {
 
     /// The inverter answers each diagnostic request.
     fn inverter_answers(&self) -> Vec<BootFrame> {
-        self.to_can1
+        self.to_ev_can
             .iter()
             .filter(|frame| {
                 frame.id() == INVERTER_DIAGNOSTIC_REQUEST_ID && self.outputs.pins.ev_ctrl
@@ -618,7 +618,7 @@ impl Car {
     /// The bootloader of the monitor. Gives its answers.
     fn step_bootloader(&mut self) -> Vec<BootFrame> {
         let mut answers = Vec::new();
-        for frame in &self.to_can1 {
+        for frame in &self.to_ev_can {
             let command = frame.as_command(NodeId::VCM_MONITOR);
             self.monitor_boot = match self.monitor_boot {
                 Some(MonitorBoot::Waiting(_)) if frame.is_catch(NodeId::VCM_MONITOR) => {
@@ -645,8 +645,8 @@ impl Car {
             .iter()
             .filter(|_| !self.command_lost)
             .find_map(
-                |(id, data)| match can2::Message::decode(*id, data).unwrap() {
-                    (can2::Message::ContactorCommand(message), counter) => {
+                |(id, data)| match aphid_can::Message::decode(*id, data).unwrap() {
+                    (aphid_can::Message::ContactorCommand(message), counter) => {
                         Some(Numbered { message, counter })
                     }
                     _ => None,
@@ -703,7 +703,7 @@ impl Car {
                 inputs.receive_ev_can(message);
             }
         }
-        for frame in &self.to_can1 {
+        for frame in &self.to_ev_can {
             inputs.receive_boot(frame);
         }
         for &byte in serial.iter().filter(|_| !self.serial_to_monitor_cut) {
@@ -721,9 +721,9 @@ impl Car {
     }
 
     /// The main application. It leaves what it sends for the next step.
-    fn step_main(&mut self, inverter: Option<Frame>, can2: &[Frame], serial: &[u8]) {
+    fn step_main(&mut self, inverter: Option<Frame>, aphid_can: &[Frame], serial: &[u8]) {
         let mut inputs = Inputs {
-            received: self.receive(inverter, can2, serial),
+            received: self.receive(inverter, aphid_can, serial),
             new_odometer: self.inputs.new_odometer.take(),
             ..Inputs::default()
         };
@@ -733,7 +733,7 @@ impl Car {
         }
         for frame in &self.tool {
             inputs.received.receive_boot(frame);
-            inputs.received.service.receive_can2(frame.id());
+            inputs.received.service.receive_aphid_can(frame.id());
         }
         inputs.switches.ign = self.key;
         inputs.switches.interlock = self.interlock;
@@ -774,13 +774,13 @@ impl Car {
         self.command = outputs.contactors;
         self.outputs = outputs;
 
-        let command = can2::Message::ContactorCommand(self.command);
+        let command = aphid_can::Message::ContactorCommand(self.command);
         let status = self.outputs.status;
-        self.can2 = std::iter::once((command, self.counter))
+        self.aphid_can = std::iter::once((command, self.counter))
             .chain(status.map(|status| (status.message, status.counter)))
             .map(|(message, counter)| (message.id(), message.encode(counter).to_vec()))
             .collect();
-        if !self.monitor_outputs.main_can1_standby {
+        if !self.monitor_outputs.main_ev_can_standby {
             self.ev_can = self
                 .outputs
                 .ev_can
@@ -831,16 +831,16 @@ impl Car {
 
     /// What the main MCU decodes in one step. It gets nothing from EV-CAN while
     /// the monitor holds its transceiver in standby.
-    fn receive(&mut self, inverter: Option<Frame>, can2: &[Frame], serial: &[u8]) -> Received {
+    fn receive(&mut self, inverter: Option<Frame>, aphid_can: &[Frame], serial: &[u8]) -> Received {
         let mut received = Received::default();
-        let on_ev_can = !self.monitor_outputs.main_can1_standby;
+        let on_ev_can = !self.monitor_outputs.main_ev_can_standby;
         if let Some((id, data)) = inverter.filter(|_| on_ev_can) {
             received.receive_ev_can(ev_can::Message::decode(id, &data).unwrap());
             self.reported_rpm = self.rpm;
         }
-        for (id, data) in can2 {
-            let (message, counter) = can2::Message::decode(*id, data).unwrap();
-            received.receive_can2(message, counter);
+        for (id, data) in aphid_can {
+            let (message, counter) = aphid_can::Message::decode(*id, data).unwrap();
+            received.receive_aphid_can(message, counter);
         }
         for &byte in serial.iter().filter(|_| !self.serial_to_main_cut) {
             if let Some(message) = self.main_decoder.push(byte) {
@@ -977,32 +977,35 @@ impl Car {
         self.outputs.monitor.safe_power_request
     }
 
-    /// What the VCM sends on CAN2 in the next 200 ms beside the contactor command.
+    /// What the VCM sends on Aphid-CAN in the next 200 ms beside the contactor command.
     /// The command is first in each step, with at most one message after it.
-    pub fn statuses(&mut self) -> Vec<can2::Message> {
+    pub fn statuses(&mut self) -> Vec<aphid_can::Message> {
         let mut statuses = Vec::new();
         for _ in 0..20 {
             self.step();
             let mut messages = self
-                .can2
+                .aphid_can
                 .iter()
-                .map(|(id, data)| can2::Message::decode(*id, data).unwrap().0);
+                .map(|(id, data)| aphid_can::Message::decode(*id, data).unwrap().0);
             let command = messages.next();
-            assert_eq!(command, Some(can2::Message::ContactorCommand(self.command)));
+            assert_eq!(
+                command,
+                Some(aphid_can::Message::ContactorCommand(self.command))
+            );
             statuses.extend(messages.next());
             assert_eq!(messages.next(), None);
         }
         statuses
     }
 
-    /// What the VCM tells about its faults on CAN2 in the next second.
+    /// What the VCM tells about its faults on Aphid-CAN in the next second.
     pub fn reports(&mut self) -> Vec<FaultReport> {
         let mut reports = Vec::new();
         for _ in 0..100 {
             self.step();
-            for (id, data) in &self.can2 {
-                let message = can2::Message::decode(*id, data).unwrap().0;
-                if let can2::Message::FaultStatus(FaultStatus::Latched(report)) = message
+            for (id, data) in &self.aphid_can {
+                let message = aphid_can::Message::decode(*id, data).unwrap().0;
+                if let aphid_can::Message::FaultStatus(FaultStatus::Latched(report)) = message
                     && !reports.contains(&report)
                 {
                     reports.push(report);

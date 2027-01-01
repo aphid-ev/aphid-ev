@@ -1,7 +1,7 @@
-//! The service mode, and the gateway between CAN2 and CAN1 that exists only in
+//! The service mode, and the gateway between Aphid-CAN and EV-CAN that exists only in
 //! it, from the `main-firmware` wiki page.
 //!
-//! Safety-relevant: the gateway is the only way from the service socket to CAN1,
+//! Safety-relevant: the gateway is the only way from the service socket to EV-CAN,
 //! where the inverter takes torque requests. It has a list of what passes, and not
 //! of what is stopped. It is open only with the contactors open.
 
@@ -20,12 +20,12 @@ pub const SERVICE_TIMEOUT: Duration = Duration::from_secs(5);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Bus {
     /// EV-CAN, with the inverter, the charger and the monitor.
-    Can1,
+    EvCan,
     /// With the service socket.
-    Can2,
+    AphidCan,
 }
 
-/// What a service tool does with a unit on CAN1.
+/// What a service tool does with a unit on EV-CAN.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Job {
@@ -46,10 +46,10 @@ impl Job {
         const RESET_REQUEST: u16 = RESET_REQUEST_BASE_ID + MONITOR;
 
         match (bus, id) {
-            (Bus::Can2, INVERTER_DIAGNOSTIC_REQUEST_ID)
-            | (Bus::Can1, INVERTER_DIAGNOSTIC_ANSWER_ID) => Some(Self::Inverter),
-            (Bus::Can2, CATCH | COMMAND | BLOCK_DATA | RESET_REQUEST)
-            | (Bus::Can1, WAKEUP_ID | RESPONSE_ID) => Some(Self::Monitor),
+            (Bus::AphidCan, INVERTER_DIAGNOSTIC_REQUEST_ID)
+            | (Bus::EvCan, INVERTER_DIAGNOSTIC_ANSWER_ID) => Some(Self::Inverter),
+            (Bus::AphidCan, CATCH | COMMAND | BLOCK_DATA | RESET_REQUEST)
+            | (Bus::EvCan, WAKEUP_ID | RESPONSE_ID) => Some(Self::Monitor),
             _ => None,
         }
     }
@@ -71,8 +71,8 @@ impl Gateway {
     pub fn forward(self, from: Bus, id: u16) -> Option<Bus> {
         let job = Job::of(from, id)?;
         (self == Self::Open(job)).then_some(match from {
-            Bus::Can1 => Bus::Can2,
-            Bus::Can2 => Bus::Can1,
+            Bus::EvCan => Bus::AphidCan,
+            Bus::AphidCan => Bus::EvCan,
         })
     }
 }
@@ -86,9 +86,9 @@ pub struct ServiceFrames {
 }
 
 impl ServiceFrames {
-    /// Takes the identifier of a frame from CAN2.
-    pub fn receive_can2(&mut self, id: u16) {
-        self.requested = Job::of(Bus::Can2, id).or(self.requested);
+    /// Takes the identifier of a frame from Aphid-CAN.
+    pub fn receive_aphid_can(&mut self, id: u16) {
+        self.requested = Job::of(Bus::AphidCan, id).or(self.requested);
     }
 }
 
@@ -189,14 +189,17 @@ mod tests {
     #[test]
     fn only_the_frames_of_the_job_pass() {
         let inverter = Gateway::Open(Job::Inverter);
-        assert_eq!(passing(inverter, Bus::Can2), [0x784]);
-        assert_eq!(passing(inverter, Bus::Can1), [0x78c]);
+        assert_eq!(passing(inverter, Bus::AphidCan), [0x784]);
+        assert_eq!(passing(inverter, Bus::EvCan), [0x78c]);
 
         let monitor = Gateway::Open(Job::Monitor);
-        assert_eq!(passing(monitor, Bus::Can2), [0x7b4, 0x7d4, 0x7e4, 0x7f4]);
-        assert_eq!(passing(monitor, Bus::Can1), [0x7ef, 0x7ff]);
+        assert_eq!(
+            passing(monitor, Bus::AphidCan),
+            [0x7b4, 0x7d4, 0x7e4, 0x7f4]
+        );
+        assert_eq!(passing(monitor, Bus::EvCan), [0x7ef, 0x7ff]);
 
-        for bus in [Bus::Can1, Bus::Can2] {
+        for bus in [Bus::EvCan, Bus::AphidCan] {
             assert_eq!(passing(Gateway::Closed, bus), []);
         }
     }
@@ -204,15 +207,15 @@ mod tests {
     #[test]
     fn a_frame_goes_to_the_other_bus() {
         let gateway = Gateway::Open(Job::Inverter);
-        assert_eq!(gateway.forward(Bus::Can2, 0x784), Some(Bus::Can1));
-        assert_eq!(gateway.forward(Bus::Can1, 0x78c), Some(Bus::Can2));
+        assert_eq!(gateway.forward(Bus::AphidCan, 0x784), Some(Bus::EvCan));
+        assert_eq!(gateway.forward(Bus::EvCan, 0x78c), Some(Bus::AphidCan));
     }
 
     #[test]
     fn a_frame_of_no_job_does_not_replace_a_request() {
         let mut frames = ServiceFrames::default();
         for id in [0x1d4, 0x784, 0x7b0, 0x7ef] {
-            frames.receive_can2(id);
+            frames.receive_aphid_can(id);
         }
         assert_eq!(frames, asking(Job::Inverter));
     }

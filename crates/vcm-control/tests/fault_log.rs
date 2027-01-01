@@ -2,7 +2,7 @@
 
 mod common;
 
-use can2::{Bms, BmsReason, Fault, FaultCode, FaultRecord, TripReason};
+use aphid_can::{Bms, BmsReason, Fault, FaultCode, FaultRecord, TripReason};
 use common::memory::Memory;
 use ecu_core::{Distance, Duration, Speed};
 use parameters::{Answer, LogWord, Refusal};

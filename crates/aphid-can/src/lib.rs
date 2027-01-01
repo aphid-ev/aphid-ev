@@ -1,4 +1,4 @@
-//! Messages between the DIY ECUs on CAN2, the vehicle bus.
+//! Messages between the DIY ECUs on Aphid-CAN, the vehicle bus.
 //!
 //! The bus runs classic CAN at 500 kbit/s with standard identifiers. Fields
 //! of more than one byte are big-endian.
@@ -367,7 +367,7 @@ impl TryFrom<u16> for Kind {
     }
 }
 
-/// The content of a CAN2 message, and the BMS that sent it.
+/// The content of an Aphid-CAN message, and the BMS that sent it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Message {
@@ -432,7 +432,7 @@ impl Message {
         }
     }
 
-    /// Whether this message keeps a node on CAN2 awake. Only those
+    /// Whether this message keeps a node on Aphid-CAN awake. Only those
     /// from the VCM do. If the messages of a BMS did, the two controllers
     /// would keep each other awake.
     pub fn keeps_awake(&self) -> bool {
@@ -502,7 +502,7 @@ impl Message {
         )
     }
 
-    /// Decodes a driver's frame. Extended and remote frames are not CAN2
+    /// Decodes a driver's frame. Extended and remote frames are not Aphid-CAN
     /// messages.
     pub fn from_can<F: embedded_can::Frame>(frame: &F) -> Result<(Self, AliveCounter), Error> {
         match frame.id() {

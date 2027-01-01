@@ -89,16 +89,17 @@ static LINK_BUFFER: ConstStaticCell<[u8; 128]> = ConstStaticCell::new([0; 128]);
 /// 40 MHz, but 36 MHz would leave only 5 ns to read its answer.
 const FRAM_CLOCK: Hertz = Hertz(18_000_000);
 
-/// How many frames for CAN2 wait outside the controller. Few, so that a contactor
+/// How many frames for Aphid-CAN wait outside the controller. Few, so that a contactor
 /// command is not held up.
-pub const CAN2_SEND_BUFFER: usize = 1;
-/// How many frames from CAN2 can wait for their task. The controller holds only
+pub const APHID_CAN_SEND_BUFFER: usize = 1;
+/// How many frames from Aphid-CAN can wait for their task. The controller holds only
 /// three, which a full bus fills in 0.7 ms, and a step can take longer. These last
 /// for 3.5 ms.
-const CAN2_RECEIVE_BUFFER: usize = 16;
+const APHID_CAN_RECEIVE_BUFFER: usize = 16;
 
-static CAN2_TO_SEND: ConstStaticCell<TxBuf<CAN2_SEND_BUFFER>> = ConstStaticCell::new(TxBuf::new());
-static CAN2_RECEIVED: ConstStaticCell<RxBuf<CAN2_RECEIVE_BUFFER>> =
+static APHID_CAN_TO_SEND: ConstStaticCell<TxBuf<APHID_CAN_SEND_BUFFER>> =
+    ConstStaticCell::new(TxBuf::new());
+static APHID_CAN_RECEIVED: ConstStaticCell<RxBuf<APHID_CAN_RECEIVE_BUFFER>> =
     ConstStaticCell::new(RxBuf::new());
 
 /// The FRAM, alone on its bus.
@@ -113,8 +114,8 @@ pub struct Board {
     pub analog: AnalogPins,
     pub to_ev_can: CanTx<'static>,
     pub from_ev_can: CanRx<'static>,
-    pub to_can2: BufferedCanSender,
-    pub from_can2: BufferedCanReceiver,
+    pub to_aphid_can: BufferedCanSender,
+    pub from_aphid_can: BufferedCanReceiver,
     pub to_monitor: UartTx<'static, Async>,
     pub from_monitor: RingBufferedUartRx<'static>,
     pub fram: Fram,
@@ -187,10 +188,10 @@ impl Board {
         // Only a bit rate that the clock cannot give is an error.
         let (to_monitor, from_monitor) = defmt::unwrap!(link).split();
 
-        let can2 = CanConfigurator::new(p.FDCAN1, p.PB8, p.PB9, Irqs);
-        let can2 = BusMode::Normal
-            .start(can2)
-            .buffered(CAN2_TO_SEND.take(), CAN2_RECEIVED.take());
+        let aphid_can = CanConfigurator::new(p.FDCAN1, p.PB8, p.PB9, Irqs);
+        let aphid_can = BusMode::Normal
+            .start(aphid_can)
+            .buffered(APHID_CAN_TO_SEND.take(), APHID_CAN_RECEIVED.take());
         let ev_can = CanConfigurator::new(p.FDCAN2, p.PB12, p.PB13, Irqs);
         let (to_ev_can, from_ev_can, _) = BusMode::Normal.start(ev_can).split();
 
@@ -206,8 +207,8 @@ impl Board {
             analog,
             to_ev_can,
             from_ev_can,
-            to_can2: can2.writer(),
-            from_can2: can2.reader(),
+            to_aphid_can: aphid_can.writer(),
+            from_aphid_can: aphid_can.reader(),
             to_monitor,
             from_monitor: from_monitor.into_ring_buffered(LINK_BUFFER.take()),
             fram: Fram::new(fram),

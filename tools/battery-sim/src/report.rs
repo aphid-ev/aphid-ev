@@ -2,8 +2,8 @@
 
 use std::fmt;
 
+use aphid_can::{Bms, BmsState, BmsStatus};
 use bms_control::state_of_charge::{CellEstimate, ChargeEstimate};
-use can2::{Bms, BmsState, BmsStatus};
 use ecu_core::{Fraction, Milliamperes};
 
 use crate::simulation::Simulation;

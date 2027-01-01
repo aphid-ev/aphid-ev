@@ -5,7 +5,7 @@
 //! Each ECU's crate declares a [`Table`], and the firmware and the manager
 //! app are built from the same one.
 //!
-//! - [`Request`] and [`Answer`] are the protocol on CAN2.
+//! - [`Request`] and [`Answer`] are the protocol on Aphid-CAN.
 //! - [`Server`] is the ECU's side of it. It checks every write against the
 //!   ECU's own table.
 //! - [`Store`] keeps the values in a byte-addressed memory, such as an FRAM.

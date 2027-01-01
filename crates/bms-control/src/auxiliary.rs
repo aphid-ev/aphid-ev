@@ -4,7 +4,7 @@
 //! closes. The `contactors` wiki page has the rules under "Auxiliary
 //! contacts".
 
-use can2::Contactors;
+use aphid_can::Contactors;
 use ecu_core::{Duration, Instant, Timeout};
 
 /// How long after a change of an output the contacts are read. A contactor

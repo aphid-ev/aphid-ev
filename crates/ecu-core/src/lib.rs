@@ -2,7 +2,7 @@
 //! ADC readings, time in
 //! milliseconds, debounce, timeout and low-pass filters, received values that are
 //! used only while recent, a heartbeat that tracks another unit's messages,
-//! the sleep rule of the nodes on CAN2, the latched fault set, the bounds of
+//! the sleep rule of the nodes on Aphid-CAN, the latched fault set, the bounds of
 //! a parameter, the tasks the watchdog guards, and the [`Application`] trait
 //! every ECU's application implements.
 //!

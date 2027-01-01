@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-can2 = { path = "../can2" }
+aphid-can = { path = "../aphid-can" }
 ecu-core = { path = "../ecu-core" }
 embedded-storage = "0.3.1"
 parameters = { path = "../parameters" }
@@ -22,4 +22,4 @@ proptest = "1.12.0"
 [features]
 # Serialize and deserialize `Inputs` and `Outputs`, to record a drive and
 # replay it in a test.
-serde = ["dep:serde", "can2/serde", "ecu-core/serde"]
+serde = ["dep:serde", "aphid-can/serde", "ecu-core/serde"]

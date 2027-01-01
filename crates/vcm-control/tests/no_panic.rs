@@ -1,6 +1,6 @@
 //! The step function does not panic, whatever it is given.
 
-use can2::{
+use aphid_can::{
     AliveCounter, BlockReason, Bms, BmsMeasurements, BmsState, BmsStatus, Contactors, Message,
     OpenReason, PackVoltage, StateOfCharge, StringCurrent, TripReason,
 };
@@ -237,7 +237,7 @@ fn received() -> impl Strategy<Value = Received> {
                     ..Received::default()
                 };
                 for (message, counter) in bms_messages {
-                    received.receive_can2(message, AliveCounter::new(counter));
+                    received.receive_aphid_can(message, AliveCounter::new(counter));
                 }
                 received
             },

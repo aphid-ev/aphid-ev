@@ -1,4 +1,4 @@
-//! Shows the driver display in a window, with simulated CAN2 messages.
+//! Shows the driver display in a window, with simulated Aphid-CAN messages.
 //!
 //! The window only holds the controls and copies the pixels. What the
 //! display does is in `display-control` and `display-ui`, as in the
@@ -7,7 +7,7 @@
 mod manual;
 mod simulator;
 
-use can2::{Direction, StateOfCharge, TripStatus, VehicleState};
+use aphid_can::{Direction, StateOfCharge, TripStatus, VehicleState};
 use display_control::{Distance, View};
 use ecu_core::{Power, Speed};
 use eframe::egui::{self, Color32, ColorImage, TextureHandle, TextureOptions, Ui};
@@ -71,7 +71,7 @@ impl Window {
         self.simulator.set_panel(panel);
 
         ui.separator();
-        ui.heading("CAN2 messages");
+        ui.heading("Aphid-CAN messages");
         ui.radio_value(&mut self.simulator.source, Source::Demo, "Demo");
         ui.radio_value(&mut self.simulator.source, Source::Manual, "Manual");
         ui.add_enabled_ui(self.simulator.source == Source::Manual, |ui| {
@@ -173,7 +173,7 @@ impl Manual {
         ui.checkbox(&mut self.connected, "Bus connected");
         ui.checkbox(
             &mut self.turn_signal,
-            "Turn signal lead live, not from CAN2",
+            "Turn signal lead live, not from Aphid-CAN",
         );
 
         let mut kmh = f32::from(self.status.speed.as_deci_kmh()) / 10.0;

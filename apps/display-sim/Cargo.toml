@@ -1,13 +1,13 @@
 [package]
 name = "display-sim"
 version = "0.1.0"
-description = "Shows the driver display on the PC with simulated CAN2 messages"
+description = "Shows the driver display on the PC with simulated Aphid-CAN messages"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
-can2 = { path = "../../crates/can2" }
+aphid-can = { path = "../../crates/aphid-can" }
 display-control = { path = "../../crates/display-control" }
 display-ui = { path = "../../crates/display-ui" }
 ecu-core = { path = "../../crates/ecu-core" }

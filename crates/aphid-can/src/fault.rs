@@ -13,7 +13,7 @@ use strum::{FromRepr, VariantArray};
 /// `Monitor` are found by its monitor MCU, the others by its main MCU.
 /// [`Fault::text`] describes each one.
 ///
-/// The number is the code on CAN2. It keeps its meaning for good: the code of a
+/// The number is the code on Aphid-CAN. It keeps its meaning for good: the code of a
 /// removed fault is not used again. 0 stands for no fault.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, VariantArray, FromRepr)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -117,18 +117,18 @@ impl Fault {
             },
             Self::FrontBmsLost => FaultText {
                 name: "Front BMS lost",
-                description: "The BMS of the front pack stopped sending on CAN2 for 100 ms.",
+                description: "The BMS of the front pack stopped sending on Aphid-CAN for 100 ms.",
                 causes: &[
                     "The BMS has reset or lost its 12 V supply.",
-                    "A wire of CAN2 is broken or shorted.",
+                    "A wire of Aphid-CAN is broken or shorted.",
                 ],
             },
             Self::RearBmsLost => FaultText {
                 name: "Rear BMS lost",
-                description: "The BMS of the rear pack stopped sending on CAN2 for 100 ms.",
+                description: "The BMS of the rear pack stopped sending on Aphid-CAN for 100 ms.",
                 causes: &[
                     "The BMS has reset or lost its 12 V supply.",
-                    "A wire of CAN2 is broken or shorted.",
+                    "A wire of Aphid-CAN is broken or shorted.",
                 ],
             },
             Self::FrontBmsMissing => FaultText {
@@ -136,7 +136,7 @@ impl Fault {
                 description: "The BMS of the front pack did not report within 500 ms after the VCM woke, or it was still blocked then.",
                 causes: &[
                     "The BMS has no 12 V supply.",
-                    "A wire of CAN2 is broken or shorted.",
+                    "A wire of Aphid-CAN is broken or shorted.",
                     "The BMS has no valid measurements.",
                 ],
             },
@@ -145,7 +145,7 @@ impl Fault {
                 description: "The BMS of the rear pack did not report within 500 ms after the VCM woke, or it was still blocked then.",
                 causes: &[
                     "The BMS has no 12 V supply.",
-                    "A wire of CAN2 is broken or shorted.",
+                    "A wire of Aphid-CAN is broken or shorted.",
                     "The BMS has no valid measurements.",
                 ],
             },
@@ -154,7 +154,7 @@ impl Fault {
                 description: "A BMS stopped following the contactor commands while the contactors were closed or closing.",
                 causes: &[
                     "The BMS has reset.",
-                    "The contactor commands did not reach the BMS on CAN2.",
+                    "The contactor commands did not reach the BMS on Aphid-CAN.",
                     "The front pack was told to close without precharge.",
                 ],
             },

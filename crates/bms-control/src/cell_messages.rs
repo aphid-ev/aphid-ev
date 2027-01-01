@@ -1,10 +1,10 @@
-//! When the BMS sends its cells and temperatures on CAN2, and in which order.
+//! When the BMS sends its cells and temperatures on Aphid-CAN, and in which order.
 //!
 //! The VCM balances to the lowest cell and ends a charge on the highest one.
 //! The single values are there to log and show. The `contactors` wiki page
-//! has the messages under "CAN2 traffic".
+//! has the messages under "Aphid-CAN traffic".
 
-use can2::{
+use aphid_can::{
     CELL_EXTREMES_PERIOD_MS, CELL_VALUES_PERIOD_MS, CellExtremes, CellValues, TemperatureGroup,
     VoltageGroup,
 };
@@ -92,7 +92,7 @@ impl CellMessages {
 mod tests {
     use super::*;
     use crate::inputs::{BOARDS, BoardReading, CELLS_PER_BOARD, CellReading, SENSORS_PER_BOARD};
-    use can2::{CellVoltage, Celsius};
+    use aphid_can::{CellVoltage, Celsius};
 
     const CELLS: usize = BOARDS * CELLS_PER_BOARD;
     const SENSORS: usize = BOARDS * SENSORS_PER_BOARD;

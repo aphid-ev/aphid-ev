@@ -4,7 +4,7 @@
 //! Safety-relevant: a wrong target must not empty the cells. The `bms` wiki
 //! page has the rules under "Balancing".
 
-use can2::CellVoltage;
+use aphid_can::CellVoltage;
 use ecu_core::{Bounds, Duration, Instant, Milliamperes, Millivolts, OutOfBounds};
 
 use crate::inputs::{BOARDS, CELLS_PER_BOARD, PerCell};

@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-can2 = { path = "../can2" }
+aphid-can = { path = "../aphid-can" }
 ecu-core = { path = "../ecu-core" }
 
 [dev-dependencies]

@@ -23,7 +23,7 @@
 //! | `ACCEL2_MON_AIN` | PB15, ADC2 | |
 //! | `MON_LED` | PA15 | off, it has no use yet |
 //! | `MAIN_NRST_CMD` | PB5 | open drain, low = main MCU in reset |
-//! | `CAN1_STB` | PB7 | high = main MCU off CAN1, pulled up on the board |
+//! | `CAN1_STB` | PB7 | high = main MCU off EV-CAN, pulled up on the board |
 //! | `CAN1_MON_RX` / `CAN1_MON_TX` | PB8 / PB9, FDCAN1 | PB8 is also BOOT0, see the option bytes on the wiki |
 //! | HSE | PF0 / PF1 | 16 MHz crystal |
 
@@ -64,7 +64,7 @@ pub struct Board {
     pub controls: Controls,
     pub switches: Switches,
     pub analog: Analog,
-    /// CAN1, only to receive: the half that sends does not exist.
+    /// EV-CAN, only to receive: the half that sends does not exist.
     pub ev_can: CanRx<'static>,
     pub to_main: UartTx<'static, Async>,
     pub from_main: RingBufferedUartRx<'static>,
@@ -77,7 +77,7 @@ impl Board {
     pub fn new(p: Peripherals) -> Self {
         let controls = Controls {
             safe_power: Output::new(p.PA4, Level::Low, Speed::Low),
-            main_can1_standby: Output::new(p.PB7, Level::Low, Speed::Low),
+            main_ev_can_standby: Output::new(p.PB7, Level::Low, Speed::Low),
             main_reset: OutputOpenDrain::new(p.PB5, Level::High, Speed::Low),
             high_side_select0: Output::new(p.PA6, Level::Low, Speed::Low),
             high_side_select1: Output::new(p.PA7, Level::Low, Speed::Low),
@@ -132,7 +132,7 @@ impl Board {
 /// The output pins.
 pub struct Controls {
     safe_power: Output<'static>,
-    main_can1_standby: Output<'static>,
+    main_ev_can_standby: Output<'static>,
     main_reset: OutputOpenDrain<'static>,
     high_side_select0: Output<'static>,
     high_side_select1: Output<'static>,
@@ -150,8 +150,8 @@ impl Controls {
     /// Sets every pin, SAFE PWR first.
     pub fn apply(&mut self, outputs: &Outputs) {
         self.safe_power.set_level(outputs.safe_power.into());
-        self.main_can1_standby
-            .set_level(outputs.main_can1_standby.into());
+        self.main_ev_can_standby
+            .set_level(outputs.main_ev_can_standby.into());
         self.main_reset.set_level((!outputs.main_reset).into());
         self.select(outputs.high_side_select);
     }

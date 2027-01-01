@@ -1,7 +1,7 @@
 //! Checks the monitor MCU runs on the main MCU's behaviour. Each check takes
 //! the time of the control cycle, so tests drive time by passing `now`.
 
-use can2::Direction;
+use aphid_can::Direction;
 use ecu_core::{Debounce, Duration, Instant, MillinewtonMetres};
 use ev_can::TorqueRequest;
 use vcm_common::torque::{

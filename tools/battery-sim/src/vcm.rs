@@ -5,7 +5,7 @@
 //! for welded contactors, and never clears a trip. It starts again by itself after an open request or a block, where
 //! the car waits for the next key cycle.
 
-use can2::{
+use aphid_can::{
     Bms, BmsMeasurements, BmsState, BmsStatus, CellExtremes, CellVoltage, ContactorCommand,
     Contactors, CurrentLimit, Feed, Message, Numbered, RearContactors,
 };

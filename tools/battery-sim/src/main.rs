@@ -64,7 +64,7 @@ struct Args {
     /// The noise of the cell voltages, in mV.
     #[arg(long, default_value_t = 0.0)]
     cell_noise: f64,
-    /// The part of the messages on CAN2 that is lost, in percent.
+    /// The part of the messages on Aphid-CAN that is lost, in percent.
     #[arg(long, default_value_t = 0.0)]
     lost_messages: f64,
     /// Where to write the CSV file.

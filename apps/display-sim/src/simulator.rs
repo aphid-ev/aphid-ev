@@ -1,8 +1,8 @@
 //! The display without a window: the same application and drawing as in the
-//! firmware, fed with CAN2 frames.
+//! firmware, fed with Aphid-CAN frames.
 
 use crate::manual::Manual;
-use can2::Message;
+use aphid_can::Message;
 use display_control::demo::Demo;
 use display_control::{Display, Inputs, View};
 use display_ui::assets::{Assets, ROUND_480, ROUND_720};
@@ -35,7 +35,7 @@ impl Panel {
     }
 }
 
-/// Where the CAN2 frames come from.
+/// Where the Aphid-CAN frames come from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
     Demo,
@@ -145,7 +145,7 @@ impl Simulator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use can2::{Direction, StateOfCharge, TripStatus, VehicleState, VehicleStatus};
+    use aphid_can::{Direction, StateOfCharge, TripStatus, VehicleState, VehicleStatus};
     use display_control::NeedleSpeed;
     use ecu_core::{Distance, Power, Speed};
 

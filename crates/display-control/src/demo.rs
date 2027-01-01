@@ -5,13 +5,13 @@
 //! the bus goes silent for two seconds, reverse, and a charge. The turn
 //! signal flashes while the car slows down.
 
-use can2::{
+use aphid_can::{
     AliveCounter, Direction, Message, StateOfCharge, TRIP_STATUS_PERIOD_MS, TripStatus,
     VEHICLE_STATUS_PERIOD_MS, VehicleState, VehicleStatus,
 };
 use ecu_core::{Distance, Duration, Instant, Power, Speed, Timeout};
 
-/// An encoded CAN2 frame, as it would arrive from the bus.
+/// An encoded Aphid-CAN frame, as it would arrive from the bus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Frame {
     pub id: u16,

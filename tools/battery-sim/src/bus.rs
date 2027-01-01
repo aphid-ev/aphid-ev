@@ -1,9 +1,9 @@
-//! CAN2 between the simulated units. Every message goes through the encoder
-//! and the decoder of `can2`.
+//! Aphid-CAN between the simulated units. Every message goes through the encoder
+//! and the decoder of `aphid-can`.
 
 use std::collections::BTreeMap;
 
-use can2::{AliveCounter, Message, Numbered};
+use aphid_can::{AliveCounter, Message, Numbered};
 
 use crate::random::Random;
 
@@ -50,7 +50,7 @@ impl Bus {
     ///
     /// # Panics
     ///
-    /// When a frame does not decode, which is a fault in `can2`.
+    /// When a frame does not decode, which is a fault in `aphid-can`.
     pub fn deliver(&mut self, lost: f64) -> Vec<Numbered<Message>> {
         let random = &mut self.random;
         self.sent
@@ -68,7 +68,7 @@ impl Bus {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use can2::{Bms, BmsMeasurements, BmsStatus, StringCurrent};
+    use aphid_can::{Bms, BmsMeasurements, BmsStatus, StringCurrent};
 
     #[test]
     fn a_message_arrives_once_with_a_counter_for_its_kind() {
