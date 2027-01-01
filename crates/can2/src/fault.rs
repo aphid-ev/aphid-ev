@@ -45,6 +45,7 @@ pub enum Fault {
     GearLever = 23,
     BmsOpenRequest = 24,
     BmsTrip = 25,
+    ParametersNotLoaded = 26,
     MonitorInterlockOpen = 64,
     MonitorMainLost = 65,
     MonitorTorqueRequestLost = 66,
@@ -281,6 +282,15 @@ impl Fault {
                     "The VCM did not open the contactors when the BMS asked for it.",
                 ],
             },
+            Self::ParametersNotLoaded => FaultText {
+                name: "Parameters not loaded",
+                description: "The VCM could not use all of its saved parameters, and runs on default values.",
+                causes: &[
+                    "New firmware does not accept a saved value.",
+                    "The power was lost during the first save.",
+                    "The FRAM of the VCM is damaged or does not answer.",
+                ],
+            },
             Self::MonitorInterlockOpen => FaultText {
                 name: "Monitor interlock open",
                 description: "The monitor of the VCM read the high voltage interlock loop as open, and cut the supply of the contactors.",
@@ -515,7 +525,7 @@ mod tests {
 
     /// The codes are written out here, so that a change of one fails. A new
     /// fault is added to this table, and no line of it ever changes.
-    const CODES: [(u8, Fault); 33] = [
+    const CODES: [(u8, Fault); 34] = [
         (1, Fault::InterlockOpen),
         (2, Fault::MonitorLost),
         (3, Fault::InverterLost),
@@ -541,6 +551,7 @@ mod tests {
         (23, Fault::GearLever),
         (24, Fault::BmsOpenRequest),
         (25, Fault::BmsTrip),
+        (26, Fault::ParametersNotLoaded),
         (64, Fault::MonitorInterlockOpen),
         (65, Fault::MonitorMainLost),
         (66, Fault::MonitorTorqueRequestLost),

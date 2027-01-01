@@ -2,11 +2,13 @@
 //! VCM.
 
 use ecu_core::Fraction;
+use parameters::{Range, Request};
 use proptest::prelude::*;
 use vcm_common::link::MonitorState;
 use vcm_control::Config;
 use vcm_control::contactors::State;
 use vcm_control::driver::PedalCalibration;
+use vcm_control::settings::TABLE;
 use vcm_supervisor::monitor::DriveConditions;
 
 use crate::car::{Car, Lever};
@@ -43,6 +45,33 @@ fn driver() -> impl Strategy<Value = Event> {
     ]
 }
 
+/// A write to any parameter, from one end of its range to the other.
+fn write() -> impl Strategy<Value = Request> {
+    let part = prop_oneof![Just(0), Just(1_000), 0..=1_000i64];
+    (0..TABLE.parameters().len(), part).prop_map(|(index, part)| {
+        let parameter = &TABLE.parameters()[index];
+        let between = |min: i64, max: i64| min + (max - min) * part / 1_000;
+        let bits = match parameter.range {
+            Range::U32 { min, max, .. } => u32::try_from(between(min.into(), max.into())).unwrap(),
+            Range::I32 { min, max, .. } => i32::try_from(between(min.into(), max.into()))
+                .unwrap()
+                .cast_unsigned(),
+            Range::Bool { .. } => panic!("not in the table"),
+        };
+        Request::Write {
+            id: parameter.id,
+            bits,
+        }
+    })
+}
+
+/// What happens while someone tunes the car.
+#[derive(Debug, Clone)]
+enum Tuning {
+    Driver(Event),
+    Tool(Request),
+}
+
 proptest! {
     /// Lifting off and braking at full pedal are among the inputs. The monitor
     /// then allows 200 ms for the torque to fall.
@@ -56,6 +85,42 @@ proptest! {
         let mut car = Car::with_config(config).drive(lever);
         for (event, steps) in events {
             event.apply(&mut car);
+            for _ in 0..steps {
+                car.step();
+                prop_assert_eq!(car.monitor_state(), MonitorState::Active);
+                prop_assert_eq!(car.vcm.contactor_state(), State::Closed);
+            }
+        }
+    }
+
+    /// A passenger changes parameters while the car drives. The VCM refuses the
+    /// writes that break a rule.
+    #[test]
+    fn the_monitor_never_trips_while_the_parameters_change(
+        before in proptest::collection::vec(write(), 0..20),
+        reverse in any::<bool>(),
+        events in proptest::collection::vec(
+            (
+                prop_oneof![driver().prop_map(Tuning::Driver), write().prop_map(Tuning::Tool)],
+                1..60u32,
+            ),
+            1..60,
+        ),
+    ) {
+        let lever = if reverse { Lever::Pushed } else { Lever::Pulled };
+        let mut car = Car::new();
+        for request in before {
+            car.ask(request);
+        }
+        let mut car = car.drive(lever);
+        for (event, steps) in events {
+            match event {
+                Tuning::Driver(event) => event.apply(&mut car),
+                Tuning::Tool(request) => {
+                    car.ask(request);
+                    prop_assert_eq!(car.config.check(), Ok(()));
+                }
+            }
             for _ in 0..steps {
                 car.step();
                 prop_assert_eq!(car.monitor_state(), MonitorState::Active);

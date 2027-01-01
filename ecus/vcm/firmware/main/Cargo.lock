@@ -301,6 +301,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "drivers"
+version = "0.1.0"
+dependencies = [
+ "embedded-hal 1.0.0",
+ "embedded-storage",
+]
+
+[[package]]
 name = "ecu-common"
 version = "0.1.0"
 dependencies = [
@@ -571,6 +579,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "embedded-hal-bus"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "513e0b3a8fb7d3013a8ae17a834283f170deaf7d0eeab0a7c1a36ad4dd356d22"
+dependencies = [
+ "critical-section",
+ "embedded-hal 1.0.0",
+]
+
+[[package]]
 name = "embedded-hal-nb"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -822,6 +840,16 @@ checksum = "fd402d00b0fb94c5aee000029204a46884b1262e0c443f166d86d2c0747e1a1a"
 dependencies = [
  "cortex-m",
  "defmt 1.2.0",
+]
+
+[[package]]
+name = "parameters"
+version = "0.1.0"
+dependencies = [
+ "boot-protocol",
+ "crc",
+ "embedded-can",
+ "embedded-storage",
 ]
 
 [[package]]
@@ -1249,7 +1277,9 @@ version = "0.1.0"
 dependencies = [
  "can2",
  "ecu-core",
+ "embedded-storage",
  "ev-can",
+ "parameters",
  "vcm-common",
 ]
 
@@ -1257,19 +1287,23 @@ dependencies = [
 name = "vcm-main"
 version = "0.1.0"
 dependencies = [
+ "boot-protocol",
  "can2",
  "cortex-m",
  "cortex-m-rt",
  "defmt 1.2.0",
  "defmt-rtt",
+ "drivers",
  "ecu-common",
  "ecu-core",
  "embassy-executor",
  "embassy-stm32",
  "embassy-sync",
  "embassy-time",
+ "embedded-hal-bus",
  "ev-can",
  "panic-probe",
+ "parameters",
  "static_cell",
  "vcm-common",
  "vcm-control",

@@ -242,3 +242,32 @@ fn a_table_may_fill_its_copy() {
     let (values, _) = TIGHT.load(&mut memory, &TABLE);
     assert_eq!(values.get(PEDAL), Some(Value::U32(2)));
 }
+
+/// As after an update to a firmware with a new rule.
+#[test]
+fn values_that_break_the_rule_of_the_table_are_replaced_by_the_defaults() {
+    static STRICTER: Table<4> = Table::new([PEDAL_ROW, TEMPERATURE_ROW, FAN_ROW, ODOMETER_ROW])
+        .with_rule(|values| {
+            values.get(FAN) == Some(Value::Bool(true)) || values.get(PEDAL) == Some(Value::U32(700))
+        });
+    let mut server = Server::new(Values::defaults(&TABLE), VERSION);
+    let mut memory = Memory::blank();
+    for (id, value) in [
+        (FAN, Value::Bool(false)),
+        (TEMPERATURE, Value::I32(-100)),
+        (PEDAL, Value::U32(700)),
+    ] {
+        let _ = server.handle(Request::write(id, value), EcuState::Safe);
+        let _ = server.save(&STORE, &mut memory);
+        let (values, loaded) = STORE.load(&mut memory, &STRICTER);
+        if id == PEDAL {
+            assert_eq!(loaded, SAVED);
+            assert_eq!(values.get(TEMPERATURE), Some(Value::I32(-100)));
+        } else {
+            assert_eq!(loaded, Loaded::Conflict);
+            for parameter in STRICTER.parameters() {
+                assert_eq!(values.get(parameter.id), Some(parameter.range.default()));
+            }
+        }
+    }
+}

@@ -48,6 +48,7 @@ fault report also says which BMS it was and the reason that it gave.
 | 23 | Gear lever fault | The switches of the gear lever gave a reading that is not possible for 100 ms. The lever is ignored. | A wire of the gear lever is broken. A switch of the gear lever is damaged. |
 | 24 | BMS asked to open | A BMS asked the VCM to open the contactors to protect its cells. | A voltage, a temperature or the current passed a limit, or a measurement was lost. The reason of the BMS says which. |
 | 25 | BMS tripped | A BMS opened its contactors by itself to protect its cells. | A short circuit on the high voltage bus. The lead of the current shunt is broken. The VCM did not open the contactors when the BMS asked for it. |
+| 26 | Parameters not loaded | The VCM could not use all of its saved parameters, and runs on default values. | New firmware does not accept a saved value. The power was lost during the first save. The FRAM of the VCM is damaged or does not answer. |
 
 # Monitor {#monitor}
 

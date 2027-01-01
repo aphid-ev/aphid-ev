@@ -771,6 +771,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
+name = "drivers"
+version = "0.1.0"
+dependencies = [
+ "embedded-hal",
+ "embedded-storage",
+]
+
+[[package]]
 name = "ecolor"
 version = "0.38.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -923,6 +931,12 @@ checksum = "e9d2e857f87ac832df68fa498d18ddc679175cf3d2e4aa893988e5601baf9438"
 dependencies = [
  "nb",
 ]
+
+[[package]]
+name = "embedded-hal"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "361a90feb7004eca4019fb28352a9465666b24f840f5c3cddf0ff13920590b89"
 
 [[package]]
 name = "embedded-io"
@@ -3204,7 +3218,9 @@ dependencies = [
  "bms-control",
  "can2",
  "ecu-core",
+ "embedded-storage",
  "ev-can",
+ "parameters",
  "postcard",
  "proptest",
  "serde",

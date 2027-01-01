@@ -4,7 +4,8 @@ mod common;
 
 use common::*;
 use parameters::{
-    Action, Answer, EcuState, Info, NotLive, ParameterId, Refusal, Request, Server, Value, Values,
+    Access, Action, Answer, EcuState, Info, NotLive, Parameter, ParameterId, Refusal, Request,
+    Server, Table, Value, Values,
 };
 
 fn server() -> Server<4> {
@@ -242,4 +243,132 @@ fn the_application_updates_only_live_parameters() {
         server.update_live(ParameterId::new(3), Value::U32(1)),
         Err(NotLive)
     );
+}
+
+const START: ParameterId = PEDAL;
+const END: ParameterId = ParameterId::new(2);
+
+/// A start in mV that has to be below an end, and is measured.
+static MEASURED: Table<2> = Table::new([
+    Parameter {
+        access: Access::Measured,
+        ..PEDAL_ROW
+    },
+    Parameter {
+        id: END,
+        range: parameters::Range::U32 {
+            default: 1_000,
+            min: 0,
+            max: 5_000,
+        },
+        access: Access::Always,
+        ..PEDAL_ROW
+    },
+])
+.with_rule(|values| {
+    let bits = |id| values.get(id).map(Value::to_bits);
+    bits(START) < bits(END)
+});
+
+fn is_unsaved(server: &mut Server<2>) -> bool {
+    matches!(
+        server.handle(Request::Info, EcuState::NotSafe),
+        Action::Answer(Answer::Info(Info {
+            unsaved_changes: true,
+            ..
+        }))
+    )
+}
+
+#[test]
+fn a_write_that_breaks_the_rule_of_the_table_changes_nothing() {
+    let mut server = Server::new(Values::defaults(&MEASURED), VERSION);
+
+    let request = Request::write(END, Value::U32(500));
+    assert_eq!(
+        server.handle(request, EcuState::Safe),
+        refused(request, Refusal::Conflict)
+    );
+    assert_eq!(server.values().get(END), Some(Value::U32(1_000)));
+    assert!(!is_unsaved(&mut server));
+
+    let request = Request::write(END, Value::U32(501));
+    assert_eq!(
+        server.handle(request, EcuState::Safe),
+        written(END, Value::U32(501))
+    );
+    assert!(is_unsaved(&mut server));
+}
+
+#[test]
+fn a_parameter_that_is_measured_cannot_be_written() {
+    let mut server = Server::new(Values::defaults(&MEASURED), VERSION);
+
+    // Also the value that it has, and one outside its bounds.
+    for value in [500, 600, 6_000] {
+        let request = Request::write(START, Value::U32(value));
+        assert_eq!(
+            server.handle(request, EcuState::Safe),
+            refused(request, Refusal::OnlyMeasured)
+        );
+    }
+    assert_eq!(server.values().get(START), Some(Value::U32(500)));
+}
+
+#[test]
+fn only_a_parameter_for_it_is_measured_and_only_in_the_safe_state() {
+    let mut server = Server::new(Values::defaults(&MEASURED), VERSION);
+    for (id, state, reason) in [
+        (START, EcuState::NotSafe, Refusal::NotInSafeState),
+        (END, EcuState::Safe, Refusal::NotMeasurable),
+        (FAN, EcuState::Safe, Refusal::UnknownParameter),
+    ] {
+        let request = Request::Measure(id);
+        assert_eq!(server.handle(request, state), refused(request, reason));
+    }
+}
+
+#[test]
+fn a_measured_value_is_checked_and_then_in_use() {
+    let mut server = Server::new(Values::defaults(&MEASURED), VERSION);
+    let request = Request::Measure(START);
+    for (measured, answer, in_use) in [
+        (
+            None,
+            Answer::refuse(request, Refusal::NotMeasurable),
+            Value::U32(500),
+        ),
+        (
+            Some(Value::U32(5_001)),
+            Answer::refuse(request, Refusal::OutOfBounds),
+            Value::U32(500),
+        ),
+        (
+            Some(Value::I32(600)),
+            Answer::refuse(request, Refusal::OutOfBounds),
+            Value::U32(500),
+        ),
+        (
+            Some(Value::U32(1_000)),
+            Answer::refuse(request, Refusal::Conflict),
+            Value::U32(500),
+        ),
+        (
+            Some(Value::U32(600)),
+            Answer::Measured {
+                id: START,
+                bits: 600,
+            },
+            Value::U32(600),
+        ),
+    ] {
+        let Action::Measure(measurement) = server.handle(request, EcuState::Safe) else {
+            panic!("not a measurement");
+        };
+        assert_eq!(measurement.id(), START);
+        assert!(!is_unsaved(&mut server));
+        assert_eq!(server.finish_measurement(measurement, measured), answer);
+        assert_eq!(server.values().get(START), Some(in_use));
+    }
+    assert!(is_unsaved(&mut server));
 }

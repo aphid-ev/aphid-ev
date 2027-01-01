@@ -8,7 +8,8 @@
 //!
 //! Safety-relevant: the contactor sequence, the fault reactions, the
 //! heartbeat timeouts, the pedal position, the brake state, the direction
-//! rules, the vehicle states and the torque request live here. Change them only with a test that covers the change.
+//! rules, the vehicle states, the torque request and the writes to parameters
+//! live here. Change them only with a test that covers the change.
 
 // Tests link the standard test harness, so std is only excluded otherwise.
 #![cfg_attr(not(test), no_std)]
@@ -32,6 +33,7 @@ pub mod inputs;
 pub mod outputs;
 pub mod proximity;
 mod report;
+pub mod settings;
 pub mod speed;
 pub mod stop_lamps;
 pub mod torque;
@@ -42,4 +44,5 @@ pub use config::Config;
 pub use fault::{Fault, Faults, Reaction};
 pub use inputs::Inputs;
 pub use outputs::Outputs;
+pub use settings::Settings;
 pub use vcm::{BMS_FIRST_STATUS, HEARTBEAT_TIMEOUT, MONITOR_FIRST_MESSAGE, Vcm};

@@ -27,6 +27,9 @@ pub enum Action {
     /// Store the new value of this live parameter, and send the answer of
     /// [`Server::finish_live_write`].
     WriteLive(LiveWrite),
+    /// Measure this parameter, and send the answer of
+    /// [`Server::finish_measurement`].
+    Measure(Measurement),
 }
 
 /// An accepted write to a live parameter, which the application stores
@@ -44,6 +47,19 @@ impl LiveWrite {
 
     pub const fn value(&self) -> Value {
         self.value
+    }
+}
+
+/// An accepted request to measure a parameter, which only the application can
+/// do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Measurement {
+    id: ParameterId,
+}
+
+impl Measurement {
+    pub const fn id(&self) -> ParameterId {
+        self.id
     }
 }
 
@@ -107,6 +123,7 @@ impl<const N: usize> Server<N> {
                 Answer::DefaultsRestored
             }
             Request::FirmwareVersion => Answer::FirmwareVersion(self.firmware),
+            Request::Measure(id) => return self.measure(id, state),
             Request::Unknown { .. } => return Err(Refusal::UnknownCommand),
         };
 
@@ -119,6 +136,9 @@ impl<const N: usize> Server<N> {
             .table()
             .get(id)
             .ok_or(Refusal::UnknownParameter)?;
+        if parameter.access == Access::Measured {
+            return Err(Refusal::OnlyMeasured);
+        }
         let value = parameter
             .range
             .checked_from_bits(bits)
@@ -130,10 +150,61 @@ impl<const N: usize> Server<N> {
         Ok(match parameter.persistence {
             Persistence::Live => Action::WriteLive(LiveWrite { id, value }),
             Persistence::Saved => {
-                self.unsaved_changes |= self.values.set(id, value);
+                self.change(id, value)?;
                 Action::Answer(Answer::Written { id, bits })
             }
         })
+    }
+
+    /// Changes a saved parameter to `value`, which is within its bounds, if
+    /// that fits together with the others.
+    fn change(&mut self, id: ParameterId, value: Value) -> Result<(), Refusal> {
+        let mut values = self.values.clone();
+        let changed = values.set(id, value);
+        if !values.fit_together() {
+            return Err(Refusal::Conflict);
+        }
+        self.values = values;
+        self.unsaved_changes |= changed;
+        Ok(())
+    }
+
+    fn measure(&self, id: ParameterId, state: EcuState) -> Result<Action, Refusal> {
+        let parameter = self
+            .values
+            .table()
+            .get(id)
+            .ok_or(Refusal::UnknownParameter)?;
+        if parameter.access != Access::Measured {
+            return Err(Refusal::NotMeasurable);
+        }
+        if state != EcuState::Safe {
+            return Err(Refusal::NotInSafeState);
+        }
+
+        Ok(Action::Measure(Measurement { id }))
+    }
+
+    /// Ends an [`Action::Measure`]. `measured` is `None` when the application
+    /// cannot measure the parameter now.
+    pub fn finish_measurement(
+        &mut self,
+        measurement: Measurement,
+        measured: Option<Value>,
+    ) -> Answer {
+        let Measurement { id } = measurement;
+        let result = measured.ok_or(Refusal::NotMeasurable).and_then(|value| {
+            let parameter = self.values.table().get(id);
+            if parameter.is_some_and(|parameter| parameter.range.contains(value)) {
+                self.change(id, value).map(|()| value.to_bits())
+            } else {
+                Err(Refusal::OutOfBounds)
+            }
+        });
+        match result {
+            Ok(bits) => Answer::Measured { id, bits },
+            Err(reason) => Answer::refuse(Request::Measure(id), reason),
+        }
     }
 
     /// Stores the values in use, for [`Action::Save`].

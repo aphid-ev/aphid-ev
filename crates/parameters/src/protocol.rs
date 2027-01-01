@@ -28,6 +28,7 @@ const WRITE: u8 = 2;
 const SAVE: u8 = 3;
 const RESTORE_DEFAULTS: u8 = 4;
 const FIRMWARE_VERSION: u8 = 5;
+const MEASURE: u8 = 6;
 
 const STATUS_OK: u8 = 0;
 
@@ -102,6 +103,9 @@ pub enum Request {
     Save,
     RestoreDefaults,
     FirmwareVersion,
+    /// Sets a parameter with [`Access::Measured`](crate::Access::Measured) to
+    /// what the ECU measures now.
+    Measure(ParameterId),
     /// A command from a later version. The ECU answers that it does not know
     /// it.
     Unknown {
@@ -127,6 +131,7 @@ impl Request {
             Self::Save => (SAVE, 0, 0),
             Self::RestoreDefaults => (RESTORE_DEFAULTS, 0, 0),
             Self::FirmwareVersion => (FIRMWARE_VERSION, 0, 0),
+            Self::Measure(id) => (MEASURE, id.get(), 0),
             Self::Unknown { command, id } => (command, id.get(), 0),
         };
         Frame::new(REQUEST_BASE_ID, node, [command, 0], id, bits)
@@ -148,6 +153,7 @@ impl Request {
             SAVE => Self::Save,
             RESTORE_DEFAULTS => Self::RestoreDefaults,
             FIRMWARE_VERSION => Self::FirmwareVersion,
+            MEASURE => Self::Measure(id),
             command => Self::Unknown { command, id },
         };
 
@@ -164,6 +170,12 @@ pub enum Refusal {
     OutOfBounds = 3,
     NotInSafeState = 4,
     NotStored = 5,
+    /// The value does not fit together with that of another parameter.
+    Conflict = 6,
+    /// The parameter cannot be written, only measured.
+    OnlyMeasured = 7,
+    /// The ECU cannot measure the parameter at all, or not now.
+    NotMeasurable = 8,
 }
 
 impl TryFrom<u8> for Refusal {
@@ -176,6 +188,9 @@ impl TryFrom<u8> for Refusal {
             3 => Self::OutOfBounds,
             4 => Self::NotInSafeState,
             5 => Self::NotStored,
+            6 => Self::Conflict,
+            7 => Self::OnlyMeasured,
+            8 => Self::NotMeasurable,
             _ => return Err(Error::BadValue),
         })
     }
@@ -212,6 +227,11 @@ pub enum Answer {
     /// Major, minor and patch in bytes 4 to 6. It does not depend on the
     /// table, so an app with any table can read it.
     FirmwareVersion(SemVer),
+    /// The value that was measured, which is now in use.
+    Measured {
+        id: ParameterId,
+        bits: u32,
+    },
     /// The request changed nothing. `command` and `id` are those of the
     /// request.
     Refused {
@@ -232,6 +252,7 @@ impl Answer {
             Request::Save => (SAVE, none),
             Request::RestoreDefaults => (RESTORE_DEFAULTS, none),
             Request::FirmwareVersion => (FIRMWARE_VERSION, none),
+            Request::Measure(id) => (MEASURE, id),
             Request::Unknown { command, id } => (command, id),
         };
         Self::Refused {
@@ -260,6 +281,7 @@ impl Answer {
                 0,
                 u32::from_be_bytes([version.major, version.minor, version.patch, 0]),
             ),
+            Self::Measured { id, bits } => (MEASURE, STATUS_OK, id.get(), bits),
             Self::Refused {
                 command,
                 id,
@@ -291,6 +313,7 @@ impl Answer {
                 minor: b,
                 patch: c,
             }),
+            (STATUS_OK, MEASURE) => Self::Measured { id, bits },
             (STATUS_OK, _) => return Err(Error::BadValue),
             (status, command) => Self::Refused {
                 command,

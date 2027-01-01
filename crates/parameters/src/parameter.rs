@@ -107,6 +107,9 @@ pub enum Access {
     /// Only in the safe state of the ECU, for a parameter that affects
     /// safety.
     SafeState = 1,
+    /// Never. The ECU measures the value itself, on a
+    /// [`Request::Measure`](crate::Request::Measure) in the safe state.
+    Measured = 2,
 }
 
 /// Who stores a parameter.

@@ -1,5 +1,7 @@
 //! What several of the tests use.
 
+pub mod memory;
+
 use ecu_core::{Duration, Fraction, Milliamperes, MillinewtonMetres, Speed};
 use proptest::prelude::*;
 use vcm_control::torque::TorqueParameters;

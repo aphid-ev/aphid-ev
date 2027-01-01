@@ -43,6 +43,9 @@ pub enum Loaded {
     /// tell the two apart, for instance by the chip's ID, and return an
     /// error.
     Blank,
+    /// The newest valid copy has values that break the rule of the table, see
+    /// [`Table::with_rule`]. The defaults are in use, for every parameter.
+    Conflict,
     /// Something has been written, but no copy is valid. The defaults are in
     /// use. Also when the power failed during the very first save.
     Damaged,
@@ -162,6 +165,9 @@ impl<const COPY: usize> Store<COPY> {
         let loaded = self
             .load_into(memory, &mut values)
             .unwrap_or(Loaded::Unavailable);
+        if !values.fit_together() {
+            return (Values::defaults(table), Loaded::Conflict);
+        }
 
         (values, loaded)
     }

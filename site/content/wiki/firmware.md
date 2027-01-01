@@ -12,7 +12,7 @@ This page describes the split and the crates. [[Main firmware]] and
 [[Monitor firmware]] describe what the two [[vcm|VCM]] applications do.
 
 Most of this is planned. Today `crates/ecu-core`, `crates/ev-can`,
-`crates/can2`, `crates/parameters`, `crates/boot-protocol`,
+`crates/can2`, `crates/parameters`, `crates/drivers`, `crates/boot-protocol`,
 `crates/vcm-common`, `crates/vcm-control`, `crates/vcm-supervisor`,
 `crates/bms-control`, `crates/display-control` and `crates/display-ui` exist.
 `bms-control` so far follows the [[contactors#bms-rules|contactor command]], corrects the
@@ -37,6 +37,7 @@ simulated messages on a development kit.
 | `crates/ev-can` | VCM main and monitor | The [[EV-CAN]] messages on CAN1 |
 | `crates/can2` | VCM main, BMS, display, manager | The messages between the DIY ECUs, with their alive counter and CRC, the check for repeated or missing messages, see [[EV-CAN#can2-messages]], and the list of the VCM's faults with their texts, see [[main-firmware#fault-reports]] |
 | `crates/parameters` | Every ECU that has parameters, manager | The parameter model, the protocol and the storage format, see [[Parameters]] |
+| `crates/drivers` | VCM main, later the BMS and the display | The drivers for the chips around the MCU. So far that is the FRAM that stores the parameters, see [[parameters#storage]] |
 | `crates/boot-protocol` | Bootloader, every application, manager | The [[bootloader]] protocol and the image header |
 | `crates/vcm-common` | VCM main and monitor | The serial link between the two MCUs, the scaling of the board's dividers, the diagnosis of the high-side switches, the monitor's fixed limits |
 | `crates/vcm-control` | VCM main | The main application |
@@ -44,7 +45,7 @@ simulated messages on a development kit.
 | `crates/bms-control` | BMS | The BMS application |
 | `crates/display-control` | Display | The display application: what to show from the messages on CAN2, the odometer and its storage, and a demo that makes such messages without a bus |
 | `crates/display-ui` | Display | The graphics of the display and the code that draws them, see [[display#graphics]] |
-| `ecus/common` | The binaries of the VCM and the BMS | Clock setup, CAN controller setup, the mailbox for received messages, the step loop and its watchdog, and later the FRAM that stores the [[Parameters]] |
+| `ecus/common` | The binaries of the VCM and the BMS | Clock setup, CAN controller setup, the mailbox for received messages, the step loop and its watchdog |
 
 Three rules keep the split:
 

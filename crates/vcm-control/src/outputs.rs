@@ -4,6 +4,7 @@
 use can2::{ContactorCommand, FaultStatus};
 use ecu_core::Duration;
 use ev_can::TorqueRequest;
+use parameters::EcuState;
 use vcm_common::high_side::{Channel, Channels, Load};
 use vcm_common::link::MainToMonitor;
 
@@ -19,6 +20,8 @@ pub struct Outputs {
     pub ev_can: EvCanFrames,
     /// Sent to both BMS controllers on CAN2.
     pub contactors: ContactorCommand,
+    /// Whether every contactor is commanded open and has had the time to open.
+    pub contactors_open: bool,
     pub monitor: MainToMonitor,
     /// The output of high-side chip 1 to show on its sense pin until the
     /// next step.
@@ -30,6 +33,18 @@ pub struct Outputs {
     /// Sent on CAN2 for the display and the manager, in the steps that have
     /// one.
     pub fault_status: Option<FaultStatus>,
+}
+
+impl Outputs {
+    /// Whether the parameters that need open contactors can be written, see
+    /// [`Settings`](crate::Settings).
+    pub const fn ecu_state(&self) -> EcuState {
+        if self.contactors_open {
+            EcuState::Safe
+        } else {
+            EcuState::NotSafe
+        }
+    }
 }
 
 /// The level of each output pin, true for on. The inlet lock's two pins
