@@ -3,6 +3,7 @@
 //! The result goes to stdout, and progress and questions to stderr. `Kind` in
 //! `output.rs` has the exit codes.
 
+mod bus;
 mod connection;
 mod firmware;
 mod flash;
@@ -16,6 +17,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
+use bus::Bus;
 use connection::Connection;
 use firmware::Firmware;
 use flash::Flash;
@@ -42,6 +44,7 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Commands {
+    Bus(Bus),
     Firmware(Firmware),
     Flash(Flash),
     Scan(Scan),
@@ -68,6 +71,7 @@ async fn main() -> ExitCode {
 
     let output = Output::new(args.json, args.connection.is_simulated());
     match args.command {
+        Commands::Bus(bus) => output.finish(bus.run(&args.connection).await),
         Commands::Firmware(firmware) => output.finish(Ok(firmware.run())),
         Commands::Flash(flash) => output.finish(flash.run(&args.connection, &output).await),
         Commands::Scan(scan) => output.finish(scan.run(&args.connection).await),

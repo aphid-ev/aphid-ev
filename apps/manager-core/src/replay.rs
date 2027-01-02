@@ -13,7 +13,7 @@ use can_usb_host::{LogReader, LoggedFrame, ReadLogError, TimedEvent};
 use can_usb_protocol::{BusEvent, Frame};
 use tokio::time::{Instant, Sleep, sleep_until};
 
-use crate::session::{ConnectError, End, Interface, Session, Source};
+use crate::session::{ConnectError, End, Heard, Interface, Session, Source};
 
 /// How fast a log is replayed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,6 +118,42 @@ impl<R: BufRead> Interface for Replay<R> {
     }
 }
 
+/// The time of the recording as an [`Instant`](std::time::Instant), for a
+/// [`BusMonitor`](crate::monitor::BusMonitor) and a log that is replayed faster
+/// than it was recorded.
+#[derive(Debug)]
+pub struct RecordedClock {
+    now: std::time::Instant,
+    /// Of the latest event.
+    time_us: Option<u64>,
+}
+
+impl Default for RecordedClock {
+    fn default() -> Self {
+        Self {
+            now: std::time::Instant::now(),
+            time_us: None,
+        }
+    }
+}
+
+impl RecordedClock {
+    /// When `heard` was recorded. The time stands still when the recording goes
+    /// back, because the interface that recorded it had started over.
+    pub fn at(&mut self, heard: Heard) -> std::time::Instant {
+        if let Heard::Event(TimedEvent { time_us, .. }) = heard {
+            let before = self.time_us.replace(time_us).unwrap_or(time_us);
+            self.now += Duration::from_micros(time_us.saturating_sub(before));
+        }
+        self.now
+    }
+
+    /// The time of the latest event.
+    pub fn now(&self) -> std::time::Instant {
+        self.now
+    }
+}
+
 /// Tells when a frame of the recording is due.
 #[derive(Default)]
 struct Clock(Option<Due>);
@@ -155,7 +191,7 @@ impl Clock {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::session::{ClaimError, Heard, LISTENER_EVENTS, Listener, State};
+    use crate::session::{ClaimError, LISTENER_EVENTS, Listener, State};
 
     /// The simulated car for 20 ms: 16 frames, a comment and a broken line.
     const LOG: &str = include_str!("../tests/data/parked.log");
@@ -218,6 +254,24 @@ mod tests {
             times(session.listen()).await,
             [(100_000_000, 0), (0, 0), (2_000_000, 2_000_000)]
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_recorded_clock_has_the_time_of_the_log_at_every_pace() {
+        let log = "(100.000000) can0 100#\n(100.300000) can0 100#\n\
+                   (0.000000) can0 100#\n(2.000000) can0 100#\n";
+        let session = replay(log, Pace::Fastest);
+        let mut listener = session.listen();
+        let mut clock = RecordedClock::default();
+        let begin = clock.now();
+
+        let mut times = Vec::new();
+        while let Some(heard) = listener.next().await {
+            times.push((clock.at(heard) - begin).as_millis());
+        }
+
+        assert_eq!(times, [0, 300, 300, 2_300]);
+        assert_eq!((clock.now() - begin).as_millis(), 2_300);
     }
 
     #[tokio::test(start_paused = true)]

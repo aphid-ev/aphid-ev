@@ -8,13 +8,16 @@ pub mod car_update;
 pub mod client;
 pub mod compatibility;
 pub mod firmware;
+pub mod messages;
 pub mod monitor;
+pub mod recording;
 pub mod replay;
 pub mod scale;
 pub mod scan;
 pub mod session;
 pub mod simulation;
 pub mod table;
+pub mod topic;
 pub mod update;
 pub mod usb;
 

@@ -16,6 +16,7 @@ pages for live data are not built yet. This page describes their design.
 | Command | What it does |
 | --- | --- |
 | `scan` | Shows each ECU with its version, or that it is in its bootloader or does not answer. It says what the manager can do with that version |
+| `bus` | Listens for 3 s and shows every message on the bus, see [[#bus-list]] |
 | `parameters list` | Shows the parameters of an ECU with their values, limits and defaults |
 | `parameters read` | Shows one parameter |
 | `parameters write` | Changes a value. The ECU uses it at once and loses it at the next reset |
@@ -72,6 +73,25 @@ rest.
 - A newer ECU, or a development build with the same version, is only changed when `--node` names it.
 - An older image needs its own confirmation, `--older`, which `--yes` does not give. A parameter that only the newer
   firmware has is lost the next time that the parameters are saved.
+
+## Messages on the bus {#bus-list}
+
+`bus` has one row for each identifier, with the last bytes, the number of frames, the rate and the time since the last
+frame. It sends nothing, so it does not wake an ECU.
+
+- A message of [[Aphid-CAN]] has its name, its sender and its values with units. They are the ones under
+  [[Aphid-CAN#layouts]].
+- A frame of the [[parameters#protocol|parameter protocol]] or the [[bootloader#frames|bootloader]] has the node and the
+  command.
+- A frame with a wrong checksum, or with the same alive counter as the one before it, is counted and marked.
+- Another identifier only has its bytes. The messages of [[EV-CAN]] are not decoded.
+- A message that an ECU sends all the time has stopped when none has come for 2 s.
+
+The list has what the interface receives, without the frames that the manager sends itself.
+
+`--seconds` sets how long to listen. `--record` also writes everything to a new file, in the
+[[can-usb#recording|format]] of `can-usb log`. `--replay` reads such a file in place of the car, as fast as possible. The
+rates and times are then those of the recording.
 
 ## Rules for every command {#rules}
 
@@ -150,7 +170,7 @@ shows the state and the load of the bus. Both are visible on every page while th
 | Many bus errors | The interface is error passive, because an error counter has reached 128 |
 | Bus-off | The interface has left the bus after too many errors |
 
-The load is the mean of the last 2 s. It leaves out stuff bits, which add up to about a fifth more, and the
+The load is the mean of the last 2 s, or since the first frame if that is less. It leaves out stuff bits, which add up to about a fifth more, and the
 frames that the manager sends.
 
 ## ECUs {#ecus}

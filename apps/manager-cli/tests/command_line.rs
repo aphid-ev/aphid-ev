@@ -1,5 +1,6 @@
 //! Runs the program against the simulated car. No test may leave out
-//! `--simulate`, because the program would then open a real interface.
+//! `--simulate`, because the program would then open a real interface. Only
+//! `bus --replay` reads a log in place of both.
 
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
@@ -365,4 +366,101 @@ fn without_firmware_inside_there_is_nothing_to_install() {
 
     let output = run(&["flash", "--json", "--yes", "-n", "1"]);
     assert!(failure(&output, 1, "failed").contains("Give an image file"));
+}
+
+/// Reads a log with `bus --replay`.
+fn replay(log: &std::path::Path, more: &[&str]) -> Value {
+    let output = Command::new(env!("CARGO_BIN_EXE_manager-cli"))
+        .args(["--json", "bus", "--replay", log.to_str().unwrap()])
+        .args(more)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    document(&output)
+}
+
+fn message<'a>(document: &'a Value, id: &str) -> &'a Value {
+    let messages = document["result"]["messages"].as_array().unwrap();
+    messages
+        .iter()
+        .find(|message| message["id"] == id)
+        .unwrap_or_else(|| panic!("{id}: {document}"))
+}
+
+#[test]
+fn the_bus_is_listed_and_recorded_and_the_recording_is_read_back() {
+    let file = new_file("bus.log");
+    let path = file.to_str().unwrap();
+    let output = run(&["--json", "bus", "--seconds", "0.5", "--record", path]);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let heard = document(&output);
+    assert_eq!(heard["simulated"], true);
+    assert_eq!(heard["result"]["status"], "active");
+
+    let status = message(&heard, "111");
+    assert_eq!(status["name"], "BMS status");
+    assert_eq!(status["sender"], "front BMS");
+    assert_eq!(status["stopped"], false);
+    assert_eq!(status["problem"], Value::Null);
+    let fields = status["fields"].as_array().unwrap();
+    let charge = json!({
+        "name": "State of charge",
+        "description": "How full the pack is.",
+        "value": "80.0",
+        "unit": "%"
+    });
+    assert!(fields.contains(&charge), "{fields:?}");
+
+    let read = replay(&file, &[]);
+    assert_eq!(read["simulated"], false);
+    assert_eq!(read["result"]["log"], path);
+    assert_eq!(read["result"]["frames"], heard["result"]["frames"]);
+    for key in ["frames", "data", "fields"] {
+        assert_eq!(message(&read, "111")[key], status[key], "{key}");
+    }
+
+    // The file is there now.
+    let again = run(&["--json", "bus", "--seconds", "0.1", "--record", path]);
+    let message = failure(&again, 1, "failed");
+    assert!(message.contains(path), "{message}");
+}
+
+/// The times are those of the log, and it is read at once.
+#[test]
+fn a_log_shows_what_has_stopped_and_what_is_wrong() {
+    let file = new_file("faulty.log");
+    // The contactor command has a wrong checksum the second time.
+    let log = "(0000000100.000000) can0 100#00000000000003B9\n\
+               (0000000100.010000) can0 100#00000000000003BA\n\
+               (0000000100.020000) can0 00000123#0102\n\
+               (0000000103.000000) can0 123#FF\n";
+    std::fs::write(&file, log).unwrap();
+
+    let read = replay(&file, &[]);
+    let command = message(&read, "100");
+    assert_eq!(command["stopped"], true);
+    assert_eq!(command["age_ms"], 2_990);
+    assert_eq!(command["wrong_checksums"], 1);
+    assert_eq!(command["problem"], "checksum");
+    assert_eq!(command["fields"], json!([]));
+    assert_eq!(message(&read, "123")["name"], "Unknown");
+    assert_eq!(message(&read, "123")["data"], "FF");
+    assert_eq!(message(&read, "00000123")["data"], "01 02");
+
+    let begin = replay(&file, &["--seconds", "0.005"]);
+    assert_eq!(begin["result"]["frames"], 1);
+    assert_eq!(message(&begin, "100")["problem"], Value::Null);
+}
+
+#[test]
+fn a_log_does_not_go_with_a_car_or_a_recording() {
+    for arguments in [
+        &["--json", "bus", "--replay", "a.log"][..],
+        &["--json", "bus", "--replay", "a.log", "--record", "b.log"],
+        &["--json", "bus", "--seconds", "0"],
+        &["--json", "bus", "--seconds", "-1"],
+    ] {
+        failure(&run(arguments), 2, "wrong_arguments");
+    }
 }

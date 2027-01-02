@@ -235,6 +235,11 @@ impl<W: Write> LogWriter<W> {
         writeln!(self.output, "# {} {event}", LogTime(time_us))
     }
 
+    /// Gives what has been written to the output.
+    pub fn flush(&mut self) -> std::io::Result<()> {
+        self.output.flush()
+    }
+
     /// Writes every event from `device` until `stop` finishes, and then the
     /// events that have already arrived. A corrupt packet gives a line with
     /// `#` and the recording goes on. Any other error ends it. The log is
@@ -245,7 +250,7 @@ impl<W: Write> LogWriter<W> {
         stop: impl Future,
     ) -> Result<()> {
         let recorded = self.record_until(device, stop).await;
-        self.output.flush()?;
+        self.flush()?;
         recorded
     }
 

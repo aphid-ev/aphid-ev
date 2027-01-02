@@ -5082,6 +5082,7 @@ name = "manager-cli"
 version = "0.1.0"
 dependencies = [
  "boot-protocol",
+ "can-usb-protocol",
  "clap",
  "jiff 1.2.0",
  "manager-core",
