@@ -23,6 +23,12 @@ impl Session {
         })
         .await
     }
+
+    /// Whether a CAN/USB interface is plugged in. This does not open it, so it
+    /// may be in use by another program.
+    pub fn is_interface_plugged_in() -> bool {
+        UsbCanDevice::find().is_some()
+    }
 }
 
 impl From<Error> for ConnectError {

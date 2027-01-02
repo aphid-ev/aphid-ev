@@ -8,10 +8,11 @@ firmware. Nothing in it draws or prints.
 `manager-cli/` — the command line of the manager. Start it with
 `just manager cli --help`.
 
-`manager/` — the window of the manager, with GPUI and gpui-kit. It has no pages
-yet. The [manager wiki page](https://bladlus.se/wiki/manager/) describes its
+`manager/` — the window of the manager, with GPUI and gpui-kit. It connects
+and shows the state of the bus, and most of its pages are not built yet. The [manager wiki page](https://bladlus.se/wiki/manager/) describes its
 design. Start it with `just manager run`. `just manager plot` shows the live
-plot with made-up data and prints the time per frame. On Linux it needs the
+plot with made-up data and prints the time per frame. `just manager screenshots
+<directory>` writes a picture of every page. On Linux it needs the
 libraries that `.github/workflows/host.yml` installs.
 
 `display-sim/` — the driver display in a window (egui), for trying the graphics

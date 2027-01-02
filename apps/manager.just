@@ -8,6 +8,11 @@ run:
 plot:
     cargo run --release -p manager --example plot
 
+# Write pictures of every page with the simulated car to a directory
+[no-cd]
+screenshots directory:
+    cargo run --quiet --manifest-path '{{ source_directory() }}/../Cargo.toml' -p manager --example screenshots -- '{{ directory }}'
+
 # Run the command line in the current directory, see `just manager cli --help`
 [no-cd]
 [positional-arguments]

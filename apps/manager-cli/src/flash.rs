@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use boot_protocol::{EcuType, ImageError, NodeId, UnknownEcu};
 use clap::Args;
+use manager_core::session::Purpose;
 use manager_core::update::{BadImage, Image, Step, Timeouts, update};
 use serde::Serialize;
 
@@ -70,7 +71,7 @@ impl Flash {
             .ask(output, self.describe(&image, connection))?;
 
         let session = connection.open().await?;
-        let mut bus = session.claim(format!("Updating node {}", self.node.get()))?;
+        let mut bus = session.claim(Purpose::Update(self.node))?;
         let timeouts = Timeouts {
             catch: Duration::from_secs(self.wait),
             ..Timeouts::default()

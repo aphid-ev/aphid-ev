@@ -177,6 +177,19 @@ impl NodeId {
             _ => None,
         }
     }
+
+    /// The short name of the ECU at this address, for use in a sentence. `None`
+    /// for an address that no ECU has.
+    pub const fn name(self) -> Option<&'static str> {
+        match self {
+            Self::VCM => Some("VCM"),
+            Self::FRONT_BMS => Some("front BMS"),
+            Self::REAR_BMS => Some("rear BMS"),
+            Self::DISPLAY => Some("display"),
+            Self::VCM_SUPERVISOR => Some("VCM supervisor"),
+            _ => None,
+        }
+    }
 }
 
 /// An application version, from its image header and reported in the wakeup
@@ -215,6 +228,7 @@ mod tests {
         for node in (0..16).filter_map(NodeId::new) {
             let in_use = node.ecu().is_some() || node == NodeId::PROGRAMMER;
             assert_eq!(node.role().is_some(), in_use, "{node:?}");
+            assert_eq!(node.name().is_some(), node.ecu().is_some(), "{node:?}");
         }
     }
 

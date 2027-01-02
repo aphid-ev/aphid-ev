@@ -4,6 +4,7 @@
 //! hears goes to every [`Listener`]. Sending takes a [`Claim`], and there is
 //! one at a time, so that two requests never mix on the bus.
 
+use std::fmt;
 use std::future::{Future, poll_fn};
 use std::io;
 use std::path::PathBuf;
@@ -13,6 +14,7 @@ use std::task::{Context, Poll, ready};
 use std::thread;
 use std::time::Duration;
 
+use boot_protocol::NodeId;
 use can_usb_host::TimedEvent;
 use can_usb_protocol::{BusEvent, DeviceInfo, FrameId};
 use tokio::runtime::{self, Handle};
@@ -111,18 +113,57 @@ pub enum End {
     Failed(String),
 }
 
+impl End {
+    /// Waits until the session with this `state` ends.
+    pub async fn of(mut state: watch::Receiver<State>) -> Self {
+        match state.wait_for(State::has_ended).await.as_deref() {
+            Ok(State::Ended(end)) => end.clone(),
+            _ => Self::Failed("the session stopped".into()),
+        }
+    }
+}
+
 impl From<End> for BusError {
     fn from(end: End) -> Self {
         Self(Box::new(end))
     }
 }
 
+/// What a part of the program does with its [`Claim`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Purpose {
+    /// It replaces the firmware of this node, which has no valid application if
+    /// the session ends before it is done. A program has to ask its user before
+    /// it ends such a session.
+    Update(NodeId),
+    /// Something that can stop at any time. Holds what the user is told.
+    Other(String),
+}
+
+impl fmt::Display for Purpose {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Update(node) => match node.name() {
+                Some(name) => write!(f, "Updating the {name}"),
+                None => write!(f, "Updating node {}", node.get()),
+            },
+            Self::Other(purpose) => f.write_str(purpose),
+        }
+    }
+}
+
+impl<T: Into<String>> From<T> for Purpose {
+    fn from(purpose: T) -> Self {
+        Self::Other(purpose.into())
+    }
+}
+
 /// Why there is no [`Claim`] to get.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ClaimError {
-    /// Another part of the program has it. Holds what it is doing.
+    /// Another part of the program has it.
     #[error("the bus is busy: {0}")]
-    Busy(String),
+    Busy(Purpose),
     #[error("nothing can be sent, because the session replays a recorded log")]
     Recorded,
 }
@@ -227,8 +268,8 @@ impl Session {
     }
 
     /// Takes the bus for sending, until the claim is dropped. `purpose` is what
-    /// others are told in the meantime, such as "Updating the display".
-    pub fn claim(&self, purpose: impl Into<String>) -> Result<Claim, ClaimError> {
+    /// others are told in the meantime.
+    pub fn claim(&self, purpose: impl Into<Purpose>) -> Result<Claim, ClaimError> {
         if matches!(*self.state.borrow(), State::Connected(Source::Log(_))) {
             return Err(ClaimError::Recorded);
         }
@@ -239,6 +280,11 @@ impl Session {
             requests: self.requests.clone(),
             state: self.state.clone(),
         })
+    }
+
+    /// What the bus is used for now, `None` when nobody has a claim.
+    pub fn purpose(&self) -> Option<Purpose> {
+        self.user.purpose().clone()
     }
 
     /// The state now and its changes.
@@ -318,12 +364,8 @@ pub struct Claim {
 
 impl Claim {
     /// Why the session ended.
-    async fn end(&mut self) -> BusError {
-        match self.state.wait_for(State::has_ended).await.as_deref() {
-            Ok(State::Ended(end)) => end.clone(),
-            _ => End::Failed("the session stopped".into()),
-        }
-        .into()
+    async fn end(&self) -> BusError {
+        End::of(self.state.clone()).await.into()
     }
 }
 
@@ -369,14 +411,14 @@ impl Bus for Claim {
 
 /// What the holder of the [`Claim`] is doing, if there is one.
 #[derive(Clone, Default)]
-struct User(Arc<Mutex<Option<String>>>);
+struct User(Arc<Mutex<Option<Purpose>>>);
 
 impl User {
-    fn purpose(&self) -> MutexGuard<'_, Option<String>> {
+    fn purpose(&self) -> MutexGuard<'_, Option<Purpose>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn take_turn(&self, purpose: String) -> Result<Turn, ClaimError> {
+    fn take_turn(&self, purpose: Purpose) -> Result<Turn, ClaimError> {
         let mut user = self.purpose();
         match &*user {
             Some(purpose) => Err(ClaimError::Busy(purpose.clone())),
@@ -524,7 +566,7 @@ mod tests {
     use crate::simulation::{Node, NodeState, SimulatedBus, SimulatedInterface, Simulation};
     use crate::update::tests::image;
     use crate::update::{Step, Timeouts, UpdateError, update};
-    use boot_protocol::{Command, NodeId, RESPONSE_ID};
+    use boot_protocol::{Command, RESPONSE_ID};
     use can_usb_protocol::BusState;
     use std::time::Duration;
     use tokio::time::{Instant, timeout};
@@ -560,15 +602,7 @@ mod tests {
     }
 
     async fn ended(session: &Session) -> End {
-        match &*session
-            .state()
-            .wait_for(State::has_ended)
-            .await
-            .expect("the session says why it ended")
-        {
-            State::Ended(end) => end.clone(),
-            State::Connected(_) => unreachable!(),
-        }
+        End::of(session.state()).await
     }
 
     /// Everything `listener` hears until the session ends.
@@ -703,11 +737,13 @@ mod tests {
     async fn one_at_a_time_may_send() {
         let session = session(&quiet());
 
-        let claim = session.claim("Updating the display").unwrap();
+        let claim = session.claim(Purpose::Update(NodeId::REAR_BMS)).unwrap();
         let busy = session.claim("Reading parameters").err().unwrap();
-        assert_eq!(busy.to_string(), "the bus is busy: Updating the display");
+        assert_eq!(busy.to_string(), "the bus is busy: Updating the rear BMS");
+        assert_eq!(session.purpose(), Some(Purpose::Update(NodeId::REAR_BMS)));
 
         drop(claim);
+        assert_eq!(session.purpose(), None);
         assert!(session.claim("Reading parameters").is_ok());
     }
 

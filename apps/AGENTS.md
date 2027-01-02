@@ -30,6 +30,19 @@ programs:
   only when the user asks for it.
 - Verify with `just host ci`.
 
+## Rules for the window
+
+- A new page is an entry in `PAGES` in `pages/mod.rs`. The navigation follows
+  from it. A page gets its data from the `Connection`.
+- Something that replaces firmware claims the bus with `Purpose::Update`, so
+  that the window asks before it disconnects or closes.
+- All colours are in `assets/theme.json`. Read them with `cx.theme()`.
+- Text from a `Label` can be checked in a headless test. See `TestWindow` in
+  `window/mod.rs`.
+- Look at a change with `just manager screenshots <directory>`, which needs no
+  display and uses the simulated car. Add what you build to
+  `examples/screenshots.rs` when it is not a page of its own.
+
 ## Rules for the command line
 
 Every command of `manager-cli` follows these, so that a script or an agent can

@@ -1,15 +1,17 @@
 //! The window of the manager. What it does on the bus is in `manager-core`.
 
+pub mod connection;
+pub mod pages;
 pub mod plot;
+pub mod theme;
 pub mod window;
 
 use gpui::App;
-use gpui_kit::component::{Theme, ThemeMode};
 
 /// Prepares the toolkit. Call it once, before the first window opens.
 pub fn init(cx: &mut App) {
     gpui_kit::init(cx);
-    Theme::change(ThemeMode::Dark, None, cx);
+    theme::apply(cx);
 
     cx.on_window_closed(|cx, _| {
         if cx.windows().is_empty() {
@@ -17,4 +19,13 @@ pub fn init(cx: &mut App) {
         }
     })
     .detach();
+}
+
+/// `text` as the start of a sentence.
+pub(crate) fn capitalized(text: impl Into<String>) -> String {
+    let mut text = text.into();
+    if let Some(first) = text.get_mut(..1) {
+        first.make_ascii_uppercase();
+    }
+    text
 }

@@ -1,9 +1,8 @@
 //! What a command talks to.
 
-use boot_protocol::SemVer;
 use clap::Args;
 use manager_core::session::Session;
-use manager_core::simulation::{SimulatedBus, Simulation};
+use manager_core::simulation::Simulation;
 
 use crate::output::Failure;
 
@@ -16,13 +15,6 @@ pub struct Connection {
 }
 
 impl Connection {
-    /// The version in every ECU of the simulated car.
-    const SIMULATED_VERSION: SemVer = SemVer {
-        major: 0,
-        minor: 1,
-        patch: 0,
-    };
-
     pub fn is_simulated(&self) -> bool {
         self.simulate
     }
@@ -39,8 +31,7 @@ impl Connection {
     /// Connects, or fails at once. It does not wait for an interface.
     pub async fn open(&self) -> Result<Session, Failure> {
         let session = if self.simulate {
-            let car = SimulatedBus::car(Self::SIMULATED_VERSION);
-            Session::simulate(&Simulation::new(car)).await
+            Session::simulate(&Simulation::default()).await
         } else {
             Session::connect().await
         };

@@ -1,0 +1,158 @@
+//! The sidebar: what the window is connected to, the pages of the area and
+//! the state of the bus.
+
+use gpui::{App, Context, FontWeight, Hsla, IntoElement, ParentElement as _, Styled as _, div, px};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::label::Label;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
+use manager_core::monitor::BusStatus;
+use manager_core::session::Source;
+
+use super::MainWindow;
+use crate::connection::Live;
+
+/// The bus in one line, with an icon so that the colour is not the only sign.
+struct BusLine {
+    icon: IconName,
+    color: Hsla,
+    text: String,
+}
+
+impl BusLine {
+    fn of(live: &Live, cx: &App) -> Self {
+        let theme = cx.theme();
+        if live.log_ended().is_some() {
+            return Self {
+                icon: IconName::CircleCheck,
+                color: theme.muted_foreground,
+                text: "Log ended".into(),
+            };
+        }
+
+        let (icon, color) = match live.status() {
+            BusStatus::Active => (IconName::CircleCheck, theme.sidebar_accent_foreground),
+            BusStatus::Silent => (IconName::CircleAlert, theme.warning),
+            BusStatus::Errors | BusStatus::ErrorPassive => (IconName::TriangleAlert, theme.red),
+            BusStatus::BusOff => (IconName::CircleX, theme.red),
+        };
+        Self {
+            icon,
+            color,
+            text: live.status().to_string(),
+        }
+    }
+}
+
+impl MainWindow {
+    pub(super) fn sidebar(&self, live: &Live, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let (source, details) = match live.source() {
+            Source::Interface(info) => (
+                "CAN/USB interface",
+                format!("Firmware {}", info.firmware_version),
+            ),
+            Source::Simulated => ("Simulated car", "No hardware connected".into()),
+            Source::Log(path) => (
+                "Recorded log",
+                path.file_name()
+                    .unwrap_or(path.as_os_str())
+                    .display()
+                    .to_string(),
+            ),
+        };
+        let bus = BusLine::of(live, cx);
+        let load = format!("{:.0} %", live.load_percent());
+        let pages = self.area_pages(cx);
+        let theme = cx.theme();
+
+        v_flex()
+            .flex_shrink_0()
+            .w(px(216.))
+            .bg(theme.sidebar)
+            .text_color(theme.sidebar_foreground)
+            .border_r_1()
+            .border_color(theme.sidebar_border)
+            .child(
+                v_flex()
+                    .gap_1()
+                    .p_3()
+                    .border_b_1()
+                    .border_color(theme.sidebar_border)
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme.foreground)
+                            .child(Label::new(source)),
+                    )
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(theme.muted_foreground)
+                            .truncate()
+                            .child(details),
+                    )
+                    .child(
+                        Button::new("disconnect")
+                            .mt_2()
+                            .w_full()
+                            .icon(Icon::new(IconName::Unplug))
+                            .label("Disconnect")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.disconnect(window, cx);
+                            })),
+                    ),
+            )
+            .child(pages)
+            .child(
+                h_flex()
+                    .flex_shrink_0()
+                    .gap_2()
+                    .p_3()
+                    .border_t_1()
+                    .border_color(theme.sidebar_border)
+                    .child(Icon::new(bus.icon).small().text_color(bus.color))
+                    .child(Label::new(bus.text).flex_1())
+                    .child(div().text_color(theme.muted_foreground).child(load)),
+            )
+    }
+
+    /// The pages of the area that is shown, under the name of their ECU.
+    fn area_pages(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let area = self.page().area;
+        let mut list = v_flex().flex_1().min_h_0().gap_1().p_2();
+        let mut heading = None;
+
+        for (index, page) in self.pages.iter().enumerate() {
+            if page.area != area {
+                continue;
+            }
+            if page.ecu != heading {
+                heading = page.ecu;
+                list = list.children(page.ecu_name().map(|ecu| {
+                    div()
+                        .px_2()
+                        .pt_3()
+                        .text_xs()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(
+                            Label::new(ecu.to_uppercase()).text_color(cx.theme().muted_foreground),
+                        )
+                }));
+            }
+            let button = Button::new(("page", index))
+                .w_full()
+                .accessibility_label(page.name)
+                // The button would centre an icon and a label of its own.
+                .child(
+                    h_flex()
+                        .w_full()
+                        .gap_2()
+                        .child(Icon::new(page.icon).small())
+                        .child(page.name),
+                )
+                .on_click(cx.listener(move |this, _, window, cx| this.show(index, window, cx)));
+            list = list.child(Self::navigation(button, index == self.current, cx));
+        }
+        list
+    }
+}
