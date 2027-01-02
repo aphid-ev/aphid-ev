@@ -8,8 +8,8 @@ created: 2027-01-01
 The manager is the program on the computer that talks to the ECUs of the car over
 [[Aphid-CAN]], through the [[can-usb]]. It has a command line that finds the ECUs, reads and
 changes their [[parameters]] and [[bootloader#tool|flashes one ECU]]. It also has a window, which
-connects, lists the ECUs and shows the state of the bus. The pages for parameters, firmware updates and
-live data are not built yet. This page describes their design.
+connects, lists the ECUs, changes their parameters and shows the state of the bus. The pages for firmware
+updates and live data are not built yet. This page describes their design.
 
 # Command line {#command-line}
 
@@ -147,8 +147,8 @@ The VCM main MCU tells the version of its supervisor. The version is unknown whe
 or does not hear the supervisor. A warning above the table says when the ECUs do not have the same major
 version as each other. A recorded log cannot be scanned.
 
-The built page differs from the picture. It has no buttons for an update or the parameters until those pages
-exist. The comparison is in the table, so there is no panel on the right. The ECU only tells whether there are
+The built page differs from the picture. It has no buttons for an update until that page exists, and the
+parameters have a page of their own in the sidebar. The comparison is in the table, so there is no panel on the right. The ECU only tells whether there are
 changes that are not saved, so their number is missing.
 
 ![The page with the ECUs of the car, with their states, versions and actions, and the details of the front BMS on the right](/static/images/manager_ecus.webp "The ECUs of the car")
@@ -191,11 +191,27 @@ log has ended, until the user disconnects.
 - The window shows each value in the unit that is most convenient for the user, such as Nm, % or km/h.
   The [[parameters#table|table]] of the ECU may use another, such as mNm. The window rounds an entered
   value to the nearest one that the protocol can carry, and then shows the value that the ECU uses.
-- A change goes to the ECU at once. Saving it in the ECU is always a separate step. A bar at the bottom
-  counts the changes that are not saved, and each changed row shows the saved value.
-- The limits and the default are beside the value. When the ECU refuses a value, the row says why.
+- Enter or the "Send" button sends an entry, and Esc takes it back. The ECU uses the value at once. Saving it
+  in the ECU is always a separate step. A bar at the bottom counts the changes that are not saved, and each
+  changed row shows the saved value. "Undo" writes the saved values back.
+- The ECU does not tell its saved values. When it had unsaved changes before the page was opened, the page
+  only says that there are some.
+- The limits and the default are beside the value. The window does not send a value outside the limits. When
+  the ECU refuses a value, the row says why.
 - A value that can only be changed in the safe state has a lock. A value that the ECU measures has a
   button for that and no field.
+- A parameter that the firmware does not have is marked. A warning says when the ECU and the manager have
+  different tables.
+- The page reads every parameter again after each change. It does not notice by itself that the ECU has been
+  without power since then. "Read again" shows the values in use.
+
+"Restore defaults" asks first. The defaults also replace the calibration, so the rest position of the pedal has
+to be measured again. "Back up to file" and "Write from file" use the same [[#backup|file]] as the command line.
+The window shows the changes before it writes them, with a box to tick for each live parameter.
+
+The built page differs from the picture. The status is under the name and the default is under the limits, so
+that a row fits in a small window. The number of changes that are not saved is only on the page itself, and not in
+the sidebar.
 
 ![The parameters of the VCM, with two changes that are not saved, one refused value and one locked value](/static/images/manager_parameters.webp "Parameters")
 

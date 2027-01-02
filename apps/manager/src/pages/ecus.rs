@@ -16,6 +16,7 @@ use manager_core::scan::EcuStatus;
 use crate::capitalized;
 use crate::connection::{Connection, Live, Problem, Scan};
 use crate::notice::Notice;
+use crate::pages::Page;
 use crate::theme;
 
 pub struct Ecus(pub Entity<Connection>);
@@ -299,7 +300,7 @@ impl Render for Ecus {
         let connection = self.0.read(cx);
         let is_updating = connection.updating().is_some();
 
-        div().children(connection.live().map(|live| {
+        Page::body().children(connection.live().map(|live| {
             if live.can_send() {
                 self.scanned(live, is_updating, cx)
             } else {
@@ -349,7 +350,8 @@ mod tests {
         /// What the table says about an ECU, after its name.
         fn row(&mut self, name: &str) -> Vec<String> {
             let texts = self.texts();
-            let start = texts.iter().position(|text| text == name);
+            // The sidebar can have the same name, before the table.
+            let start = texts.iter().rposition(|text| text == name);
             let start = start.unwrap_or_else(|| panic!("no {name} in {texts:?}"));
             texts[start + 1..][..COLUMNS.len()].to_vec()
         }

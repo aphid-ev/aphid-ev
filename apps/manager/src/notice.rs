@@ -1,4 +1,4 @@
-//! The box for a problem or a warning.
+//! The box for a result, a problem or a warning.
 
 use gpui::{
     App, FontWeight, IntoElement, ParentElement as _, RenderOnce, SharedString, Styled as _,
@@ -10,12 +10,13 @@ use gpui_kit::component::{ActiveTheme as _, Icon, h_flex, v_flex};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
+    Done,
     Failure,
     Warning,
 }
 
-/// A box that tells the user about a problem and what to do.
-#[derive(IntoElement)]
+/// A box that tells the user about a result or a problem, and what to do.
+#[derive(Clone, IntoElement)]
 pub(crate) struct Notice {
     kind: Kind,
     title: SharedString,
@@ -32,6 +33,14 @@ impl Notice {
         }
     }
 
+    /// Something that the user asked for has been done.
+    pub fn done(title: impl Into<SharedString>, details: impl Into<SharedString>) -> Self {
+        Self {
+            kind: Kind::Done,
+            ..Self::failure(title, details)
+        }
+    }
+
     /// Something needs attention.
     pub fn warning(title: impl Into<SharedString>, advice: impl Into<SharedString>) -> Self {
         Self {
@@ -45,6 +54,11 @@ impl RenderOnce for Notice {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let (border, icon_color, icon) = match self.kind {
+            Kind::Done => (
+                theme.success,
+                theme.success_foreground,
+                IconName::CircleCheck,
+            ),
             Kind::Failure => (theme.danger, theme.red, IconName::CircleAlert),
             Kind::Warning => (theme.warning, theme.warning, IconName::TriangleAlert),
         };

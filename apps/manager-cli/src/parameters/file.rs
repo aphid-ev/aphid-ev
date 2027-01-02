@@ -6,7 +6,7 @@ use std::io::Write as _;
 use std::path::PathBuf;
 
 use clap::Args;
-use jiff::{Timestamp, Unit};
+use jiff::Timestamp;
 use manager_core::backup::{Backup as File, Change, Kept, Plan, PlanError};
 use manager_core::table::EcuTable;
 use parameters::{Parameter, ParameterId, Persistence};
@@ -40,9 +40,7 @@ impl Backup {
             )));
         }
 
-        let date = Timestamp::now()
-            .round(Unit::Second)
-            .map_err(Failure::failed)?;
+        let date = Timestamp::now();
         let simulated = connection.is_simulated();
         let (backup, missing) = self
             .ecu

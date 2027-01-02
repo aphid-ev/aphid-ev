@@ -12,9 +12,10 @@ use aphid_can::{
     VEHICLE_STATUS_PERIOD_MS, VehicleStatus,
 };
 use boot_protocol::{EcuType, NodeId, SemVer};
-use ecu_core::{Distance, Speed};
+use ecu_core::{Distance, Millivolts, Speed};
 use parameters::{Action, Answer, EcuState, Request, Server, Store, Table, Values};
 use tokio::time::Instant;
+use vcm_common::link::Accelerator;
 use vcm_control::{Inputs, Outputs, Settings};
 
 use crate::bus::Frame;
@@ -22,6 +23,14 @@ use crate::simulation::memory::Memory;
 
 /// For an ECU whose firmware has no parameters. It still tells its version.
 static NO_PARAMETERS: Table<0> = Table::new([]);
+
+/// The voltages at the sensor of the pedal. It rests at 14 %, which is not the
+/// default, so a measurement changes something.
+const RELEASED_PEDAL: Accelerator = Accelerator {
+    signal1: Millivolts::new(700),
+    signal2: Millivolts::new(4300),
+    supply: Millivolts::new(5000),
+};
 
 pub struct Application {
     id: NodeId,
@@ -106,6 +115,10 @@ impl Application {
         let answer = match &mut self.answers {
             Answers::Vcm { settings, odometer } => {
                 let mut inputs = Inputs::default();
+                let pedal = RELEASED_PEDAL.at_pins();
+                inputs.analog.accel1 = pedal.signal1;
+                inputs.analog.accel2 = pedal.signal2;
+                inputs.analog.accel_supply = pedal.supply;
                 let parked = Outputs {
                     contactors_open: true,
                     speed: Some(Speed::ZERO),
@@ -184,7 +197,6 @@ impl Periodic {
         let state = State {
             switches: Switches {
                 ign: true,
-                pedal_home: true,
                 ..Switches::default()
             },
             state: MainState::On,

@@ -1,7 +1,6 @@
 //! Writes pictures of the window to a directory, without a display: the
-//! start page, each page with the simulated car, a car
-//! whose ECUs do not fit together, and the question before an
-//! update is stopped. Run it with `just manager screenshots <directory>`.
+//! start page, each page with the simulated car, parameters that are changed, a
+//! car whose ECUs do not fit together, and the questions. Run it with `just manager screenshots <directory>`.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -80,6 +79,26 @@ impl Camera {
         self.wait(Duration::from_millis(200));
     }
 
+    /// Replaces the text of a field, and sends it if `confirm` is set.
+    fn enter(&mut self, id: impl Into<gpui::ElementId>, text: &str, confirm: bool) {
+        self.click(id);
+        self.cx
+            .update_window(self.window, |_, window, cx| {
+                let all = if cfg!(target_os = "macos") {
+                    "cmd-a"
+                } else {
+                    "ctrl-a"
+                };
+                window.press(all, cx);
+                window.input(text, cx);
+                if confirm {
+                    window.press("enter", cx);
+                }
+            })
+            .expect("the window is open");
+        self.wait(Duration::from_millis(600));
+    }
+
     fn take(&mut self, name: &str) {
         self.cx
             .update_window(self.window, |_, window, cx| window.render_frame(cx))
@@ -113,6 +132,17 @@ fn main() {
         camera.click(("page", index.expect("it is one of them")));
         camera.take(&page.title().to_lowercase().replace(" / ", "-"));
     }
+
+    let parameters = PAGES.iter().position(|page| page.name == "Parameters");
+    camera.click(PAGES[0].area.name());
+    camera.click(("page", parameters.expect("it is one of them")));
+    for (id, text) in [(3_usize, "900"), (8, "165"), (9, "105"), (4, "2.1")] {
+        camera.enter(("value", id), text, id != 4);
+    }
+    camera.take("vcm-parameters-changed");
+    camera.click("defaults");
+    camera.take("question-defaults");
+    camera.click("cancel");
 
     simulation.with_bus(|bus| {
         let next = SemVer {

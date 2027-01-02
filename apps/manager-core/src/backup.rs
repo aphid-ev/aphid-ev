@@ -6,7 +6,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use boot_protocol::{EcuType, NodeId, SemVer};
-use jiff::Timestamp;
+use jiff::{Timestamp, Unit};
 use parameters::{Access, Info, Parameter, ParameterId, Persistence, Range, Refusal, Value};
 use serde::{Deserialize, Serialize};
 
@@ -124,7 +124,7 @@ pub type Missing = (&'static Parameter, Refusal);
 
 impl Backup {
     /// Reads every parameter in `table` from the ECU of `client`. Also returns
-    /// those that have no value.
+    /// those that have no value. The file has the whole second of `date`.
     pub async fn take<B: Bus>(
         client: &mut Client<'_, B>,
         ecu: EcuType,
@@ -152,7 +152,7 @@ impl Backup {
             node: client.node(),
             ecu,
             header: Header {
-                date,
+                date: date.round(Unit::Second).unwrap_or(date),
                 firmware_version: version.to_string(),
                 fingerprint: format!("{:08x}", info.fingerprint),
                 simulated,
@@ -393,6 +393,17 @@ pub struct Plan {
 pub type Written = (Change, Result<Value, Refusal>);
 
 impl Plan {
+    /// Also writes a live parameter that differs, because the user has named it.
+    pub fn include_live(&mut self, id: ParameterId) {
+        let kept = self
+            .kept
+            .iter()
+            .position(|(change, why)| *why == Kept::Live && change.parameter.id == id);
+        if let Some(index) = kept {
+            self.changes.push(self.kept.remove(index).0);
+        }
+    }
+
     /// Writes the changes. The ECU uses them at once, and they are not saved.
     ///
     /// A refusal does not stop the rest. Two values that have to fit together,
@@ -471,7 +482,7 @@ mod tests {
 
     async fn take(bus: &mut SimulatedBus) -> Backup {
         let mut vcm = Client::new(bus, NodeId::VCM);
-        let date = "2027-01-02T13:10:05Z".parse().unwrap();
+        let date = "2027-01-02T13:10:05.25Z".parse().unwrap();
         let (backup, missing) = Backup::take(&mut vcm, EcuType::VcmMain, &table(), date, true)
             .await
             .unwrap();
@@ -560,6 +571,13 @@ mod tests {
             .map(|(change, why)| (change.parameter.id.get(), *why))
             .collect();
         assert_eq!(kept, [(REST, Kept::Measured), (ODOMETER, Kept::Live)]);
+
+        // After the user has seen it.
+        let mut named = plan(&backup, &mut bus, &[]).await;
+        named.include_live(ParameterId::new(REST));
+        named.include_live(ParameterId::new(ODOMETER));
+        assert_eq!(ids(&named.changes), [ODOMETER]);
+        assert_eq!(named.kept.len(), 1);
 
         // Naming it helps for a live one only.
         let plan = plan(&backup, &mut bus, &[REST, ODOMETER]).await;
