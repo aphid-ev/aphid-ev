@@ -572,35 +572,7 @@ mod tests {
         fn enter(&mut self, id: usize, text: &str) {
             // A long list scrolls, so the field is found by its name.
             self.search(&id.to_string());
-            self.click(("value", id));
-            self.window(|window, cx| {
-                window.press(
-                    if cfg!(target_os = "macos") {
-                        "cmd-a"
-                    } else {
-                        "ctrl-a"
-                    },
-                    cx,
-                );
-                window.input(text, cx);
-            });
-            self.cx.run_until_parked();
-        }
-
-        fn search(&mut self, text: &str) {
-            self.click("search");
-            self.window(|window, cx| {
-                window.press(
-                    if cfg!(target_os = "macos") {
-                        "cmd-a"
-                    } else {
-                        "ctrl-a"
-                    },
-                    cx,
-                );
-                window.input(text, cx);
-            });
-            self.cx.run_until_parked();
+            self.type_into(("value", id), text);
         }
 
         fn press(&mut self, key: &str) {

@@ -140,22 +140,31 @@ impl BusMonitor {
         }
     }
 
+    /// Frames received in a second, as a mean over the same time as
+    /// [`Self::load_percent`].
+    pub fn rate(&self, now: Instant) -> f32 {
+        self.remembered(now).count() as f32 / self.mean_over(now).as_secs_f32()
+    }
+
+    fn remembered(&self, now: Instant) -> impl Iterator<Item = &(Instant, u32)> {
+        self.recent
+            .iter()
+            .filter(move |(time, _)| Self::remembers(now, *time))
+    }
+
+    fn mean_over(&self, now: Instant) -> Duration {
+        self.begin
+            .map_or(Self::MEMORY, |begin| now.duration_since(begin))
+            .clamp(Self::SHORTEST_MEAN, Self::MEMORY)
+    }
+
     /// Share of the bus that the received frames took, in percent, as a mean
     /// over [`Self::MEMORY`], or since the first frame if that is less. It is without stuff bits, see
     /// [`Frame::bits`](can_usb_protocol::Frame::bits). What the manager sends
     /// itself is not in it.
     pub fn load_percent(&self, now: Instant) -> f32 {
-        let bits: u32 = self
-            .recent
-            .iter()
-            .filter(|(time, _)| Self::remembers(now, *time))
-            .map(|(_, bits)| bits)
-            .sum();
-        let time = self
-            .begin
-            .map_or(Self::MEMORY, |begin| now.duration_since(begin))
-            .clamp(Self::SHORTEST_MEAN, Self::MEMORY);
-        let room = Self::BITRATE.bits_per_second() as f32 * time.as_secs_f32();
+        let bits: u32 = self.remembered(now).map(|(_, bits)| bits).sum();
+        let room = Self::BITRATE.bits_per_second() as f32 * self.mean_over(now).as_secs_f32();
 
         bits as f32 / room * 100.0
     }
@@ -291,6 +300,8 @@ mod tests {
 
         let load = test.monitor.load_percent(test.now);
         assert!((99.5..100.5).contains(&load), "{load}");
+        let rate = test.monitor.rate(test.now);
+        assert!((4500.0..4510.0).contains(&rate), "{rate}");
         assert_eq!(test.monitor.frames(), 20_000);
 
         test.now += BusMonitor::MEMORY;

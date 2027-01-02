@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 boot-protocol = { path = "../../crates/boot-protocol" }
+can-usb-protocol = { path = "../../crates/can-usb-protocol" }
 gpui = "0.3"
 gpui-kit = "1"
 jiff = "1.2.0"
@@ -18,6 +19,6 @@ strum = { version = "0.28.0", default-features = false, features = ["derive"] }
 tokio = { version = "1.54.1", features = ["sync"] }
 
 [dev-dependencies]
-can-usb-protocol = { path = "../../crates/can-usb-protocol" }
+aphid-can = { path = "../../crates/aphid-can" }
 gpui = { version = "0.3", features = ["profiler", "test-support"] }
 gpui-kit = { version = "1", features = ["test-support"] }

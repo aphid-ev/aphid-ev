@@ -103,13 +103,49 @@ impl Row {
         self.frame.id()
     }
 
+    /// In hexadecimal, with three digits for a standard identifier and eight for
+    /// an extended one.
+    pub fn id_text(&self) -> String {
+        match self.id() {
+            FrameId::Standard(id) => format!("{id:03X}"),
+            FrameId::Extended(id) => format!("{id:08X}"),
+        }
+    }
+
     pub fn topic(&self) -> Topic {
         self.topic
+    }
+
+    /// Whether each word of `search` is in the name, the sender or the
+    /// identifier. An empty search finds every row.
+    pub fn matches(&self, search: &str) -> bool {
+        let text = format!(
+            "{} {} {}",
+            self.topic.name(),
+            self.topic.sender(),
+            self.id_text()
+        )
+        .to_lowercase();
+        let search = search.to_lowercase();
+        search.split_whitespace().all(|word| {
+            let digits = word.strip_prefix("0x").unwrap_or(word);
+            text.contains(digits)
+        })
     }
 
     /// The bytes of the last frame.
     pub fn data(&self) -> &[u8] {
         self.frame.data()
+    }
+
+    /// The bytes in hexadecimal, such as `0C 23`.
+    pub fn data_text(&self) -> String {
+        let bytes: Vec<_> = self
+            .data()
+            .iter()
+            .map(|byte| format!("{byte:02X}"))
+            .collect();
+        bytes.join(" ")
     }
 
     /// What the last frame says. `None` when it has a wrong checksum or is not
@@ -128,6 +164,13 @@ impl Row {
         self.problems.get(&problem).copied().unwrap_or(0)
     }
 
+    /// What is or was wrong, in words, such as `1 frame not understood`.
+    pub fn warnings(&self) -> impl Iterator<Item = String> {
+        self.problems
+            .iter()
+            .map(|(problem, frames)| problem.counted(*frames))
+    }
+
     pub fn frames(&self) -> u64 {
         self.frames
     }
@@ -140,7 +183,7 @@ impl Row {
     /// Whether an ECU has stopped sending this message: none came for
     /// [`BusMonitor::MEMORY`].
     pub fn has_stopped(&self, now: Instant) -> bool {
-        self.topic.is_periodic() && !BusMonitor::remembers(now, self.time)
+        self.topic.period().is_some() && !BusMonitor::remembers(now, self.time)
     }
 
     /// Frames per second, as a mean over [`BusMonitor::MEMORY`]. `None` for what
@@ -203,6 +246,39 @@ mod tests {
         fn rate(&self, id: u16) -> Option<f32> {
             self.row(id).rate(self.now)
         }
+    }
+
+    #[test]
+    fn a_search_finds_the_name_the_sender_and_the_identifier() {
+        let mut test = Test::new();
+        test.message(&TRIP, 0);
+        let row = test.row(TRIP.id());
+
+        for search in ["", "trip", "STATUS trip", "vcm", "610", "0x610", "vcm 61 "] {
+            assert!(row.matches(search), "{search}");
+        }
+        for search in ["bms", "trip bms", "611", "0x62"] {
+            assert!(!row.matches(search), "{search}");
+        }
+    }
+
+    #[test]
+    fn identifiers_and_bytes_are_hexadecimal() {
+        let mut test = Test::new();
+        test.hear(0x05, &[0x0c, 0x23]);
+        let extended = Frame::new(0x1234_u32, &[]).unwrap();
+        test.messages.hear(test.now, extended);
+
+        let row = test.row(0x05);
+        assert_eq!(
+            (row.id_text(), row.data_text()),
+            ("005".into(), "0C 23".into())
+        );
+        let row = test.messages.get(extended.id()).unwrap();
+        assert_eq!(
+            (row.id_text(), row.data_text()),
+            ("00001234".into(), String::new())
+        );
     }
 
     #[test]

@@ -1,5 +1,6 @@
 //! What the window is connected to. Every page shares one [`Connection`].
 
+mod recording;
 mod updating;
 
 use std::future::Future;
@@ -15,6 +16,7 @@ use manager_core::session::{ConnectError, End, Heard, Purpose, Session, Source, 
 use manager_core::simulation::Simulation;
 use parameters::Info;
 
+pub use self::recording::BusRecording;
 pub use self::updating::{EcuState, EcuUpdate, UpdateSettings, Updating};
 use crate::capitalized;
 use crate::notice::Notice;
@@ -119,6 +121,13 @@ impl Scan {
     }
 }
 
+/// The end of a recorded log.
+struct LogEnd {
+    at: Instant,
+    /// The lines that could not be read.
+    skipped: u64,
+}
+
 /// A session and what it has heard.
 pub struct Live {
     session: Session,
@@ -126,9 +135,10 @@ pub struct Live {
     monitor: BusMonitor,
     status: BusStatus,
     load_percent: f32,
-    /// The lines that could not be read, when a log has been replayed to its
-    /// end. What it showed stays until the user closes it.
-    log_ended: Option<u64>,
+    /// When a log has been replayed to its end. What it showed stays until the
+    /// user closes it.
+    log_ended: Option<LogEnd>,
+    recording: Option<BusRecording>,
     scan: Scan,
     update: Option<Updating>,
     update_problem: Option<Problem>,
@@ -161,8 +171,17 @@ impl Live {
         self.load_percent
     }
 
+    /// The lines that could not be read, when a log has ended.
     pub fn log_ended(&self) -> Option<u64> {
+        self.log_ended.as_ref().map(|end| end.skipped)
+    }
+
+    /// The time to compare with what the monitor has heard. It stands still when
+    /// a log has ended, so that its last messages do not seem to stop.
+    pub fn now(&self) -> Instant {
         self.log_ended
+            .as_ref()
+            .map_or_else(Instant::now, |end| end.at)
     }
 
     pub fn scan(&self) -> &Scan {
@@ -370,6 +389,7 @@ impl Connection {
             status: BusStatus::Silent,
             load_percent: 0.0,
             log_ended: None,
+            recording: None,
             scan: Scan::default(),
             update: None,
             update_problem: None,
@@ -452,6 +472,7 @@ impl Connection {
         if let Phase::Connected(live) = &mut self.phase {
             let now = Instant::now();
             live.monitor.hear(now, heard);
+            live.record(heard);
             let status = live.monitor.status(now);
             if status != live.status {
                 live.status = status;
@@ -474,10 +495,21 @@ impl Connection {
     fn end(&mut self, end: End, cx: &mut Context<Self>) {
         match (&mut self.phase, end) {
             (Phase::Connected(live), End::LogEnded { skipped }) => {
-                live.log_ended = Some(skipped);
+                live.log_ended = Some(LogEnd {
+                    at: Instant::now(),
+                    skipped,
+                });
                 live.load_percent = 0.0;
             }
-            (phase, end) => *phase = Phase::Disconnected(Some(end.into())),
+            (phase, end) => {
+                let mut problem = Problem::from(end);
+                if let Phase::Connected(live) = phase
+                    && let Some(recording) = live.end_recording()
+                {
+                    problem = problem.with_recording(recording);
+                }
+                *phase = Phase::Disconnected(Some(problem));
+            }
         }
         cx.notify();
     }
@@ -486,7 +518,11 @@ impl Connection {
     pub fn disconnect(&mut self, cx: &mut Context<Self>) {
         let phase = std::mem::replace(&mut self.phase, Phase::Disconnected(None));
         self.phase = match phase {
-            Phase::Connected(live) => {
+            Phase::Connected(mut live) => {
+                let problem = live
+                    .end_recording()
+                    .and_then(BusRecording::problem)
+                    .cloned();
                 // The rest of it is dropped here, so that nothing reports this
                 // as the loss of a connection.
                 let Live { session, .. } = *live;
@@ -494,7 +530,7 @@ impl Connection {
                     _disconnecting: cx.spawn(async move |this, cx| {
                         session.disconnect().await;
                         let _ = this.update(cx, |this, cx| {
-                            this.phase = Phase::Disconnected(None);
+                            this.phase = Phase::Disconnected(problem);
                             cx.notify();
                         });
                     }),

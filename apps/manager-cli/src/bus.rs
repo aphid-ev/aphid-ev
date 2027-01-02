@@ -4,7 +4,6 @@ use std::fmt;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use can_usb_protocol::FrameId;
 use clap::Args;
 use manager_core::messages::Row;
 use manager_core::monitor::{BusMonitor, BusStatus};
@@ -199,6 +198,8 @@ struct Message {
     not_understood: u64,
     /// What is wrong with the last frame.
     problem: Option<Wrong>,
+    #[serde(skip)]
+    warnings: Vec<String>,
     /// The bytes of the last frame, in hexadecimal.
     data: String,
     /// What they mean. Empty when that is not known.
@@ -272,17 +273,8 @@ impl Heard {
 
 impl Message {
     fn new(row: &Row, now: Instant) -> Self {
-        let data: Vec<_> = row
-            .data()
-            .iter()
-            .map(|byte| format!("{byte:02X}"))
-            .collect();
-
         Self {
-            id: match row.id() {
-                FrameId::Standard(id) => format!("{id:03X}"),
-                FrameId::Extended(id) => format!("{id:08X}"),
-            },
+            id: row.id_text(),
             name: row.topic().name(),
             sender: row.topic().sender().to_string(),
             frames: row.frames(),
@@ -293,7 +285,13 @@ impl Message {
             repeated_counters: row.problems(Problem::RepeatedCounter),
             not_understood: row.problems(Problem::NotUnderstood),
             problem: row.problem().map(Into::into),
-            data: data.join(" "),
+            warnings: row
+                .has_stopped(now)
+                .then(|| "stopped".to_string())
+                .into_iter()
+                .chain(row.warnings())
+                .collect(),
+            data: row.data_text(),
             fields: row
                 .content()
                 .map(Content::fields)
@@ -302,27 +300,6 @@ impl Message {
                 .map(Into::into)
                 .collect(),
         }
-    }
-
-    /// What is or was wrong, in words.
-    fn warnings(&self) -> Vec<String> {
-        let counted = [
-            (self.wrong_checksums, "with a wrong checksum"),
-            (self.repeated_counters, "with a repeated counter"),
-            (self.not_understood, "not understood"),
-        ]
-        .into_iter()
-        .filter(|(count, _)| *count > 0)
-        .map(|(count, what)| {
-            let frames = if count == 1 { "frame" } else { "frames" };
-            format!("{count} {frames} {what}")
-        });
-
-        self.stopped
-            .then(|| "stopped".to_string())
-            .into_iter()
-            .chain(counted)
-            .collect()
     }
 }
 
@@ -369,9 +346,8 @@ impl fmt::Display for Message {
             "  {:<8} {:<21} {:<14} {:>6} {:>6} frames {:>6} ms ago  {}",
             self.id, self.name, self.sender, rate, self.frames, self.age_ms, self.data
         )?;
-        let warnings = self.warnings();
-        if !warnings.is_empty() {
-            write!(f, "\n    Warning: {}", warnings.join(", "))?;
+        if !self.warnings.is_empty() {
+            write!(f, "\n    Warning: {}", self.warnings.join(", "))?;
         }
         if !self.fields.is_empty() {
             let fields: Vec<_> = self.fields.iter().map(|field| &*field.text).collect();

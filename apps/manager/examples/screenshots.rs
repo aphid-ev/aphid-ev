@@ -1,6 +1,7 @@
 //! Writes pictures of the window to a directory, without a display: the
 //! start page, each page with the simulated car, parameters that are changed, a
-//! car whose ECUs do not fit together, an update, and the questions. Run it with
+//! car whose ECUs do not fit together, a recording of the bus, an update, and the
+//! questions. Run it with
 //! `just manager screenshots <directory>`.
 
 use std::path::PathBuf;
@@ -9,11 +10,11 @@ use std::thread;
 use std::time::Duration;
 
 use boot_protocol::{EcuType, MAX_BLOCK_LEN, NodeId, SemVer, image};
-use gpui::{AnyWindowHandle, AppContext as _, Entity, HeadlessAppContext, px, size};
+use gpui::{AnyWindowHandle, AppContext as _, Entity, HeadlessAppContext, Pixels, Size, px, size};
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use manager::connection::{Connection, UpdateSettings};
-use manager::pages::PAGES;
+use manager::pages::{Area, PAGES};
 use manager::theme::Assets;
 use manager::window::MainWindow;
 use manager_core::VERSION;
@@ -31,6 +32,15 @@ struct Camera {
 
 impl Camera {
     fn new(simulation: Simulation, settings: UpdateSettings, directory: PathBuf) -> Self {
+        Self::with_size(size(px(1200.), px(760.)), simulation, settings, directory)
+    }
+
+    fn with_size(
+        size: Size<Pixels>,
+        simulation: Simulation,
+        settings: UpdateSettings,
+        directory: PathBuf,
+    ) -> Self {
         let mut cx = HeadlessAppContext::with_platform(
             gpui_kit::platform::current_platform(true).text_system(),
             Arc::new(Assets),
@@ -47,7 +57,7 @@ impl Camera {
             cx.update(|cx| cx.new(|cx| Connection::new(simulation, cx).with_settings(settings)));
         let shown = connection.clone();
         let window = cx
-            .open_window(size(px(1200.), px(760.)), |window, cx| {
+            .open_window(size, |window, cx| {
                 let view = cx.new(|cx| MainWindow::new(shown, PAGES, window, cx));
                 cx.new(|cx| Root::new(view, window, cx))
             })
@@ -168,6 +178,7 @@ fn main() {
     camera.take("ecus-scanning");
     camera.wait(Duration::from_secs(2));
     camera.take("ecus-problems");
+    take_bus(&mut camera);
 
     let claim = camera.cx.update(|cx| {
         let live = camera.connection.read(cx).live().expect("it is connected");
@@ -181,7 +192,49 @@ fn main() {
     camera.wait(Duration::from_millis(200));
     camera.take("unplugged");
 
+    take_small(directory.clone());
     take_update(directory);
+}
+
+/// The smallest window, on the page that needs the most width.
+fn take_small(directory: PathBuf) {
+    let mut camera = Camera::with_size(
+        MainWindow::MIN_SIZE,
+        Simulation::default(),
+        UpdateSettings::default(),
+        directory,
+    );
+    camera.click("connect-simulation");
+    camera.wait(Duration::from_millis(2500));
+    camera.click(Area::Bus.name());
+    camera.take("traffic-small");
+    camera.click(("message", 0x111_usize));
+    camera.take("traffic-small-selected");
+}
+
+/// The messages on the bus while the rear BMS is off, with a recording.
+fn take_bus(camera: &mut Camera) {
+    const FRONT_STATUS: usize = 0x111;
+    const REAR_STATUS: usize = 0x112;
+
+    camera.click(Area::Bus.name());
+    let log = std::env::temp_dir().join(format!("aphid-screenshots-{}.log", std::process::id()));
+    let connection = camera.connection.clone();
+    camera.cx.update(|cx| {
+        connection.update(cx, |connection, cx| {
+            connection.start_recording(log.clone(), cx);
+        });
+    });
+    camera.click(("message", FRONT_STATUS));
+    camera.wait(Duration::from_secs(1));
+    camera.take("traffic-recording");
+    camera.click(("message", REAR_STATUS));
+    camera.take("traffic-stopped");
+    camera.click("close-message");
+    camera.click("stop-recording");
+    camera.take("traffic-recorded");
+    // Only what this has written.
+    let _ = std::fs::remove_file(log);
 }
 
 /// An update of a car with older firmware, which stops at the front BMS and then

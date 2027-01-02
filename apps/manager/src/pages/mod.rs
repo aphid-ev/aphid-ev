@@ -48,7 +48,7 @@ pub const PAGES: &[Page] = &[
         icon: IconName::Network,
         area: Area::Bus,
         ecu: None,
-        open: |connection, _, cx| Page::view(cx, bus::Bus(connection)),
+        open: bus::Bus::open,
     },
 ];
 
