@@ -10,7 +10,8 @@ the pedal calibration of the [[vcm|VCM]] or the cell limits of the
 [[bms|BMS]]. This page specifies how the ECUs define and store their
 parameters, and the protocol that the manager app uses to read and write
 them on Aphid-CAN. `crates/parameters` implements it. The VCM main application is the
-only one that uses it so far, and the manager cannot write parameters yet.
+only one that uses it so far. The [[manager#command-line|command line]] of the manager can read,
+write and save them.
 
 The VCM main application and both BMS controllers have parameters. The
 [[display]] has none, and neither has the VCM supervisor, see

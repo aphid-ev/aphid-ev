@@ -8,6 +8,8 @@ use std::io::{self, BufRead, IsTerminal, Write};
 use std::process::ExitCode;
 
 use clap::Args;
+use manager_core::bus::BusError;
+use manager_core::client::RequestError;
 use manager_core::session::{ClaimError, ConnectError};
 use manager_core::update::UpdateError;
 use serde::Serialize;
@@ -111,6 +113,14 @@ impl Failure {
     pub fn failed(message: impl Display) -> Self {
         Self::new(Kind::Failed, message)
     }
+
+    pub fn wrong_arguments(message: impl Display) -> Self {
+        Self::new(Kind::WrongArguments, message)
+    }
+
+    pub fn not_connected(message: impl Display) -> Self {
+        Self::new(Kind::NotConnected, message)
+    }
 }
 
 impl From<clap::Error> for Failure {
@@ -133,6 +143,22 @@ impl From<ConnectError> for Failure {
 impl From<ClaimError> for Failure {
     fn from(error: ClaimError) -> Self {
         Self::failed(error)
+    }
+}
+
+impl From<BusError> for Failure {
+    fn from(error: BusError) -> Self {
+        Self::failed(error)
+    }
+}
+
+impl From<RequestError> for Failure {
+    fn from(error: RequestError) -> Self {
+        let kind = match error {
+            RequestError::NoAnswer(_) => Kind::NotConnected,
+            _ => Kind::Failed,
+        };
+        Self::new(kind, error)
     }
 }
 

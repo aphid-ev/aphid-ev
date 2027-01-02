@@ -4,12 +4,13 @@ use std::fmt;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use boot_protocol::{EcuType, ImageError, NodeId, SemVer, UnknownEcu};
+use boot_protocol::{EcuType, ImageError, NodeId, UnknownEcu};
 use clap::Args;
 use manager_core::update::{BadImage, Image, Step, Timeouts, update};
 use serde::Serialize;
 
 use crate::connection::Connection;
+use crate::node::{parse_node, version};
 use crate::output::{Confirmation, Failure, Output};
 
 /// Flash a sealed application image into a node through its bootloader.
@@ -33,14 +34,6 @@ pub struct Flash {
     confirmation: Confirmation,
     /// The sealed raw image, such as can-echo.bin.
     image: PathBuf,
-}
-
-fn parse_node(text: &str) -> Result<NodeId, &'static str> {
-    text.parse()
-        .ok()
-        .and_then(NodeId::new)
-        .filter(|node| *node != NodeId::PROGRAMMER)
-        .ok_or("node IDs run from 0 to 14")
 }
 
 /// The result of the command.
@@ -114,11 +107,7 @@ impl Flash {
 
     /// What the command will change.
     fn describe(&self, image: &Image, connection: &Connection) -> String {
-        let car = if connection.is_simulated() {
-            " of the simulated car"
-        } else {
-            ""
-        };
+        let car = connection.car();
         let role = self.node.role().unwrap_or("not an ECU of the car");
         let mut text = format!(
             "This replaces the firmware in node {} ({role}){car} with version {} from {}, {} bytes \
@@ -176,10 +165,6 @@ impl Flash {
             }
         }
     }
-}
-
-fn version(version: SemVer) -> String {
-    format!("{}.{}.{}", version.major, version.minor, version.patch)
 }
 
 fn bad_image(error: BadImage) -> String {

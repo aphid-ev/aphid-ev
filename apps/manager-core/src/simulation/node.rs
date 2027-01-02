@@ -1,6 +1,7 @@
 //! One simulated ECU, built from the same `boot-protocol` pieces as the real
 //! bootloader.
 
+use std::collections::VecDeque;
 use std::time::Duration;
 
 use boot_protocol::image::{self, HEADER_OFFSET, MIN_IMAGE_LEN, SoftwareCrc32};
@@ -8,7 +9,7 @@ use boot_protocol::{
     Block, Command, EcuType, Error, ImageError, ImageHeader, MAX_BLOCK_LEN, NodeId,
     POWER_ON_WINDOW_MS, ResetCause, SemVer, Timeout, check_program,
 };
-use parameters::Request;
+use parameters::{Answer, Request};
 use tokio::time::Instant;
 
 use crate::bus::Frame;
@@ -50,6 +51,10 @@ pub struct Node {
     fail_writes: bool,
     lost_catches: usize,
     lost_answers: usize,
+    answer_delay: Duration,
+    /// Answers that wait for the end of their delay.
+    delayed: VecDeque<(Instant, Frame)>,
+    change_answer: Option<Box<dyn Fn(Answer) -> Answer + Send>>,
     refuses_reset: bool,
     loses_wakeup: bool,
     /// The wait for **Catch bootloader**, and the time it has counted up to.
@@ -91,6 +96,9 @@ impl Node {
             fail_writes: false,
             lost_catches: 0,
             lost_answers: 0,
+            answer_delay: Duration::ZERO,
+            delayed: VecDeque::new(),
+            change_answer: None,
             refuses_reset: false,
             loses_wakeup: false,
             window: None,
@@ -133,6 +141,7 @@ impl Node {
         self.application = None;
         self.block = None;
         self.window = None;
+        self.delayed.clear();
     }
 
     /// Resets the node: it checks its image and sends a wakeup frame.
@@ -184,7 +193,9 @@ impl Node {
             _ => off,
         });
 
-        own.into_iter().chain(supply).min()
+        let delayed = self.delayed.front().map(|(at, _)| *at);
+
+        own.into_iter().chain(supply).chain(delayed).min()
     }
 
     /// Does what is due at `at`, a time from [`next_change`](Self::next_change).
@@ -202,6 +213,9 @@ impl Node {
             _ => {}
         }
 
+        while let Some(answer) = self.delayed.pop_front_if(|(due, _)| *due <= at) {
+            self.sent.push(answer);
+        }
         if let Some(application) = &mut self.application {
             self.sent
                 .extend(application.messages(at).map(|frame| (at, frame)));
@@ -246,6 +260,17 @@ impl Node {
     /// Loses the next `count` answers to parameter requests.
     pub fn lose_answers(&mut self, count: usize) {
         self.lost_answers = count;
+    }
+
+    /// Sends each answer to a parameter request this much later.
+    pub fn delay_answers(&mut self, delay: Duration) {
+        self.answer_delay = delay;
+    }
+
+    /// Changes each answer to a parameter request, like a firmware of another
+    /// version or a car in another state. The request has still been done.
+    pub fn change_answers(&mut self, change: impl Fn(Answer) -> Answer + Send + 'static) {
+        self.change_answer = Some(Box::new(change));
     }
 
     /// Makes the next wakeup frames get lost on the bus.
@@ -334,11 +359,17 @@ impl Node {
                         self.reset(ResetCause::Other, at);
                     }
                 } else if let Some(application) = &mut self.application
-                    && let Some(answer) = application.answer(frame, supervisor, &mut self.memory)
+                    && let Some(answer) = application.answer(
+                        frame,
+                        supervisor,
+                        &mut self.memory,
+                        self.change_answer.as_deref(),
+                    )
                 {
                     match self.lost_answers.checked_sub(1) {
                         Some(left) => self.lost_answers = left,
-                        None => self.sent.push((at, answer)),
+                        None if self.answer_delay.is_zero() => self.sent.push((at, answer)),
+                        None => self.delayed.push_back((at + self.answer_delay, answer)),
                     }
                 }
             }

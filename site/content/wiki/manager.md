@@ -6,11 +6,24 @@ created: 2027-01-01
 ---
 
 The manager is the program on the computer that talks to the ECUs of the car over
-[[Aphid-CAN]], through the [[can-usb]]. Today it is a command line that
-[[bootloader#tool|flashes one ECU]]. It will also be a window for firmware updates, parameters and
+[[Aphid-CAN]], through the [[can-usb]]. Today it is a command line that finds the ECUs, reads and
+changes their [[parameters]] and [[bootloader#tool|flashes one ECU]]. It will also be a window for firmware updates, parameters and
 live data. The window is not built yet, and this page describes its design.
 
 # Command line {#command-line}
+
+| Command | What it does |
+| --- | --- |
+| `scan` | Shows each ECU with its version, or that it is in its bootloader or does not answer |
+| `parameters list` | Shows the parameters of an ECU with their values, limits and defaults |
+| `parameters read` | Shows one parameter |
+| `parameters write` | Changes a value. The ECU uses it at once and loses it at the next reset |
+| `parameters save` | Makes the ECU keep the values that it uses now |
+| `flash` | [[bootloader#tool|Updates the firmware]] of one ECU |
+
+A parameter is given by its ID, and a value is a whole number in the unit of the
+[[parameters#table|table]]. For a unit of 0.01 %, 500 stands for 5 %. The VCM is the only ECU with
+parameters so far.
 
 `just manager cli --help` lists the commands. They are made for the user, for scripts and for agents, so
 they all work the same way:

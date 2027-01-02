@@ -156,3 +156,77 @@ fn wrong_arguments_give_a_document_too() {
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(stdout(&output), "");
 }
+
+#[test]
+fn a_scan_shows_every_ecu() {
+    let output = run(&["scan", "--json"]);
+
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let document = document(&output);
+    let ecus = document["result"]["ecus"].as_array().unwrap();
+    assert_eq!(ecus.len(), 5);
+    assert!(ecus.iter().all(|ecu| ecu["state"] == "running"));
+    assert_eq!(ecus[3]["version"], "0.1.0");
+    assert_eq!(ecus[0]["protocol_version"], 1);
+    // The main MCU answers for it, and only with the version.
+    assert_eq!(ecus[4]["version"], "0.1.0");
+    assert_eq!(ecus[4]["protocol_version"], Value::Null);
+}
+
+#[test]
+fn lists_and_reads_parameters() {
+    let list = document(&run(&["parameters", "list", "--json", "-n", "0"]));
+    assert_eq!(list["result"]["same_table"], true);
+    let parameters = list["result"]["parameters"].as_array().unwrap();
+    assert!(
+        parameters
+            .iter()
+            .all(|parameter| parameter["value"] == parameter["default"])
+    );
+
+    let read = document(&run(&["parameters", "read", "--json", "-n", "0", "8"]));
+    assert_eq!(read["result"]["id"], 8);
+    assert!(parameters.contains(&read["result"]));
+}
+
+#[test]
+fn a_write_needs_a_confirmation_and_shows_the_new_value() {
+    let write = ["parameters", "write", "--json", "-n", "0", "8", "1000"];
+
+    let output = run(&write);
+    assert!(failure(&output, 4, "not_confirmed").contains("--yes"));
+    assert!(stderr(&output).contains("to 1000 mNm"));
+
+    let output = run(&[&write[..], &["--yes"]].concat());
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert_eq!(document(&output)["result"]["value"], 1000);
+
+    let output = run(&["parameters", "save", "--json", "-n", "0"]);
+    failure(&output, 4, "not_confirmed");
+    let output = run(&["parameters", "save", "--json", "--yes", "-n", "0"]);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+}
+
+#[test]
+fn a_refusal_is_told_in_words() {
+    let write = ["parameters", "write", "--json", "--yes", "-n", "0"];
+
+    let output = run(&[&write[..], &["8", "-1"]].concat());
+    assert!(failure(&output, 1, "failed").contains("outside the limits"));
+    let output = run(&[&write[..], &["1", "1000"]].concat());
+    assert!(failure(&output, 1, "failed").contains("only be measured"));
+}
+
+#[test]
+fn a_wrong_parameter_or_value_is_found_before_the_question() {
+    for (arguments, message) in [
+        (["-n", "3", "1", "1"], "has no parameters"),
+        (["-n", "0", "999", "1"], "has no parameter 999"),
+        (["-n", "0", "8", "much"], "whole number"),
+        (["-n", "0", "3", "-1"], "whole number"),
+    ] {
+        let output = run(&[&["parameters", "write", "--json"][..], &arguments].concat());
+        assert!(failure(&output, 2, "wrong_arguments").contains(message));
+        assert_eq!(stderr(&output), "");
+    }
+}
