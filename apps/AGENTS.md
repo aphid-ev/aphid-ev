@@ -38,7 +38,7 @@ programs:
   that the window asks before it disconnects or closes.
 - All colours are in `assets/theme.json`. Read them with `cx.theme()`.
 - Text from a `Label` can be checked in a headless test. See `TestWindow` in
-  `window/mod.rs`.
+  `test_window.rs`.
 - Look at a change with `just manager screenshots <directory>`, which needs no
   display and uses the simulated car. Add what you build to
   `examples/screenshots.rs` when it is not a page of its own.

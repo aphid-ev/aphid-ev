@@ -319,145 +319,21 @@ mod tests {
     use super::*;
     use crate::connection::Target;
     use crate::pages::PAGES;
+    use crate::test_window::TestWindow;
     use boot_protocol::NodeId;
     use can_usb_protocol::{BusEvent, BusState};
-    use gpui::{AnyWindowHandle, ElementId, TestAppContext, VisualTestContext};
-    use gpui_kit::base::test_support::texts;
-    use gpui_kit::component::Root;
-    use gpui_kit::test::TestWindowExt as _;
-    use manager_core::session::{Claim, ConnectError, Purpose};
+    use gpui::TestAppContext;
+    use manager_core::session::ConnectError;
     use manager_core::simulation::Simulation;
     use std::cell::Cell;
     use std::rc::Rc;
-    use std::thread;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     struct Blank;
 
     impl Render for Blank {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             div()
-        }
-    }
-
-    /// The main window without a display, with a simulated car of its own.
-    struct TestWindow<'a> {
-        cx: &'a mut TestAppContext,
-        window: AnyWindowHandle,
-        connection: Entity<Connection>,
-        simulation: Simulation,
-    }
-
-    impl<'a> TestWindow<'a> {
-        fn new(cx: &'a mut TestAppContext, pages: &'static [Page]) -> Self {
-            // The session runs on a thread of its own, on the real clock.
-            cx.executor().allow_parking();
-            cx.update(|cx| {
-                crate::init(cx);
-                cx.set_reduce_motion(true);
-            });
-
-            let simulation = Simulation::default();
-            let connection = cx.new(|cx| Connection::new(simulation.clone(), cx));
-            let shown = connection.clone();
-            let window = cx
-                .open_window(size(px(1200.), px(800.)), |window, cx| {
-                    let view = cx.new(|cx| MainWindow::new(shown, pages, window, cx));
-                    Root::new(view, window, cx)
-                })
-                .into();
-
-            Self {
-                cx,
-                window,
-                connection,
-                simulation,
-            }
-        }
-
-        /// A window that shows the simulated car.
-        fn connected(cx: &'a mut TestAppContext, pages: &'static [Page]) -> Self {
-            let mut test = Self::new(cx, pages);
-            test.click("connect-simulation");
-            test.wait_for("Bus active");
-            test
-        }
-
-        fn window<T>(&mut self, look: impl FnOnce(&mut Window, &mut App) -> T) -> T {
-            self.cx
-                .update_window(self.window, |_, window, cx| {
-                    window.render_frame(cx);
-                    look(window, cx)
-                })
-                .unwrap()
-        }
-
-        fn click(&mut self, id: impl Into<ElementId>) {
-            self.window(|window, cx| window.click(id, cx));
-            self.cx.run_until_parked();
-        }
-
-        fn has(&mut self, id: impl Into<ElementId>) -> bool {
-            self.window(|window, _| window.try_find(id).is_some())
-        }
-
-        fn texts(&mut self) -> Vec<String> {
-            self.window(|window, _| {
-                texts(window)
-                    .iter()
-                    .map(|text| text.text().to_string())
-                    .collect()
-            })
-        }
-
-        fn shows(&mut self, text: &str) -> bool {
-            self.texts().iter().any(|shown| shown == text)
-        }
-
-        fn run_for(&mut self, time: Duration) {
-            let end = Instant::now() + time;
-            while Instant::now() < end {
-                self.step();
-            }
-        }
-
-        fn step(&mut self) {
-            const STEP: Duration = Duration::from_millis(5);
-            thread::sleep(STEP);
-            self.cx.executor().advance_clock(STEP);
-            self.cx.run_until_parked();
-        }
-
-        fn wait_for(&mut self, text: &str) {
-            let end = Instant::now() + Duration::from_secs(10);
-            while !self.shows(text) {
-                assert!(Instant::now() < end, "no {text:?} in {:?}", self.texts());
-                self.step();
-            }
-        }
-
-        /// Waits until the session has let go of the interface.
-        fn wait_until_it_can_connect(&mut self) {
-            let end = Instant::now() + Duration::from_secs(10);
-            let can_connect = |connection: &Connection, _: &App| connection.can_connect();
-            while !self.connection.read_with(self.cx, can_connect) {
-                assert!(Instant::now() < end, "it does not disconnect");
-                self.step();
-            }
-        }
-
-        /// Takes the bus like an update of the rear BMS.
-        fn update_rear_bms(&mut self) -> Claim {
-            self.connection.read_with(self.cx, |connection, _| {
-                let session = connection.live().unwrap().session();
-                session.claim(Purpose::Update(NodeId::REAR_BMS)).unwrap()
-            })
-        }
-
-        fn close(&mut self) -> bool {
-            let closes = VisualTestContext::from_window(self.window, self.cx).simulate_close();
-            self.cx.run_until_parked();
-            closes
         }
     }
 
