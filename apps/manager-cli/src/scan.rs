@@ -19,7 +19,7 @@ use crate::output::Failure;
 /// version of the manager when it has none. That says what the manager can do
 /// with the ECU.
 ///
-/// An ECU that sleeps may need a second scan, because the first one wakes it.
+/// An ECU that sleeps is woken first.
 #[derive(Args)]
 pub struct Scan {}
 
