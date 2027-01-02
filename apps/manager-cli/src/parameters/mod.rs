@@ -27,6 +27,8 @@ pub enum Parameters {
     List(List),
     Read(Read),
     Write(Write),
+    Measure(Measure),
+    Defaults(Defaults),
     Save(Save),
     Backup(Backup),
     Restore(Restore),
@@ -38,6 +40,8 @@ impl Parameters {
             Self::List(list) => output.finish(list.run(connection, output).await),
             Self::Read(read) => output.finish(read.run(connection, output).await),
             Self::Write(write) => output.finish(write.run(connection, output).await),
+            Self::Measure(measure) => output.finish(measure.run(connection, output).await),
+            Self::Defaults(defaults) => output.finish(defaults.run(connection, output).await),
             Self::Save(save) => output.finish(save.run(connection, output).await),
             Self::Backup(backup) => output.finish(backup.run(connection, output).await),
             Self::Restore(restore) => output.finish(restore.run(connection, output).await),
@@ -218,6 +222,101 @@ impl Write {
     }
 }
 
+/// Set a parameter to what the ECU measures now.
+///
+/// For a parameter that cannot be written, such as the two positions of the
+/// pedal of the VCM. The ECU measures at once, and only in its safe state. It
+/// loses the value when it sleeps or resets. `parameters save` keeps it.
+#[derive(Args)]
+pub struct Measure {
+    #[command(flatten)]
+    ecu: Ecu,
+    #[command(flatten)]
+    confirmation: Confirmation,
+    /// The ID of the parameter, see `parameters list`.
+    parameter: u16,
+}
+
+impl Measure {
+    async fn run(&self, connection: &Connection, output: &Output) -> Result<Row, Failure> {
+        let parameter = self.ecu.parameter(self.parameter)?;
+        if parameter.access != Access::Measured {
+            return Err(Failure::wrong_arguments(format!(
+                "\"{}\" is not measured. `parameters write` changes it",
+                parameter.name
+            )));
+        }
+        self.confirmation.ask(
+            output,
+            format!(
+                "This sets \"{}\" in {}{} to what the ECU measures at that moment. Put the pedal, \
+                 or what else is measured, in that position first and hold it there. The ECU uses \
+                 the value at once.",
+                parameter.name,
+                describe(self.ecu.node),
+                connection.car(),
+            ),
+        )?;
+
+        let value = self
+            .ecu
+            .with_client(connection, output, async |client, _| {
+                Ok(client.measure(parameter).await?)
+            })
+            .await?;
+
+        Ok(Row::new(parameter, Ok(value)))
+    }
+}
+
+/// Put the default of every parameter in use.
+///
+/// Also in place of what was measured, which has to be measured again. A live
+/// parameter, such as the odometer, keeps its value. The ECU does this only in
+/// its safe state, and the defaults are not saved. `parameters save` keeps them.
+#[derive(Args)]
+pub struct Defaults {
+    #[command(flatten)]
+    ecu: Ecu,
+    #[command(flatten)]
+    confirmation: Confirmation,
+}
+
+impl Defaults {
+    async fn run(&self, connection: &Connection, output: &Output) -> Result<Restored, Failure> {
+        let table = self.ecu.table()?;
+        let restored = Restored {
+            node: self.ecu.node.get(),
+            name: self.ecu.node.role(),
+            measure_again: table
+                .parameters()
+                .iter()
+                .filter(|parameter| parameter.access == Access::Measured)
+                .map(Measured::from)
+                .collect(),
+            title: describe(self.ecu.node),
+        };
+        self.confirmation.ask(
+            output,
+            format!(
+                "This puts the default of every parameter of {}{} in use at once, except the live \
+                 ones. The defaults are not saved.{}",
+                describe(self.ecu.node),
+                connection.car(),
+                restored.advice(),
+            ),
+        )?;
+
+        self.ecu
+            .with_client(connection, output, async |client, _| {
+                Ok(client.restore_defaults().await?)
+            })
+            .await?;
+
+        Ok(restored)
+    }
+}
+
 /// Store the values that an ECU uses now, so that it keeps them.
 #[derive(Args)]
 pub struct Save {
@@ -281,7 +380,7 @@ impl fmt::Display for Listed {
     }
 }
 
-/// One parameter, also the result of `parameters read` and `write`.
+/// One parameter, also the result of `parameters read`, `write` and `measure`.
 #[derive(Serialize)]
 struct Row {
     id: u16,
@@ -344,6 +443,54 @@ impl fmt::Display for Row {
                 "measured" => ", only measured",
                 _ => "",
             },
+        )
+    }
+}
+
+/// The result of `parameters defaults`.
+#[derive(Serialize)]
+struct Restored {
+    node: u8,
+    name: Option<&'static str>,
+    /// Their defaults are not right for the car.
+    measure_again: Vec<Measured>,
+    #[serde(skip)]
+    title: String,
+}
+
+#[derive(Serialize)]
+struct Measured {
+    id: u16,
+    name: &'static str,
+}
+
+impl From<&Parameter> for Measured {
+    fn from(parameter: &Parameter) -> Self {
+        Self {
+            id: parameter.id.get(),
+            name: parameter.name,
+        }
+    }
+}
+
+impl Restored {
+    /// What to do afterwards, or nothing.
+    fn advice(&self) -> String {
+        self.measure_again
+            .iter()
+            .map(|Measured { id, name }| format!("\n  Measure again afterwards: {id} \"{name}\""))
+            .collect()
+    }
+}
+
+impl fmt::Display for Restored {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} uses the defaults, and loses them when it sleeps or resets. `parameters save` keeps \
+             them.{}",
+            self.title,
+            self.advice()
         )
     }
 }

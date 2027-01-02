@@ -20,6 +20,8 @@ pages for driving, batteries and faults are not built yet. This page describes t
 | `parameters list` | Shows the parameters of an ECU with their values, limits and defaults |
 | `parameters read` | Shows one parameter |
 | `parameters write` | Changes a value. The ECU uses it at once and loses it at the next reset |
+| `parameters measure` | Sets a parameter to what the ECU measures at that moment, such as the two positions of the pedal |
+| `parameters defaults` | Puts every default in use, also in place of what was measured. They are not saved |
 | `parameters save` | Makes the ECU keep the values that it uses now |
 | `parameters backup` | Writes every parameter of an ECU to a file |
 | `parameters restore` | Writes the values in such a file back |
@@ -46,7 +48,8 @@ firmware version and the fingerprint of the [[parameters#table|table]]. An exist
 - The ECU uses the values at once. It only keeps them with `--save`.
 - When the ECU refuses a value, the command goes on with the others, says which were refused and saves nothing.
 - A live parameter, such as the odometer, is only written when `--live` names it.
-- A value that the ECU measures, such as the two positions of the pedal, has to be measured again.
+- A value that the ECU measures, such as the two positions of the pedal, has to be measured again with
+  `parameters measure`.
 - A file from another type of ECU is refused, and so is one from the simulated car for a real ECU. A file from
   the other BMS needs its own confirmation, `--other-board`, because the calibration belongs to one board.
 
