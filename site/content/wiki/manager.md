@@ -15,7 +15,7 @@ data are not built yet. This page describes their design.
 
 | Command | What it does |
 | --- | --- |
-| `scan` | Shows each ECU with its version, or that it is in its bootloader or does not answer |
+| `scan` | Shows each ECU with its version, or that it is in its bootloader or does not answer. It says what the manager can do with [[parameters#versions|that version]] |
 | `parameters list` | Shows the parameters of an ECU with their values, limits and defaults |
 | `parameters read` | Shows one parameter |
 | `parameters write` | Changes a value. The ECU uses it at once and loses it at the next reset |

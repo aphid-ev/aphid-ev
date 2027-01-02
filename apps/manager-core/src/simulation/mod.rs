@@ -259,13 +259,6 @@ impl Simulation {
         })))
     }
 
-    /// The version in every ECU of the car of [`Simulation::default`].
-    pub const VERSION: SemVer = SemVer {
-        major: 0,
-        minor: 1,
-        patch: 0,
-    };
-
     fn simulated(&self) -> MutexGuard<'_, Simulated> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -314,10 +307,11 @@ impl Simulation {
     }
 }
 
-/// The car that both programs offer to their user.
+/// The car that both programs offer to their user. Its ECUs have the version of
+/// the manager.
 impl Default for Simulation {
     fn default() -> Self {
-        Self::new(SimulatedBus::car(Self::VERSION))
+        Self::new(SimulatedBus::car(crate::VERSION))
     }
 }
 

@@ -24,6 +24,8 @@ pub use image::{EcuType, ImageError, ImageHeader, UnknownEcu, parse_version_part
 pub use reset::{POWER_ON_WINDOW_MS, ResetCause, WAKEUP_WINDOW_MS};
 pub use timeout::*;
 
+use core::fmt;
+
 use strum::{FromRepr, VariantArray};
 
 /// Sent by a node on startup. Carries no node ID in the identifier.
@@ -193,8 +195,8 @@ impl NodeId {
 }
 
 /// An application version, from its image header and reported in the wakeup
-/// frame.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+/// frame. A later version is the greater one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[cfg_attr(
     feature = "postcard",
@@ -217,6 +219,19 @@ impl SemVer {
         minor: 0,
         patch: 0,
     };
+
+    /// Whether units with these versions work together, because no breaking
+    /// change is between them. They have the same major version then, or below
+    /// 1.0.0 the same minor version.
+    pub const fn is_compatible_with(self, other: Self) -> bool {
+        self.major == other.major && (self.major > 0 || self.minor == other.minor)
+    }
+}
+
+impl fmt::Display for SemVer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
+    }
 }
 
 #[cfg(test)]
@@ -230,6 +245,40 @@ mod tests {
             assert_eq!(node.role().is_some(), in_use, "{node:?}");
             assert_eq!(node.name().is_some(), node.ecu().is_some(), "{node:?}");
         }
+    }
+
+    const fn version(major: u8, minor: u8, patch: u8) -> SemVer {
+        SemVer {
+            major,
+            minor,
+            patch,
+        }
+    }
+
+    #[test]
+    fn a_major_version_works_together_and_below_one_a_minor() {
+        for (one, other, compatible) in [
+            (version(1, 0, 0), version(1, 9, 3), true),
+            (version(1, 0, 0), version(2, 0, 0), false),
+            (version(0, 9, 0), version(1, 9, 0), false),
+            (version(0, 1, 0), version(0, 1, 7), true),
+            (version(0, 1, 7), version(0, 2, 0), false),
+        ] {
+            assert_eq!(one.is_compatible_with(other), compatible, "{one} {other}");
+            assert_eq!(other.is_compatible_with(one), compatible, "{other} {one}");
+        }
+    }
+
+    #[test]
+    fn a_later_version_is_greater() {
+        let versions = [
+            version(0, 1, 9),
+            version(0, 1, 10),
+            version(0, 2, 0),
+            version(1, 0, 0),
+        ];
+
+        assert!(versions.is_sorted());
     }
 
     #[test]

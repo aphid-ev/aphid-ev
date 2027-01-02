@@ -63,6 +63,20 @@ impl EcuStatus {
         })
     }
 
+    /// Whether the ECUs that run work together. They do not when there is a
+    /// breaking change between two of them.
+    pub fn fit_together(found: &[(NodeId, Self)]) -> bool {
+        let mut versions = found.iter().filter_map(|(_, status)| match status {
+            Self::Running { version, .. } => Some(version),
+            Self::Bootloader | Self::NoAnswer => None,
+        });
+
+        versions.next().is_none_or(|first| {
+            // Being compatible is the same for every pair, so one is enough.
+            versions.all(|version| version.is_compatible_with(*first))
+        })
+    }
+
     async fn is_in_bootloader<B: Bus>(bus: &mut B, node: NodeId) -> Result<bool, BusError> {
         for _ in 0..Client::<B>::ATTEMPTS {
             let deadline = Instant::now() + Client::<B>::ANSWER_TIMEOUT;
@@ -147,6 +161,27 @@ mod tests {
             status(&mut bus, NodeId::VCM_SUPERVISOR).await,
             EcuStatus::NoAnswer
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn ecus_with_a_breaking_change_between_them_do_not_fit_together() {
+        let mut bus = SimulatedBus::car(VERSION);
+        let patched = SemVer {
+            patch: 9,
+            ..VERSION
+        };
+        bus.insert(Node::new(NodeId::DISPLAY, patched));
+        bus.insert(Node::blank(NodeId::FRONT_BMS));
+        let found = EcuStatus::scan(&mut bus).await.unwrap();
+        assert!(EcuStatus::fit_together(&found));
+
+        let next = SemVer {
+            major: 2,
+            ..VERSION
+        };
+        bus.insert(Node::new(NodeId::REAR_BMS, next));
+        let found = EcuStatus::scan(&mut bus).await.unwrap();
+        assert!(!EcuStatus::fit_together(&found));
     }
 
     #[tokio::test(start_paused = true)]

@@ -79,7 +79,7 @@ fn a_confirmed_update_gives_one_document() {
                 "node": 3,
                 "name": "Display",
                 "version": "2.1.0",
-                "previous_version": "0.1.0",
+                "previous_version": manager_core::VERSION.to_string(),
                 "bytes": 4000,
             },
         })
@@ -95,7 +95,10 @@ fn the_text_says_that_the_car_is_simulated() {
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     assert_eq!(
         stdout(&output),
-        "Simulated car: node 3 (Display) has started version 2.1.0, and had 0.1.0 before\n"
+        format!(
+            "Simulated car: node 3 (Display) has started version 2.1.0, and had {} before\n",
+            manager_core::VERSION
+        )
     );
     assert!(stderr(&output).contains("of the simulated car"));
 }
@@ -166,10 +169,14 @@ fn a_scan_shows_every_ecu() {
     let ecus = document["result"]["ecus"].as_array().unwrap();
     assert_eq!(ecus.len(), 5);
     assert!(ecus.iter().all(|ecu| ecu["state"] == "running"));
-    assert_eq!(ecus[3]["version"], "0.1.0");
+    let version = manager_core::VERSION.to_string();
+    assert_eq!(document["result"]["manager_version"], version);
+    assert_eq!(document["result"]["fit_together"], true);
+    assert!(ecus.iter().all(|ecu| ecu["compatibility"] == "same"));
+    assert_eq!(ecus[3]["version"], version);
     assert_eq!(ecus[0]["protocol_version"], 1);
     // The main MCU answers for it, and only with the version.
-    assert_eq!(ecus[4]["version"], "0.1.0");
+    assert_eq!(ecus[4]["version"], version);
     assert_eq!(ecus[4]["protocol_version"], Value::Null);
 }
 
