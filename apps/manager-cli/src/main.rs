@@ -4,6 +4,7 @@
 //! `output.rs` has the exit codes.
 
 mod connection;
+mod firmware;
 mod flash;
 mod node;
 mod output;
@@ -15,6 +16,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 
 use connection::Connection;
+use firmware::Firmware;
 use flash::Flash;
 use output::{Failure, Output};
 use parameters::Parameters;
@@ -38,6 +40,7 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Commands {
+    Firmware(Firmware),
     Flash(Flash),
     Scan(Scan),
     #[command(subcommand)]
@@ -62,6 +65,7 @@ async fn main() -> ExitCode {
 
     let output = Output::new(args.json, args.connection.is_simulated());
     match args.command {
+        Commands::Firmware(firmware) => output.finish(Ok(firmware.run())),
         Commands::Flash(flash) => output.finish(flash.run(&args.connection, &output).await),
         Commands::Scan(scan) => output.finish(scan.run(&args.connection).await),
         Commands::Parameters(command) => command.run(&args.connection, &output).await,

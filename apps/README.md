@@ -8,6 +8,10 @@ firmware. Nothing in it draws or prints.
 `manager-cli/` — the command line of the manager. Start it with
 `just manager cli --help`.
 
+`just manager package` builds the command line and the window with the firmware
+of the ECUs inside, in `target/manager-package`. It needs the Arm target that the
+firmwares need. Every other build has no firmware inside.
+
 `manager/` — the window of the manager, with GPUI and gpui-kit. It connects
 and shows the state of the bus, and most of its pages are not built yet. The [manager wiki page](https://bladlus.se/wiki/manager/) describes its
 design. Start it with `just manager run`. `just manager plot` shows the live

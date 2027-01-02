@@ -6,7 +6,7 @@
 //! the ELF as well, so an image flashed with a debug probe passes the same
 //! check as one flashed over CAN.
 
-use boot_protocol::image::{self, HEADER_LEN, HEADER_OFFSET};
+use boot_protocol::image::{self, HEADER_LEN, HEADER_OFFSET, SoftwareCrc32};
 use boot_protocol::{EcuType, ImageError, ImageHeader, SemVer, UnknownEcu};
 use object::elf::PT_LOAD;
 use object::read::elf::{ElfFile32, ProgramHeader};
@@ -148,9 +148,130 @@ pub fn seal(elf: &mut [u8]) -> Result<Sealed, Error> {
     })
 }
 
+/// What a sealed image has to be before it goes into the manager.
+#[derive(Debug, Clone, Copy)]
+pub struct Expected<'a> {
+    pub ecu: EcuType,
+    /// As it is in the `Cargo.toml` of the firmware.
+    pub version: &'a str,
+}
+
+/// Why an image is not the expected one.
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub enum Unexpected {
+    #[error("the bootloader would refuse it. {}", .0.meaning())]
+    Invalid(ImageError),
+    #[error("it is for the unknown ECU type {:#04x}", .0.0)]
+    UnknownEcu(UnknownEcu),
+    #[error("it is for ECU type {}, not {}", .found.map_or("not given", EcuType::name), .expected.name())]
+    WrongEcu {
+        found: Option<EcuType>,
+        expected: EcuType,
+    },
+    #[error("it has version {found}, and its Cargo.toml has {expected}. Build it again")]
+    WrongVersion { found: SemVer, expected: String },
+}
+
+impl Expected<'_> {
+    pub fn check(&self, image: &[u8]) -> Result<(), Unexpected> {
+        let version = image::validate(image, &mut SoftwareCrc32).map_err(Unexpected::Invalid)?;
+        let found = ImageHeader::read(image)
+            .ok_or(Unexpected::Invalid(ImageError::Missing))?
+            .ecu()
+            .map_err(Unexpected::UnknownEcu)?;
+
+        if found != Some(self.ecu) {
+            return Err(Unexpected::WrongEcu {
+                found,
+                expected: self.ecu,
+            });
+        }
+        if version.to_string() != self.version {
+            return Err(Unexpected::WrongVersion {
+                found: version,
+                expected: self.version.into(),
+            });
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use boot_protocol::image::MIN_IMAGE_LEN;
+
+    const VERSION: SemVer = SemVer {
+        major: 1,
+        minor: 2,
+        patch: 3,
+    };
+    const EXPECTED: Expected = Expected {
+        ecu: EcuType::Bms,
+        version: "1.2.3",
+    };
+
+    fn unsealed(ecu: Option<EcuType>) -> Vec<u8> {
+        let mut image = vec![0; MIN_IMAGE_LEN.next_multiple_of(8)];
+        image[HEADER_OFFSET..MIN_IMAGE_LEN]
+            .copy_from_slice(&ImageHeader::unsealed(VERSION, ecu).to_bytes());
+        image
+    }
+
+    fn sealed(ecu: Option<EcuType>) -> Vec<u8> {
+        let mut image = unsealed(ecu);
+        image::seal(&mut image).unwrap();
+        image
+    }
+
+    #[test]
+    fn the_expected_image_passes() {
+        assert_eq!(EXPECTED.check(&sealed(Some(EcuType::Bms))), Ok(()));
+    }
+
+    #[test]
+    fn an_image_that_the_bootloader_refuses_fails() {
+        let image = sealed(Some(EcuType::Bms));
+        let mut damaged = image.clone();
+        damaged[0] ^= 1;
+
+        for (image, error) in [
+            (&[][..], ImageError::Missing),
+            (&unsealed(Some(EcuType::Bms)), ImageError::Length),
+            (&image[..image.len() - 8], ImageError::Missing),
+            (&damaged, ImageError::Checksum),
+        ] {
+            assert_eq!(EXPECTED.check(image), Err(Unexpected::Invalid(error)));
+        }
+    }
+
+    #[test]
+    fn an_image_for_another_ecu_fails() {
+        for found in [None, Some(EcuType::VcmMain)] {
+            assert_eq!(
+                EXPECTED.check(&sealed(found)),
+                Err(Unexpected::WrongEcu {
+                    found,
+                    expected: EcuType::Bms
+                })
+            );
+        }
+    }
+
+    #[test]
+    fn an_image_from_before_a_new_version_fails() {
+        let expected = Expected {
+            version: "1.2.4",
+            ..EXPECTED
+        };
+
+        let error = expected.check(&sealed(Some(EcuType::Bms))).unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "it has version 1.2.3, and its Cargo.toml has 1.2.4. Build it again"
+        );
+    }
 
     fn segment(address: u32, data: &[u8]) -> Segment<'_> {
         Segment {

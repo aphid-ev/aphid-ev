@@ -107,7 +107,7 @@ impl Node {
     }
 
     /// The smallest image that a bootloader starts. It holds no program.
-    fn image(ecu: Option<EcuType>, version: SemVer) -> Vec<u8> {
+    pub fn image(ecu: Option<EcuType>, version: SemVer) -> Vec<u8> {
         let mut bytes = vec![0; MIN_IMAGE_LEN.next_multiple_of(8)];
         bytes[HEADER_OFFSET..MIN_IMAGE_LEN]
             .copy_from_slice(&ImageHeader::unsealed(version, ecu).to_bytes());

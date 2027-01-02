@@ -20,7 +20,8 @@ live data are not built yet. This page describes their design.
 | `parameters read` | Shows one parameter |
 | `parameters write` | Changes a value. The ECU uses it at once and loses it at the next reset |
 | `parameters save` | Makes the ECU keep the values that it uses now |
-| `flash` | Updates the firmware of one ECU |
+| `flash` | Updates the firmware of one ECU from an image file |
+| `firmware` | Lists the firmware inside the manager, with the version, size and CRC of each image |
 
 `scan` follows the rules for [[parameters#versions|app and firmware of different versions]]. `flash` has
 [[bootloader#tool|a section of its own]].
@@ -56,6 +57,21 @@ The document has `simulated`, and either `result` or `error`:
   }
 }
 ```
+
+# Firmware inside the manager {#firmware}
+
+`just manager package` builds the firmware of the ECUs and then the window and the command line with the
+sealed images inside. Everything is built from the same commit, so the firmware, the [[parameters]] and the messages
+on [[Aphid-CAN]] fit together. The programs are in `target/manager-package`.
+
+The build fails when an image is missing, when the bootloader would refuse it, when it is for another type of
+ECU, or when its version is not the one in the `Cargo.toml` of the firmware.
+
+The VCM main MCU, the VCM supervisor and the BMS have an image. Both BMS controllers use the same one. The
+display has none yet, because it does not run behind the [[bootloader]].
+
+Every other build of the manager has no firmware inside and needs no Arm toolchain. It compares the ECUs with
+its own version, and flashes from an image file.
 
 # Design of the window {#design}
 

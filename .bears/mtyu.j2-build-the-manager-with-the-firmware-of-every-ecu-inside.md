@@ -1,10 +1,10 @@
 ---
 id: mtyu.j2
 title: Build the manager with the firmware of every ECU inside
-status: open
+status: done
 priority: P2
 created: "2026-12-30T11:29:48.617964870Z"
-updated: "2027-01-01T16:41:56.253527954Z"
+updated: "2027-01-02T12:56:26.284245941Z"
 tags:
   - manager
   - ci
@@ -13,6 +13,7 @@ depends_on:
   - mtyu.sy
   - yng2
   - mtyu.uh
+attempts: 1
 ---
 
 ## Summary
@@ -22,11 +23,11 @@ A release build of the manager contains the sealed image of every ECU, built fro
 `apps/manager-core`, `apps/manager-cli`, `apps/manager`, their `just` module, the root `justfile`, `apps/README.md`.
 
 ## Acceptance criteria
-- [ ] A `just` recipe builds and seals the firmware of the VCM main and supervisor, the BMS and the display, and then builds the window and the command line with the images through `include_bytes!` in `manager-core`.
-- [ ] A normal build has no images and needs no Arm toolchain. `just host ci` stays as it is, and `manager-cli flash <file>` works in both builds.
-- [ ] The release build fails when an image is missing, does not validate, has the wrong ECU type or another version than its `Cargo.toml`.
-- [ ] A command lists the embedded images with version, size and CRC.
-- [ ] A host test covers the check of the images with made-up ones.
+- [x] A `just` recipe builds and seals the firmware of the VCM main and supervisor, the BMS and the display, and then builds the window and the command line with the images through `include_bytes!` in `manager-core`.
+- [x] A normal build has no images and needs no Arm toolchain. `just host ci` stays as it is, and `manager-cli flash <file>` works in both builds.
+- [x] The release build fails when an image is missing, does not validate, has the wrong ECU type or another version than its `Cargo.toml`.
+- [x] A command lists the embedded images with version, size and CRC.
+- [x] A host test covers the check of the images with made-up ones.
 
 ## Implementation notes
 - The user runs the release build on a Linux machine and a MacBook, and builds it there. It needs no installer and no signing.

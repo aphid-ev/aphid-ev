@@ -5,6 +5,7 @@
 pub mod bus;
 pub mod client;
 pub mod compatibility;
+pub mod firmware;
 pub mod monitor;
 pub mod replay;
 pub mod scan;

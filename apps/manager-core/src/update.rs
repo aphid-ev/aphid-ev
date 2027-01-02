@@ -50,6 +50,7 @@ pub struct Image {
     bytes: Vec<u8>,
     version: SemVer,
     ecu: Option<EcuType>,
+    crc: u32,
 }
 
 /// Why a file is not an image the programmer will send.
@@ -80,14 +81,14 @@ impl Image {
     /// the bootloader would start.
     pub fn new(bytes: Vec<u8>) -> Result<Self, BadImage> {
         let version = image::validate(&bytes, &mut SoftwareCrc32)?;
-        let ecu = ImageHeader::read(&bytes)
-            .ok_or(ImageError::Missing)?
-            .ecu()?;
+        let header = ImageHeader::read(&bytes).ok_or(ImageError::Missing)?;
+        let ecu = header.ecu()?;
 
         Ok(Self {
             bytes,
             version,
             ecu,
+            crc: header.crc(),
         })
     }
 
@@ -108,6 +109,11 @@ impl Image {
 
     pub fn version(&self) -> SemVer {
         self.version
+    }
+
+    /// The CRC-32 in its header, which tells two builds of a version apart.
+    pub fn crc(&self) -> u32 {
+        self.crc
     }
 
     pub fn len(&self) -> usize {

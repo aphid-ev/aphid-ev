@@ -55,6 +55,7 @@ recipes, so a change that passes `just <component> ci` locally passes CI.
 - `just fab <board>` — the files to order a board from JLCPCB, in `fab/`.
 - `just bootloader ci` — build the bootloader for every board.
 - `just manager run` — the manager's window. `just manager cli <arguments>` is its command line, see `--help`.
+  `just manager package` builds both with the firmware of the ECUs inside.
 - `just wiring check | render` and `just site build | serve`.
 - `just docs` — generate all artifacts and build the site.
 
