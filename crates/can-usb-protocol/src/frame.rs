@@ -278,6 +278,18 @@ impl Frame {
     pub fn data(&self) -> &[u8] {
         &self.data[..self.dlc as usize]
     }
+
+    /// Bits the frame takes on the bus, with the three bits of interframe space
+    /// after it but without stuff bits, which depend on the content and add up
+    /// to about a fifth more.
+    pub fn bits(&self) -> u32 {
+        let header = match self.id {
+            FrameId::Standard(_) => 47,
+            FrameId::Extended(_) => 67,
+        };
+
+        header + 8 * u32::from(self.dlc)
+    }
 }
 
 /// Ordered by CAN identifier only, so the firmware's transmit priority
@@ -357,6 +369,13 @@ mod tests {
         let frame = Frame::new(0x123u16, &[1, 2, 3]).unwrap();
 
         assert_eq!(frame.data(), &[1, 2, 3]);
+    }
+
+    #[test]
+    fn frames_take_their_nominal_bits() {
+        assert_eq!(Frame::new(0x123u16, &[0; 8]).unwrap().bits(), 111);
+        assert_eq!(Frame::new(0x123u16, &[]).unwrap().bits(), 47);
+        assert_eq!(Frame::new(0x1234_5678u32, &[0; 8]).unwrap().bits(), 131);
     }
 
     #[test]
