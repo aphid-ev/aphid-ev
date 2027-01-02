@@ -31,9 +31,11 @@ icon_assets!(
         CircleArrowUp,
         CircleDot,
         CircleStop,
+        EqualNot,
         Gauge,
         Lock,
         Pencil,
+        RotateCcw,
         SlidersHorizontal,
         Unplug,
         X

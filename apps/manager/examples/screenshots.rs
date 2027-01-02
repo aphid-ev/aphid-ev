@@ -157,7 +157,11 @@ fn main() {
     for (id, text) in [(3_usize, "900"), (8, "165"), (9, "105"), (4, "2.1")] {
         camera.enter(("value", id), text, id != 4);
     }
+    camera.click(("measure", 1_usize));
+    camera.wait(Duration::from_millis(600));
     camera.take("vcm-parameters-changed");
+    camera.click("only-not-default");
+    camera.take("vcm-parameters-not-default");
     camera.click("defaults");
     camera.take("question-defaults");
     camera.click("cancel");
