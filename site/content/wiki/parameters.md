@@ -203,6 +203,9 @@ bounds, write access and storage. The name is not part of it. When it
 differs from the app's own, the app was built from another table and warns
 the user.
 
+A new parameter is a compatible change, so it does not raise the
+[[aphid-can#changes|major version]] that the units and the app share.
+
 The CRC-32 is the one that zlib and Ethernet use. It covers these bytes for
 each parameter, in ascending order of the IDs:
 

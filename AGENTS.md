@@ -179,9 +179,11 @@ Conventional Commits: `type(scope): summary`. One logical change per commit.
   `vcm`, `bms`, `display`, `bootloader`, `manager`, `ci`, `repo`. KiCad work
   takes the unit's scope with `-hw`: `fix(bms-hw): …`. A commit that spans
   components takes the scope where the change originates, usually `crates`.
-- **Breaking (`!`)** means a change to a CAN message, a parameter, the
-  bootloader protocol or the flash layout. Add a `BREAKING CHANGE:` footer
-  that says which units must be reflashed and in what order.
+- **Breaking (`!`)** means a change that an older unit or manager cannot work
+  with: to a CAN message, the meaning of a parameter, the parameter or the
+  bootloader protocol, or the flash layout. A new parameter and a new message
+  are not breaking. Add a `BREAKING CHANGE:` footer that says which units must
+  be reflashed and in what order.
 - **Task reference** as a trailer on its own line: `Task: a1b.c2`.
 - Write the subject for someone reading release notes. Release notes are
   generated per component with `just changelog <component>`, which selects
@@ -196,7 +198,7 @@ small fixes and planning changes that touch only `.bears/` may be committed to
 Tags are per component and never moved:
 
 - `<unit>-fw-vX.Y.Z` and `bootloader-fw-vX.Y.Z` for firmware, `manager-vX.Y.Z`
-  for the app. Major means wire-incompatible with the previous version.
+  for the app. See "Versions" below.
 - `<unit>-hw-revX` for a board, and `bms-master-hw-revX` and `bms-slave-hw-revX`
   for the two boards of the BMS. X is one capital letter.
 
@@ -209,6 +211,20 @@ The user pushes the tag. `hardware-release.yml` then builds the files with
 `just fab <tag>` and attaches them to a draft release. The user orders from the
 draft and publishes it after the order, so the tag is on the exact commit whose
 files were sent to fabrication.
+
+### Versions
+
+The VCM main and supervisor, the BMS, the display and the manager share one
+major version, so that the manager can tell whether the units in the car fit
+together.
+
+- A breaking change raises the major version of all of them in the same commit.
+  Minor and patch versions are their own. A new parameter is a minor change.
+- Below 1.0.0 the minor version takes the place of the major one: a breaking
+  change raises it in all of them, and a new parameter raises the patch version.
+  No such version is promised to work with one that has another minor version.
+- The bootloader and the CAN/USB interface have versions of their own.
+- `just host versions` checks this, and is part of `just host ci`.
 
 Agents never create tags or releases.
 

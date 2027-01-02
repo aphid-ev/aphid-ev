@@ -31,6 +31,11 @@
 //! The identifier is part of the CRC, so a frame cannot pass as another
 //! message. Reserved bits are sent as zero and ignored by the decoder, so
 //! that a later version can use them.
+//!
+//! An identifier keeps its meaning for good. A message with an incompatible
+//! layout, scale or unit gets a new identifier, and the old one is not used
+//! again. A unit with another version then misses the message and does not read
+//! a wrong value from it.
 
 #![no_std]
 

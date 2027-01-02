@@ -19,6 +19,10 @@ These crates are compiled into firmware, the bootloader and desktop code.
 - Wire formats are compatibility surfaces between ECUs that may run different
   firmware versions. Changing one is a breaking change: update every user in
   the same commit and say so in the commit message (`feat(crates)!: …`).
+- The identifier of an Aphid-CAN message keeps its meaning for good. A message
+  with an incompatible layout, scale or unit gets a new identifier, and the old
+  one is not used again. A new use of reserved bits is compatible. A car with
+  mixed versions then misses a message and does not read a wrong value.
 - Behaviour belongs here with tests, not in firmware binaries. Time-dependent
   logic takes time as an input so tests can drive it.
 - Verify with the `crates/` row of "Which checks a change needs" in the root

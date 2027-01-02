@@ -1,7 +1,7 @@
 name: Host
 
 # The host workspace: shared crates, the CAN/USB host library, the desktop apps
-# and build tools.
+# and build tools. It also compares the versions of the firmwares.
 on:
   push:
     branches: [main]
@@ -10,6 +10,8 @@ on:
       - apps/**
       - tools/**
       - ecus/can-usb/host/**
+      # `just host versions` compares these.
+      - ecus/*/firmware/**/Cargo.toml
       - Cargo.toml
       - Cargo.lock
       - host.just
