@@ -246,6 +246,8 @@ log has ended, until the user disconnects.
 - A value that is not the default has a small button beside the default, which restores it. The ECU uses the
   default at once, and it is not saved. The calibration of the pedal has a sign there and no button, because it is
   measured in each car. The odometer has neither.
+- The button also shows for an entry that is not sent or that was refused. When the ECU already uses the default, the
+  button only takes the entry back.
 - "Not the default" counts these values, and its tick limits the list to them.
 - A value that can only be changed in the safe state has a lock. A value that the ECU measures has a
   button for that and no field.

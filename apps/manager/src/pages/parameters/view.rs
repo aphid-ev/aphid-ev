@@ -114,7 +114,11 @@ impl Status {
 
 impl Parameters {
     fn heading(&self, cx: &Context<Self>) -> Div {
-        let not_default = self.rows.iter().filter_map(Row::other_default).count();
+        let not_default = self
+            .rows
+            .iter()
+            .filter_map(|row| row.other_default(cx))
+            .count();
 
         v_flex()
             .gap_4()
@@ -207,7 +211,7 @@ impl Parameters {
             .iter()
             .enumerate()
             .filter(|(_, row)| row.matches(&search))
-            .filter(|(_, row)| !self.only_not_default || row.other_default().is_some())
+            .filter(|(_, row)| !self.only_not_default || row.other_default(cx).is_some())
             .collect();
         if found.is_empty() {
             let text = match (self.only_not_default, search.is_empty()) {
@@ -349,7 +353,7 @@ impl Parameters {
     /// Marks a value that is not the default, with a button that restores it where
     /// that makes sense.
     fn not_default(index: usize, row: &Row, cx: &Context<Self>) -> Option<AnyElement> {
-        let default = row.scale.with_unit(row.other_default()?);
+        let default = row.scale.with_unit(row.other_default(cx)?);
         let key = usize::from(row.parameter.id.get());
 
         Some(if row.can_restore() {
