@@ -6,6 +6,7 @@ use std::process::{Command, Output, Stdio};
 
 use boot_protocol::image::{self, HEADER_OFFSET, MIN_IMAGE_LEN};
 use boot_protocol::{EcuType, ImageHeader, SemVer};
+use manager_core::firmware::Firmware;
 use serde_json::{Value, json};
 
 /// A sealed image of version 2.1.0. Each test has a file of its own.
@@ -351,4 +352,17 @@ fn a_file_that_does_not_belong_to_the_ecu_is_refused() {
     let bms = backup("bms.toml", |text| text.replace("node = 0", "node = 1"));
     let message = failure(&restore(&bms, &["--yes"]), 1, "failed");
     assert!(message.contains("it is from the BMS"), "{message}");
+}
+
+/// Only a program from `just manager package` has firmware inside.
+#[test]
+fn without_firmware_inside_there_is_nothing_to_install() {
+    if !Firmware::embedded().images().is_empty() {
+        return;
+    }
+    let output = run(&["update", "--json", "--yes"]);
+    assert!(failure(&output, 1, "failed").contains("no firmware inside"));
+
+    let output = run(&["flash", "--json", "--yes", "-n", "1"]);
+    assert!(failure(&output, 1, "failed").contains("Give an image file"));
 }

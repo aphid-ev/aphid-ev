@@ -4,6 +4,7 @@
 
 pub mod backup;
 pub mod bus;
+pub mod car_update;
 pub mod client;
 pub mod compatibility;
 pub mod firmware;

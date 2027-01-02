@@ -7,6 +7,7 @@ terminal, a script or an agent. The library is in `../manager-core`.
 just manager cli --help
 just manager cli scan
 just manager cli parameters list --node <id>
+just manager cli update
 just manager cli flash --node <id> <image.bin>
 just manager cli --simulate flash --node <id> <image.bin>
 ```

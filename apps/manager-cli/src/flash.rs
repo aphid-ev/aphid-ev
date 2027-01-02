@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use boot_protocol::{EcuType, ImageError, NodeId, UnknownEcu};
 use clap::Args;
+use manager_core::firmware::Firmware;
 use manager_core::session::Purpose;
 use manager_core::update::{BadImage, Image, Step, Timeouts, update};
 use serde::Serialize;
@@ -33,8 +34,9 @@ pub struct Flash {
     wait: u64,
     #[command(flatten)]
     confirmation: Confirmation,
-    /// The sealed raw image, such as can-echo.bin.
-    image: PathBuf,
+    /// The sealed raw image, such as can-echo.bin. Without it the node gets the
+    /// firmware inside this program.
+    image: Option<PathBuf>,
 }
 
 /// The result of the command.
@@ -76,6 +78,7 @@ impl Flash {
             catch: Duration::from_secs(self.wait),
             ..Timeouts::default()
         };
+        let progress = Progress::new(self.node, "the same command again");
         let mut previous = None;
         let result = update(&mut bus, self.node, &image, &timeouts, |step| {
             if let Step::Caught {
@@ -84,7 +87,7 @@ impl Flash {
             {
                 previous = Some(version);
             }
-            output.progress(self.progress(step));
+            output.progress(progress.text(step));
         })
         .await;
         session.disconnect().await;
@@ -100,10 +103,22 @@ impl Flash {
     }
 
     fn read_image(&self) -> Result<Image, Failure> {
-        let path = self.image.display();
-        let bytes =
-            std::fs::read(&self.image).map_err(|e| Failure::failed(format!("{path}: {e}")))?;
-        Image::new(bytes).map_err(|e| Failure::failed(format!("{path}: {}", bad_image(e))))
+        let Some(path) = &self.image else {
+            return self
+                .node
+                .ecu()
+                .and_then(|ecu| Firmware::embedded().image(ecu))
+                .cloned()
+                .ok_or_else(|| {
+                    Failure::failed(format!(
+                        "this program has no firmware for node {} inside. Give an image file",
+                        self.node.get()
+                    ))
+                });
+        };
+        let bad_file = |error: String| Failure::failed(format!("{}: {error}", path.display()));
+        let bytes = std::fs::read(path).map_err(|error| bad_file(error.to_string()))?;
+        Image::new(bytes).map_err(|error| bad_file(bad_image(error)))
     }
 
     /// What the command will change.
@@ -115,7 +130,9 @@ impl Flash {
              for ECU type {}.",
             self.node.get(),
             image.version(),
-            self.image.display(),
+            self.image
+                .as_ref()
+                .map_or("this program".into(), |path| path.display().to_string()),
             image.len(),
             image.ecu().map_or("not given", EcuType::name),
         );
@@ -124,8 +141,24 @@ impl Flash {
         }
         text
     }
+}
 
-    fn progress(&self, step: Step) -> String {
+/// Tells the user about the update of one node.
+pub struct Progress {
+    node: NodeId,
+    /// What to run to catch the node at a power-on, as in "run ...".
+    rescue: String,
+}
+
+impl Progress {
+    pub fn new(node: NodeId, rescue: impl Into<String>) -> Self {
+        Self {
+            node,
+            rescue: rescue.into(),
+        }
+    }
+
+    pub fn text(&self, step: Step) -> String {
         match step {
             Step::Catching => "Asking the node to reset.".into(),
             Step::NoAnswer => format!("No answer yet. {}", self.rescue()),
@@ -150,20 +183,22 @@ impl Flash {
     /// VCM main MCU switches off while this program sends. The VCM holds its
     /// supply while the supervisor is updated, and traffic on Aphid-CAN keeps
     /// the others awake.
-    fn rescue(&self) -> &'static str {
+    fn rescue(&self) -> String {
+        let rescue = &self.rescue;
         match self.node.ecu() {
             Some(EcuType::VcmMain) => {
-                "If the ECU ignores the request, turn the key off, wait 20 s and turn it to RUN. \
-                 This keeps trying."
+                "If the ECU ignores the request, turn the key off, wait 20 s \
+                 and turn it to RUN. This keeps trying."
+                    .into()
             }
-            Some(EcuType::VcmSupervisor) => {
+            Some(EcuType::VcmSupervisor) => format!(
                 "If the ECU ignores the request, stop this, turn the key off and wait 20 s. Run \
-                 the same command again and then turn the key to RUN."
-            }
-            Some(EcuType::Bms | EcuType::Display) | None => {
+                 {rescue} and then turn the key to RUN."
+            ),
+            Some(EcuType::Bms | EcuType::Display) | None => format!(
                 "If the ECU ignores the request, stop this, turn the key off and wait 20 s. Run \
-                 the same command again with the key still off. It wakes the ECU."
-            }
+                 {rescue} with the key still off. It wakes the ECU."
+            ),
         }
     }
 }

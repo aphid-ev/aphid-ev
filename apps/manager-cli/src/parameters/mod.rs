@@ -366,7 +366,7 @@ impl fmt::Display for Saved {
 /// A number or `true` or `false` in the JSON.
 #[derive(Clone, Copy, Serialize)]
 #[serde(untagged)]
-enum JsonValue {
+pub enum JsonValue {
     Bool(bool),
     Number(i64),
 }
@@ -391,7 +391,7 @@ impl fmt::Display for JsonValue {
 }
 
 /// Such as "1200 mNm", and "500 × 0.01 %" for a unit that starts with a number.
-fn with_unit(value: JsonValue, unit: &str) -> String {
+pub fn with_unit(value: JsonValue, unit: &str) -> String {
     match unit.chars().next() {
         None => value.to_string(),
         Some(first) if first.is_ascii_digit() => format!("{value} × {unit}"),

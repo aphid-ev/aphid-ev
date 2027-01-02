@@ -151,6 +151,14 @@ impl Failure {
         Self::new(Kind::WrongArguments, message)
     }
 
+    /// Puts the message into a longer one. The kind stays.
+    pub fn map_message(self, map: impl FnOnce(String) -> String) -> Self {
+        Self {
+            kind: self.kind,
+            message: map(self.message),
+        }
+    }
+
     pub fn not_connected(message: impl Display) -> Self {
         Self::new(Kind::NotConnected, message)
     }
@@ -214,6 +222,10 @@ pub struct Confirmation {
 }
 
 impl Confirmation {
+    pub fn is_given(&self) -> bool {
+        self.yes
+    }
+
     /// Says what will change, and gets a yes for it. Call this before anything
     /// is changed.
     pub fn ask(&self, output: &Output, change: impl Display) -> Result<(), Failure> {
