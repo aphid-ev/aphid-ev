@@ -147,7 +147,7 @@ its own version, and only flashes from an image file.
 > as complexity or bad usability.
 
 Built so far are the layout, the colours and marks, the connecting, the [[#ecus|list of the ECUs]], the
-[[#parameters|parameters]] and the [[#update|firmware update]]. The bus page only has the load and the numbers of frames and errors.
+[[#parameters|parameters]], the [[#bus|messages on the bus]] and the [[#update|firmware update]].
 
 The pictures are mockups. Their fault names, parameter names and limits come from the firmware.
 Their readings, versions and serial numbers are made up.
