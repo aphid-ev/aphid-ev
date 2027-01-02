@@ -4,7 +4,9 @@
 use crate::inputs::PerCell;
 use crate::state_of_charge::ChargeEstimate;
 use crate::voltages::LeadState;
-use aphid_can::{BmsMeasurements, BmsStatus, CellExtremes, CellValues, Contactors};
+use aphid_can::{
+    BmsMeasurements, BmsStatus, CellExtremes, CellTemperatures, CellVoltages, Contactors,
+};
 use ecu_core::SleepStatus;
 
 /// Every output of a BMS controller. `Default` has every contactor open and
@@ -25,7 +27,9 @@ pub struct Outputs {
     /// To send on Aphid-CAN in this step, if there is one.
     pub cell_extremes: Option<CellExtremes>,
     /// To send on Aphid-CAN in this step, if there is one.
-    pub cell_values: Option<CellValues>,
+    pub cell_voltages: Option<CellVoltages>,
+    /// To send on Aphid-CAN in this step, if there is one.
+    pub cell_temperatures: Option<CellTemperatures>,
     /// The cells to discharge through their balancing resistors. This does not
     /// keep the BMS awake. The VCM does, for as long as it wants balancing.
     pub balancing: PerCell<bool>,

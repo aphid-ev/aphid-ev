@@ -48,30 +48,16 @@ display, so the socket adds no branch to the bus.
 
 Aphid-CAN runs classic CAN at 500 kbit/s with standard 11-bit identifiers. The
 messages are defined in
-[`crates/aphid-can`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/aphid-can), which has the layout of each one.
+[`crates/aphid-can`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/aphid-can), and the tables on this page are
+made from that code. [[#layouts]] has the content of each message.
 An identifier is a base plus the node ID of the sender in the low four bits. Only the live data of the
 VCM, from `0x630`, uses those bits for the message:
 
-| Identifier | Message | Sender | Period |
-| --- | --- | --- | --- |
-| `0x100` | Contactor command | VCM | 10 ms |
-| `0x110` + node | BMS status | Each BMS | 10 ms |
-| `0x120` + node | BMS measurements | Each BMS | 10 ms |
-| `0x200` + node | Cell extremes | Each BMS | 100 ms |
-| `0x300` + node | Cell values | Each BMS | 20 ms |
-| `0x600` | Vehicle status | VCM | 50 ms |
-| `0x610` | Trip status | VCM | 200 ms |
-| `0x620` | Fault status | VCM | 200 ms |
-| `0x630` | VCM state | VCM | 100 ms |
-| `0x631` | VCM motion | VCM | 50 ms |
-| `0x632` | VCM accelerator | VCM | 100 ms |
-| `0x633` | VCM supervisor | VCM | 100 ms |
-| `0x634` | VCM voltages | VCM | 200 ms |
-| `0x635` | VCM loads | VCM | 200 ms |
+![[generated/aphid-can-messages.md]]
 
-[[contactors#aphid-can]] says what the contactor command and the BMS messages
-carry, [[display#can]] describes the vehicle and the trip status, and
-[[main-firmware#fault-reports]] the fault status. [[main-firmware#live-data]] has the content of the
+[[contactors#aphid-can]] says how the contactor command and the BMS messages
+are used, [[display#can]] describes the vehicle and the trip status, and
+[[main-firmware#fault-reports]] the fault status. [[main-firmware#live-data]] is about the
 live data. The identifiers `0x700`
 to `0x71f` are for the [[parameters#protocol|parameter protocol]]. The [[bootloader]] and the bus tests use `0x7b0` to `0x7be` and those from `0x7ce`. The lower
 identifier goes first when two nodes start to send at the same time, so the
@@ -85,7 +71,7 @@ The node IDs are the ones the [[bootloader#node-ids|bootloader]] uses:
 | 1 | Front BMS |
 | 2 | Rear BMS |
 | 3 | Display |
-| 15 | Service tool on the [[can-usb|CAN/USB interface]] |
+| 15 | Service tool, see [[can-usb]] |
 
 Every message is eight bytes. Byte 6 has an alive counter that runs from 0
 to 15, and byte 7 a CRC-8/AUTOSAR over the identifier and the bytes before
@@ -131,3 +117,31 @@ A node that stays in its bootloader sleeps after 10 minutes instead; see
 
 The VCM does not wake on Aphid-CAN. The key or a charge cable wakes it; see
 [[vcm#operating-states]].
+
+# Content of each message {#layouts}
+
+- Bytes count from 0, and bit 0 is the lowest bit of a byte. A number of more than one byte has its high byte first.
+- In a field of two or more bytes, the bits count in the number that those bytes make together.
+- A signed number is in two's complement.
+- "Unknown" means that the sender does not know the value.
+- Bytes 0 to 5 that are not in a table are reserved. Bytes 6 and 7 are described under [[#messages]].
+
+![[generated/aphid-can-layouts.md]]
+
+# Reasons of a BMS {#reasons}
+
+The BMS status has one code for why the BMS holds its contactors open, and one for why it asks the VCM to open
+them. The state says which table the first one is from. The fault status repeats the code that led to the fault.
+[[contactors#bms-rules]] says what the BMS does in each case.
+
+A block, while the state is Blocked:
+
+![[generated/bms-block-reasons.md]]
+
+A trip, while the state is Tripped:
+
+![[generated/bms-trip-reasons.md]]
+
+An open request, in every state:
+
+![[generated/bms-open-reasons.md]]

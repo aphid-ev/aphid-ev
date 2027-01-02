@@ -3,6 +3,7 @@
 
 mod bootloader;
 mod faults;
+mod messages;
 mod table;
 
 use std::path::PathBuf;
@@ -29,6 +30,11 @@ fn write(dir: &PathBuf) -> io::Result<()> {
     for (name, table) in [
         ("faults-main", faults::faults(false).to_string()),
         ("faults-supervisor", faults::faults(true).to_string()),
+        ("aphid-can-messages", messages::overview().to_string()),
+        ("aphid-can-layouts", messages::layouts()),
+        ("bms-block-reasons", messages::block_reasons().to_string()),
+        ("bms-open-reasons", messages::open_reasons().to_string()),
+        ("bms-trip-reasons", messages::trip_reasons().to_string()),
         ("bootloader-frames", bootloader::frames().to_string()),
         ("bootloader-errors", bootloader::errors().to_string()),
         (

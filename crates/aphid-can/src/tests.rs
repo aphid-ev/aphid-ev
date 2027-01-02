@@ -1,5 +1,10 @@
+extern crate std;
+
 use super::*;
-use ecu_core::{Distance, Fraction, Power, Speed};
+use ecu_core::{Distance, Fraction, MillinewtonMetres, Power, Speed};
+use std::format;
+use std::string::{String, ToString as _};
+use std::vec::Vec;
 
 const STATUS: VehicleStatus = VehicleStatus {
     speed: Speed::from_deci_kmh(513),
@@ -199,9 +204,7 @@ fn the_alive_counter_wraps_after_15() {
 }
 
 /// One message of each kind from each sender.
-fn every_message() -> [Message; 18] {
-    let values = CellValues::Voltages(VoltageGroup::default(), [None; 2]);
-
+fn every_message() -> [Message; 20] {
     [
         Message::ContactorCommand(ContactorCommand::default()),
         Message::BmsStatus(Bms::Front, BmsStatus::default()),
@@ -210,8 +213,10 @@ fn every_message() -> [Message; 18] {
         Message::BmsMeasurements(Bms::Rear, BmsMeasurements::default()),
         Message::CellExtremes(Bms::Front, CellExtremes::default()),
         Message::CellExtremes(Bms::Rear, CellExtremes::default()),
-        Message::CellValues(Bms::Front, values),
-        Message::CellValues(Bms::Rear, values),
+        Message::CellVoltages(Bms::Front, CellVoltages::default()),
+        Message::CellVoltages(Bms::Rear, CellVoltages::default()),
+        Message::CellTemperatures(Bms::Front, CellTemperatures::default()),
+        Message::CellTemperatures(Bms::Rear, CellTemperatures::default()),
         Message::VehicleStatus(VehicleStatus::default()),
         Message::TripStatus(TripStatus::default()),
         Message::FaultStatus(FaultStatus::default()),
@@ -224,13 +229,280 @@ fn every_message() -> [Message; 18] {
     ]
 }
 
+/// The fields as one text each.
+fn shown(message: Message) -> Vec<String> {
+    message
+        .fields()
+        .map(|Field { text, reading }| {
+            let text = format!("{}: {reading} {}", text.name, reading.unit());
+            text.trim_end().into()
+        })
+        .collect()
+}
+
+#[test]
+fn every_field_has_a_name_of_its_own_and_a_description() {
+    for message in every_message() {
+        let fields: Vec<_> = message.kind().fields().collect();
+        assert!(!fields.is_empty(), "{message:?}");
+
+        for (index, field) in fields.iter().enumerate() {
+            assert!(field.description.ends_with('.'), "{field:?}");
+            let is_new = fields[..index].iter().all(|other| other.name != field.name);
+            assert!(is_new, "{message:?}: {field:?}");
+        }
+    }
+}
+
+#[test]
+fn a_message_shows_its_values_with_their_units() {
+    let motion = vcm::Motion {
+        motor_rpm: Some(-4_686),
+        speed: None,
+        torque: MillinewtonMetres::new(-84_050),
+    };
+    assert_eq!(
+        shown(Message::VcmMotion(motion)),
+        [
+            "Motor speed: -4686 rpm",
+            "Speed of the car: Unknown",
+            "Torque request: -84.05 Nm"
+        ]
+    );
+}
+
+#[test]
+fn the_cells_and_the_sensors_have_their_number_in_the_pack() {
+    let voltages = CellVoltages {
+        group: Group::new(23).unwrap(),
+        voltages: [CellVoltage::from_millivolts(3_652), None],
+    };
+    assert_eq!(
+        shown(Message::CellVoltages(Bms::Rear, voltages)),
+        [
+            "First cell: 46",
+            "Voltage of the first: 3.652 V",
+            "Voltage of the second: Unknown"
+        ]
+    );
+
+    let temperatures = CellTemperatures {
+        group: Group::new(2).unwrap(),
+        temperatures: [21, 22, 23, 24].map(Celsius::from_degrees),
+    };
+    assert_eq!(
+        shown(Message::CellTemperatures(Bms::Rear, temperatures)),
+        [
+            "First sensor: 8",
+            "Temperature of the first: 21 °C",
+            "Temperature of the second: 22 °C",
+            "Temperature of the third: 23 °C",
+            "Temperature of the fourth: 24 °C"
+        ]
+    );
+}
+
+#[test]
+fn a_state_shows_its_reason_or_none() {
+    let shown_state = |state| {
+        let status = BmsStatus {
+            state,
+            ..BmsStatus::default()
+        };
+        shown(Message::BmsStatus(Bms::Front, status))[..2].to_vec()
+    };
+    assert_eq!(
+        shown_state(BmsState::Tripped(TripReason::OpenRequestIgnored)),
+        ["State: Tripped", "Reason: Open request ignored"]
+    );
+    assert_eq!(
+        shown_state(BmsState::Following),
+        ["State: Following", "Reason: None"]
+    );
+}
+
+#[test]
+fn a_fault_status_shows_its_report_or_none() {
+    let report = FaultReport {
+        code: FaultCode::Known(Fault::BmsTrip),
+        severity: Severity::Stop,
+        bms: Some((Bms::Rear, BmsReason::Trip(TripReason::CurrentHigh))),
+        position: 2,
+        count: 3,
+    };
+    assert_eq!(
+        shown(Message::FaultStatus(FaultStatus::Latched(report))),
+        [
+            "Fault: BMS tripped",
+            "Severity: Stop",
+            "BMS: Rear",
+            "BMS reason: Current too high",
+            "Report: 2",
+            "Reports: 3"
+        ]
+    );
+    let none = shown(Message::FaultStatus(FaultStatus::NoFault));
+    assert!(
+        none.iter().all(|field| field.ends_with(": None")),
+        "{none:?}"
+    );
+}
+
+/// Contents that decode, to change one field at a time in. Some fields only have a
+/// value beside another one.
+fn contents(kind: Kind) -> Vec<[u8; 6]> {
+    let more: &[[u8; 6]] = match kind {
+        Kind::BmsStatus(_) => &[[0x40, 1, 0, 0, 0, 0], [0x80, 4, 0, 0, 0, 0]],
+        Kind::FaultStatus => &[[25, 3, 0x24, 1, 9, 0]],
+        _ => &[],
+    };
+    [&[[0; 6]], more].concat()
+}
+
+/// The readings of a frame, `None` when it does not decode.
+fn readings(kind: Kind, [a, b, c, d, e, f]: [u8; 6]) -> Option<Vec<Reading>> {
+    let data = sealed(kind.id(), [a, b, c, d, e, f, 0]);
+    let (message, _) = Message::decode(kind.id(), &data).ok()?;
+    Some(message.fields().map(|field| field.reading).collect())
+}
+
+/// Flips each bit, and looks which readings change.
+#[test]
+fn every_field_is_where_its_table_says() {
+    for kind in every_message().map(|message| message.kind()) {
+        let fields: Vec<_> = kind.fields().collect();
+        let mut seen = std::vec![false; fields.len()];
+        for content in contents(kind) {
+            let before = readings(kind, content).unwrap();
+            for bit in 0..48 {
+                let mut flipped = content;
+                flipped[5 - usize::from(bit / 8)] ^= 1 << (bit % 8);
+                let Some(after) = readings(kind, flipped) else {
+                    continue;
+                };
+                let owner = fields.iter().position(|field| field.bits.has(bit));
+                // These decide whether other fields have a value.
+                let deciding: &[&str] = match kind {
+                    Kind::BmsStatus(_) | Kind::VcmSupervisor => &["State"],
+                    Kind::FaultStatus => &["Fault", "BMS"],
+                    _ => &[],
+                };
+                let decides = owner.is_some_and(|owner| deciding.contains(&fields[owner].name));
+                for (index, field) in fields.iter().enumerate() {
+                    let changed = before[index] != after[index];
+                    if owner == Some(index) {
+                        seen[index] |= changed;
+                    } else {
+                        assert!(!changed || decides, "{kind:?} bit {bit}: {field:?}");
+                    }
+                }
+            }
+        }
+        for (field, seen) in fields.iter().zip(seen) {
+            assert!(seen, "{kind:?}: {field:?}");
+        }
+    }
+}
+
+/// Puts numbers into each field, and compares the readings with what its format
+/// says about them.
+#[test]
+fn every_field_has_the_format_that_its_table_says() {
+    for kind in every_message().map(|message| message.kind()) {
+        for (index, field) in kind.fields().enumerate() {
+            let content = *contents(kind).last().unwrap();
+            let read = |number| {
+                readings(kind, field.bits.put(content, number)).map(|readings| readings[index])
+            };
+            let text = |number| read(number).map(|reading| reading.to_string());
+            match field.format {
+                Format::Flag(words) => {
+                    assert_eq!(field.bits.count(), 1, "{field:?}");
+                    for (number, word) in (0..).zip(words) {
+                        assert_eq!(text(number).as_deref(), Some(word), "{field:?}");
+                    }
+                }
+                Format::Codes(name) => {
+                    for code in 0..1 << field.bits.count() {
+                        let name = name(u8::try_from(code).unwrap());
+                        assert_eq!(text(code).as_deref(), name, "{kind:?} {code}: {field:?}");
+                    }
+                }
+                Format::Number {
+                    step,
+                    is_signed,
+                    special,
+                } => {
+                    let number = |number| match read(number) {
+                        Some(Reading::Number {
+                            number,
+                            decimals,
+                            unit,
+                        }) => (number, decimals, unit),
+                        other => panic!("{field:?}: {other:?}"),
+                    };
+                    let (one, decimals, unit) = number(1);
+                    let (two, ..) = number(2);
+                    let found = Reading::number(two - one, decimals, unit).to_string();
+                    let found = match found.split_once('.') {
+                        Some(_) => found.trim_end_matches('0').trim_end_matches('.'),
+                        None => &found,
+                    };
+                    assert_eq!(format!("{found} {unit}").trim_end(), step, "{field:?}");
+
+                    if is_signed {
+                        let minus_one = u32::MAX >> (32 - field.bits.count());
+                        assert_eq!(number(minus_one).0, one - two, "{field:?}");
+                    }
+                    for &(number, word) in special {
+                        assert_eq!(text(number).as_deref(), Some(word), "{field:?}");
+                    }
+                }
+                Format::Text(_) => {}
+            }
+        }
+    }
+}
+
+#[test]
+fn a_silent_supervisor_has_no_values() {
+    let silent = shown(Message::VcmSupervisor(None));
+    assert_eq!(silent[0], "State: Silent");
+    assert!(silent[1..].iter().all(|field| field.ends_with(": Unknown")));
+}
+
+/// The pins of these three are low while their switch is closed.
+#[test]
+fn a_switch_shows_as_closed_and_not_as_the_level_of_its_pin() {
+    for (level, to_ground, to_supply) in [(false, "Closed", "Open"), (true, "Open", "Closed")] {
+        let fields = shown(Message::VcmState(vcm::State {
+            switches: vcm::Switches {
+                pedal_home: level,
+                lock_fb: level,
+                chg_stop: level,
+                interlock: level,
+                ..vcm::Switches::default()
+            },
+            ..vcm::State::default()
+        }));
+        for (name, word) in [
+            ("Pedal home switch", to_ground),
+            ("Inlet lock switch", to_ground),
+            ("Charge stop button", to_ground),
+            ("Interlock loop", to_supply),
+        ] {
+            assert!(fields.contains(&format!("{name}: {word}")), "{fields:?}");
+        }
+    }
+}
+
 #[test]
 fn every_message_has_its_own_identifier() {
     assert_eq!(
         every_message().map(|message| message.id()),
         [
-            0x100, 0x111, 0x112, 0x121, 0x122, 0x201, 0x202, 0x301, 0x302, 0x600, 0x610, 0x620,
-            0x630, 0x631, 0x632, 0x633, 0x634, 0x635
+            0x100, 0x111, 0x112, 0x121, 0x122, 0x201, 0x202, 0x301, 0x302, 0x311, 0x312, 0x600,
+            0x610, 0x620, 0x630, 0x631, 0x632, 0x633, 0x634, 0x635
         ]
     );
 }
@@ -253,7 +525,8 @@ fn only_messages_from_the_vcm_keep_a_node_awake() {
             Message::BmsStatus(..)
                 | Message::BmsMeasurements(..)
                 | Message::CellExtremes(..)
-                | Message::CellValues(..)
+                | Message::CellVoltages(..)
+                | Message::CellTemperatures(..)
         );
         assert_eq!(message.keeps_awake(), !from_bms);
     }

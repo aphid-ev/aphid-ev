@@ -279,7 +279,7 @@ lost. A fault that also takes the supply from the VCM may not be stored.
 
 The VCM sends its inputs, its outputs and its internal values on [[Aphid-CAN#messages|Aphid-CAN]], for a
 page in the manager. The manager does not show them yet. No other unit uses them, and nothing turns them
-on or off.
+on or off. [[Aphid-CAN#layouts]] has every field of them.
 
 | Message | Period | Content |
 | --- | --- | --- |

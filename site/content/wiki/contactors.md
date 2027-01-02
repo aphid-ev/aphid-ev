@@ -154,7 +154,7 @@ mismatch:
 
 # Aphid-CAN traffic {#aphid-can}
 
-The [[Aphid-CAN]] message crate defines the frames. This
+[[Aphid-CAN#layouts]] has the layout of each message. This
 page sets what they carry and how often.
 
 | Message | From | Period | Content |
@@ -163,16 +163,17 @@ page sets what they carry and how often.
 | Status | Each BMS | 10 ms | State with the reason for a block or a trip, output states, safe power seen, stack voltage fault, auxiliary contact mismatch, open request with its reason, allowed charge and discharge current, state of charge. |
 | Measurements | Each BMS | 10 ms | `V_stack`, `V_out` and the string current. |
 | Cell extremes | Each BMS | 100 ms | Lowest and highest cell voltage and temperature. |
-| Cell values | Each BMS | 20 ms | Two cell voltages or four temperatures. All 48 cells and 12 sensors take 540 ms. |
+| Cell voltages | Each BMS | 20 ms | Two cell voltages. All 48 cells take 480 ms. |
+| Cell temperatures | Each BMS | 200 ms | Four temperatures. All 12 sensors take 600 ms. |
 
 The status and the measurements together are the fast status on this page.
 The VCM needs both, so a BMS that stops sending either of them is lost. The
 VCM uses the cell extremes for [[bms#balancing|balancing]] and for the
 [[bms#charge-stop|end of a charge]]. When those of either pack are unknown or older
 than **500 ms**, a proposal, the VCM requests no charge current and sends no balancing
-target. Nothing acts on the cell values. They are there to log and show.
+target. Nothing acts on the cell voltages and the cell temperatures. They are there to log and show.
 
-A BMS sends a cell value as unknown when it is [[bms#freshness|stale]]. The voltages in the
+A BMS sends the voltage of a cell or a temperature as unknown when it is [[bms#freshness|stale]]. The voltages in the
 cell extremes are unknown while any cell of the pack is, because the missing cell may be the
 lowest or the highest. The temperatures follow the same rule on their own, so a broken sensor
 does not hide the voltages.

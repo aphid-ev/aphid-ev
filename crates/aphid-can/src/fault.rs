@@ -4,7 +4,8 @@
 //! This is the one list of them. The display and the manager take the texts
 //! from here. What the VCM does about each fault is in `vcm-control`.
 
-use crate::bms::{BlockReason, Bms, OpenReason, TripReason};
+use crate::bms::{BlockReason, Bms, OpenReason, ReasonText, TripReason};
+use crate::field::{Bits, Entry, Format, Named, Reading};
 use crate::{Content, Error};
 use boot_protocol::NodeId;
 use strum::{FromRepr, VariantArray};
@@ -392,6 +393,17 @@ pub enum Severity {
     Stop = 3,
 }
 
+impl Named for Severity {
+    /// For use on its own, as in a table.
+    fn name(self) -> &'static str {
+        match self {
+            Self::CheckLater => "Check later",
+            Self::NoRestart => "No restart",
+            Self::Stop => "Stop",
+        }
+    }
+}
+
 impl TryFrom<u8> for Severity {
     type Error = Error;
 
@@ -410,6 +422,14 @@ pub enum BmsReason {
 }
 
 impl BmsReason {
+    pub const fn text(self) -> ReasonText {
+        match self {
+            Self::Block(reason) => reason.text(),
+            Self::OpenRequest(reason) => reason.text(),
+            Self::Trip(reason) => reason.text(),
+        }
+    }
+
     const fn code(self) -> u8 {
         match self {
             Self::Block(reason) => reason as u8,
@@ -464,15 +484,6 @@ pub struct FaultReport {
 /// The number of reports only grows until the next key cycle. When it changes,
 /// the VCM starts again from the first, and so does a receiver that collects
 /// them.
-///
-/// | Byte | Content |
-/// | --- | --- |
-/// | 0 | Code of the fault, 0 for no fault |
-/// | 1 | [`Severity`] |
-/// | 2 | Node ID of the BMS in bits 7 to 4, its reason in bits 3 to 0, 0 for none |
-/// | 3 | Position, from 1 |
-/// | 4 | Number of reports |
-/// | 5 | Reserved |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum FaultStatus {
@@ -481,7 +492,80 @@ pub enum FaultStatus {
     Latched(FaultReport),
 }
 
+impl FaultStatus {
+    /// `None` when no fault is latched.
+    pub const fn report(&self) -> Option<&FaultReport> {
+        match self {
+            Self::NoFault => None,
+            Self::Latched(report) => Some(report),
+        }
+    }
+
+    /// A field of the report, or none when there is no report.
+    fn of_report(&self, reading: fn(&FaultReport) -> Reading) -> Reading {
+        self.report().map_or(Reading::NONE, reading)
+    }
+}
+
 impl Content for FaultStatus {
+    const FIELDS: &'static [Entry<Self>] = &[
+        Entry {
+            name: "Fault",
+            description: "A fault that the VCM has latched. One from newer firmware only has its code.",
+            bits: Bits::bytes(0, 1),
+            format: Format::Text("The code of the fault, 0 for none"),
+            reading: |status| {
+                status.of_report(|report| match report.code {
+                    FaultCode::Known(fault) => Reading::Text(fault.text().name),
+                    FaultCode::Unknown(code) => Reading::number(code, 0, ""),
+                })
+            },
+        },
+        Entry {
+            name: "Severity",
+            description: "Whether the car stops, does not start again, or only needs a check.",
+            bits: Bits::bytes(1, 1),
+            format: Format::codes::<Severity>(),
+            reading: |status| status.of_report(|report| report.severity.into()),
+        },
+        Entry {
+            name: "BMS",
+            description: "The pack that the fault is about, when a BMS gave the reason.",
+            bits: Bits::within(2, 7, 4),
+            format: Format::Text("The node ID of the BMS, 0 for none"),
+            reading: |status| {
+                status.of_report(|report| report.bms.map_or(Reading::NONE, |(bms, _)| bms.into()))
+            },
+        },
+        Entry {
+            name: "BMS reason",
+            description: "Why the BMS opened its contactors or asked for it.",
+            bits: Bits::within(2, 3, 0),
+            format: Format::Text("The code of the block, open or trip reason"),
+            reading: |status| {
+                status.of_report(|report| {
+                    report
+                        .bms
+                        .map_or(Reading::NONE, |(_, reason)| reason.text().into())
+                })
+            },
+        },
+        Entry {
+            name: "Report",
+            description: "Which of the latched faults this is, from 1. The VCM sends them in turn.",
+            bits: Bits::bytes(3, 1),
+            format: Format::number("1", &[]),
+            reading: |status| status.of_report(|report| Reading::number(report.position, 0, "")),
+        },
+        Entry {
+            name: "Reports",
+            description: "How many faults are latched.",
+            bits: Bits::bytes(4, 1),
+            format: Format::number("1", &[]),
+            reading: |status| status.of_report(|report| Reading::number(report.count, 0, "")),
+        },
+    ];
+
     fn to_bytes(self) -> [u8; 6] {
         let Self::Latched(report) = self else {
             return [0; 6];

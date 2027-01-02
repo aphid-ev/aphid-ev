@@ -23,7 +23,7 @@ pub static RECEIVED: Mailbox<Received> = Mailbox::new();
 pub static TO_SEND: Signal<CriticalSectionRawMutex, Messages> = Signal::new();
 
 /// The messages of one step, in the order in which they are sent.
-pub struct Messages([Option<Message>; 4]);
+pub struct Messages([Option<Message>; 5]);
 
 impl Messages {
     pub fn new(bms: Bms, outputs: &Outputs) -> Self {
@@ -34,8 +34,11 @@ impl Messages {
                 .cell_extremes
                 .map(|extremes| Message::CellExtremes(bms, extremes)),
             outputs
-                .cell_values
-                .map(|values| Message::CellValues(bms, values)),
+                .cell_voltages
+                .map(|voltages| Message::CellVoltages(bms, voltages)),
+            outputs
+                .cell_temperatures
+                .map(|temperatures| Message::CellTemperatures(bms, temperatures)),
         ])
     }
 }
@@ -69,7 +72,7 @@ pub async fn receive(can: BufferedCanReceiver, bms: Bms) -> ! {
 #[embassy_executor::task]
 pub async fn send(mut can: BufferedCanSender) -> ! {
     // One for each kind of message.
-    let mut counters = [AliveCounter::default(); 4];
+    let mut counters = [AliveCounter::default(); 5];
     loop {
         let Messages(messages) = TO_SEND.wait().await;
         for (message, counter) in messages.iter().zip(&mut counters) {

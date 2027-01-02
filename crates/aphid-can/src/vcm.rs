@@ -4,6 +4,7 @@
 //! The VCM always sends these messages. Each is a [`Message`](crate::Message),
 //! with [`Message::VcmState`](crate::Message::VcmState) as the first.
 
+use crate::field::{Bits, Entry, Format, Named, Reading};
 use crate::{Content, Direction, Error};
 use ecu_core::{Fraction, Milliamperes, MillinewtonMetres, Millivolts, Speed};
 use strum::FromRepr;
@@ -56,6 +57,28 @@ pub enum MainState {
     Fault = 5,
 }
 
+impl TryFrom<u8> for MainState {
+    type Error = Error;
+
+    fn try_from(value: u8) -> Result<Self, Error> {
+        Self::from_repr(value).ok_or(Error::BadValue)
+    }
+}
+
+impl Named for MainState {
+    /// For use on its own, as in a table.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Off => "Off",
+            Self::On => "On",
+            Self::Ready => "Ready",
+            Self::Drive => "Drive",
+            Self::Charge => "Charge",
+            Self::Fault => "Fault",
+        }
+    }
+}
+
 /// The step that the contactor sequence of the VCM is at, in the order of the
 /// `contactors` wiki page.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, FromRepr)]
@@ -83,6 +106,37 @@ pub enum ContactorStep {
     Opening = 13,
     /// Open until the next key cycle.
     Fault = 14,
+}
+
+impl TryFrom<u8> for ContactorStep {
+    type Error = Error;
+
+    fn try_from(value: u8) -> Result<Self, Error> {
+        Self::from_repr(value).ok_or(Error::BadValue)
+    }
+}
+
+impl Named for ContactorStep {
+    /// For use on its own, as in a table.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Waking => "Waking",
+            Self::Open => "Open",
+            Self::Enabling => "Enabling",
+            Self::CheckingPositives => "Checking positives",
+            Self::OpeningNegatives => "Opening negatives",
+            Self::CheckingNegatives => "Checking negatives",
+            Self::OpeningPositives => "Opening positives",
+            Self::ClosingRear => "Closing rear",
+            Self::Precharging => "Precharging",
+            Self::ClosingFront => "Closing front",
+            Self::OpeningPrecharge => "Opening precharge",
+            Self::Closed => "Closed",
+            Self::Unloading => "Unloading",
+            Self::Opening => "Opening",
+            Self::Fault => "Fault",
+        }
+    }
 }
 
 /// The level of each switch input at the MCU pin, true for high.
@@ -283,14 +337,18 @@ impl InletLock {
     }
 }
 
+impl Named for InletLock {
+    /// What the motor does now, and not where the lock is.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Off => "Off",
+            Self::Lock => "Locking",
+            Self::Unlock => "Unlocking",
+        }
+    }
+}
+
 /// The inputs and the outputs that are on or off, and the states.
-///
-/// | Byte | Content |
-/// | --- | --- |
-/// | 0 to 1 | [`Switches`], the first one in bit 0 |
-/// | 2 to 3 | [`Pins`], the first one in bit 0, with LOCK A and LOCK B for the inlet lock |
-/// | 4 | [`MainState`] in bits 7 to 4, [`Direction`] in bits 3 to 2 |
-/// | 5 | [`ContactorStep`] |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct State {
@@ -303,6 +361,186 @@ pub struct State {
 }
 
 impl Content for State {
+    const FIELDS: &'static [Entry<Self>] = &[
+        Entry {
+            name: "State",
+            description: "The operating state of the VCM.",
+            bits: Bits::within(4, 7, 4),
+            format: Format::codes::<MainState>(),
+            reading: |state| state.state.into(),
+        },
+        Entry {
+            name: "Direction",
+            description: "The direction that the VCM has selected.",
+            bits: Bits::within(4, 3, 2),
+            format: Format::codes::<Direction>(),
+            reading: |state| state.direction.into(),
+        },
+        Entry {
+            name: "Contactor sequence",
+            description: "The step that the contactors are at.",
+            bits: Bits::bytes(5, 1),
+            format: Format::codes::<ContactorStep>(),
+            reading: |state| state.contactors.into(),
+        },
+        Entry {
+            name: "Key in RUN",
+            description: "The contact of the ignition switch.",
+            bits: Bits::bit(1, 0),
+            format: Format::CLOSED,
+            reading: |state| Reading::closed(state.switches.ign),
+        },
+        Entry {
+            name: "Key in START",
+            description: "The contact of the ignition switch.",
+            bits: Bits::bit(1, 1),
+            format: Format::CLOSED,
+            reading: |state| Reading::closed(state.switches.crank),
+        },
+        Entry {
+            name: "Brake switch 1",
+            description: "Closed while the brake pedal is pressed.",
+            bits: Bits::bit(1, 2),
+            format: Format::CLOSED,
+            reading: |state| Reading::closed(state.switches.brake1),
+        },
+        Entry {
+            name: "Brake switch 2",
+            description: "Closed while the brake pedal is pressed. Its feed is behind the EV relay.",
+            bits: Bits::bit(1, 3),
+            format: Format::CLOSED,
+            reading: |state| Reading::closed(state.switches.brake2),
+        },
+        Entry {
+            name: "Gear switch D1",
+            description: "Closed with the gear lever toward D.",
+            bits: Bits::bit(1, 4),
+            format: Format::CLOSED,
+            reading: |state| Reading::closed(state.switches.d1),
+        },
+        Entry {
+            name: "Gear switch D2",
+            description: "Open with the gear lever toward D.",
+            bits: Bits::bit(1, 5),
+            format: Format::CLOSED,
+            reading: |state| Reading::closed(state.switches.d2),
+        },
+        Entry {
+            name: "Gear switch R1",
+            description: "Closed with the gear lever toward R.",
+            bits: Bits::bit(1, 6),
+            format: Format::CLOSED,
+            reading: |state| Reading::closed(state.switches.r1),
+        },
+        Entry {
+            name: "Gear switch R2",
+            description: "Open with the gear lever toward R.",
+            bits: Bits::bit(1, 7),
+            format: Format::CLOSED,
+            reading: |state| Reading::closed(state.switches.r2),
+        },
+        Entry {
+            name: "Pedal home switch",
+            description: "Closed while the accelerator pedal is at its rest stop.",
+            bits: Bits::bit(0, 0),
+            format: Format::CLOSED_WHEN_LOW,
+            reading: |state| Reading::closed(state.switches.is_pedal_home()),
+        },
+        Entry {
+            name: "Parking brake switch",
+            description: "Closed while the parking brake is on.",
+            bits: Bits::bit(0, 1),
+            format: Format::CLOSED,
+            reading: |state| Reading::closed(state.switches.park_brake),
+        },
+        Entry {
+            name: "Interlock loop",
+            description: "The high voltage interlock. It has to be closed to drive.",
+            bits: Bits::bit(0, 2),
+            format: Format::CLOSED,
+            reading: |state| Reading::closed(state.switches.interlock),
+        },
+        Entry {
+            name: "Inlet lock switch",
+            description: "Closed while the charge plug is locked.",
+            bits: Bits::bit(0, 3),
+            format: Format::CLOSED_WHEN_LOW,
+            reading: |state| Reading::closed(!state.switches.lock_fb),
+        },
+        Entry {
+            name: "Charge stop button",
+            description: "Closed while the button at the charge inlet is pressed.",
+            bits: Bits::bit(0, 4),
+            format: Format::CLOSED_WHEN_LOW,
+            reading: |state| Reading::closed(!state.switches.chg_stop),
+        },
+        Entry {
+            name: "Keep alive",
+            description: "Holds the supply of the VCM on after the key or the charge cable is gone.",
+            bits: Bits::bit(3, 0),
+            format: Format::ON,
+            reading: |state| Reading::on(state.pins.keep_alive),
+        },
+        Entry {
+            name: "Stop lamps",
+            description: "The output to the stop lamps.",
+            bits: Bits::bit(3, 1),
+            format: Format::ON,
+            reading: |state| Reading::on(state.pins.stop),
+        },
+        Entry {
+            name: "Reverse lamp",
+            description: "The output to the reverse lamp.",
+            bits: Bits::bit(3, 2),
+            format: Format::ON,
+            reading: |state| Reading::on(state.pins.reverse),
+        },
+        Entry {
+            name: "DC/DC enable",
+            description: "Lets the DC/DC converter charge the 12 V battery.",
+            bits: Bits::bit(3, 3),
+            format: Format::ON,
+            reading: |state| Reading::on(state.pins.dcdc_en),
+        },
+        Entry {
+            name: "EV relay",
+            description: "Feeds the inverter, the charger and the coolant pump.",
+            bits: Bits::bit(3, 4),
+            format: Format::ON,
+            reading: |state| Reading::on(state.pins.ev_ctrl),
+        },
+        Entry {
+            name: "Fan relay",
+            description: "Feeds the fan of the radiator.",
+            bits: Bits::bit(3, 5),
+            format: Format::ON,
+            reading: |state| Reading::on(state.pins.fan_ctrl),
+        },
+        Entry {
+            name: "Inlet lock motor",
+            description: "What the motor that locks the charge plug does.",
+            bits: Bits::within(3, 7, 6),
+            format: Format::Codes(|code| {
+                InletLock::from_pins(code & 1 != 0, code & 2 != 0).map(InletLock::name)
+            }),
+            reading: |state| state.pins.inlet_lock.into(),
+        },
+        Entry {
+            name: "Red inlet LED",
+            description: "The red LED at the charge inlet.",
+            bits: Bits::bit(2, 0),
+            format: Format::ON,
+            reading: |state| Reading::on(state.pins.led_red),
+        },
+        Entry {
+            name: "Green inlet LED",
+            description: "The green LED at the charge inlet.",
+            bits: Bits::bit(2, 1),
+            format: Format::ON,
+            reading: |state| Reading::on(state.pins.led_grn),
+        },
+    ];
+
     fn to_bytes(self) -> [u8; 6] {
         let [a, b] = self.switches.to_bits().to_be_bytes();
         let [c, d] = self.pins.to_bits().to_be_bytes();
@@ -315,20 +553,14 @@ impl Content for State {
         Ok(Self {
             switches: Switches::from_bits(u16::from_be_bytes([a, b])),
             pins: Pins::from_bits(u16::from_be_bytes([c, d]))?,
-            state: MainState::from_repr(states >> 4).ok_or(Error::BadValue)?,
+            state: MainState::try_from(states >> 4)?,
             direction: Direction::try_from(states >> 2 & 0x03)?,
-            contactors: ContactorStep::from_repr(contactors).ok_or(Error::BadValue)?,
+            contactors: ContactorStep::try_from(contactors)?,
         })
     }
 }
 
 /// How the car moves, and the torque that the VCM asks for.
-///
-/// | Byte | Content |
-/// | --- | --- |
-/// | 0 to 1 | Speed of the motor, signed, 1 rpm per bit, `0x8000` while it is not known |
-/// | 2 to 3 | Speed of the car, 0.1 km/h per bit, `0xffff` while it is not known |
-/// | 4 to 5 | Torque request, signed, 0.05 Nm per bit |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Motion {
@@ -359,6 +591,34 @@ impl Motion {
 }
 
 impl Content for Motion {
+    const FIELDS: &'static [Entry<Self>] = &[
+        Entry {
+            name: "Motor speed",
+            description: "Positive forward. Unknown while the inverter gives no valid one.",
+            bits: Bits::bytes(0, 2),
+            format: Format::signed("1 rpm", &[(0x8000, "Unknown")]),
+            reading: |motion| {
+                let rpm = motion.motor_rpm.map(|rpm| Reading::number(rpm, 0, "rpm"));
+                rpm.into()
+            },
+        },
+        Entry {
+            name: "Speed of the car",
+            description: "Without a direction.",
+            bits: Bits::bytes(2, 2),
+            format: Format::number("0.1 km/h", &[(0xffff, "Unknown")]),
+            reading: |motion| motion.speed.into(),
+        },
+        Entry {
+            name: "Torque request",
+            description: "What the VCM asks of the inverter. Positive forward.",
+            bits: Bits::bytes(4, 2),
+            format: Format::signed("0.05 Nm", &[]),
+            reading: // The step of the frame has two decimals in Nm.
+            |motion| Reading::number(motion.torque.get() / 10, 2, "Nm"),
+        },
+    ];
+
     /// The torque stops at the ends of its field, 1638 Nm.
     fn to_bytes(self) -> [u8; 6] {
         let [a, b] = self.motor_rpm.unwrap_or(Self::UNKNOWN_RPM).to_be_bytes();
@@ -418,11 +678,6 @@ impl AcceleratorVoltages {
 }
 
 /// The accelerator as the main MCU sees it.
-///
-/// | Bits, from the first | Content |
-/// | --- | --- |
-/// | 36 | [`AcceleratorVoltages`] in the order of its fields |
-/// | 12 | Position, 0.1 % per bit, `0xfff` while it is not known |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Accelerator {
@@ -439,6 +694,37 @@ impl Accelerator {
 }
 
 impl Content for Accelerator {
+    const FIELDS: &'static [Entry<Self>] = &[
+        Entry {
+            name: "Accelerator signal 1",
+            description: "As the main MCU measures it. It rises with the pedal.",
+            bits: Bits::of_bytes(0, 2, 15, 4),
+            format: Format::number("0.002 V", &[]),
+            reading: |accelerator| accelerator.voltages.signal1.into(),
+        },
+        Entry {
+            name: "Accelerator signal 2",
+            description: "As the main MCU measures it. It falls as signal 1 rises.",
+            bits: Bits::of_bytes(1, 2, 11, 0),
+            format: Format::number("0.002 V", &[]),
+            reading: |accelerator| accelerator.voltages.signal2.into(),
+        },
+        Entry {
+            name: "Accelerator supply",
+            description: "The supply of the sensor, as the main MCU measures it.",
+            bits: Bits::of_bytes(3, 2, 15, 4),
+            format: Format::number("0.002 V", &[]),
+            reading: |accelerator| accelerator.voltages.supply.into(),
+        },
+        Entry {
+            name: "Pedal position",
+            description: "From 0 % at rest to 100 %. Unknown while the signals are not plausible.",
+            bits: Bits::of_bytes(4, 2, 11, 0),
+            format: Format::number("0.1 %", &[(0xfff, "Unknown")]),
+            reading: |accelerator| accelerator.position.into(),
+        },
+    ];
+
     fn to_bytes(self) -> [u8; 6] {
         let [signal1, signal2, supply] = self.voltages.to_fields();
         let position = self.position.map_or(Self::UNKNOWN_POSITION, |position| {
@@ -477,15 +763,27 @@ pub enum SupervisorMode {
     Fault = 3,
 }
 
+impl TryFrom<u8> for SupervisorMode {
+    type Error = Error;
+
+    fn try_from(value: u8) -> Result<Self, Error> {
+        Self::from_repr(value).ok_or(Error::BadValue)
+    }
+}
+
+impl Named for SupervisorMode {
+    /// For use on its own, as in a table.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Init => "Starting",
+            Self::Active => "Active",
+            Self::Stopping => "Stopping",
+            Self::Fault => "Fault",
+        }
+    }
+}
+
 /// What the supervisor last told the main MCU.
-///
-/// | Bits, from the first | Content |
-/// | --- | --- |
-/// | 36 | [`AcceleratorVoltages`] in the order of its fields |
-/// | 4 | [`SupervisorMode`], 15 while the main MCU gets no valid message from it |
-/// | 6 | Reserved |
-/// | 1 | The interlock loop is closed |
-/// | 1 | The supervisor switches safe power on |
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Supervisor {
@@ -495,11 +793,67 @@ pub struct Supervisor {
     pub safe_power: bool,
 }
 
+impl Supervisor {
+    /// The mode in the frame of a supervisor that is silent.
+    const SILENT: u8 = 0x0f;
+}
+
 /// `None` is a supervisor that is silent.
 impl Content for Option<Supervisor> {
+    const FIELDS: &'static [Entry<Self>] = &[
+        Entry {
+            name: "State",
+            description: "What the supervisor does. Silent when the main MCU gets no valid message from it, and the other fields are then unknown.",
+            bits: Bits::within(4, 3, 0),
+            format: Format::Codes(|code| match code {
+                Supervisor::SILENT => Some("Silent"),
+                code => SupervisorMode::from_repr(code).map(SupervisorMode::name),
+            }),
+            reading: |supervisor| {
+                let mode = supervisor.map(|supervisor| supervisor.mode.name());
+                Reading::Text(mode.unwrap_or("Silent"))
+            },
+        },
+        Entry {
+            name: "Interlock loop",
+            description: "The high voltage interlock, as the supervisor reads it.",
+            bits: Bits::bit(5, 1),
+            format: Format::CLOSED,
+            reading: |supervisor| supervisor.map(|it| Reading::closed(it.interlock)).into(),
+        },
+        Entry {
+            name: "Contactor supply",
+            description: "Whether the supervisor switches the supply of the contactor coils on.",
+            bits: Bits::bit(5, 0),
+            format: Format::ON,
+            reading: |supervisor| supervisor.map(|it| Reading::on(it.safe_power)).into(),
+        },
+        Entry {
+            name: "Accelerator signal 1",
+            description: "As the supervisor measures it. It rises with the pedal.",
+            bits: Bits::of_bytes(0, 2, 15, 4),
+            format: Format::number("0.002 V", &[]),
+            reading: |supervisor| supervisor.map(|it| it.voltages.signal1).into(),
+        },
+        Entry {
+            name: "Accelerator signal 2",
+            description: "As the supervisor measures it. It falls as signal 1 rises.",
+            bits: Bits::of_bytes(1, 2, 11, 0),
+            format: Format::number("0.002 V", &[]),
+            reading: |supervisor| supervisor.map(|it| it.voltages.signal2).into(),
+        },
+        Entry {
+            name: "Accelerator supply",
+            description: "The supply of the sensor, as the supervisor measures it.",
+            bits: Bits::of_bytes(3, 2, 15, 4),
+            format: Format::number("0.002 V", &[]),
+            reading: |supervisor| supervisor.map(|it| it.voltages.supply).into(),
+        },
+    ];
+
     fn to_bytes(self) -> [u8; 6] {
         let Some(supervisor) = self else {
-            return pack_12_bits([0, 0, 0, 0x0f00]);
+            return pack_12_bits([0, 0, 0, u16::from(Supervisor::SILENT) << 8]);
         };
         let [signal1, signal2, supply] = supervisor.voltages.to_fields();
         let states = (supervisor.mode as u16) << 8
@@ -510,13 +864,13 @@ impl Content for Option<Supervisor> {
     fn from_bytes(data: [u8; 6]) -> Result<Self, Error> {
         let [signal1, signal2, supply, states] = unpack_12_bits(data);
         let [mode, flags] = states.to_be_bytes();
-        if mode == 0x0f {
+        if mode == Supervisor::SILENT {
             return Ok(None);
         }
         let [safe_power, interlock] = unpack_flags(flags.into());
         Ok(Some(Supervisor {
             voltages: AcceleratorVoltages::from_fields([signal1, signal2, supply]),
-            mode: SupervisorMode::from_repr(mode).ok_or(Error::BadValue)?,
+            mode: SupervisorMode::try_from(mode)?,
             interlock,
             safe_power,
         }))
@@ -524,7 +878,7 @@ impl Content for Option<Supervisor> {
 }
 
 /// The other voltages that the main MCU measures, each in two bytes of 1 mV, at
-/// most 65.5 V. In the order of the fields.
+/// most 65.5 V.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Voltages {
@@ -537,6 +891,30 @@ pub struct Voltages {
 }
 
 impl Content for Voltages {
+    const FIELDS: &'static [Entry<Self>] = &[
+        Entry {
+            name: "12 V supply",
+            description: "The supply of the VCM, after its protection.",
+            bits: Bits::bytes(0, 2),
+            format: Format::number("0.001 V", &[]),
+            reading: |voltages| voltages.b_plus.into(),
+        },
+        Entry {
+            name: "Contactor supply",
+            description: "The supply of the contactor coils, after the switch of the supervisor.",
+            bits: Bits::bytes(2, 2),
+            format: Format::number("0.001 V", &[]),
+            reading: |voltages| voltages.safe_power.into(),
+        },
+        Entry {
+            name: "Proximity pilot",
+            description: "At the pin of the MCU. It is lower with a charge cable.",
+            bits: Bits::bytes(4, 2),
+            format: Format::number("0.001 V", &[]),
+            reading: |voltages| voltages.proximity.into(),
+        },
+    ];
+
     fn to_bytes(self) -> [u8; 6] {
         let [[a, b], [c, d], [e, f]] =
             [self.b_plus, self.safe_power, self.proximity].map(|voltage| {
@@ -602,12 +980,18 @@ impl From<u8> for Load {
     }
 }
 
+impl From<Load> for Reading {
+    fn from(load: Load) -> Self {
+        match load {
+            Load::Unknown => Self::Unknown,
+            // The step has two decimals in A.
+            Load::Current(current) => Self::number(current.get() / 10, 2, "A"),
+            Load::Overload => Self::Text("Overload"),
+        }
+    }
+}
+
 /// What the high-side outputs of the main MCU carry.
-///
-/// | Byte | Content |
-/// | --- | --- |
-/// | 0 to 3 | [`Load`] in the order of the fields, 20 mA per bit, `0xfe` for an overload, `0xff` while it is not known |
-/// | 4 to 5 | Reserved |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Loads {
@@ -620,6 +1004,37 @@ pub struct Loads {
 }
 
 impl Content for Loads {
+    const FIELDS: &'static [Entry<Self>] = &[
+        Entry {
+            name: "Stop lamps",
+            description: "The load current. Unknown while the output is off.",
+            bits: Bits::bytes(0, 1),
+            format: Format::number("0.02 A", &[(0xfe, "Overload"), (0xff, "Unknown")]),
+            reading: |loads| loads.stop.into(),
+        },
+        Entry {
+            name: "Reverse lamp",
+            description: "The load current. Unknown while the output is off.",
+            bits: Bits::bytes(1, 1),
+            format: Format::number("0.02 A", &[(0xfe, "Overload"), (0xff, "Unknown")]),
+            reading: |loads| loads.reverse.into(),
+        },
+        Entry {
+            name: "EV relay",
+            description: "The load current. Unknown while the output is off.",
+            bits: Bits::bytes(2, 1),
+            format: Format::number("0.02 A", &[(0xfe, "Overload"), (0xff, "Unknown")]),
+            reading: |loads| loads.ev_ctrl.into(),
+        },
+        Entry {
+            name: "Fan relay",
+            description: "The load current. Unknown while the output is off.",
+            bits: Bits::bytes(3, 1),
+            format: Format::number("0.02 A", &[(0xfe, "Overload"), (0xff, "Unknown")]),
+            reading: |loads| loads.fan_ctrl.into(),
+        },
+    ];
+
     fn to_bytes(self) -> [u8; 6] {
         let [a, b, c, d] =
             [self.stop, self.reverse, self.ev_ctrl, self.fan_ctrl].map(Load::to_byte);

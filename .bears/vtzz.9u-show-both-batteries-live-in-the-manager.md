@@ -28,7 +28,7 @@ A page in the manager with the front and the rear pack beside each other: curren
 
 ## Implementation notes
 - The mockups are on the `manager` wiki page, and they are a proposal. Deviate from them when there is a good reason, such as complexity or bad usability, and say so in the pull request.
-- The data is already on Aphid-CAN, in `BmsStatus`, `BmsMeasurements`, the cell extremes and the cell values of `crates/aphid-can`. All groups of cell values take 540 ms.
+- The data is already on Aphid-CAN, in `BmsStatus`, `BmsMeasurements`, `CellExtremes`, `CellVoltages` and `CellTemperatures` of `crates/aphid-can`. All the voltages of a pack take 480 ms and all the temperatures 600 ms.
 
 ## Verification
 `just host ci`.

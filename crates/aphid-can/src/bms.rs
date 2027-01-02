@@ -4,12 +4,13 @@
 //! and the trips. The `contactors` wiki page says what each side does with
 //! them.
 
+use crate::field::{Bits, Entry, Format, Named, Reading};
 use crate::quantity::{
     CellVoltage, Celsius, CurrentLimit, PackVoltage, StateOfCharge, StringCurrent,
 };
 use crate::{Content, Error};
 use boot_protocol::NodeId;
-use strum::FromRepr;
+use strum::{FromRepr, VariantArray};
 
 /// One of the two BMS controllers, which is also one of the two packs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,6 +25,16 @@ impl Bms {
         match self {
             Self::Front => NodeId::FRONT_BMS,
             Self::Rear => NodeId::REAR_BMS,
+        }
+    }
+}
+
+impl Named for Bms {
+    /// Which pack it is in.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Front => "Front",
+            Self::Rear => "Rear",
         }
     }
 }
@@ -89,12 +100,6 @@ impl From<RearContactors> for Contactors {
 
 /// What the VCM wants every contactor to do. One frame commands both packs,
 /// so they act on the same command. `Default` has every contactor open.
-///
-/// | Byte | Content |
-/// | --- | --- |
-/// | 0 | Bit 7 front negative, 6 front positive, 5 precharge, 4 rear negative, 3 rear positive, 2 fault clear |
-/// | 1 to 2 | Cell voltage to balance to, 1 mV per bit, 0 for no balancing |
-/// | 3 to 5 | Reserved |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ContactorCommand {
@@ -125,6 +130,58 @@ impl ContactorCommand {
 }
 
 impl Content for ContactorCommand {
+    const FIELDS: &'static [Entry<Self>] = &[
+        Entry {
+            name: "Front negative",
+            description: "The negative contactor of the front pack.",
+            bits: Bits::bit(0, 7),
+            format: Format::CLOSED,
+            reading: |command| Reading::closed(command.front.negative),
+        },
+        Entry {
+            name: "Front positive",
+            description: "The positive contactor of the front pack.",
+            bits: Bits::bit(0, 6),
+            format: Format::CLOSED,
+            reading: |command| Reading::closed(command.front.positive),
+        },
+        Entry {
+            name: "Precharge",
+            description: "The precharge contactor, which is in the front pack.",
+            bits: Bits::bit(0, 5),
+            format: Format::CLOSED,
+            reading: |command| Reading::closed(command.front.precharge),
+        },
+        Entry {
+            name: "Rear negative",
+            description: "The negative contactor of the rear pack.",
+            bits: Bits::bit(0, 4),
+            format: Format::CLOSED,
+            reading: |command| Reading::closed(command.rear.negative),
+        },
+        Entry {
+            name: "Rear positive",
+            description: "The positive contactor of the rear pack.",
+            bits: Bits::bit(0, 3),
+            format: Format::CLOSED,
+            reading: |command| Reading::closed(command.rear.positive),
+        },
+        Entry {
+            name: "Fault clear",
+            description: "Clears a trip whose cause has gone, in a BMS with every contactor commanded open.",
+            bits: Bits::bit(0, 2),
+            format: Format::YES,
+            reading: |command| Reading::yes(command.fault_clear),
+        },
+        Entry {
+            name: "Balance to",
+            description: "The BMS discharge the cells above this voltage. None for no balancing.",
+            bits: Bits::bytes(1, 2),
+            format: Format::number("0.001 V", &[(0, "None"), (0xffff, "None")]),
+            reading: |command| command.balance_to.map_or(Reading::NONE, Into::into),
+        },
+    ];
+
     fn to_bytes(self) -> [u8; 6] {
         let bits = u8::from(self.front.negative) << 7
             | u8::from(self.front.positive) << 6
@@ -164,8 +221,24 @@ impl Content for ContactorCommand {
     }
 }
 
-/// Why a BMS asks the VCM for a controlled open.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr)]
+/// What a person needs to know about why a BMS opens its contactors, or wants
+/// to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReasonText {
+    pub name: &'static str,
+    /// What the BMS has seen, in whole sentences.
+    pub description: &'static str,
+}
+
+impl From<ReasonText> for Reading {
+    fn from(text: ReasonText) -> Self {
+        Self::Text(text.name)
+    }
+}
+
+/// Why a BMS asks the VCM for a controlled open. [`OpenReason::text`] describes
+/// each one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr, VariantArray)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
 pub enum OpenReason {
@@ -181,6 +254,40 @@ pub enum OpenReason {
 }
 
 impl OpenReason {
+    /// What the BMS tells with this request.
+    pub const fn text(self) -> ReasonText {
+        match self {
+            Self::CellVoltageHigh => ReasonText {
+                name: "Cell voltage too high",
+                description: "The voltage of a cell is above its limit.",
+            },
+            Self::CellVoltageLow => ReasonText {
+                name: "Cell voltage too low",
+                description: "The voltage of a cell is below its limit.",
+            },
+            Self::TemperatureHigh => ReasonText {
+                name: "Temperature too high",
+                description: "A sensor in the pack is above the limit.",
+            },
+            Self::TemperatureLow => ReasonText {
+                name: "Temperature too low",
+                description: "A sensor in the pack is below the limit.",
+            },
+            Self::CurrentHigh => ReasonText {
+                name: "Current too high",
+                description: "The current of the battery is above the limit.",
+            },
+            Self::MeasurementLost => ReasonText {
+                name: "Measurement lost",
+                description: "The BMS no longer gets every cell, every temperature or the current.",
+            },
+            Self::Other => ReasonText {
+                name: "Another reason",
+                description: "The firmware of the BMS is newer and gives a reason that is not in this list.",
+            },
+        }
+    }
+
     /// `None` for 0, no request. A newer BMS may have reasons that this
     /// version lacks. They still count as a request.
     pub(crate) fn from_code(code: u8) -> Option<Self> {
@@ -188,9 +295,9 @@ impl OpenReason {
     }
 }
 
-/// Why a BMS ignores close commands. The `contactors` wiki page says what
-/// releases it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr)]
+/// Why a BMS ignores close commands. [`BlockReason::text`] describes each one, and
+/// the `contactors` wiki page says what releases it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr, VariantArray)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
 pub enum BlockReason {
@@ -208,6 +315,32 @@ pub enum BlockReason {
 }
 
 impl BlockReason {
+    /// What the BMS tells with this block.
+    pub const fn text(self) -> ReasonText {
+        match self {
+            Self::CommandLost => ReasonText {
+                name: "Command lost",
+                description: "No contactor command came from the VCM for 100 ms.",
+            },
+            Self::SafePowerLost => ReasonText {
+                name: "Contactor supply lost",
+                description: "The BMS lost the supply of the contactor coils from the VCM.",
+            },
+            Self::Started => ReasonText {
+                name: "Just started",
+                description: "The BMS has started, after a wake or a reset, and has not been released since.",
+            },
+            Self::NotPrecharged => ReasonText {
+                name: "Not precharged",
+                description: "The front pack was told to close while the voltages on the two sides of its contactors were apart or not known.",
+            },
+            Self::Other => ReasonText {
+                name: "Another reason",
+                description: "The firmware of the BMS is newer and gives a reason that is not in this list.",
+            },
+        }
+    }
+
     pub(crate) fn from_code(code: u8) -> Self {
         Self::from_repr(code).unwrap_or(Self::Other)
     }
@@ -215,8 +348,8 @@ impl BlockReason {
 
 /// Why a BMS opened its outputs to protect its cells. The other limits of the
 /// cells only make an [`OpenReason`], so that the VCM can reduce the current
-/// first. The codes 1 to 3 are not used.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr)]
+/// first. [`TripReason::text`] describes each one. The codes 1 to 3 are not used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr, VariantArray)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
 pub enum TripReason {
@@ -229,6 +362,24 @@ pub enum TripReason {
 }
 
 impl TripReason {
+    /// What the BMS tells with this trip.
+    pub const fn text(self) -> ReasonText {
+        match self {
+            Self::CurrentHigh => ReasonText {
+                name: "Current too high",
+                description: "A short circuit, or a broken lead of the current shunt.",
+            },
+            Self::OpenRequestIgnored => ReasonText {
+                name: "Open request ignored",
+                description: "The VCM still commanded a contactor closed 1.5 s after the BMS asked it to open.",
+            },
+            Self::Other => ReasonText {
+                name: "Another reason",
+                description: "The firmware of the BMS is newer and gives a reason that is not in this list.",
+            },
+        }
+    }
+
     pub(crate) fn from_code(code: u8) -> Self {
         Self::from_repr(code).unwrap_or(Self::Other)
     }
@@ -255,6 +406,15 @@ impl Default for BmsState {
 }
 
 impl BmsState {
+    /// `None` while the BMS follows the commands.
+    pub const fn reason(self) -> Option<ReasonText> {
+        match self {
+            Self::Following => None,
+            Self::Blocked(reason) => Some(reason.text()),
+            Self::Tripped(reason) => Some(reason.text()),
+        }
+    }
+
     /// The state and its reason, as their fields.
     const fn codes(self) -> (u8, u8) {
         match self {
@@ -274,15 +434,18 @@ impl BmsState {
     }
 }
 
+impl Named for BmsState {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Following => "Following",
+            Self::Blocked(_) => "Blocked",
+            Self::Tripped(_) => "Tripped",
+        }
+    }
+}
+
 /// The state of a BMS and what its pack allows. `Default` is blocked and
 /// allows no current.
-///
-/// | Byte | Content |
-/// | --- | --- |
-/// | 0 | [`BmsState`] in bits 7 to 6, bit 5 negative, 4 positive, 3 precharge, 2 safe power, 1 stack voltage fault, 0 contact mismatch |
-/// | 1 | [`OpenReason`] in bits 7 to 4, [`BlockReason`] or [`TripReason`] in bits 3 to 0, 0 for none |
-/// | 2 to 4 | Discharge limit in the high 12 bits, charge limit in the low 12, 0.1 A per bit |
-/// | 5 | State of charge, 0.5 % per bit, `0xff` while it is not known |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct BmsStatus {
@@ -304,6 +467,96 @@ pub struct BmsStatus {
 }
 
 impl Content for BmsStatus {
+    const FIELDS: &'static [Entry<Self>] = &[
+        Entry {
+            name: "State",
+            description: "Whether the BMS follows the contactor commands or holds its contactors open.",
+            bits: Bits::within(0, 7, 6),
+            format: Format::Codes(|code| BmsState::from_codes(code, 0).ok().map(BmsState::name)),
+            reading: |status| status.state.into(),
+        },
+        Entry {
+            name: "Reason",
+            description: "Why the BMS holds its contactors open.",
+            bits: Bits::within(1, 3, 0),
+            format: Format::Text("The code of the block or the trip reason, 0 for none"),
+            reading: |status| status.state.reason().map_or(Reading::NONE, Into::into),
+        },
+        Entry {
+            name: "Negative",
+            description: "The negative contactor, as the BMS drives it and not as commanded.",
+            bits: Bits::bit(0, 5),
+            format: Format::CLOSED,
+            reading: |status| Reading::closed(status.contactors.negative),
+        },
+        Entry {
+            name: "Positive",
+            description: "The positive contactor, as the BMS drives it and not as commanded.",
+            bits: Bits::bit(0, 4),
+            format: Format::CLOSED,
+            reading: |status| Reading::closed(status.contactors.positive),
+        },
+        Entry {
+            name: "Precharge",
+            description: "The precharge contactor, as the BMS drives it and not as commanded. Only the front pack has one.",
+            bits: Bits::bit(0, 3),
+            format: Format::CLOSED,
+            reading: |status| Reading::closed(status.contactors.precharge),
+        },
+        Entry {
+            name: "Open request",
+            description: "Why the BMS asks the VCM to open the contactors.",
+            bits: Bits::within(1, 7, 4),
+            format: Format::Text("The code of the open reason, 0 for none"),
+            reading: |status| {
+                let text = status.open_request.map(OpenReason::text);
+                text.map_or(Reading::NONE, Into::into)
+            },
+        },
+        Entry {
+            name: "Contactor supply",
+            description: "Whether the BMS sees the supply of the contactor coils from the VCM.",
+            bits: Bits::bit(0, 2),
+            format: Format::ON,
+            reading: |status| Reading::on(status.safe_power),
+        },
+        Entry {
+            name: "Cell sum wrong",
+            description: "The measured voltage of the pack does not agree with the sum of its cells.",
+            bits: Bits::bit(0, 1),
+            format: Format::YES,
+            reading: |status| Reading::yes(status.stack_voltage_fault),
+        },
+        Entry {
+            name: "Auxiliary contact wrong",
+            description: "The auxiliary contact of a main contactor does not agree with its output, or has not been read yet. With every output open, a main contactor has welded.",
+            bits: Bits::bit(0, 0),
+            format: Format::YES,
+            reading: |status| Reading::yes(status.contact_mismatch),
+        },
+        Entry {
+            name: "Discharge limit",
+            description: "The most current that the pack allows out of the battery.",
+            bits: Bits::of_bytes(2, 2, 15, 4),
+            format: Format::number("0.1 A", &[]),
+            reading: |status| status.discharge_limit.into(),
+        },
+        Entry {
+            name: "Charge limit",
+            description: "The most current that the pack allows into the battery.",
+            bits: Bits::of_bytes(3, 2, 11, 0),
+            format: Format::number("0.1 A", &[]),
+            reading: |status| status.charge_limit.into(),
+        },
+        Entry {
+            name: "State of charge",
+            description: "How full the pack is.",
+            bits: Bits::bytes(5, 1),
+            format: Format::number("0.5 %", &[(0xff, "Unknown")]),
+            reading: |status| status.state_of_charge.into(),
+        },
+    ];
+
     fn to_bytes(self) -> [u8; 6] {
         let (state, reason) = self.state.codes();
         let [a, b, c] = CurrentLimit::encode_pair(self.discharge_limit, self.charge_limit);
@@ -349,12 +602,6 @@ impl Content for BmsStatus {
 
 /// The voltages of a pack and the current of the string. `None` is a value
 /// the BMS does not have, so that it never passes for 0 V or 0 A.
-///
-/// | Byte | Content |
-/// | --- | --- |
-/// | 0 to 1 | Stack voltage, 10 mV per bit, `0xffff` while it is not known |
-/// | 2 to 3 | Output voltage, the same way |
-/// | 4 to 5 | String current, signed, 0.1 A per bit, `0x8000` while it is not known |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct BmsMeasurements {
@@ -368,6 +615,30 @@ pub struct BmsMeasurements {
 }
 
 impl Content for BmsMeasurements {
+    const FIELDS: &'static [Entry<Self>] = &[
+        Entry {
+            name: "Stack voltage",
+            description: "Across the cells, inside the contactors.",
+            bits: Bits::bytes(0, 2),
+            format: Format::number("0.01 V", &[(0xffff, "Unknown")]),
+            reading: |measurements| measurements.stack.into(),
+        },
+        Entry {
+            name: "Output voltage",
+            description: "Across the terminals of the pack, outside the contactors.",
+            bits: Bits::bytes(2, 2),
+            format: Format::number("0.01 V", &[(0xffff, "Unknown")]),
+            reading: |measurements| measurements.output.into(),
+        },
+        Entry {
+            name: "Current",
+            description: "Positive out of the battery. Both BMS measure the same current.",
+            bits: Bits::bytes(4, 2),
+            format: Format::signed("0.1 A", &[(0x8000, "Unknown")]),
+            reading: |measurements| measurements.current.into(),
+        },
+    ];
+
     fn to_bytes(self) -> [u8; 6] {
         let [a, b] = PackVoltage::encode(self.stack);
         let [c, d] = PackVoltage::encode(self.output);
@@ -387,13 +658,6 @@ impl Content for BmsMeasurements {
 
 /// The lowest and highest cell of a pack. The VCM balances both packs to the
 /// lowest cell and ends a charge on the highest one.
-///
-/// | Byte | Content |
-/// | --- | --- |
-/// | 0 to 1 | Lowest cell voltage, 1 mV per bit, `0xffff` while it is not known |
-/// | 2 to 3 | Highest cell voltage, the same way |
-/// | 4 | Lowest temperature, signed, 1 °C per bit, `0x80` while it is not known |
-/// | 5 | Highest temperature, the same way |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CellExtremes {
@@ -404,6 +668,37 @@ pub struct CellExtremes {
 }
 
 impl Content for CellExtremes {
+    const FIELDS: &'static [Entry<Self>] = &[
+        Entry {
+            name: "Lowest cell",
+            description: "Unknown while any cell of the pack is.",
+            bits: Bits::bytes(0, 2),
+            format: Format::number("0.001 V", &[(0xffff, "Unknown")]),
+            reading: |extremes| extremes.min_voltage.into(),
+        },
+        Entry {
+            name: "Highest cell",
+            description: "Unknown while any cell of the pack is.",
+            bits: Bits::bytes(2, 2),
+            format: Format::number("0.001 V", &[(0xffff, "Unknown")]),
+            reading: |extremes| extremes.max_voltage.into(),
+        },
+        Entry {
+            name: "Lowest temperature",
+            description: "Unknown while any sensor of the pack is.",
+            bits: Bits::bytes(4, 1),
+            format: Format::signed("1 °C", &[(0x80, "Unknown")]),
+            reading: |extremes| extremes.min_temperature.into(),
+        },
+        Entry {
+            name: "Highest temperature",
+            description: "Unknown while any sensor of the pack is.",
+            bits: Bits::bytes(5, 1),
+            format: Format::signed("1 °C", &[(0x80, "Unknown")]),
+            reading: |extremes| extremes.max_temperature.into(),
+        },
+    ];
+
     fn to_bytes(self) -> [u8; 6] {
         let [a, b] = CellVoltage::encode(self.min_voltage);
         let [c, d] = CellVoltage::encode(self.max_voltage);
@@ -442,6 +737,10 @@ pub type TemperatureGroup = Group<3>;
 
 impl<const COUNT: u8> Group<COUNT> {
     pub const COUNT: u8 = COUNT;
+    pub const FIRST: Self = {
+        assert!(COUNT > 0);
+        Self(0)
+    };
 
     /// `None` from `COUNT`.
     pub const fn new(group: u8) -> Option<Self> {
@@ -455,49 +754,119 @@ impl<const COUNT: u8> Group<COUNT> {
     pub const fn get(self) -> u8 {
         self.0
     }
+
+    /// The group after this one, and the first one after the last.
+    #[must_use]
+    pub const fn next(self) -> Self {
+        Self((self.0 + 1) % COUNT)
+    }
 }
 
-/// A few of the cell voltages or temperatures of a pack, to log and show.
-/// Nothing in the car acts on them.
-///
-/// | Byte | Content |
-/// | --- | --- |
-/// | 0 | Index: 0 to 23 for a [`VoltageGroup`], 24 to 26 for a [`TemperatureGroup`] |
-/// | 1 to 4 | Two voltages or four temperatures, as in [`CellExtremes`] |
-/// | 5 | Reserved |
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Two of the cell voltages of a pack, to log and show. Nothing in the car acts
+/// on them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub enum CellValues {
-    Voltages(VoltageGroup, [Option<CellVoltage>; 2]),
-    Temperatures(TemperatureGroup, [Option<Celsius>; 4]),
+pub struct CellVoltages {
+    pub group: VoltageGroup,
+    pub voltages: [Option<CellVoltage>; 2],
 }
 
-impl Content for CellValues {
+impl Content for CellVoltages {
+    const FIELDS: &'static [Entry<Self>] = &[
+        Entry {
+            name: "First cell",
+            description: "The number of the first of the two cells. Cell 0 is the one at the pack negative.",
+            bits: Bits::bytes(0, 1),
+            format: Format::number("2", &[]),
+            reading: |cells| Reading::number(2 * cells.group.get(), 0, ""),
+        },
+        Entry {
+            name: "Voltage of the first",
+            description: "The voltage of that cell.",
+            bits: Bits::bytes(1, 2),
+            format: Format::number("0.001 V", &[(0xffff, "Unknown")]),
+            reading: |cells| cells.voltages[0].into(),
+        },
+        Entry {
+            name: "Voltage of the second",
+            description: "The voltage of the cell after it.",
+            bits: Bits::bytes(3, 2),
+            format: Format::number("0.001 V", &[(0xffff, "Unknown")]),
+            reading: |cells| cells.voltages[1].into(),
+        },
+    ];
+
     fn to_bytes(self) -> [u8; 6] {
-        match self {
-            Self::Voltages(group, [first, second]) => {
-                let [a, b] = CellVoltage::encode(first);
-                let [c, d] = CellVoltage::encode(second);
-                [group.get(), a, b, c, d, 0]
-            }
-            Self::Temperatures(group, temperatures) => {
-                let [a, b, c, d] = temperatures.map(Celsius::encode);
-                [VoltageGroup::COUNT + group.get(), a, b, c, d, 0]
-            }
-        }
+        let [[a, b], [c, d]] = self.voltages.map(CellVoltage::encode);
+        [self.group.get(), a, b, c, d, 0]
     }
 
-    fn from_bytes([index, a, b, c, d, _]: [u8; 6]) -> Result<Self, Error> {
-        if let Some(group) = VoltageGroup::new(index) {
-            return Ok(Self::Voltages(
-                group,
-                [CellVoltage::decode([a, b]), CellVoltage::decode([c, d])],
-            ));
-        }
+    fn from_bytes([group, a, b, c, d, _]: [u8; 6]) -> Result<Self, Error> {
+        Ok(Self {
+            group: Group::new(group).ok_or(Error::BadValue)?,
+            voltages: [[a, b], [c, d]].map(CellVoltage::decode),
+        })
+    }
+}
 
-        TemperatureGroup::new(index - VoltageGroup::COUNT)
-            .map(|group| Self::Temperatures(group, [a, b, c, d].map(Celsius::decode)))
-            .ok_or(Error::BadValue)
+/// Four of the temperatures of a pack, to log and show. Nothing in the car acts
+/// on them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct CellTemperatures {
+    pub group: TemperatureGroup,
+    pub temperatures: [Option<Celsius>; 4],
+}
+
+impl Content for CellTemperatures {
+    const FIELDS: &'static [Entry<Self>] = &[
+        Entry {
+            name: "First sensor",
+            description: "The number of the first of the four sensors. Sensors 0 and 1 are in the module at the pack negative.",
+            bits: Bits::bytes(0, 1),
+            format: Format::number("4", &[]),
+            reading: |sensors| Reading::number(4 * sensors.group.get(), 0, ""),
+        },
+        Entry {
+            name: "Temperature of the first",
+            description: "The temperature at that sensor.",
+            bits: Bits::bytes(1, 1),
+            format: Format::signed("1 °C", &[(0x80, "Unknown")]),
+            reading: |sensors| sensors.temperatures[0].into(),
+        },
+        Entry {
+            name: "Temperature of the second",
+            description: "The temperature at the sensor after it.",
+            bits: Bits::bytes(2, 1),
+            format: Format::signed("1 °C", &[(0x80, "Unknown")]),
+            reading: |sensors| sensors.temperatures[1].into(),
+        },
+        Entry {
+            name: "Temperature of the third",
+            description: "The temperature two sensors after the first.",
+            bits: Bits::bytes(3, 1),
+            format: Format::signed("1 °C", &[(0x80, "Unknown")]),
+            reading: |sensors| sensors.temperatures[2].into(),
+        },
+        Entry {
+            name: "Temperature of the fourth",
+            description: "The temperature three sensors after the first.",
+            bits: Bits::bytes(4, 1),
+            format: Format::signed("1 °C", &[(0x80, "Unknown")]),
+            reading: |sensors| sensors.temperatures[3].into(),
+        },
+    ];
+
+    fn to_bytes(self) -> [u8; 6] {
+        let [a, b, c, d] = self.temperatures.map(Celsius::encode);
+        [self.group.get(), a, b, c, d, 0]
+    }
+
+    fn from_bytes([group, a, b, c, d, _]: [u8; 6]) -> Result<Self, Error> {
+        Ok(Self {
+            group: Group::new(group).ok_or(Error::BadValue)?,
+            temperatures: [a, b, c, d].map(Celsius::decode),
+        })
     }
 }
 
@@ -856,45 +1225,48 @@ mod tests {
     }
 
     #[test]
-    fn cell_values_have_these_bytes() {
+    fn cell_voltages_have_these_bytes() {
         assert_bytes(
-            Message::CellValues(
+            Message::CellVoltages(
                 Bms::Rear,
-                CellValues::Voltages(
-                    VoltageGroup::new(23).unwrap(),
-                    [CellVoltage::from_millivolts(3700), None],
-                ),
+                CellVoltages {
+                    group: VoltageGroup::new(23).unwrap(),
+                    voltages: [CellVoltage::from_millivolts(3700), None],
+                },
             ),
             0x302,
             8,
             [0x17, 0x0e, 0x74, 0xff, 0xff, 0x00, 0x08, 0x5b],
         );
+    }
+
+    #[test]
+    fn cell_temperatures_have_these_bytes() {
         assert_bytes(
-            Message::CellValues(
+            Message::CellTemperatures(
                 Bms::Rear,
-                CellValues::Temperatures(
-                    TemperatureGroup::new(2).unwrap(),
-                    [
+                CellTemperatures {
+                    group: TemperatureGroup::new(2).unwrap(),
+                    temperatures: [
                         Celsius::from_degrees(21),
                         Celsius::from_degrees(-5),
                         None,
                         Celsius::from_degrees(22),
                     ],
-                ),
+                },
             ),
-            0x302,
+            0x312,
             9,
-            [0x1a, 0x15, 0xfb, 0x80, 0x16, 0x00, 0x09, 0xff],
+            [0x02, 0x15, 0xfb, 0x80, 0x16, 0x00, 0x09, 0xea],
         );
     }
 
     #[test]
-    fn an_index_after_the_last_group_is_rejected() {
-        for index in 0..=u8::MAX {
-            assert_eq!(
-                CellValues::from_bytes([index, 0, 0, 0, 0, 0]).is_ok(),
-                index < 27
-            );
+    fn a_group_after_the_last_one_is_rejected() {
+        for group in 0..=u8::MAX {
+            let content = [group, 0, 0, 0, 0, 0];
+            assert_eq!(CellVoltages::from_bytes(content).is_ok(), group < 24);
+            assert_eq!(CellTemperatures::from_bytes(content).is_ok(), group < 3);
         }
         assert_eq!(VoltageGroup::new(24), None);
         assert_eq!(TemperatureGroup::new(3), None);
