@@ -59,8 +59,7 @@ pub enum ConnectError {
 /// Whether a session has its interface.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum State {
-    /// The firmware version and the serial number are those of the interface.
-    Connected(DeviceInfo),
+    Connected(Source),
     /// The interface is free. A session does not come back from this.
     Ended(End),
 }
@@ -69,6 +68,16 @@ impl State {
     pub fn has_ended(&self) -> bool {
         matches!(self, Self::Ended(_))
     }
+}
+
+/// Where a session gets its frames from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Source {
+    /// The car, through a CAN/USB interface with this firmware version and
+    /// serial number.
+    Interface(DeviceInfo),
+    /// A simulated car. A program has to tell its user.
+    Simulated,
 }
 
 /// Why a session ended.
@@ -112,7 +121,7 @@ impl Session {
     /// Starts a thread, opens an interface on it with `open`, and runs the
     /// session there.
     pub async fn open<I: Interface>(
-        open: impl AsyncFnOnce() -> Result<(I, DeviceInfo), ConnectError> + Send + 'static,
+        open: impl AsyncFnOnce() -> Result<(I, Source), ConnectError> + Send + 'static,
     ) -> Result<Self, ConnectError> {
         let (opened, session) = oneshot::channel();
 
@@ -126,8 +135,8 @@ impl Session {
 
                 runtime.block_on(async {
                     match open().await {
-                        Ok((interface, info)) => {
-                            let (session, run) = Self::start(interface, info);
+                        Ok((interface, source)) => {
+                            let (session, run) = Self::start(interface, source);
                             // Dropped when nobody waits for it, which ends it.
                             drop(opened.send(Ok(session)));
                             run.await;
@@ -145,11 +154,11 @@ impl Session {
     /// A session on the current runtime. It runs while the future is polled.
     fn start<I: Interface>(
         interface: I,
-        info: DeviceInfo,
+        source: Source,
     ) -> (Self, impl Future<Output = ()> + use<I>) {
         let (events, listener) = broadcast::channel(LISTENER_EVENTS);
         let (requests, next_request) = mpsc::channel(1);
-        let (state, watch) = watch::channel(State::Connected(info));
+        let (state, watch) = watch::channel(State::Connected(source));
         let (stop, stopped) = oneshot::channel();
         let (tasks, mut running) = mpsc::channel(1);
 
@@ -449,23 +458,33 @@ impl<I: Interface> Driver<I> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fake::{FakeBus, FakeInterface, FakeNode, NodeState};
+    use crate::simulation::{Node, NodeState, SimulatedBus, SimulatedInterface, Simulation};
     use crate::update::tests::image;
     use crate::update::{Step, Timeouts, UpdateError, update};
-    use boot_protocol::{Command, NodeId};
+    use boot_protocol::{Command, NodeId, RESPONSE_ID};
     use can_usb_protocol::BusState;
     use std::time::Duration;
     use tokio::time::{Instant, timeout};
 
     const NODE: NodeId = NodeId::MASTER;
 
-    fn interface(state: NodeState) -> FakeInterface {
-        FakeInterface::new(FakeBus::new(FakeNode::new(NODE, 120 * 1024, state)))
+    /// A bus with something that acknowledges, and no node.
+    fn quiet() -> Simulation {
+        let mut bus = SimulatedBus::new([]);
+        bus.acknowledge_always();
+        Simulation::new(bus)
+    }
+
+    /// A node without an application, which has just been switched on.
+    fn blank() -> Simulation {
+        let mut node = Node::blank(NODE);
+        node.power_on();
+        Simulation::new(SimulatedBus::new([node]))
     }
 
     /// A session on the runtime of the test, so that it shares its clock.
-    fn session(interface: &FakeInterface) -> Session {
-        let (session, run) = Session::start(interface.clone(), FakeInterface::INFO);
+    fn session(simulation: &Simulation) -> Session {
+        let (session, run) = Session::start(simulation.interface(), Source::Simulated);
         tokio::spawn(run);
         session
     }
@@ -503,13 +522,10 @@ mod tests {
     #[test]
     fn runs_an_update_on_its_own_thread_for_another_executor() {
         let without_timers = runtime::Builder::new_current_thread().build().unwrap();
-        let fake = interface(NodeState::Wakeup);
-        let opened = fake.clone();
+        let simulation = blank();
 
         without_timers.block_on(async {
-            let session = Session::open(async move || Ok((opened, FakeInterface::INFO)))
-                .await
-                .unwrap();
+            let session = Session::simulate(&simulation).await.unwrap();
             let mut bus = session.claim("Updating").unwrap();
 
             session
@@ -527,21 +543,22 @@ mod tests {
             session.disconnect().await;
         });
 
-        assert!(fake.with_bus(|bus| bus.node.running()).is_some());
-        assert!(!fake.is_in_use());
+        assert!(
+            simulation
+                .with_bus(|bus| bus.node(NODE).unwrap().running())
+                .is_some()
+        );
+        assert!(!simulation.is_shared());
     }
 
     #[tokio::test]
     async fn a_task_can_tell_why_the_session_ended() {
-        let fake = interface(NodeState::Off);
-        let opened = fake.clone();
-        let session = Session::open(async move || Ok((opened, FakeInterface::INFO)))
-            .await
-            .unwrap();
+        let simulation = quiet();
+        let session = Session::simulate(&simulation).await.unwrap();
         let mut bus = session.claim("Waiting").unwrap();
         let task = session.spawn(async move { bus.receive().await });
 
-        fake.unplug();
+        simulation.unplug();
 
         assert_eq!(
             task.await.unwrap().unwrap_err().to_string(),
@@ -553,7 +570,8 @@ mod tests {
     async fn tells_why_it_could_not_open() {
         for error in [ConnectError::NotFound, ConnectError::InUse] {
             let expected = error.to_string();
-            let result = Session::open(async move || Err::<(FakeInterface, _), _>(error)).await;
+            let result =
+                Session::open(async move || Err::<(SimulatedInterface, _), _>(error)).await;
 
             assert_eq!(result.err().unwrap().to_string(), expected);
         }
@@ -561,8 +579,8 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn every_listener_hears_everything_with_its_time() {
-        let fake = interface(NodeState::Off);
-        let session = session(&fake);
+        let simulation = quiet();
+        let session = session(&simulation);
         let listeners = [session.listen(), session.listen()];
         let events = [
             BusEvent::Frame {
@@ -583,7 +601,7 @@ mod tests {
         ];
 
         tokio::time::sleep(Duration::from_millis(5)).await;
-        fake.report(events);
+        simulation.report(events);
         tokio::time::sleep(Duration::from_millis(5)).await;
         session.disconnect().await;
 
@@ -600,13 +618,13 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_slow_listener_loses_events_without_holding_up_another() {
-        let fake = interface(NodeState::Off);
-        let session = session(&fake);
+        let simulation = quiet();
+        let session = session(&simulation);
         let slow = session.listen();
         let mut quick = session.listen();
 
         for _ in 0..3 {
-            fake.report((0..LISTENER_EVENTS).map(|_| lost(1)));
+            simulation.report((0..LISTENER_EVENTS).map(|_| lost(1)));
             for _ in 0..LISTENER_EVENTS {
                 assert!(matches!(quick.next().await, Some(Heard::Event(_))));
             }
@@ -620,7 +638,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn one_at_a_time_may_send() {
-        let session = session(&interface(NodeState::Off));
+        let session = session(&quiet());
 
         let claim = session.claim("Updating the display").unwrap();
         let busy = session.claim("Reading parameters").err().unwrap();
@@ -632,8 +650,8 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_listener_hears_the_answers_during_an_update() {
-        let fake = interface(NodeState::Wakeup);
-        let session = session(&fake);
+        let simulation = blank();
+        let session = session(&simulation);
         let listener = session.listen();
         let mut bus = session.claim("Updating").unwrap();
         let image = image(8000);
@@ -643,39 +661,51 @@ mod tests {
             .unwrap();
         session.disconnect().await;
 
-        let (running, blocks) =
-            fake.with_bus(|bus| (bus.node.running(), bus.node.blocks_written()));
+        let (running, blocks) = simulation.with_bus(|bus| {
+            (
+                bus.node(NODE).unwrap().running(),
+                bus.node(NODE).unwrap().blocks_written(),
+            )
+        });
         assert_eq!(running, Some(image.version()));
-        // The wakeup frame, and an answer to the probe, the erase and each block.
-        assert_eq!(rest(listener).await.len(), 3 + blocks);
+        let answers = rest(listener)
+            .await
+            .into_iter()
+            .filter(|heard| {
+                matches!(heard, Heard::Event(TimedEvent { event: BusEvent::Frame { frame, .. }, .. })
+                    if frame.id() == FrameId::Standard(RESPONSE_ID))
+            })
+            .count();
+        // To the probe, the erase and each block.
+        assert_eq!(answers, 2 + blocks);
     }
 
     #[tokio::test(start_paused = true)]
     async fn says_which_interface_it_has_until_it_is_unplugged() {
-        let fake = interface(NodeState::Off);
-        let session = session(&fake);
+        let simulation = quiet();
+        let session = session(&simulation);
         let mut listener = session.listen();
         assert_eq!(
             *session.state().borrow(),
-            State::Connected(FakeInterface::INFO)
+            State::Connected(Source::Simulated)
         );
 
-        fake.unplug();
+        simulation.unplug();
 
         assert_eq!(ended(&session).await, End::Unplugged);
         assert_eq!(listener.next().await, None);
-        assert!(!fake.is_in_use());
+        assert!(!simulation.is_shared());
     }
 
     #[tokio::test(start_paused = true)]
     async fn an_update_fails_when_the_interface_is_unplugged() {
-        let fake = interface(NodeState::Wakeup);
-        let session = session(&fake);
+        let simulation = blank();
+        let session = session(&simulation);
         let mut bus = session.claim("Updating").unwrap();
 
         let result = update(&mut bus, NODE, &image(8000), &Timeouts::default(), |step| {
             if matches!(step, Step::Programming { done, .. } if done > 0) {
-                fake.unplug();
+                simulation.unplug();
             }
         })
         .await;
@@ -687,21 +717,24 @@ mod tests {
             error.to_string(),
             "CAN interface: the interface was unplugged or reset"
         );
-        assert_eq!(fake.with_bus(|bus| bus.node.state()), NodeState::Bootloader);
+        assert_eq!(
+            simulation.with_bus(|bus| bus.node(NODE).unwrap().state()),
+            NodeState::Bootloader
+        );
     }
 
     #[tokio::test(start_paused = true)]
     async fn disconnecting_ends_a_wait_for_an_answer_and_frees_the_interface() {
-        let fake = interface(NodeState::Off);
-        let session = session(&fake);
+        let simulation = quiet();
+        let session = session(&simulation);
         let mut bus = session.claim("Waiting").unwrap();
         let answer = tokio::spawn(async move { bus.receive().await });
         tokio::task::yield_now().await;
-        assert!(fake.is_in_use());
+        assert!(simulation.is_shared());
 
         session.disconnect().await;
 
-        assert!(!fake.is_in_use());
+        assert!(!simulation.is_shared());
         assert_eq!(
             answer.await.unwrap().unwrap_err().to_string(),
             "CAN interface: the program disconnected"
@@ -710,15 +743,15 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn dropping_the_session_frees_the_interface() {
-        let fake = interface(NodeState::Off);
-        let session = session(&fake);
+        let simulation = quiet();
+        let session = session(&simulation);
         let mut state = session.state();
 
         drop(session);
 
         let state = state.wait_for(State::has_ended).await.unwrap();
         assert_eq!(*state, State::Ended(End::Disconnected));
-        assert!(!fake.is_in_use());
+        assert!(!simulation.is_shared());
     }
 
     /// Nobody acknowledges, so the interface fills up and the send waits. The
@@ -726,9 +759,10 @@ mod tests {
     /// not sent when a node turns up later.
     #[tokio::test(start_paused = true)]
     async fn a_send_that_waits_forever_does_not_stop_the_listeners() {
-        let fake = interface(NodeState::Off);
-        fake.with_bus(FakeBus::hold_frames_while_off);
-        let session = session(&fake);
+        let mut node = Node::blank(NODE);
+        node.switch_off();
+        let simulation = Simulation::new(SimulatedBus::new([node]));
+        let session = session(&simulation);
         let mut listener = session.listen();
         let mut bus = session.claim("Asking").unwrap();
         let frames = [Frame::command(NODE, &Command::Start); 100];
@@ -737,7 +771,7 @@ mod tests {
         let (sent, heard) =
             tokio::join!(timeout(Duration::from_secs(1), bus.send(&frames)), async {
                 tokio::time::sleep(Duration::from_millis(500)).await;
-                fake.report([lost(1)]);
+                simulation.report([lost(1)]);
                 listener.next().await.unwrap();
                 begin.elapsed()
             });
@@ -745,15 +779,15 @@ mod tests {
         assert!(sent.is_err());
         assert_eq!(heard, Duration::from_millis(500));
 
-        let held = fake.with_bus(|bus| {
-            bus.node.power_on();
+        let held = simulation.with_bus(|bus| {
+            bus.node_mut(NODE).unwrap().power_on();
             bus.sent()
         });
         tokio::time::sleep(Duration::from_secs(1)).await;
         assert!(held < frames.len());
-        assert_eq!(fake.with_bus(|bus| bus.sent()), held);
+        assert_eq!(simulation.with_bus(|bus| bus.sent()), held);
 
         bus.send(&frames[..1]).await.unwrap();
-        assert_eq!(fake.with_bus(|bus| bus.sent()), held + 1);
+        assert_eq!(simulation.with_bus(|bus| bus.sent()), held + 1);
     }
 }

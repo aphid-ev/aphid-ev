@@ -5044,11 +5044,16 @@ dependencies = [
 name = "manager-core"
 version = "0.1.0"
 dependencies = [
+ "aphid-can",
  "boot-protocol",
  "can-usb-host",
  "can-usb-protocol",
+ "ecu-core",
+ "embedded-storage",
+ "parameters",
  "thiserror 2.0.21",
  "tokio",
+ "vcm-control",
 ]
 
 [[package]]

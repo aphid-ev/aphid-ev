@@ -401,7 +401,7 @@ async fn receive_until<B: Bus>(bus: &mut B, deadline: Instant) -> Result<Option<
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::fake::{FakeBus, FakeNode, NodeState};
+    use crate::simulation::{Node, NodeState, SimulatedBus};
     use boot_protocol::image::{HEADER_OFFSET, MIN_IMAGE_LEN};
 
     const NODE: NodeId = NodeId::MASTER;
@@ -429,11 +429,35 @@ pub(crate) mod tests {
         Image::new(bytes).unwrap()
     }
 
-    fn bus(state: NodeState) -> FakeBus {
-        FakeBus::new(FakeNode::new(NODE, 120 * 1024, state))
+    /// A bus with one node, and something else that acknowledges.
+    fn bus(node: Node) -> SimulatedBus {
+        let mut bus = alone(node);
+        bus.acknowledge_always();
+        bus
     }
 
-    async fn run(bus: &mut FakeBus, image: &Image) -> (Result<(), UpdateError>, Vec<Step>) {
+    fn alone(node: Node) -> SimulatedBus {
+        SimulatedBus::new([node])
+    }
+
+    /// A node without an application that has just been switched on.
+    fn blank(id: NodeId) -> Node {
+        let mut node = Node::blank(id);
+        node.power_on();
+        node
+    }
+
+    fn off() -> Node {
+        let mut node = Node::blank(NODE);
+        node.switch_off();
+        node
+    }
+
+    fn node(bus: &mut SimulatedBus) -> &mut Node {
+        bus.node_mut(NODE).unwrap()
+    }
+
+    async fn run(bus: &mut SimulatedBus, image: &Image) -> (Result<(), UpdateError>, Vec<Step>) {
         let mut steps = Vec::new();
         let result = update(bus, NODE, image, &Timeouts::default(), |step| {
             steps.push(step)
@@ -445,13 +469,16 @@ pub(crate) mod tests {
     #[tokio::test(start_paused = true)]
     async fn updates_a_node_that_just_reset() {
         let image = image(8000);
-        let mut bus = bus(NodeState::Wakeup);
+        let mut bus = bus(blank(NODE));
 
         let (result, steps) = run(&mut bus, &image).await;
 
         result.unwrap();
-        assert_eq!(bus.node.running(), Some(VERSION));
-        assert_eq!(&bus.node.flash()[..image.len()], image.bytes.as_slice());
+        assert_eq!(node(&mut bus).running(), Some(VERSION));
+        assert_eq!(
+            &node(&mut bus).flash()[..image.len()],
+            image.bytes.as_slice()
+        );
         assert!(steps.contains(&Step::Caught {
             wakeup: Some(Err(ImageError::Missing))
         }));
@@ -461,54 +488,58 @@ pub(crate) mod tests {
     /// An application that ignores the reset request can only be replaced after
     /// a power-on, which leaves 50 ms. The power-on may come at any time
     /// between two frames of the programmer.
+    async fn catch_at_a_power_on(lose_wakeup: bool) {
+        for ms in 0..110 {
+            let mut bus = bus(blank(NODE));
+            node(&mut bus).install(&image_with_version(VERSION, 4000));
+            node(&mut bus).power_on();
+            node(&mut bus).let_window_close();
+            node(&mut bus).refuse_reset();
+            node(&mut bus).lose_wakeup(lose_wakeup);
+            bus.forget_heard();
+            let now = Instant::now();
+            node(&mut bus).switch_off_and_on(
+                now + Duration::from_secs(18),
+                now + Duration::from_millis(20_000 + ms),
+            );
+
+            let (result, steps) = run(&mut bus, &image(4000)).await;
+
+            result.unwrap_or_else(|error| panic!("after {ms} ms: {error}"));
+            assert_eq!(steps[..2], [Step::Catching, Step::NoAnswer]);
+            let wakeup = (!lose_wakeup).then_some(Ok(VERSION));
+            assert_eq!(steps[2], Step::Caught { wakeup });
+            assert_eq!(node(&mut bus).erases(), 1);
+        }
+    }
+
     #[tokio::test(start_paused = true)]
     async fn catches_a_node_that_ignores_the_request_at_a_power_on() {
-        for lose_wakeup in [false, true] {
-            for ms in 0..110 {
-                let mut bus = bus(NodeState::Wakeup);
-                bus.node.install(&image_with_version(VERSION, 4000));
-                bus.node.power_on();
-                bus.node.let_window_close();
-                bus.node.refuse_reset();
-                bus.node.lose_wakeup(lose_wakeup);
-                bus.reconnect();
-                let now = Instant::now();
-                bus.node.switch_off_and_on(
-                    now + Duration::from_secs(18),
-                    now + Duration::from_millis(20_000 + ms),
-                );
+        catch_at_a_power_on(false).await;
+    }
 
-                let (result, steps) = run(&mut bus, &image(4000)).await;
-
-                result.unwrap_or_else(|error| panic!("after {ms} ms: {error}"));
-                assert_eq!(steps[..2], [Step::Catching, Step::NoAnswer]);
-                let wakeup = (!lose_wakeup).then_some(Ok(VERSION));
-                assert_eq!(steps[2], Step::Caught { wakeup });
-                assert_eq!(bus.node.erases(), 1);
-            }
-        }
+    #[tokio::test(start_paused = true)]
+    async fn catches_a_node_at_a_power_on_when_its_wakeup_is_lost() {
+        catch_at_a_power_on(true).await;
     }
 
     /// Nobody acknowledges while the node is off, so the interface fills up and
     /// then hands the node everything at once.
     #[tokio::test(start_paused = true)]
     async fn catches_a_node_that_is_alone_on_the_bus() {
-        let mut bus = bus(NodeState::Wakeup);
-        bus.node.install(&image_with_version(VERSION, 4000));
-        bus.hold_frames_while_off();
+        let mut bus = alone(blank(NODE));
+        node(&mut bus).install(&image_with_version(VERSION, 4000));
         let now = Instant::now();
-        bus.node
-            .switch_off_and_on(now, now + Duration::from_secs(20));
+        node(&mut bus).switch_off_and_on(now, now + Duration::from_secs(20));
 
         run(&mut bus, &image(4000)).await.0.unwrap();
 
-        assert_eq!(bus.node.running(), Some(VERSION));
+        assert_eq!(node(&mut bus).running(), Some(VERSION));
     }
 
     #[tokio::test(start_paused = true)]
     async fn gives_up_when_nobody_acknowledges() {
-        let mut bus = bus(NodeState::Off);
-        bus.hold_frames_while_off();
+        let mut bus = alone(off());
         let begin = Instant::now();
 
         let (result, _) = run(&mut bus, &image(4000)).await;
@@ -521,9 +552,8 @@ pub(crate) mod tests {
     /// block.
     #[tokio::test(start_paused = true)]
     async fn reports_a_node_that_goes_away_alone_on_the_bus() {
-        let mut bus = bus(NodeState::Wakeup);
-        bus.hold_frames_while_off();
-        bus.node.lose_power_after_blocks(1);
+        let mut bus = alone(blank(NODE));
+        node(&mut bus).lose_power_after_blocks(1);
 
         let (result, _) = run(&mut bus, &image(8000)).await;
 
@@ -537,12 +567,12 @@ pub(crate) mod tests {
     /// wait for another one when its catch is lost.
     #[tokio::test(start_paused = true)]
     async fn repeats_a_lost_catch() {
-        let mut bus = bus(NodeState::Wakeup);
-        bus.node.lose_catches(2);
+        let mut bus = bus(blank(NODE));
+        node(&mut bus).lose_catches(2);
 
         run(&mut bus, &image(4000)).await.0.unwrap();
 
-        assert_eq!(bus.node.running(), Some(VERSION));
+        assert_eq!(node(&mut bus).running(), Some(VERSION));
     }
 
     /// The node replaces an older image, and reports its version on wakeup.
@@ -553,9 +583,9 @@ pub(crate) mod tests {
             minor: 0,
             patch: 0,
         };
-        let mut bus = bus(NodeState::Wakeup);
-        bus.node.install(&image_with_version(old, 4000));
-        bus.node.power_on();
+        let mut bus = bus(blank(NODE));
+        node(&mut bus).install(&image_with_version(old, 4000));
+        node(&mut bus).power_on();
 
         let (result, steps) = run(&mut bus, &image(4000)).await;
 
@@ -563,7 +593,7 @@ pub(crate) mod tests {
         assert!(steps.contains(&Step::Caught {
             wakeup: Some(Ok(old))
         }));
-        assert_eq!(bus.node.running(), Some(VERSION));
+        assert_eq!(node(&mut bus).running(), Some(VERSION));
     }
 
     fn image_with_version(version: SemVer, len: usize) -> Vec<u8> {
@@ -577,12 +607,12 @@ pub(crate) mod tests {
     #[tokio::test(start_paused = true)]
     async fn skips_erased_blocks() {
         let image = image(5 * BLOCK_LEN);
-        let mut bus = bus(NodeState::Wakeup);
+        let mut bus = bus(blank(NODE));
 
         run(&mut bus, &image).await.0.unwrap();
 
-        assert_eq!(bus.node.blocks_written(), 4);
-        assert_eq!(bus.node.running(), Some(VERSION));
+        assert_eq!(node(&mut bus).blocks_written(), 4);
+        assert_eq!(node(&mut bus).running(), Some(VERSION));
     }
 
     /// An update cut off partway leaves the node in its bootloader. The next
@@ -590,8 +620,8 @@ pub(crate) mod tests {
     #[tokio::test(start_paused = true)]
     async fn resumes_after_an_interrupted_update() {
         let image = image(10_000);
-        let mut bus = bus(NodeState::Wakeup);
-        bus.node.lose_power_after_blocks(2);
+        let mut bus = bus(blank(NODE));
+        node(&mut bus).lose_power_after_blocks(2);
 
         let (result, _) = run(&mut bus, &image).await;
         assert!(matches!(
@@ -599,16 +629,16 @@ pub(crate) mod tests {
             Err(UpdateError::NoResponse("Program block"))
         ));
 
-        bus.node.power_on();
-        assert_eq!(bus.node.wakeup(), Some(Err(ImageError::Checksum)));
-        assert_eq!(bus.node.state(), NodeState::Bootloader);
-        bus.reconnect();
+        node(&mut bus).power_on();
+        assert_eq!(node(&mut bus).wakeup(), Some(Err(ImageError::Checksum)));
+        assert_eq!(node(&mut bus).state(), NodeState::Bootloader);
+        bus.forget_heard();
 
         let (result, steps) = run(&mut bus, &image).await;
 
         result.unwrap();
         assert!(steps.contains(&Step::Caught { wakeup: None }));
-        assert_eq!(bus.node.running(), Some(VERSION));
+        assert_eq!(node(&mut bus).running(), Some(VERSION));
     }
 
     /// The usual update: the application runs, and nobody touches the node.
@@ -619,12 +649,12 @@ pub(crate) mod tests {
             minor: 0,
             patch: 0,
         };
-        let mut bus = bus(NodeState::Wakeup);
-        bus.node.install(&image_with_version(old, 4000));
-        bus.node.power_on();
-        bus.node.let_window_close();
-        bus.reconnect();
-        assert_eq!(bus.node.running(), Some(old));
+        let mut bus = bus(blank(NODE));
+        node(&mut bus).install(&image_with_version(old, 4000));
+        node(&mut bus).power_on();
+        node(&mut bus).let_window_close();
+        bus.forget_heard();
+        assert_eq!(node(&mut bus).running(), Some(old));
 
         let (result, steps) = run(&mut bus, &image(4000)).await;
 
@@ -632,27 +662,27 @@ pub(crate) mod tests {
         assert!(steps.contains(&Step::Caught {
             wakeup: Some(Ok(old))
         }));
-        assert_eq!(bus.node.running(), Some(VERSION));
+        assert_eq!(node(&mut bus).running(), Some(VERSION));
     }
 
     /// Nothing is erased in a node that refuses to reset, and it keeps
     /// running.
     #[tokio::test(start_paused = true)]
     async fn gives_up_on_a_node_that_refuses_to_reset() {
-        let mut bus = bus(NodeState::Application);
-        bus.node.refuse_reset();
+        let mut bus = bus(Node::new(NODE, VERSION));
+        node(&mut bus).refuse_reset();
 
         let (result, _) = run(&mut bus, &image(4000)).await;
 
         assert!(matches!(result, Err(UpdateError::NotCaught(0))));
-        assert_eq!(bus.node.erases(), 0);
-        assert_eq!(bus.node.state(), NodeState::Application);
+        assert_eq!(node(&mut bus).erases(), 0);
+        assert_eq!(node(&mut bus).state(), NodeState::Application);
     }
 
     #[tokio::test(start_paused = true)]
     async fn reports_a_refused_start() {
-        let mut bus = bus(NodeState::Wakeup);
-        bus.node.corrupt_writes();
+        let mut bus = bus(blank(NODE));
+        node(&mut bus).corrupt_writes();
 
         let (result, _) = run(&mut bus, &image(4000)).await;
 
@@ -663,13 +693,13 @@ pub(crate) mod tests {
                 error: Error::InvalidImage
             })
         ));
-        assert_eq!(bus.node.state(), NodeState::Bootloader);
+        assert_eq!(node(&mut bus).state(), NodeState::Bootloader);
     }
 
     #[tokio::test(start_paused = true)]
     async fn reports_a_refused_block() {
-        let mut bus = bus(NodeState::Wakeup);
-        bus.node.fail_writes();
+        let mut bus = bus(blank(NODE));
+        node(&mut bus).fail_writes();
 
         let (result, _) = run(&mut bus, &image(4000)).await;
 
@@ -728,12 +758,12 @@ pub(crate) mod tests {
 
             for id in 0..15 {
                 let node = NodeId::new(id).unwrap();
-                let mut bus = FakeBus::new(FakeNode::new(node, 120 * 1024, NodeState::Wakeup));
+                let mut bus = bus(blank(node));
                 let result = update(&mut bus, node, &image, &Timeouts::default(), |_| {}).await;
 
                 if own.contains(&id) {
                     result.unwrap();
-                    assert_eq!(bus.node.running(), Some(VERSION));
+                    assert_eq!(bus.node(node).unwrap().running(), Some(VERSION));
                 } else {
                     assert!(
                         matches!(result, Err(UpdateError::WrongEcu { .. })),
@@ -752,13 +782,13 @@ pub(crate) mod tests {
 
         for id in 0..15 {
             let node = NodeId::new(id).unwrap();
-            let mut bus = FakeBus::new(FakeNode::new(node, 120 * 1024, NodeState::Wakeup));
+            let mut bus = bus(blank(node));
 
             update(&mut bus, node, &image, &Timeouts::default(), |_| {})
                 .await
                 .unwrap();
 
-            assert_eq!(bus.node.running(), Some(VERSION));
+            assert_eq!(bus.node(node).unwrap().running(), Some(VERSION));
         }
     }
 

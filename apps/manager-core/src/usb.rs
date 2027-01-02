@@ -8,7 +8,7 @@ use std::task::{Context, Poll};
 use can_usb_host::{Error, TimedEvent, Transport, UsbCanDevice};
 use can_usb_protocol::Frame;
 
-use crate::session::{ConnectError, End, Interface, Session};
+use crate::session::{ConnectError, End, Interface, Session, Source};
 
 impl Session {
     /// Opens the first CAN/USB interface found and starts its bus at
@@ -19,7 +19,7 @@ impl Session {
             let device = UsbCanDevice::open(device)?;
             let info = device.device_info().await?;
 
-            Ok((device, info))
+            Ok((device, Source::Interface(info)))
         })
         .await
     }

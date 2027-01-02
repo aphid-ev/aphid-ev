@@ -20,7 +20,9 @@ programs:
   Code that sends takes a `Claim`, which is a `Bus`, and drops it when it is
   done, because there is only one at a time.
 - The core must be testable without hardware: write what sends against the
-  `Bus` trait and test it against the fake bus.
+  `Bus` trait and test it against the ECUs in `manager_core::simulation`. They
+  run the shared crates of the real ECUs. Give a node there what its firmware
+  learns, and do not write a second fake.
 - A firmware update can leave an ECU without a valid application. Keep the
   update flow resumable and never skip verification steps to simplify the UI.
 - Never open a real CAN interface or write to an ECU unless asked to.
