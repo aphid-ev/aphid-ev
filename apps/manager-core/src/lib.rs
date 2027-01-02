@@ -2,6 +2,7 @@
 //! bus, without drawing or printing. It also has a simulated car, for
 //! the tests and for trying the manager without hardware.
 
+pub mod backup;
 pub mod bus;
 pub mod client;
 pub mod compatibility;

@@ -93,6 +93,10 @@ impl<'a, B: Bus> Client<'a, B> {
         }
     }
 
+    pub fn node(&self) -> NodeId {
+        self.node
+    }
+
     /// The bus and the ECU, to go on with something other than requests.
     pub(crate) fn into_parts(self) -> (&'a mut B, NodeId) {
         (self.bus, self.node)

@@ -57,6 +57,39 @@ impl Output {
         ExitCode::SUCCESS
     }
 
+    /// Says what will happen, and gets a yes for it. `flag` is the argument that
+    /// answers for the user, and `is_given` whether it was there.
+    pub fn confirm(&self, is_given: bool, flag: &str, change: impl Display) -> Result<(), Failure> {
+        self.progress(change);
+        if is_given {
+            return Ok(());
+        }
+        // Somebody has to see the question and be able to answer it.
+        if !io::stdin().is_terminal() || !io::stderr().is_terminal() {
+            return Err(Failure::new(
+                Kind::NotConfirmed,
+                format!(
+                    "nothing was changed, because there is no terminal to ask on. Pass {flag} to \
+                     confirm"
+                ),
+            ));
+        }
+
+        eprint!("Continue? [y/N] ");
+        let mut answer = String::new();
+        io::stderr()
+            .flush()
+            .and_then(|()| io::stdin().lock().read_line(&mut answer))
+            .map_err(Failure::failed)?;
+        match answer.trim().to_lowercase().as_str() {
+            "y" | "yes" => Ok(()),
+            _ => Err(Failure::new(
+                Kind::NotConfirmed,
+                "nothing was changed, because the answer was not yes",
+            )),
+        }
+    }
+
     pub fn fail(&self, failure: &Failure) -> ExitCode {
         if self.json {
             self.print_json(Outcome::<()>::Error(failure));
@@ -182,33 +215,9 @@ pub struct Confirmation {
 
 impl Confirmation {
     /// Says what will change, and gets a yes for it. Call this before anything
-    /// is sent.
+    /// is changed.
     pub fn ask(&self, output: &Output, change: impl Display) -> Result<(), Failure> {
-        output.progress(change);
-        if self.yes {
-            return Ok(());
-        }
-        // Somebody has to see the question and be able to answer it.
-        if !io::stdin().is_terminal() || !io::stderr().is_terminal() {
-            return Err(Failure::new(
-                Kind::NotConfirmed,
-                "nothing was changed, because there is no terminal to ask on. Pass --yes to confirm",
-            ));
-        }
-
-        eprint!("Continue? [y/N] ");
-        let mut answer = String::new();
-        io::stderr()
-            .flush()
-            .and_then(|()| io::stdin().lock().read_line(&mut answer))
-            .map_err(Failure::failed)?;
-        match answer.trim().to_lowercase().as_str() {
-            "y" | "yes" => Ok(()),
-            _ => Err(Failure::new(
-                Kind::NotConfirmed,
-                "nothing was changed, because the answer was not yes",
-            )),
-        }
+        output.confirm(self.yes, "--yes", change)
     }
 }
 

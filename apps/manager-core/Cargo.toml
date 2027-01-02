@@ -13,9 +13,12 @@ can-usb-host = { path = "../../ecus/can-usb/host" }
 can-usb-protocol = { path = "../../crates/can-usb-protocol" }
 ecu-core = { path = "../../crates/ecu-core" }
 embedded-storage = "0.3.1"
+jiff = { version = "1.2.0", features = ["serde"] }
 parameters = { path = "../../crates/parameters" }
+serde = { version = "1.0.229", features = ["derive"] }
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt", "sync", "time"] }
+toml = "1.2.3"
 vcm-control = { path = "../../crates/vcm-control" }
 
 [build-dependencies]

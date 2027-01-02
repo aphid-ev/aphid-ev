@@ -1,16 +1,19 @@
 //! `manager-cli parameters`
 
+mod file;
+
 use std::fmt;
 use std::process::ExitCode;
 
-use boot_protocol::NodeId;
+use boot_protocol::{EcuType, NodeId};
 use clap::{Args, Subcommand};
-use manager_core::client::{Client, RequestError};
+use manager_core::client::Client;
 use manager_core::session::Claim;
 use manager_core::table::EcuTable;
 use parameters::{Access, Info, Parameter, ParameterId, Persistence, Range, Refusal, Value};
 use serde::Serialize;
 
+use self::file::{Backup, Restore};
 use crate::connection::Connection;
 use crate::node::{describe, parse_node};
 use crate::output::{Confirmation, Failure, Output};
@@ -25,6 +28,8 @@ pub enum Parameters {
     Read(Read),
     Write(Write),
     Save(Save),
+    Backup(Backup),
+    Restore(Restore),
 }
 
 impl Parameters {
@@ -34,6 +39,8 @@ impl Parameters {
             Self::Read(read) => output.finish(read.run(connection, output).await),
             Self::Write(write) => output.finish(write.run(connection, output).await),
             Self::Save(save) => output.finish(save.run(connection, output).await),
+            Self::Backup(backup) => output.finish(backup.run(connection, output).await),
+            Self::Restore(restore) => output.finish(restore.run(connection, output).await),
         }
     }
 }
@@ -48,9 +55,17 @@ struct Ecu {
 
 impl Ecu {
     fn table(&self) -> Result<EcuTable, Failure> {
-        self.node.ecu().and_then(EcuTable::of).ok_or_else(|| {
-            Failure::wrong_arguments(format!("{} has no parameters", describe(self.node)))
-        })
+        self.with_table().map(|(_, table)| table)
+    }
+
+    /// The type of the ECU and its table.
+    fn with_table(&self) -> Result<(EcuType, EcuTable), Failure> {
+        self.node
+            .ecu()
+            .and_then(|ecu| Some((ecu, EcuTable::of(ecu)?)))
+            .ok_or_else(|| {
+                Failure::wrong_arguments(format!("{} has no parameters", describe(self.node)))
+            })
     }
 
     fn parameter(&self, id: u16) -> Result<&'static Parameter, Failure> {
@@ -65,7 +80,7 @@ impl Ecu {
         &self,
         connection: &Connection,
         output: &Output,
-        task: impl AsyncFnOnce(&mut Client<Claim>, Info) -> Result<T, RequestError>,
+        task: impl AsyncFnOnce(&mut Client<Claim>, Info) -> Result<T, Failure>,
     ) -> Result<T, Failure> {
         let table = self.table()?;
         let session = connection.open().await?;
@@ -82,10 +97,10 @@ impl Ecu {
                 }
                 task(&mut client, info).await
             }
-            Err(error) => Err(error),
+            Err(error) => Err(error.into()),
         };
         session.disconnect().await;
-        Ok(result?)
+        result
     }
 }
 
@@ -135,7 +150,7 @@ impl Read {
         let value = self
             .ecu
             .with_client(connection, output, async |client, _| {
-                client.read(parameter).await
+                Ok(client.read(parameter).await?)
             })
             .await?;
 
@@ -178,7 +193,7 @@ impl Write {
         let value = self
             .ecu
             .with_client(connection, output, async |client, _| {
-                client.write(parameter, value).await
+                Ok(client.write(parameter, value).await?)
             })
             .await?;
 
@@ -226,7 +241,9 @@ impl Save {
         )?;
 
         self.ecu
-            .with_client(connection, output, async |client, _| client.save().await)
+            .with_client(connection, output, async |client, _| {
+                Ok(client.save().await?)
+            })
             .await?;
 
         Ok(Saved {

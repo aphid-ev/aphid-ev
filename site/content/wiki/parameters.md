@@ -194,7 +194,7 @@ A request that is refused changes nothing. The value in the answer is then
 
 Each write is checked against the values in use, so the order can matter. To
 raise both ends of a speed limit, raise the end first. The app does not sort the
-writes.
+writes. When it writes a [[manager#backup|file]] back, it tries a value with status 6 again after the others.
 
 ## App and firmware of different versions {#versions}
 
