@@ -8,8 +8,8 @@ use std::collections::HashMap;
 
 use gpui::{
     AnyView, App, AppContext as _, Context, Entity, FontWeight, IntoElement, ParentElement as _,
-    Render, Styled as _, TitlebarOptions, Window, WindowOptions, div, img,
-    prelude::FluentBuilder as _, px, size,
+    Pixels, Render, Styled as _, TitlebarOptions, Window, WindowOptions, div, img,
+    prelude::FluentBuilder as _, px,
 };
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{
@@ -45,6 +45,12 @@ pub struct MainWindow {
 }
 
 impl MainWindow {
+    /// Every page fits in it.
+    pub const MIN_SIZE: gpui::Size<Pixels> = gpui::Size {
+        width: px(960.),
+        height: px(600.),
+    };
+
     /// A window with `pages`, of which there is at least one.
     pub fn new(
         connection: Entity<Connection>,
@@ -296,7 +302,7 @@ pub fn open<V: Render>(
             title: Some(title.into()),
             ..TitlebarOptions::default()
         }),
-        window_min_size: Some(size(px(960.), px(600.))),
+        window_min_size: Some(MainWindow::MIN_SIZE),
         app_id: Some("aphid-manager".into()),
         ..WindowOptions::default()
     };

@@ -30,11 +30,13 @@ icon_assets!(
         Car,
         CircleArrowUp,
         CircleDot,
+        CircleStop,
         Gauge,
         Lock,
         Pencil,
         SlidersHorizontal,
-        Unplug
+        Unplug,
+        X
     ]
 );
 

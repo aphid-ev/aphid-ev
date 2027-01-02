@@ -8,8 +8,8 @@ created: 2027-01-01
 The manager is the program on the computer that talks to the ECUs of the car over
 [[Aphid-CAN]], through the [[can-usb]]. It has a command line that finds the ECUs, reads and
 changes their [[parameters]] and [[bootloader#update|updates their firmware]]. It also has a window, which
-connects, lists the ECUs, updates their firmware, changes their parameters and shows the state of the bus. The
-pages for live data are not built yet. This page describes their design.
+connects, lists the ECUs, updates their firmware, changes their parameters and shows every message on the bus. The
+pages for driving, batteries and faults are not built yet. This page describes their design.
 
 # Command line {#command-line}
 
@@ -285,10 +285,31 @@ or check later. The panel on the right has the probable causes.
 
 ## Bus {#bus}
 
-Each message has one row, which stays in its place while the values change. The panel on the right shows the
-decoded values of the selected message. The page only listens and cannot send a frame.
+The page has the same [[#bus-list|messages]] as the command line. Each identifier has one row, which stays in its
+place while the values change. One field searches the names, the senders and the identifiers. The page only listens
+and cannot send a frame.
+
+- A click on a row opens a panel with the values of the message, its bytes and its period. The pointer over a value
+  shows what it means. Another click closes the panel.
+- A message that an ECU sends all the time has stopped when none has come for 2 s. The panel then strikes its
+  values through.
+- An amber triangle marks a message that has had a wrong checksum or a repeated alive counter. The panel says how
+  many frames.
+- The line at the top has the frames per second, the errors on the bus and the frames that the computer was too slow
+  to receive.
+
+"Record to file…" writes everything that the interface receives to a new file, in the
+[[can-usb#recording|format]] of `can-usb log`. It never replaces a file. The recording goes on when another page is
+shown, and the sidebar has the name of the file and the number of frames. It ends with "Stop recording" or with the
+connection. When the interface is unplugged or the program is closed, the file has everything until then. A log that is replayed cannot be
+recorded again.
 
 ![The messages on Aphid-CAN with their rate, age and bytes, and the decoded motion message](/static/images/manager_bus.webp "Bus")
+
+The built page differs from the picture. The search field takes the place of a box to tick for each sender, and there is no
+button to freeze the list. A recording keeps every frame, and the panel keeps the last values of a message that has stopped. The
+list leaves out the bytes while the panel is open and in a small window. The panel always has them.
+A small window also leaves out the age while the panel is open.
 
 ## Firmware update {#update}
 

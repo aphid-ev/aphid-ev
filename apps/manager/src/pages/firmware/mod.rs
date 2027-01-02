@@ -201,7 +201,7 @@ mod tests {
     use gpui::TestAppContext;
     use manager_core::simulation::{Node, SimulatedBus, Simulation};
     use manager_core::update::Timeouts;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     const OLD: SemVer = SemVer {
         major: 0,
@@ -304,18 +304,6 @@ mod tests {
                 .with_bus(|bus| ORDER.map(|node| bus.node(node).unwrap().running()))
         }
 
-        fn contains(&mut self, text: &str) -> bool {
-            self.texts().iter().any(|shown| shown.contains(text))
-        }
-
-        fn wait_until(&mut self, text: &str) {
-            let end = Instant::now() + Duration::from_secs(20);
-            while !self.contains(text) {
-                assert!(Instant::now() < end, "no {text:?} in {:?}", self.texts());
-                self.step();
-            }
-        }
-
         fn choose_file(&mut self, node: NodeId, path: PathBuf) {
             self.click(("file", usize::from(node.get())));
             self.cx.simulate_path_prompt_response(|_| Some(vec![path]));
@@ -335,11 +323,11 @@ mod tests {
         assert_eq!(test.simulation.with_bus(|bus| bus.sent()), sent);
 
         test.click("start");
-        test.wait_until(DONE);
+        test.wait_for_part(DONE);
 
         assert_eq!(test.versions(), [Some(NEW); 5]);
         assert!(test.shows("0.1.0 to 0.1.1"));
-        assert!(test.contains("It runs and tells the new version."));
+        assert!(test.shows_part("It runs and tells the new version."));
         assert!(test.shows("Turn the key off and release the emergency stop"));
         assert_eq!(
             fs::read_dir(directory.0.join("parameters"))
@@ -367,7 +355,7 @@ mod tests {
         }
         assert!(test.shows("Update the VCM supervisor"));
         test.click("start");
-        test.wait_until(DONE);
+        test.wait_for_part(DONE);
 
         let [supervisor, others @ ..] = test.versions();
         assert_eq!(supervisor, Some(NEW));
@@ -380,12 +368,12 @@ mod tests {
         let directory = Directory::new("file");
         let bms = directory.image("bms.bin", EcuType::Bms, NEW);
         let mut test = open(cx, Firmware::new(NEW, []), &directory, |_| {});
-        assert!(test.contains("This manager has no firmware inside."));
+        assert!(test.shows_part("This manager has no firmware inside."));
         assert!(test.shows("No ECU is chosen"));
 
         test.choose_file(NodeId::DISPLAY, bms.clone());
         assert!(test.shows("bms.bin cannot be used"));
-        assert!(test.contains("The image is for ECU type BMS"));
+        assert!(test.shows_part("The image is for ECU type BMS"));
         assert!(test.shows("No ECU is chosen"));
 
         test.choose_file(NodeId::REAR_BMS, bms);
@@ -393,7 +381,7 @@ mod tests {
         assert!(test.shows("From bms.bin"));
         assert!(!test.shows("bms.bin cannot be used"));
         test.click("start");
-        test.wait_until(DONE);
+        test.wait_for_part(DONE);
 
         let old = Some(OLD);
         assert_eq!(test.versions(), [old, old, old, Some(NEW), old]);
@@ -408,7 +396,7 @@ mod tests {
         });
 
         test.click("start");
-        test.wait_until(STOPPED);
+        test.wait_for_part(STOPPED);
         assert!(test.shows(
             "Updated: the VCM supervisor and the VCM. Not updated: the front BMS, the rear BMS \
              and the display."
@@ -424,7 +412,7 @@ mod tests {
             .with_bus(|bus| bus.node_mut(NodeId::FRONT_BMS).unwrap().power_on());
         test.wait_for_scan();
         test.click("continue");
-        test.wait_until(DONE);
+        test.wait_for_part(DONE);
 
         assert_eq!(test.versions(), [Some(NEW); 5]);
         assert!(!test.shows("Stopped at the front BMS"));
@@ -438,9 +426,9 @@ mod tests {
         });
 
         test.click("start");
-        test.wait_until("No answer yet. If the ECU ignores the request");
-        test.wait_until(STOPPED);
-        assert!(test.contains("ready mode, with the contactors open"));
+        test.wait_for_part("No answer yet. If the ECU ignores the request");
+        test.wait_for_part(STOPPED);
+        assert!(test.shows_part("ready mode, with the contactors open"));
         assert_eq!(test.versions()[2..], [Some(OLD); 3]);
 
         // The key is off, and the ECU sleeps. Nothing but the update may wake it.
@@ -448,7 +436,7 @@ mod tests {
         test.simulation
             .with_bus(|bus| bus.node_mut(NodeId::FRONT_BMS).unwrap().sleep());
         test.click("continue");
-        test.wait_until(DONE);
+        test.wait_for_part(DONE);
         assert_eq!(test.versions(), [Some(NEW); 5]);
     }
 
@@ -472,7 +460,7 @@ mod tests {
 
         test.click("older");
         test.click("start");
-        test.wait_until(DONE);
+        test.wait_for_part(DONE);
         assert_eq!(test.versions()[3], Some(NEW));
     }
 
@@ -488,12 +476,12 @@ mod tests {
         test.run_for(Duration::from_millis(100));
         test.show("Firmware");
         test.click("start");
-        test.wait_until("No answer yet.");
+        test.wait_for_part("No answer yet.");
 
         test.show("Parameters");
         assert!(test.shows("Front BMS, 3 of 5"), "{:?}", test.texts());
         test.click("read");
-        assert!(test.contains("The bus is busy: Updating the ECUs"));
+        assert!(test.shows_part("The bus is busy: Updating the ECUs"));
         let frames =
             |connection: &Connection, _: &gpui::App| connection.live().unwrap().monitor().frames();
         let before = test.connection.read_with(test.cx, frames);
@@ -504,10 +492,10 @@ mod tests {
         test.click("cancel");
 
         // The page reads again by itself when the update has ended.
-        test.wait_until("Stopped at the front BMS");
+        test.wait_for_part("Stopped at the front BMS");
         test.wait_for_scan();
         test.run_for(Duration::from_millis(300));
-        assert!(!test.contains("The bus is busy"));
+        assert!(!test.shows_part("The bus is busy"));
     }
 
     #[gpui::test]
@@ -520,7 +508,7 @@ mod tests {
 
         assert!(test.shows("The parameters of the VCM cannot be read now"));
         test.click("start");
-        test.wait_until(DONE);
+        test.wait_for_part(DONE);
 
         assert_eq!(test.versions(), [Some(NEW); 5]);
         assert_eq!(directory.files(), 0);

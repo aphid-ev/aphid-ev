@@ -11,7 +11,7 @@ use manager_core::session::Source;
 
 use super::MainWindow;
 use crate::capitalized;
-use crate::connection::{Live, Updating};
+use crate::connection::{BusRecording, Live, Updating};
 
 /// The bus in one line, with an icon so that the colour is not the only sign.
 struct BusLine {
@@ -105,6 +105,10 @@ impl MainWindow {
             )
             .child(pages)
             .children(
+                live.recording()
+                    .and_then(|recording| Self::recording_line(recording, cx)),
+            )
+            .children(
                 live.update()
                     .and_then(|update| Self::update_line(update, cx)),
             )
@@ -119,6 +123,48 @@ impl MainWindow {
                     .child(Label::new(bus.text).flex_1())
                     .child(div().text_color(theme.muted_foreground).child(load)),
             )
+    }
+
+    /// The recording, on every page. `None` when it has ended in order.
+    fn recording_line(recording: &BusRecording, cx: &App) -> Option<impl IntoElement + use<>> {
+        let theme = cx.theme();
+        let (icon, text) = match recording.problem() {
+            Some(problem) => (IconName::TriangleAlert, problem.title.clone()),
+            None if recording.is_running() => (IconName::CircleDot, "Recording".into()),
+            None => return None,
+        };
+        let muted = |text: String| {
+            Label::new(text)
+                .text_sm()
+                .text_color(theme.muted_foreground)
+        };
+
+        Some(
+            v_flex()
+                .flex_shrink_0()
+                .gap_1()
+                .p_3()
+                .border_t_1()
+                .border_color(theme.sidebar_border)
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .child(
+                            Icon::new(icon)
+                                .small()
+                                .flex_shrink_0()
+                                .text_color(theme.red),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(Label::new(text).text_color(theme.red)),
+                        ),
+                )
+                .child(div().truncate().child(muted(recording.file_name())))
+                .child(muted(format!("{} frames", recording.frames()))),
+        )
     }
 
     /// How far the update is, on every page. `None` when it is done.

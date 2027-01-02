@@ -36,7 +36,7 @@ product: there is no series production, EMC test or UL review.
 - `ecus/can-usb/host/` — host-side USB library for the CAN/USB interface (host workspace member).
 - `apps/manager-core/` — library of the manager: firmware updates and later parameters and live data over CAN.
 - `apps/manager-cli/` — command line of the manager, for scripts and agents.
-- `apps/manager/` — window of the manager (GPUI and gpui-kit). It connects, lists the ECUs, updates their firmware and edits their parameters; the other pages are not built yet.
+- `apps/manager/` — window of the manager (GPUI and gpui-kit). It connects, lists the ECUs, updates their firmware, edits their parameters, and shows and records the bus; the other pages are not built yet.
 - `apps/display-sim/` — the driver display in a window on the PC, with simulated Aphid-CAN messages.
 - `tools/` — host CLIs used by the build.
 

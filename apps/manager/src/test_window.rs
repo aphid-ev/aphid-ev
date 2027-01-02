@@ -120,6 +120,31 @@ impl<'a> TestWindow<'a> {
         self.texts().iter().any(|shown| shown == text)
     }
 
+    /// Whether `part` is in any text.
+    pub(crate) fn shows_part(&mut self, part: &str) -> bool {
+        self.texts().iter().any(|shown| shown.contains(part))
+    }
+
+    /// Replaces the text of a field.
+    pub(crate) fn type_into(&mut self, id: impl Into<ElementId>, text: &str) {
+        self.click(id);
+        self.window(|window, cx| {
+            let all = if cfg!(target_os = "macos") {
+                "cmd-a"
+            } else {
+                "ctrl-a"
+            };
+            window.press(all, cx);
+            window.input(text, cx);
+        });
+        self.cx.run_until_parked();
+    }
+
+    /// Searches in the list of a page.
+    pub(crate) fn search(&mut self, text: &str) {
+        self.type_into("search", text);
+    }
+
     pub(crate) fn run_for(&mut self, time: Duration) {
         let end = Instant::now() + time;
         while Instant::now() < end {
@@ -135,9 +160,18 @@ impl<'a> TestWindow<'a> {
     }
 
     pub(crate) fn wait_for(&mut self, text: &str) {
-        let end = Instant::now() + Duration::from_secs(10);
-        while !self.shows(text) {
-            assert!(Instant::now() < end, "no {text:?} in {:?}", self.texts());
+        self.wait_until(text, |test| test.shows(text));
+    }
+
+    pub(crate) fn wait_for_part(&mut self, part: &str) {
+        self.wait_until(part, |test| test.shows_part(part));
+    }
+
+    /// Waits until `is_so`. `what` is for the message when it does not happen.
+    pub(crate) fn wait_until(&mut self, what: &str, mut is_so: impl FnMut(&mut Self) -> bool) {
+        let end = Instant::now() + Duration::from_secs(20);
+        while !is_so(self) {
+            assert!(Instant::now() < end, "no {what:?} in {:?}", self.texts());
             self.step();
         }
     }

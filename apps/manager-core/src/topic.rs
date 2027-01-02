@@ -2,6 +2,7 @@
 //! parameter protocol and the bootloader protocol.
 
 use std::fmt;
+use std::time::Duration;
 
 use aphid_can::{AliveCounter, Kind, Message};
 use boot_protocol::{
@@ -95,10 +96,13 @@ impl Topic {
         }
     }
 
-    /// Whether an ECU sends it all the time, so that it is missing when it
-    /// stops.
-    pub const fn is_periodic(self) -> bool {
-        matches!(self, Self::Message(_))
+    /// How often an ECU sends it. It is missing when it stops. `None` for what is
+    /// not sent all the time.
+    pub const fn period(self) -> Option<Duration> {
+        match self {
+            Self::Message(kind) => Some(Duration::from_millis(kind.period_ms() as u64)),
+            _ => None,
+        }
     }
 
     /// Whether it is only sent when the service tool does something, so that a
@@ -187,6 +191,19 @@ pub enum Problem {
     RepeatedCounter,
     /// The length or a value is not one that this version knows.
     NotUnderstood,
+}
+
+impl Problem {
+    /// Such as `2 frames with a wrong checksum`.
+    pub fn counted(self, frames: u64) -> String {
+        let what = match self {
+            Self::WrongChecksum => "with a wrong checksum",
+            Self::RepeatedCounter => "with a repeated counter",
+            Self::NotUnderstood => "not understood",
+        };
+        let noun = if frames == 1 { "frame" } else { "frames" };
+        format!("{frames} {noun} {what}")
+    }
 }
 
 impl fmt::Display for Problem {
