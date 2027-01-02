@@ -13,7 +13,7 @@ use boot_protocol::{
     COMMAND_BASE_ID, Command, ERASE_KEY, EcuType, Error, ImageError, ImageHeader, MAX_BLOCK_LEN,
     NodeId, SUB_BLOCK_LEN, SemVer, SubBlock, UnknownEcu, checksum,
 };
-use tokio::time::{Instant, timeout_at};
+use tokio::time::Instant;
 
 use crate::bus::{Bus, BusError, Frame};
 
@@ -22,10 +22,27 @@ use crate::bus::{Bus, BusError, Frame};
 const BLOCK_LEN: usize = MAX_BLOCK_LEN;
 const _: () = assert!(BLOCK_LEN.is_multiple_of(boot_protocol::PROGRAM_ALIGNMENT as usize));
 
-/// The key of the probe: an **Erase flash** with the wrong key. A node in
-/// its bootloader refuses it with [`Error::InvalidKey`] and erases nothing,
-/// which tells the programmer the node is listening.
-const PROBE_KEY: u32 = !ERASE_KEY;
+/// Asks whether a node is in its bootloader: an **Erase flash** with the wrong
+/// key. The bootloader refuses it and erases nothing, and an application ignores
+/// it.
+pub(crate) struct Probe;
+
+impl Probe {
+    const KEY: u32 = !ERASE_KEY;
+
+    pub fn frame(node: NodeId) -> Frame {
+        Frame::new(
+            COMMAND_BASE_ID + u16::from(node.get()),
+            &Self::KEY.to_be_bytes(),
+        )
+        .expect("a command identifier is a standard one")
+    }
+
+    /// The answer does not say which node it is from.
+    pub fn is_answer(frame: &Frame) -> bool {
+        frame.as_response() == Some(Err(Error::InvalidKey))
+    }
+}
 
 /// A sealed application image, checked before anything is sent.
 #[derive(Debug, Clone)]
@@ -255,12 +272,7 @@ async fn catch<B: Bus>(
     let mut wakeup = None;
 
     let catch = Frame::catch(node);
-    let probe = Frame::new(
-        COMMAND_BASE_ID + node.get() as u16,
-        &PROBE_KEY.to_be_bytes(),
-    )
-    .expect("a command identifier is a standard one");
-    let with_probe = [catch, Frame::reset_request(node), probe];
+    let with_probe = [catch, Frame::reset_request(node), Probe::frame(node)];
 
     loop {
         let now = Instant::now();
@@ -279,16 +291,16 @@ async fn catch<B: Bus>(
             &with_probe[..1]
         };
         let listen_until = (now + timeouts.catch_interval).min(deadline);
-        send_until(bus, listen_until, frames).await?;
+        bus.send_until(listen_until, frames).await?;
 
-        while let Some(frame) = receive_until(bus, listen_until).await? {
+        while let Some(frame) = bus.receive_until(listen_until).await? {
             if let Some((sender, image)) = frame.as_wakeup()
                 && sender == node
             {
                 wakeup = Some(image);
             }
 
-            if frame.as_response() == Some(Err(Error::InvalidKey)) {
+            if Probe::is_answer(&frame) {
                 drop_late_answers(bus, timeouts.probe_interval).await?;
                 return Ok(wakeup);
             }
@@ -302,7 +314,7 @@ async fn catch<B: Bus>(
 /// for its own.
 async fn drop_late_answers<B: Bus>(bus: &mut B, quiet: Duration) -> Result<(), BusError> {
     let mut quiet_at = Instant::now() + quiet;
-    while let Some(frame) = receive_until(bus, quiet_at).await? {
+    while let Some(frame) = bus.receive_until(quiet_at).await? {
         if frame.as_response().is_some() {
             quiet_at = Instant::now() + quiet;
         }
@@ -332,7 +344,7 @@ async fn program<B: Bus>(
                 Frame::block_data(node, &sub_block)
             }),
     );
-    send_until(bus, deadline, &frames).await?;
+    bus.send_until(deadline, &frames).await?;
 
     response(bus, deadline, "Program block").await
 }
@@ -361,26 +373,13 @@ async fn command<B: Bus>(
     response(bus, deadline, name).await
 }
 
-/// Sends `frames`, and gives up at `deadline`. When no node acknowledges, the
-/// interface soon takes no more frames, and a send would wait forever. The
-/// missing answer then tells what happened.
-async fn send_until<B: Bus>(
-    bus: &mut B,
-    deadline: Instant,
-    frames: &[Frame],
-) -> Result<(), BusError> {
-    timeout_at(deadline, bus.send(frames))
-        .await
-        .unwrap_or(Ok(()))
-}
-
 /// Waits for the next **Command response**, ignoring every other frame.
 async fn response<B: Bus>(
     bus: &mut B,
     deadline: Instant,
     command: &'static str,
 ) -> Result<(), UpdateError> {
-    while let Some(frame) = receive_until(bus, deadline).await? {
+    while let Some(frame) = bus.receive_until(deadline).await? {
         match frame.as_response() {
             Some(Ok(())) => return Ok(()),
             Some(Err(error)) => return Err(UpdateError::Refused { command, error }),
@@ -389,14 +388,6 @@ async fn response<B: Bus>(
     }
 
     Err(UpdateError::NoResponse(command))
-}
-
-/// The next frame, or `None` once `deadline` passes.
-async fn receive_until<B: Bus>(bus: &mut B, deadline: Instant) -> Result<Option<Frame>, BusError> {
-    match timeout_at(deadline, bus.receive()).await {
-        Ok(frame) => frame.map(Some),
-        Err(_) => Ok(None),
-    }
 }
 
 #[cfg(test)]
