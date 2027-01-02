@@ -7,11 +7,16 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+aphid-can = { path = "../../crates/aphid-can" }
 boot-protocol = { path = "../../crates/boot-protocol" }
 can-usb-host = { path = "../../ecus/can-usb/host" }
 can-usb-protocol = { path = "../../crates/can-usb-protocol" }
+ecu-core = { path = "../../crates/ecu-core" }
+embedded-storage = "0.3.1"
+parameters = { path = "../../crates/parameters" }
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt", "sync", "time"] }
+vcm-control = { path = "../../crates/vcm-control" }
 
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["macros", "rt", "time", "test-util"] }

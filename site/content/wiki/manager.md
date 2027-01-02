@@ -119,3 +119,26 @@ A single ECU can also be updated from an image file. An image that is older than
 needs its own confirmation.
 
 ![The firmware of the front BMS with an older image file chosen and a question whether to install it](/static/images/manager_update_one.webp "One ECU, with an older image")
+
+# Simulated car {#simulation}
+
+The manager has simulated ECUs, because no board of the car exists yet. They are made for developing and
+trying the manager. The command line and the window cannot start them yet.
+
+The simulated car is parked with the key on and every contactor open. It does not drive.
+
+| ECU | What it answers |
+| --- | --- |
+| VCM main MCU | Every parameter request, with the same code and the same table as the real one. Also the version of the supervisor |
+| VCM supervisor | Only an update, which goes through the main MCU |
+| BMS, front and rear | Its version. It has no parameters yet |
+| Display | Its version. It has no parameters yet |
+
+- Each ECU has a bootloader, so an [[bootloader#update|update]] works and changes the version.
+- A parameter that is saved survives a reset, and one that is not saved is lost.
+- The VCM and both BMS controllers send a few of their messages on [[Aphid-CAN]], with values that stay the same.
+- An ECU can have another version, wait in its bootloader, sleep or be missing. It can also lose answers or
+  its supply, to test what the manager does then.
+
+The simulated BMS and display answer with their version before the real ones do. The firmware of the BMS
+ignores parameter requests today, and that of the display is not connected to the bus.
