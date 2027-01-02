@@ -24,10 +24,10 @@ The window crate with GPUI and gpui-kit, and a plot that scrolls with live data.
 - [x] A plot component draws three traces over the last 30 s, with a new point in each every 50 ms. It has a scale with units, and a gap where a value is unknown.
 - [x] An example in the crate shows the plot with made-up data and prints the time per frame.
 - [x] `just manager run` starts the window, and a recipe starts the example.
-- [ ] CI installs the Linux libraries that GPUI needs and runs `just host ci` with a test on GPUI's headless platform.
-- [ ] CI builds the window and the command line on macOS when the apps or the crates change.
+- [x] CI installs the Linux libraries that GPUI needs and runs `just host ci` with a test on GPUI's headless platform.
+- [x] CI builds the window and the command line on macOS when the apps or the crates change.
 
-The window opens on Linux. The open criteria need the first run of CI on the pull request: the build on macOS and the Linux packages. That the window opens on macOS is checked in `mtyu.uj`.
+The window opens on Linux, and CI builds it on macOS. That it opens on macOS is checked in `mtyu.uj`.
 
 ## Implementation notes
 - gpui-kit has line charts and a `plot` module. Check whether they can take new data at this rate before drawing the plot on a canvas.
