@@ -383,6 +383,11 @@ contactors are open and the main MCU measures less than 2 V on SAFE PWR. Frames 
 are dropped, and the service tool repeats them. In Ready, Drive and Charge a frame starts nothing and
 has no effect later.
 
+**Queue.** The manager sends each block of an update without gaps: one **Program block** and up to
+256 **Block data** frames. Then it waits for the answer. EV-CAN can be busier than Aphid-CAN, so the
+gateway has a queue for the 257 frames of the largest block. If one frame is lost, the
+supervisor refuses the block and the update has to be run again.
+
 **While it runs.** The torque request is zero. START and the gear lever do nothing, and a charge does
 not start. The VCM holds its own supply, also with the key off.
 
