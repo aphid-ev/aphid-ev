@@ -42,6 +42,9 @@ pub(super) struct Parameters {
     /// What to do next, in this order.
     queue: VecDeque<Job>,
     running: Option<Task<()>>,
+    /// [`Live::updates_ended`](crate::connection::Live::updates_ended) at the last
+    /// reading.
+    updates_ended: usize,
     /// How the last job ended, if the user has to know.
     notice: Option<Notice>,
     _subscriptions: Vec<Subscription>,
@@ -131,6 +134,7 @@ impl Parameters {
         cx: &mut Context<Self>,
     ) -> Self {
         let live = connection.read(cx).live().filter(|live| live.can_send());
+        let updates_ended = live.map_or(0, |live| live.updates_ended());
         let target = live.and_then(|live| {
             let ecu = node.ecu()?;
             Some(Target {
@@ -142,7 +146,15 @@ impl Parameters {
         });
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Find a parameter"));
         let mut subscriptions = vec![
-            cx.observe_in(&connection, window, |this, _, window, cx| {
+            cx.observe_in(&connection, window, |this, connection, window, cx| {
+                let ended = connection
+                    .read(cx)
+                    .live()
+                    .map_or(0, |live| live.updates_ended());
+                if ended > this.updates_ended {
+                    this.updates_ended = ended;
+                    this.start(Job::Read, window, cx);
+                }
                 this.start_next(window, cx);
             }),
             cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify()),
@@ -178,6 +190,7 @@ impl Parameters {
             info: None,
             queue: VecDeque::new(),
             running: None,
+            updates_ended,
             notice: None,
             _subscriptions: subscriptions,
         };

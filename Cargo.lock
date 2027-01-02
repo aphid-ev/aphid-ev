@@ -5074,6 +5074,7 @@ dependencies = [
  "parameters",
  "serde_json",
  "strum",
+ "tokio",
 ]
 
 [[package]]

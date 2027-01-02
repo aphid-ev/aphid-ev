@@ -191,9 +191,10 @@ The same procedure works for every ECU:
 4. Connect the [[can-usb]] to the [[Aphid-CAN#service-socket|service socket]] under the dash.
 5. Connect the computer to a charger, and keep the 12 V battery charged. An update that loses its supply
    has to be run again.
-6. Run `manager-cli update` from a manager with [[manager#firmware|firmware inside]]. It
+6. Open the [[manager#update|Firmware page]] of the manager, or run `manager-cli update`, from a manager with
+   [[manager#firmware|firmware inside]]. It
    [[manager#car-update|updates every ECU that is older]], in the right order, and asks before it starts.
-   To install an image file instead, run `manager-cli flash --node <id> <image>` with the
+   To install an image file instead, choose it on the page, or run `manager-cli flash --node <id> <image>` with the
    [[#node-ids|node ID]] of the ECU. Leave the key in RUN until the last ECU is done.
 7. Turn the key off and release the emergency stop. Wait at least 10 s, so that the VCM goes to
    sleep. That clears the faults.
@@ -232,14 +233,14 @@ The application of a node can ignore the reset request, for example because of a
 also have taken the main MCU off EV-CAN after a [[Supervisor firmware#faults|fault]]. The bootloader
 still starts first after every power-on, and it can be caught there:
 
-1. Stop the manager and turn the key off. Wait at least 20 s, so that the ECU goes to sleep.
+1. Stop the command, or wait until the window has given up. Turn the key off. Wait at least 20 s, so that the ECU goes to sleep.
 2. Run `manager-cli flash --node <id>` with the key still off, and with an image file if the manager has
    no firmware inside. `update` does not work here, because it first looks for the ECUs and lets the
-   application start. A BMS or the display is woken by its first
-   frames, and the update starts.
+   application start. In the window, press "Continue" after the failed update instead. A BMS or the
+   display is woken by its first frames, and the update starts.
 3. For one of the MCUs of the VCM, turn the key to RUN within 60 s, before the manager gives up.
 
-The manager has to be stopped first because most ECUs stay on while it sends. Its frames on Aphid-CAN
+The manager has to stop first because most ECUs stay on while it sends. Its frames on Aphid-CAN
 keep a BMS and the display awake, and the VCM holds its supply while it forwards an update to the
 supervisor. Only the main MCU of the VCM can also be switched off and on while the manager keeps trying.
 

@@ -7,7 +7,7 @@ use boot_protocol::NodeId;
 use clap::Args;
 use jiff::Timestamp;
 use manager_core::car_update::{
-    Action, CarUpdate, CarUpdateError, Outcome, Planned, Reason, Saved,
+    Action, CarUpdate, CarUpdateError, Outcome, Planned, Progress, Reason,
 };
 use manager_core::firmware::Firmware;
 use manager_core::scan::EcuStatus;
@@ -17,7 +17,7 @@ use parameters::{Parameter, Value};
 use serde::Serialize;
 
 use crate::connection::Connection;
-use crate::flash::Progress;
+use crate::flash;
 use crate::node::{describe, parse_node};
 use crate::output::{Confirmation, Failure, Output};
 use crate::parameters::{JsonValue, with_unit};
@@ -158,14 +158,14 @@ impl Update {
         self.check_answers(&plan)?;
 
         let mut result = Updated::new(&plan);
-        let Some((first, _)) = plan.installs().next() else {
+        if plan.installs().next().is_none() {
             return Ok(result);
-        };
+        }
         for question in self.questions(&plan, connection) {
             output.confirm(question.is_confirmed, question.flag, question.text)?;
         }
 
-        let mut bus = session.claim(Purpose::Update(first.node))?;
+        let mut bus = session.claim(Purpose::UpdateCar)?;
         let saved = plan
             .back_up(&mut bus, Timestamp::now(), connection.is_simulated())
             .await
@@ -175,7 +175,16 @@ impl Update {
                 })
             })?;
         for saved in &saved {
-            let file = self.write(saved)?;
+            let file = saved
+                .write_to(&self.backup)
+                .map_err(|error| {
+                    Failure::failed(format!(
+                        "the parameters could not be saved in {}, so nothing was updated: {error}",
+                        self.backup.display()
+                    ))
+                })?
+                .display()
+                .to_string();
             output.progress(format!(
                 "The parameters of {} are in {file}.",
                 describe(saved.node)
@@ -183,23 +192,19 @@ impl Update {
             result.ecu(saved.node).backup = Some(file);
         }
 
-        let outcomes = plan
-            .run(&mut bus, &saved, &Timeouts::default(), |node, step| {
-                // A scan would let the application start before the update.
-                let retry = format!("Run `flash --node {}`", node.get());
-                let text = Progress::new(node, retry).text(step);
-                output.progress(format!("{}: {text}", describe(node)));
-            })
-            .await;
+        let mut outcomes = Vec::new();
+        plan.run(&mut bus, &saved, &Timeouts::default(), |node, progress| {
+            let step = match progress {
+                Progress::Step(step) => step,
+                Progress::Ended(outcome) => return outcomes.push((node, outcome)),
+            };
+            // A scan would let the application start before the update.
+            let retry = format!("Run `flash --node {}`", node.get());
+            let text = flash::Progress::new(node, retry).text(step);
+            output.progress(format!("{}: {text}", describe(node)));
+        })
+        .await;
         result.finish(outcomes)
-    }
-
-    fn write(&self, saved: &Saved) -> Result<String, Failure> {
-        let path = self.backup.join(saved.backup.file_name());
-        saved.backup.write_new(&path).map_err(|error| {
-            Failure::failed(format!("{}: {error}. Nothing was updated", path.display()))
-        })?;
-        Ok(path.display().to_string())
     }
 
     /// An ECU that the user has named has to be there, and otherwise any.
@@ -267,7 +272,7 @@ impl Update {
             .ecus()
             .iter()
             .filter_map(|ecu| match ecu.action {
-                Action::Install(_) => None,
+                Action::Install(_) | Action::InstallIfOlder(_) => None,
                 Action::Leave(reason) => Some((ecu, EcuResult::from(reason))),
             })
             .collect();
@@ -387,7 +392,7 @@ impl Updated {
                     node: ecu.node.get(),
                     name: ecu.node.role(),
                     result: match ecu.action {
-                        Action::Install(_) => EcuResult::Updated,
+                        Action::Install(_) | Action::InstallIfOlder(_) => EcuResult::Updated,
                         Action::Leave(reason) => reason.into(),
                     },
                     previous_version: version.clone(),

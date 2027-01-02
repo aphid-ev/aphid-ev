@@ -10,7 +10,8 @@ use manager_core::monitor::BusStatus;
 use manager_core::session::Source;
 
 use super::MainWindow;
-use crate::connection::Live;
+use crate::capitalized;
+use crate::connection::{Live, Updating};
 
 /// The bus in one line, with an icon so that the colour is not the only sign.
 struct BusLine {
@@ -103,6 +104,10 @@ impl MainWindow {
                     ),
             )
             .child(pages)
+            .children(
+                live.update()
+                    .and_then(|update| Self::update_line(update, cx)),
+            )
             .child(
                 h_flex()
                     .flex_shrink_0()
@@ -114,6 +119,53 @@ impl MainWindow {
                     .child(Label::new(bus.text).flex_1())
                     .child(div().text_color(theme.muted_foreground).child(load)),
             )
+    }
+
+    /// How far the update is, on every page. `None` when it is done.
+    fn update_line(update: &Updating, cx: &App) -> Option<impl IntoElement + use<>> {
+        let theme = cx.theme();
+        let (number, ecu) = update.current()?;
+        let name = ecu.node.name().unwrap_or("ECU");
+        let (icon, color, text) = if update.is_running() {
+            let count = update.ecus().len();
+            (
+                IconName::CircleArrowUp,
+                theme.success_foreground,
+                capitalized(format!("{name}, {number} of {count}")),
+            )
+        } else {
+            (
+                IconName::TriangleAlert,
+                theme.red,
+                format!("Stopped at the {name}"),
+            )
+        };
+
+        Some(
+            v_flex()
+                .flex_shrink_0()
+                .gap_2()
+                .p_3()
+                .border_t_1()
+                .border_color(theme.sidebar_border)
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .child(Icon::new(icon).small().flex_shrink_0().text_color(color))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(Label::new(text).text_color(color)),
+                        )
+                        .children(
+                            update
+                                .is_running()
+                                .then(|| Label::new(format!("{} %", ecu.percent)).flex_shrink_0()),
+                        ),
+                )
+                .child(ecu.bar(color, cx)),
+        )
     }
 
     /// The pages of the area that is shown, under the name of their ECU.

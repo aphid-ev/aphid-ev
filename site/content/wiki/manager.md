@@ -7,9 +7,9 @@ created: 2027-01-01
 
 The manager is the program on the computer that talks to the ECUs of the car over
 [[Aphid-CAN]], through the [[can-usb]]. It has a command line that finds the ECUs, reads and
-changes their [[parameters]] and [[bootloader#tool|flashes one ECU]]. It also has a window, which
-connects, lists the ECUs, changes their parameters and shows the state of the bus. The pages for firmware
-updates and live data are not built yet. This page describes their design.
+changes their [[parameters]] and [[bootloader#update|updates their firmware]]. It also has a window, which
+connects, lists the ECUs, updates their firmware, changes their parameters and shows the state of the bus. The
+pages for live data are not built yet. This page describes their design.
 
 # Command line {#command-line}
 
@@ -123,8 +123,8 @@ its own version, and only flashes from an image file.
 > The design is a proposal from 2027-01-01. The window may deviate from it when there is a good reason, such
 > as complexity or bad usability.
 
-Built so far are the layout, the colours and marks, the connecting and the [[#ecus|list of the ECUs]]. The
-bus page only has the load and the numbers of frames and errors.
+Built so far are the layout, the colours and marks, the connecting, the [[#ecus|list of the ECUs]], the
+[[#parameters|parameters]] and the [[#update|firmware update]]. The bus page only has the load and the numbers of frames and errors.
 
 The pictures are mockups. Their fault names, parameter names and limits come from the firmware.
 Their readings, versions and serial numbers are made up.
@@ -172,8 +172,8 @@ The VCM main MCU tells the version of its supervisor. The version is unknown whe
 or does not hear the supervisor. A warning above the table says when the ECUs do not have the same major
 version as each other. A recorded log cannot be scanned.
 
-The built page differs from the picture. It has no buttons for an update until that page exists, and the
-parameters have a page of their own in the sidebar. The comparison is in the table, so there is no panel on the right. The ECU only tells whether there are
+The built page differs from the picture. The update and the parameters have pages of their own in the
+sidebar. The comparison is in the table, so there is no panel on the right. The ECU only tells whether there are
 changes that are not saved, so their number is missing.
 
 ![The page with the ECUs of the car, with their states, versions and actions, and the details of the front BMS on the right](/static/images/manager_ecus.webp "The ECUs of the car")
@@ -272,22 +272,32 @@ decoded values of the selected message. The page only listens and cannot send a 
 
 ## Firmware update {#update}
 
-Before an update the window shows the old and the new versions and the steps from
-[[bootloader#update|updating an ECU in the car]]. It sends nothing until the user presses the button.
+The page has a table with every ECU, its installed version and the version that it would get. The ECUs that are
+older or wait in their bootloader are ticked, and the user can change that. "File…" takes an image file for one
+ECU in place of the firmware inside the manager. A manager without [[#firmware|firmware inside]] only takes files.
+An image for another type of ECU is refused.
+
+Below the table are the steps from [[bootloader#update|updating an ECU in the car]]. Nothing is changed until the
+user presses the button. An image that is older than the installed firmware needs its own confirmation.
 
 ![The ECUs that will be updated and the steps to do at the car](/static/images/manager_update_start.webp "Before an update of the car")
 
-While it runs, the sidebar shows the progress on every page.
+The update follows the same [[#car-update|procedure]] as the command line. The parameters are saved in the directory
+`aphid-parameters` in the home directory of the user. While it runs, the sidebar shows the progress on every page.
+The window sends nothing else, and it still receives every message. The parameters are read again when the update has
+ended.
 
 ![The rear BMS at 62 percent, with the front BMS done and the display waiting](/static/images/manager_update_running.webp "An update that runs")
 
-After a failure the window says which ECUs are updated, which are not, and what to do when the ECU does not
-answer. The update continues from the ECU that failed.
+After a failure the page says which ECUs are updated, which are not, and what to do when the ECU does not
+answer. "Continue" goes on with the ECU that failed. It does not look for the ECUs first, so it can also
+[[bootloader#rescue|catch an ECU at a power-on]].
 
 ![An update that stopped at the rear BMS, with the steps to continue](/static/images/manager_update_failed.webp "An update that failed")
 
-A single ECU can also be updated from an image file. An image that is older than the installed firmware
-needs its own confirmation.
+The built page differs from the pictures. One page is for the whole car and for a single ECU, so there is no page
+for each ECU as in the picture below. There is no button to stop an update. It gives up by itself when an ECU has not
+answered for 60 s, and "Disconnect" stops it after a question.
 
 ![The firmware of the front BMS with an older image file chosen and a question whether to install it](/static/images/manager_update_one.webp "One ECU, with an older image")
 

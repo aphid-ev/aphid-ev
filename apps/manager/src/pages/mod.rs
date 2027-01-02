@@ -2,6 +2,7 @@
 
 mod bus;
 mod ecus;
+mod firmware;
 mod parameters;
 
 use boot_protocol::NodeId;
@@ -12,6 +13,7 @@ use gpui::{
 use gpui_kit::assets::IconName;
 use strum::VariantArray;
 
+use self::firmware::FirmwareUpdate;
 use self::parameters::Parameters;
 use crate::capitalized;
 use crate::connection::Connection;
@@ -25,6 +27,13 @@ pub const PAGES: &[Page] = &[
         area: Area::Car,
         ecu: None,
         open: |connection, _, cx| Page::view(cx, ecus::Ecus(connection)),
+    },
+    Page {
+        name: "Firmware",
+        icon: IconName::CircleArrowUp,
+        area: Area::Car,
+        ecu: None,
+        open: |connection, _, cx| Page::view(cx, FirmwareUpdate::new(connection)),
     },
     // One for each ECU that has a table of parameters.
     Page {

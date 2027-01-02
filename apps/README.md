@@ -12,9 +12,10 @@ firmware. Nothing in it draws or prints.
 of the ECUs inside, in `target/manager-package`. It needs the Arm target that the
 firmwares need. Every other build has no firmware inside.
 
-`manager/` — the window of the manager, with GPUI and gpui-kit. It connects
-and shows the state of the bus, and most of its pages are not built yet. The [manager wiki page](https://bladlus.se/wiki/manager/) describes its
-design. Start it with `just manager run`. `just manager plot` shows the live
+`manager/` — the window of the manager, with GPUI and gpui-kit. It connects,
+lists the ECUs, updates their firmware and edits their parameters. The pages for
+live data are not built yet. The [manager wiki page](https://bladlus.se/wiki/manager/)
+describes its design. Start it with `just manager run`. `just manager plot` shows the live
 plot with made-up data and prints the time per frame. `just manager screenshots
 <directory>` writes a picture of every page. On Linux it needs the
 libraries that `.github/workflows/host.yml` installs.
