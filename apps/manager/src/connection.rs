@@ -8,6 +8,7 @@ use boot_protocol::NodeId;
 use gpui::{AppContext as _, Context, SharedString, Task};
 use manager_core::monitor::{BusMonitor, BusStatus};
 use manager_core::replay::Pace;
+use manager_core::scan::EcuStatus;
 use manager_core::session::{ConnectError, End, Heard, Purpose, Session, Source, State};
 use manager_core::simulation::Simulation;
 
@@ -90,6 +91,30 @@ enum Phase {
     },
 }
 
+/// What the scans of the car have found.
+#[derive(Default)]
+pub struct Scan {
+    found: Vec<(NodeId, EcuStatus)>,
+    problem: Option<Problem>,
+    running: Option<Task<()>>,
+}
+
+impl Scan {
+    /// Every ECU as the last complete scan found it. Empty before the first one.
+    pub fn found(&self) -> &[(NodeId, EcuStatus)] {
+        &self.found
+    }
+
+    /// Why the last scan is not complete.
+    pub fn problem(&self) -> Option<&Problem> {
+        self.problem.as_ref()
+    }
+
+    pub fn is_running(&self) -> bool {
+        self.running.is_some()
+    }
+}
+
 /// A session and what it has heard.
 pub struct Live {
     session: Session,
@@ -100,6 +125,7 @@ pub struct Live {
     /// The lines that could not be read, when a log has been replayed to its
     /// end. What it showed stays until the user closes it.
     log_ended: Option<u64>,
+    scan: Scan,
     _listening: Task<()>,
     _refreshing: Task<()>,
 }
@@ -130,6 +156,15 @@ impl Live {
 
     pub fn log_ended(&self) -> Option<u64> {
         self.log_ended
+    }
+
+    pub fn scan(&self) -> &Scan {
+        &self.scan
+    }
+
+    /// Nothing can be sent to the ECUs in a log.
+    pub fn can_send(&self) -> bool {
+        !matches!(self.source, Source::Log(_))
     }
 }
 
@@ -266,6 +301,7 @@ impl Connection {
                         Ok(session) => Self::connected(session, cx),
                         Err(error) => Phase::Disconnected(Some(error.into())),
                     };
+                    this.scan(cx);
                     cx.notify();
                 });
             }),
@@ -314,9 +350,63 @@ impl Connection {
             status: BusStatus::Silent,
             load_percent: 0.0,
             log_ended: None,
+            scan: Scan::default(),
             _listening: listening,
             _refreshing: refreshing,
         }))
+    }
+
+    /// Looks for the ECUs of the car, unless it already does. Does nothing
+    /// without a car to send to.
+    pub fn scan(&mut self, cx: &mut Context<Self>) {
+        let Phase::Connected(live) = &mut self.phase else {
+            return;
+        };
+        if live.scan.is_running() || !live.can_send() {
+            return;
+        }
+
+        match live.session.claim("Looking for the ECUs") {
+            Ok(mut bus) => {
+                let scan = live
+                    .session
+                    .spawn(async move { EcuStatus::scan(&mut bus).await });
+                live.scan.running = Some(cx.spawn(async move |this, cx| {
+                    let result = match scan.await {
+                        Ok(result) => result.map_err(|error| error.to_string()),
+                        Err(error) => Err(error.to_string()),
+                    };
+                    let _ = this.update(cx, |this, cx| this.scanned(result, cx));
+                }));
+            }
+            Err(error) => live.scan.problem = Some(Self::scan_problem(error.to_string())),
+        }
+        cx.notify();
+    }
+
+    fn scanned(
+        &mut self,
+        result: Result<Vec<(NodeId, EcuStatus)>, String>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Phase::Connected(live) = &mut self.phase {
+            live.scan.running = None;
+            live.scan.problem = match result {
+                Ok(found) => {
+                    live.scan.found = found;
+                    None
+                }
+                Err(error) => Some(Self::scan_problem(error)),
+            };
+            cx.notify();
+        }
+    }
+
+    fn scan_problem(error: String) -> Problem {
+        Problem::new(
+            "The ECUs could not be looked for",
+            capitalized(format!("{error}.")),
+        )
     }
 
     fn hear(&mut self, heard: Heard, cx: &mut Context<Self>) {

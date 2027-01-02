@@ -8,19 +8,21 @@ created: 2027-01-01
 The manager is the program on the computer that talks to the ECUs of the car over
 [[Aphid-CAN]], through the [[can-usb]]. It has a command line that finds the ECUs, reads and
 changes their [[parameters]] and [[bootloader#tool|flashes one ECU]]. It also has a window, which
-connects and shows the state of the bus. The pages for the ECUs, parameters, firmware updates and live
-data are not built yet. This page describes their design.
+connects, lists the ECUs and shows the state of the bus. The pages for parameters, firmware updates and
+live data are not built yet. This page describes their design.
 
 # Command line {#command-line}
 
 | Command | What it does |
 | --- | --- |
-| `scan` | Shows each ECU with its version, or that it is in its bootloader or does not answer. It says what the manager can do with [[parameters#versions|that version]] |
+| `scan` | Shows each ECU with its version, or that it is in its bootloader or does not answer. It says what the manager can do with that version |
 | `parameters list` | Shows the parameters of an ECU with their values, limits and defaults |
 | `parameters read` | Shows one parameter |
 | `parameters write` | Changes a value. The ECU uses it at once and loses it at the next reset |
 | `parameters save` | Makes the ECU keep the values that it uses now |
 | `flash` | [[bootloader#tool|Updates the firmware]] of one ECU |
+
+`scan` follows the rules for [[parameters#versions|app and firmware of different versions]].
 
 A parameter is given by its ID, and a value is a whole number in the unit of the
 [[parameters#table|table]]. For a unit of 0.01 %, 500 stands for 5 %. The VCM is the only ECU with
@@ -59,8 +61,8 @@ The document has `simulated`, and either `result` or `error`:
 > The design is a proposal from 2027-01-01. The window may deviate from it when there is a good reason, such
 > as complexity or bad usability.
 
-Built so far are the layout, the colours and marks, and the connecting. The bus page only has the load
-and the numbers of frames and errors.
+Built so far are the layout, the colours and marks, the connecting and the [[#ecus|list of the ECUs]]. The
+bus page only has the load and the numbers of frames and errors.
 
 The pictures are mockups. Their fault names, parameter names and limits come from the firmware.
 Their readings, versions and serial numbers are made up.
@@ -88,6 +90,28 @@ shows the state and the load of the bus. Both are visible on every page while th
 
 The load is the mean of the last 2 s. It leaves out stuff bits, which add up to about a fifth more, and the
 frames that the manager sends.
+
+## ECUs {#ecus}
+
+The window looks for the ECUs when it has connected, and again when the user presses "Scan again". The scan
+asks each ECU for its version. It takes up to 0.6 s for each ECU that does not answer.
+
+| Column | What it shows |
+| --- | --- |
+| State | Running, in its bootloader, or no answer |
+| Firmware | The version. It is unknown when the ECU does not answer |
+| Parameters | Whether the ECU uses values that are not saved. "None" means that it has no parameters |
+| Compared with this manager | What the version means and what to do about it |
+
+The comparison follows the rules for [[parameters#versions|app and firmware of different versions]].
+
+The VCM main MCU tells the version of its supervisor. The version is unknown when the main MCU does not run
+or does not hear the supervisor. A warning above the table says when the ECUs do not have the same major
+version as each other. A recorded log cannot be scanned.
+
+The built page differs from the picture. It has no buttons for an update or the parameters until those pages
+exist. The comparison is in the table, so there is no panel on the right. The ECU only tells whether there are
+changes that are not saved, so their number is missing.
 
 ![The page with the ECUs of the car, with their states, versions and actions, and the details of the front BMS on the right](/static/images/manager_ecus.webp "The ECUs of the car")
 

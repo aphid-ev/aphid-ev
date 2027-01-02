@@ -1,4 +1,4 @@
-//! The box for a problem.
+//! The box for a problem or a warning.
 
 use gpui::{
     App, FontWeight, IntoElement, ParentElement as _, RenderOnce, SharedString, Styled as _,
@@ -8,9 +8,16 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme as _, Icon, h_flex, v_flex};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Failure,
+    Warning,
+}
+
 /// A box that tells the user about a problem and what to do.
 #[derive(IntoElement)]
 pub(crate) struct Notice {
+    kind: Kind,
     title: SharedString,
     advice: SharedString,
 }
@@ -19,8 +26,17 @@ impl Notice {
     /// Something did not work.
     pub fn failure(title: impl Into<SharedString>, advice: impl Into<SharedString>) -> Self {
         Self {
+            kind: Kind::Failure,
             title: title.into(),
             advice: advice.into(),
+        }
+    }
+
+    /// Something needs attention.
+    pub fn warning(title: impl Into<SharedString>, advice: impl Into<SharedString>) -> Self {
+        Self {
+            kind: Kind::Warning,
+            ..Self::failure(title, advice)
         }
     }
 }
@@ -28,7 +44,10 @@ impl Notice {
 impl RenderOnce for Notice {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
-        let (border, icon) = (theme.danger, theme.red);
+        let (border, icon_color, icon) = match self.kind {
+            Kind::Failure => (theme.danger, theme.red, IconName::CircleAlert),
+            Kind::Warning => (theme.warning, theme.warning, IconName::TriangleAlert),
+        };
 
         h_flex()
             .items_start()
@@ -38,11 +57,7 @@ impl RenderOnce for Notice {
             .border_1()
             .border_color(border)
             .bg(border.opacity(0.12))
-            .child(
-                Icon::new(IconName::CircleAlert)
-                    .size(px(24.))
-                    .text_color(icon),
-            )
+            .child(Icon::new(icon).size(px(24.)).text_color(icon_color))
             .child(
                 v_flex()
                     .flex_1()
