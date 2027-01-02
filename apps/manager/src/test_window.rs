@@ -58,7 +58,21 @@ impl<'a> TestWindow<'a> {
         let mut test = Self::new(cx, pages);
         test.click("connect-simulation");
         test.wait_for("Bus active");
+        test.wait_for_scan();
         test
+    }
+
+    /// Waits until the scan for the ECUs is done, which has the bus until then.
+    pub(crate) fn wait_for_scan(&mut self) {
+        let end = Instant::now() + Duration::from_secs(20);
+        let is_scanning = |connection: &Connection, _: &App| {
+            let live = connection.live().expect("it is connected");
+            live.scan().is_running()
+        };
+        while self.connection.read_with(self.cx, is_scanning) {
+            assert!(Instant::now() < end, "the scan does not end");
+            self.step();
+        }
     }
 
     pub(crate) fn window<T>(&mut self, look: impl FnOnce(&mut Window, &mut App) -> T) -> T {

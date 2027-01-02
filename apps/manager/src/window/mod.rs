@@ -486,6 +486,8 @@ mod tests {
             .simulate_path_prompt_response(|_| Some(vec![LOG.into()]));
 
         test.wait_for("The recorded log parked.log has ended. Lines that could not be read: 1.");
+        assert!(test.shows("A recorded log cannot be scanned"));
+        assert!(!test.has("scan"));
         assert!(test.shows("Log ended"));
         test.click("disconnect");
         test.wait_for(NOTHING);

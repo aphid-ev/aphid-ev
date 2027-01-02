@@ -5070,6 +5070,7 @@ dependencies = [
  "gpui",
  "gpui-kit",
  "manager-core",
+ "parameters",
  "serde_json",
  "strum",
 ]

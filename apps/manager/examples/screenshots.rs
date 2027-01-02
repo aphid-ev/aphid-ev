@@ -1,5 +1,6 @@
 //! Writes pictures of the window to a directory, without a display: the
-//! start page, each page with the simulated car, and the question before an
+//! start page, each page with the simulated car, a car
+//! whose ECUs do not fit together, and the question before an
 //! update is stopped. Run it with `just manager screenshots <directory>`.
 
 use std::path::PathBuf;
@@ -7,7 +8,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use boot_protocol::NodeId;
+use boot_protocol::{NodeId, SemVer};
 use gpui::{AnyWindowHandle, AppContext as _, Entity, HeadlessAppContext, px, size};
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
@@ -15,8 +16,9 @@ use manager::connection::Connection;
 use manager::pages::PAGES;
 use manager::theme::Assets;
 use manager::window::MainWindow;
+use manager_core::VERSION;
 use manager_core::session::Purpose;
-use manager_core::simulation::Simulation;
+use manager_core::simulation::{Node, Simulation};
 
 struct Camera {
     cx: HeadlessAppContext,
@@ -111,6 +113,23 @@ fn main() {
         camera.click(("page", index.expect("it is one of them")));
         camera.take(&page.title().to_lowercase().replace(" / ", "-"));
     }
+
+    simulation.with_bus(|bus| {
+        let next = SemVer {
+            major: VERSION.major + 1,
+            ..VERSION
+        };
+        bus.insert(Node::new(NodeId::FRONT_BMS, next));
+        bus.insert(Node::blank(NodeId::DISPLAY));
+        bus.node_mut(NodeId::REAR_BMS)
+            .expect("the car has it")
+            .switch_off();
+    });
+    camera.click(PAGES[0].area.name());
+    camera.click("scan");
+    camera.take("ecus-scanning");
+    camera.wait(Duration::from_secs(2));
+    camera.take("ecus-problems");
 
     let claim = camera.cx.update(|cx| {
         let live = camera.connection.read(cx).live().expect("it is connected");

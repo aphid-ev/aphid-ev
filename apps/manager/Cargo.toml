@@ -16,5 +16,6 @@ strum = { version = "0.28.0", default-features = false, features = ["derive"] }
 
 [dev-dependencies]
 can-usb-protocol = { path = "../../crates/can-usb-protocol" }
+parameters = { path = "../../crates/parameters" }
 gpui = { version = "0.3", features = ["profiler", "test-support"] }
 gpui-kit = { version = "1", features = ["test-support"] }

@@ -19,7 +19,7 @@ pub const PAGES: &[Page] = &[
         icon: IconName::Cpu,
         area: Area::Car,
         ecu: None,
-        open: |_, _, cx| Page::view(cx, ecus::Ecus),
+        open: |connection, _, cx| Page::view(cx, ecus::Ecus(connection)),
     },
     Page {
         name: "Traffic",
