@@ -1,8 +1,11 @@
 //! The window of the manager. What it does on the bus is in `manager-core`.
 
 pub mod connection;
+mod notice;
 pub mod pages;
 pub mod plot;
+#[cfg(test)]
+mod test_window;
 pub mod theme;
 pub mod window;
 

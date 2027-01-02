@@ -12,6 +12,7 @@ use manager_core::session::{ConnectError, End, Heard, Purpose, Session, Source, 
 use manager_core::simulation::Simulation;
 
 use crate::capitalized;
+use crate::notice::Notice;
 
 /// Something the user can connect to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +36,10 @@ impl Problem {
             title: title.into(),
             advice: advice.into(),
         }
+    }
+
+    pub(crate) fn notice(&self) -> Notice {
+        Notice::failure(self.title.clone(), self.advice.clone())
     }
 }
 

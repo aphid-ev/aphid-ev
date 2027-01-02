@@ -99,7 +99,7 @@ impl MainWindow {
                     .max_w(px(620.))
                     .gap_3()
                     .children(choices.map(|choice| choice.card(connection, cx)))
-                    .children(connection.problem().map(|problem| problem.card(cx))),
+                    .children(connection.problem().map(Problem::notice)),
             )
     }
 }
@@ -136,41 +136,6 @@ impl Choice {
                     .min_w(px(104.))
                     .disabled(!connection.can_connect())
                     .loading(connection.connecting() == Some(self.target)),
-            )
-    }
-}
-
-impl Problem {
-    fn card(&self, cx: &App) -> impl IntoElement + use<> {
-        let theme = cx.theme();
-
-        h_flex()
-            .items_start()
-            .gap_4()
-            .p_4()
-            .rounded(theme.radius_lg)
-            .border_1()
-            .border_color(theme.danger)
-            .bg(theme.danger.opacity(0.12))
-            .child(
-                Icon::new(IconName::CircleAlert)
-                    .size(px(24.))
-                    .text_color(theme.red),
-            )
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(Label::new(self.title.clone())),
-                    )
-                    .child(
-                        Label::new(self.advice.clone())
-                            .text_sm()
-                            .text_color(theme.sidebar_foreground),
-                    ),
             )
     }
 }
