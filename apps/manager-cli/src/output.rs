@@ -8,7 +8,7 @@ use std::io::{self, BufRead, IsTerminal, Write};
 use std::process::ExitCode;
 
 use clap::Args;
-use manager_core::session::{Busy, ConnectError};
+use manager_core::session::{ClaimError, ConnectError};
 use manager_core::update::UpdateError;
 use serde::Serialize;
 
@@ -130,8 +130,8 @@ impl From<ConnectError> for Failure {
     }
 }
 
-impl From<Busy> for Failure {
-    fn from(error: Busy) -> Self {
+impl From<ClaimError> for Failure {
+    fn from(error: ClaimError) -> Self {
         Self::failed(error)
     }
 }

@@ -84,6 +84,11 @@ sign, so a mark also has an icon, a word or both.
 The window starts without a connection. The user chooses the interface, the simulated car or a recorded
 log. When a connection is lost, this page says why.
 
+A log is a [[can-usb#recording|recording]] from `can-usb`, or from `candump -L`. It is replayed at the pace
+of the recording or as fast as possible. Nothing can be sent while a log is replayed, so an update or a
+change of a parameter is refused. The manager skips the lines that it cannot read, and says how many there
+were when the log ends.
+
 ![The page for choosing the interface, the simulated car or a recorded log, with a message that the interface was unplugged](/static/images/manager_connect.webp "Not connected")
 
 ## Parameters {#parameters}

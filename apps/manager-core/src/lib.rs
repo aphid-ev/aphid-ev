@@ -3,6 +3,7 @@
 //! the tests and for trying the manager without hardware.
 
 pub mod bus;
+pub mod replay;
 pub mod session;
 pub mod simulation;
 pub mod update;

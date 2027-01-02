@@ -6,10 +6,12 @@
 
 use std::future::{Future, poll_fn};
 use std::io;
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll, ready};
 use std::thread;
+use std::time::Duration;
 
 use can_usb_host::TimedEvent;
 use can_usb_protocol::{BusEvent, DeviceInfo, FrameId};
@@ -17,6 +19,7 @@ use tokio::runtime::{self, Handle};
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
+use tokio::time::{Sleep, sleep};
 
 use crate::bus::{Bus, BusError, Frame};
 
@@ -24,11 +27,20 @@ use crate::bus::{Bus, BusError, Frame};
 /// at 500 kbit/s carries about 4000 frames of eight bytes in a second.
 pub const LISTENER_EVENTS: usize = 4096;
 
+/// How long a session that waits for its listeners sleeps before it looks at
+/// them again.
+const LISTENER_POLL_INTERVAL: Duration = Duration::from_millis(1);
+
 /// What a session runs on, such as the CAN/USB interface.
 ///
 /// Each method wakes `cx` when it may have more to say. Every error ends the
 /// session.
 pub trait Interface {
+    /// Whether the events can wait for the listeners, as those of a recorded
+    /// log can. They then start when there is a listener, and none is lost to
+    /// a slow one.
+    const WAITS_FOR_LISTENERS: bool = false;
+
     /// The next thing that happened on the bus.
     fn poll_event(&mut self, cx: &mut Context<'_>) -> Poll<Result<TimedEvent, End>>;
 
@@ -52,6 +64,8 @@ pub enum ConnectError {
     InUse,
     #[error("CAN/USB interface: {0}")]
     Interface(can_usb_host::Error),
+    #[error("could not open the log {}: {error}", path.display())]
+    Log { path: PathBuf, error: io::Error },
     #[error("could not start the session: {0}")]
     Thread(#[from] io::Error),
 }
@@ -78,6 +92,9 @@ pub enum Source {
     Interface(DeviceInfo),
     /// A simulated car. A program has to tell its user.
     Simulated,
+    /// A recorded log, which can only be listened to. A program has to tell its
+    /// user.
+    Log(PathBuf),
 }
 
 /// Why a session ended.
@@ -87,6 +104,9 @@ pub enum End {
     Disconnected,
     #[error("the interface was unplugged or reset")]
     Unplugged,
+    /// Every frame of a recorded log has been given to the listeners.
+    #[error("the log has ended. Lines that could not be read: {skipped}")]
+    LogEnded { skipped: u64 },
     #[error("{0}")]
     Failed(String),
 }
@@ -97,16 +117,22 @@ impl From<End> for BusError {
     }
 }
 
-/// Another part of the program has the [`Claim`]. Holds what it is doing.
+/// Why there is no [`Claim`] to get.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("the bus is busy: {0}")]
-pub struct Busy(pub String);
+pub enum ClaimError {
+    /// Another part of the program has it. Holds what it is doing.
+    #[error("the bus is busy: {0}")]
+    Busy(String),
+    #[error("nothing can be sent, because the session replays a recorded log")]
+    Recorded,
+}
 
 /// A connection to the bus. It ends when this is dropped.
 ///
 /// Every method works from any executor.
 pub struct Session {
-    events: Listener,
+    /// Weak, so that the listeners end with the thread of the session.
+    events: broadcast::WeakSender<TimedEvent>,
     requests: mpsc::Sender<Request>,
     state: watch::Receiver<State>,
     user: User,
@@ -152,18 +178,18 @@ impl Session {
     }
 
     /// A session on the current runtime. It runs while the future is polled.
-    fn start<I: Interface>(
+    pub(crate) fn start<I: Interface>(
         interface: I,
         source: Source,
     ) -> (Self, impl Future<Output = ()> + use<I>) {
-        let (events, listener) = broadcast::channel(LISTENER_EVENTS);
+        let events = broadcast::Sender::new(LISTENER_EVENTS);
         let (requests, next_request) = mpsc::channel(1);
         let (state, watch) = watch::channel(State::Connected(source));
         let (stop, stopped) = oneshot::channel();
         let (tasks, mut running) = mpsc::channel(1);
 
         let session = Self {
-            events: Listener(listener),
+            events: events.downgrade(),
             requests,
             state: watch,
             user: User::default(),
@@ -174,6 +200,8 @@ impl Session {
         let driver = Driver {
             interface,
             events,
+            has_been_heard: false,
+            listener_poll: None,
             requests: next_request,
             sending: None,
             stopped,
@@ -191,12 +219,20 @@ impl Session {
 
     /// Hears everything on the bus from now on.
     pub fn listen(&self) -> Listener {
-        self.events.clone()
+        Listener(match self.events.upgrade() {
+            Some(events) => events.subscribe(),
+            // The session has ended, and this channel has no sender either.
+            None => broadcast::channel(1).1,
+        })
     }
 
     /// Takes the bus for sending, until the claim is dropped. `purpose` is what
     /// others are told in the meantime, such as "Updating the display".
-    pub fn claim(&self, purpose: impl Into<String>) -> Result<Claim, Busy> {
+    pub fn claim(&self, purpose: impl Into<String>) -> Result<Claim, ClaimError> {
+        if matches!(*self.state.borrow(), State::Connected(Source::Log(_))) {
+            return Err(ClaimError::Recorded);
+        }
+
         Ok(Claim {
             _turn: self.user.take_turn(purpose.into())?,
             listener: self.listen(),
@@ -340,10 +376,10 @@ impl User {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn take_turn(&self, purpose: String) -> Result<Turn, Busy> {
+    fn take_turn(&self, purpose: String) -> Result<Turn, ClaimError> {
         let mut user = self.purpose();
         match &*user {
-            Some(purpose) => Err(Busy(purpose.clone())),
+            Some(purpose) => Err(ClaimError::Busy(purpose.clone())),
             None => {
                 *user = Some(purpose);
                 Ok(Turn(self.clone()))
@@ -374,6 +410,9 @@ struct Request {
 struct Driver<I> {
     interface: I,
     events: broadcast::Sender<TimedEvent>,
+    /// Whether there has been a listener.
+    has_been_heard: bool,
+    listener_poll: Option<Pin<Box<Sleep>>>,
     requests: mpsc::Receiver<Request>,
     sending: Option<Request>,
     stopped: oneshot::Receiver<()>,
@@ -393,7 +432,10 @@ impl<I: Interface> Driver<I> {
                 return Poll::Ready(End::Disconnected);
             }
 
-            let event = self.interface.poll_event(cx);
+            let event = match self.poll_listeners(cx) {
+                Poll::Ready(()) => self.interface.poll_event(cx),
+                Poll::Pending => Poll::Pending,
+            };
             let sent = self.poll_requests(cx);
             if event.is_pending() && sent.is_pending() {
                 return Poll::Pending;
@@ -409,6 +451,27 @@ impl<I: Interface> Driver<I> {
             if let Poll::Ready(Err(end)) = sent {
                 return Poll::Ready(end);
             }
+        }
+    }
+
+    /// Ready when the listeners can take an event. A channel cannot tell when
+    /// that happens, so this looks again after a while.
+    fn poll_listeners(&mut self, cx: &mut Context<'_>) -> Poll<()> {
+        if !I::WAITS_FOR_LISTENERS {
+            return Poll::Ready(());
+        }
+
+        loop {
+            self.has_been_heard |= self.events.receiver_count() > 0;
+            if self.has_been_heard && self.events.len() < LISTENER_EVENTS {
+                return Poll::Ready(());
+            }
+
+            let again = self
+                .listener_poll
+                .get_or_insert_with(|| Box::pin(sleep(LISTENER_POLL_INTERVAL)));
+            ready!(again.as_mut().poll(cx));
+            self.listener_poll = None;
         }
     }
 
