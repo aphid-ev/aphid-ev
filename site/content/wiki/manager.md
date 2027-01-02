@@ -20,9 +20,10 @@ live data are not built yet. This page describes their design.
 | `parameters read` | Shows one parameter |
 | `parameters write` | Changes a value. The ECU uses it at once and loses it at the next reset |
 | `parameters save` | Makes the ECU keep the values that it uses now |
-| `flash` | [[bootloader#tool|Updates the firmware]] of one ECU |
+| `flash` | Updates the firmware of one ECU |
 
-`scan` follows the rules for [[parameters#versions|app and firmware of different versions]].
+`scan` follows the rules for [[parameters#versions|app and firmware of different versions]]. `flash` has
+[[bootloader#tool|a section of its own]].
 
 A parameter is given by its ID, and a value is a whole number in the unit of the
 [[parameters#table|table]]. For a unit of 0.01 %, 500 stands for 5 %. The VCM is the only ECU with
