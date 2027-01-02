@@ -27,22 +27,27 @@ pub enum EcuStatus {
 }
 
 impl EcuStatus {
-    /// Looks for every ECU of the car, one after the other.
+    /// Looks for every ECU of the car, one after the other. The first request
+    /// wakes the ones that sleep, so only one of them is waited for.
     pub async fn scan<B: Bus>(bus: &mut B) -> Result<Vec<(NodeId, Self)>, BusError> {
         let ecus = (0..=u8::MAX)
             .map_while(NodeId::new)
             .filter(|node| node.ecu().is_some());
 
+        let begin = Instant::now();
         let mut found = Vec::new();
         for node in ecus {
-            found.push((node, Self::find(bus, node).await?));
+            found.push((node, Self::ask(Client::woken_at(bus, node, begin)).await?));
         }
         Ok(found)
     }
 
-    /// Looks for one ECU.
+    /// Looks for one ECU, and wakes it if it sleeps.
     pub async fn find<B: Bus>(bus: &mut B, node: NodeId) -> Result<Self, BusError> {
-        let mut client = Client::new(bus, node);
+        Self::ask(Client::new(bus, node)).await
+    }
+
+    async fn ask<B: Bus>(mut client: Client<'_, B>) -> Result<Self, BusError> {
         match client.firmware_version().await {
             Ok(version) => {
                 let info = match client.info().await {
@@ -56,7 +61,7 @@ impl EcuStatus {
             Err(_) => {}
         }
 
-        Ok(if Self::is_in_bootloader(bus, node).await? {
+        Ok(if Self::is_in_bootloader(client).await? {
             Self::Bootloader
         } else {
             Self::NoAnswer
@@ -77,7 +82,8 @@ impl EcuStatus {
         })
     }
 
-    async fn is_in_bootloader<B: Bus>(bus: &mut B, node: NodeId) -> Result<bool, BusError> {
+    async fn is_in_bootloader<B: Bus>(client: Client<'_, B>) -> Result<bool, BusError> {
+        let (bus, node) = client.into_parts();
         for _ in 0..Client::<B>::ATTEMPTS {
             let deadline = Instant::now() + Client::<B>::ANSWER_TIMEOUT;
             bus.send_until(deadline, &[Probe::frame(node)]).await?;
@@ -96,6 +102,7 @@ mod tests {
     use super::*;
     use crate::simulation::{Node, NodeState, SimulatedBus};
     use parameters::PROTOCOL_VERSION;
+    use std::time::Duration;
 
     const VERSION: SemVer = SemVer {
         major: 1,
@@ -144,6 +151,38 @@ mod tests {
         assert_eq!(found[3].1, EcuStatus::NoAnswer);
         let blank = bus.node(NodeId::FRONT_BMS).unwrap();
         assert_eq!((blank.state(), blank.erases()), (NodeState::Bootloader, 0));
+    }
+
+    /// The first scan finds them, and it does not wait for each of them.
+    #[tokio::test(start_paused = true)]
+    async fn wakes_the_ecus_that_sleep() {
+        let mut bus = SimulatedBus::car(VERSION);
+        let asleep = [NodeId::FRONT_BMS, NodeId::REAR_BMS, NodeId::DISPLAY];
+        for node in asleep {
+            bus.node_mut(node).unwrap().sleep();
+        }
+
+        let found = EcuStatus::scan(&mut bus).await.unwrap();
+
+        for (node, status) in found {
+            assert!(
+                matches!(status, EcuStatus::Running { .. }),
+                "{node:?}: {status:?}"
+            );
+        }
+    }
+
+    /// With a wait of 1 s for the first one and 0.6 s for each.
+    #[tokio::test(start_paused = true)]
+    async fn a_car_without_power_is_scanned_in_a_few_seconds() {
+        let begin = Instant::now();
+        EcuStatus::scan(&mut SimulatedBus::new([])).await.unwrap();
+
+        assert!(
+            begin.elapsed() < Duration::from_secs(4),
+            "{:?}",
+            begin.elapsed()
+        );
     }
 
     #[tokio::test(start_paused = true)]

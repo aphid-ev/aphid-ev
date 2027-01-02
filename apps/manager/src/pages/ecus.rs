@@ -398,6 +398,15 @@ mod tests {
     }
 
     #[gpui::test]
+    fn wakes_an_ecu_that_sleeps(cx: &mut TestAppContext) {
+        let mut test = TestWindow::connected(cx, PAGES);
+
+        test.scan_after(|bus| bus.node_mut(NodeId::FRONT_BMS).unwrap().sleep());
+
+        assert_eq!(test.row("Front BMS")[1], "Running");
+    }
+
+    #[gpui::test]
     fn shows_an_ecu_in_its_bootloader(cx: &mut TestAppContext) {
         let mut test = TestWindow::connected(cx, PAGES);
 

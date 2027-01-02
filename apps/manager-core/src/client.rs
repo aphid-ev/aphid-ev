@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use boot_protocol::{NodeId, SemVer};
+use boot_protocol::{NodeId, SemVer, WAKEUP_WINDOW_MS};
 use parameters::{Answer, Info, LogWord, PROTOCOL_VERSION, Parameter, Refusal, Request, Value};
 use tokio::time::Instant;
 
@@ -15,7 +15,10 @@ use crate::table::EcuTable;
 pub enum RequestError {
     #[error(transparent)]
     Bus(#[from] BusError),
-    #[error("node {} did not answer", .0.get())]
+    #[error(
+        "node {} did not answer. It may be off, not connected or waiting in its bootloader",
+        .0.get()
+    )]
     NoAnswer(NodeId),
     /// Nothing has changed in the ECU.
     #[error("node {} refused: {reason}", .node.get())]
@@ -35,7 +38,8 @@ pub enum RequestError {
 /// Sends requests to one ECU, one at a time.
 ///
 /// A request without an answer is repeated, which the protocol allows for every
-/// one of them. An ECU with a later version of the protocol can be read but not
+/// one of them. An ECU that may be asleep is woken first, see
+/// [`WAKE_TIMEOUT`](Self::WAKE_TIMEOUT). An ECU with a later version of the protocol can be read but not
 /// changed.
 pub struct Client<'a, B> {
     bus: &'a mut B,
@@ -44,6 +48,11 @@ pub struct Client<'a, B> {
     protocol_version: Option<u8>,
     /// The last request was repeated, so the ECU may still answer it.
     is_answer_late: bool,
+    /// When the ECU last answered something, so that it is known to be awake.
+    answered: Option<Instant>,
+    /// Until when a sleeping ECU may take to answer, if something has woken it
+    /// already.
+    awake_by: Option<Instant>,
 }
 
 impl<'a, B: Bus> Client<'a, B> {
@@ -52,6 +61,17 @@ impl<'a, B: Bus> Client<'a, B> {
     pub const ANSWER_TIMEOUT: Duration = Duration::from_millis(100);
     /// How often a request is sent before this gives up.
     pub const ATTEMPTS: usize = 3;
+    /// How long an ECU that may be asleep gets to answer. It covers the longest
+    /// wait in the bootloader and as much again for the start of the ECU.
+    ///
+    /// The BMS and the display wake when a frame has a certain pattern of bits,
+    /// and not every request has it. The one for the firmware version has it for
+    /// every node, so it is sent until the ECU answers. See "CAN transceiver" on
+    /// the `bms` wiki page.
+    pub const WAKE_TIMEOUT: Duration = Duration::from_millis(2 * WAKEUP_WINDOW_MS as u64);
+    /// How long after an answer the ECU is surely awake. It may go to sleep 5 s
+    /// after a request.
+    const AWAKE: Duration = Duration::from_secs(4);
 
     pub fn new(bus: &'a mut B, node: NodeId) -> Self {
         Self {
@@ -59,7 +79,23 @@ impl<'a, B: Bus> Client<'a, B> {
             node,
             protocol_version: None,
             is_answer_late: false,
+            answered: None,
+            awake_by: None,
         }
+    }
+
+    /// A client for an ECU that was woken at `woken`, by a request for the
+    /// firmware version to any ECU on the bus.
+    pub(crate) fn woken_at(bus: &'a mut B, node: NodeId, woken: Instant) -> Self {
+        Self {
+            awake_by: Some(woken + Self::WAKE_TIMEOUT),
+            ..Self::new(bus, node)
+        }
+    }
+
+    /// The bus and the ECU, to go on with something other than requests.
+    pub(crate) fn into_parts(self) -> (&'a mut B, NodeId) {
+        (self.bus, self.node)
     }
 
     pub async fn info(&mut self) -> Result<Info, RequestError> {
@@ -73,7 +109,7 @@ impl<'a, B: Bus> Client<'a, B> {
         Ok(info)
     }
 
-    /// The VCM main MCU answers this for its supervisor.
+    /// The VCM main MCU answers this for its supervisor. It also wakes an ECU.
     pub async fn firmware_version(&mut self) -> Result<SemVer, RequestError> {
         self.ask(Request::FirmwareVersion, |answer| match answer {
             Answer::FirmwareVersion(version) => Some(version),
@@ -211,21 +247,47 @@ impl<'a, B: Bus> Client<'a, B> {
         Ok(())
     }
 
-    /// Sends `request` until it is answered. `result` takes what was asked for
+    fn may_be_asleep(&self) -> bool {
+        self.answered
+            .is_none_or(|answered| answered.elapsed() > Self::AWAKE)
+    }
+
+    /// Waits until the ECU answers anything, also that it does not know the
+    /// request.
+    async fn wake(&mut self) -> Result<(), RequestError> {
+        match self.firmware_version().await {
+            Ok(_) | Err(RequestError::Refused { .. }) => Ok(()),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Wakes the ECU if it may be asleep, and then sends `request` until it is
+    /// answered. `result` takes what was asked for
     /// out of the answer, and gives `None` for the answer to something else.
     async fn ask<T>(
         &mut self,
         request: Request,
         result: impl Fn(Answer) -> Option<T>,
     ) -> Result<T, RequestError> {
+        let mut give_up = Instant::now();
+        if self.may_be_asleep() {
+            if request == Request::FirmwareVersion {
+                let awake_by = self.awake_by.take();
+                give_up = awake_by.unwrap_or(give_up + Self::WAKE_TIMEOUT);
+            } else {
+                Box::pin(self.wake()).await?;
+            }
+        }
         if self.is_answer_late {
             self.drop_late_answers().await?;
         }
 
         let frame = request.to_frame(self.node);
         let frame = Frame::new(frame.id, &frame.data).expect("requests have standard identifiers");
-        for attempt in 1..=Self::ATTEMPTS {
-            self.is_answer_late = attempt > 1;
+        let mut attempts = 0;
+        while attempts < Self::ATTEMPTS || Instant::now() < give_up {
+            self.is_answer_late = attempts > 0;
+            attempts += 1;
             let deadline = Instant::now() + Self::ANSWER_TIMEOUT;
             self.bus.send_until(deadline, &[frame]).await?;
 
@@ -261,6 +323,7 @@ impl<'a, B: Bus> Client<'a, B> {
             if let Ok((node, answer)) = Answer::from_frame(&frame)
                 && node == self.node
             {
+                self.answered = Some(Instant::now());
                 return Ok(Some(answer));
             }
         }
@@ -287,6 +350,7 @@ mod tests {
     use crate::simulation::{Node, SimulatedBus};
     use boot_protocol::EcuType;
     use parameters::{Access, ParameterId, Persistence, Range, Table};
+    use tokio::time::sleep;
 
     const VERSION: SemVer = SemVer {
         major: 0,
@@ -379,8 +443,63 @@ mod tests {
 
         let result = Client::new(&mut bus, NodeId::VCM).info().await;
 
-        assert!(matches!(result, Err(RequestError::NoAnswer(NodeId::VCM))));
-        assert!(begin.elapsed() < Duration::from_secs(1));
+        let error = result.unwrap_err();
+        assert!(matches!(error, RequestError::NoAnswer(NodeId::VCM)));
+        assert_eq!(
+            error.to_string(),
+            "node 0 did not answer. It may be off, not connected or waiting in its bootloader"
+        );
+        assert!(begin.elapsed() < Duration::from_secs(2));
+    }
+
+    /// The simulated node only wakes at a request for the version, and its
+    /// bootloader runs first. Nothing else on the bus wakes it.
+    #[tokio::test(start_paused = true)]
+    async fn wakes_an_ecu_before_the_first_request() {
+        let mut bus = SimulatedBus::car(VERSION);
+        bus.node_mut(NodeId::FRONT_BMS).unwrap().sleep();
+
+        let info = Client::new(&mut bus, NodeId::FRONT_BMS).info().await;
+
+        assert!(!info.unwrap().unsaved_changes);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn wakes_an_ecu_again_after_a_pause() {
+        let mut bus = SimulatedBus::car(VERSION);
+        let mut bms = Client::new(&mut bus, NodeId::FRONT_BMS);
+        bms.info().await.unwrap();
+
+        // It is still awake, and is not asked for its version again.
+        sleep(Duration::from_secs(3)).await;
+        bms.info().await.unwrap();
+        let answered = bms.answered;
+        assert_eq!(bus.sent(), 3);
+
+        sleep(Duration::from_secs(6)).await;
+        bus.node_mut(NodeId::FRONT_BMS).unwrap().sleep();
+        let mut bms = Client {
+            answered,
+            ..Client::new(&mut bus, NodeId::FRONT_BMS)
+        };
+        bms.info().await.unwrap();
+    }
+
+    /// Such a firmware is awake, and must not be taken for one that is not.
+    #[tokio::test(start_paused = true)]
+    async fn an_ecu_that_does_not_tell_its_version_can_be_read() {
+        let mut bus = car(|node| {
+            node.change_answers(|answer| match answer {
+                Answer::FirmwareVersion(_) => {
+                    Answer::refuse(Request::FirmwareVersion, Refusal::UnknownCommand)
+                }
+                answer => answer,
+            });
+        });
+
+        let value = Client::new(&mut bus, NodeId::VCM).read(torque()).await;
+
+        assert_eq!(value.unwrap(), torque().range.default());
     }
 
     /// Nobody acknowledges, so the interface takes no more frames at some point.

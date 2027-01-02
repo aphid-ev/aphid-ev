@@ -111,7 +111,8 @@ frames that the manager sends.
 ## ECUs {#ecus}
 
 The window looks for the ECUs when it has connected, and again when the user presses "Scan again". The scan
-asks each ECU for its version. It takes up to 0.6 s for each ECU that does not answer.
+asks each ECU for its version, which also [[bms#transceiver|wakes]] the BMS and the display. It waits up to
+1 s for them to start. An ECU that does not answer adds 0.6 s. The VCM only wakes with the key or a charge cable.
 
 | Column | What it shows |
 | --- | --- |
