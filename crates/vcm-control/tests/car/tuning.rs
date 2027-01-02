@@ -71,7 +71,7 @@ fn the_pedal_is_calibrated_with_the_emergency_switch_pressed() {
     car.rpm = Some(0);
     let requests = [
         Request::Measure(REST),
-        Request::write(FULL, Value::U32(8_000)),
+        Request::Measure(FULL),
         Request::RestoreDefaults,
     ];
     for request in requests {
@@ -94,10 +94,16 @@ fn the_pedal_is_calibrated_with_the_emergency_switch_pressed() {
             bits: 1_500
         }
     );
-    assert!(matches!(
-        car.ask(Request::write(FULL, Value::U32(8_000))),
-        Answer::Written { .. }
-    ));
+    car.home_switch = Some(false);
+    car.signals = Some([4_050, 950]);
+    car.run(1_000);
+    assert_eq!(
+        car.ask(Request::Measure(FULL)),
+        Answer::Measured {
+            id: FULL,
+            bits: 8_000
+        }
+    );
     assert_eq!(car.ask(Request::Save), Answer::Saved);
 
     let car = car.restarted();
@@ -110,7 +116,7 @@ fn the_pedal_is_calibrated_with_the_emergency_switch_pressed() {
 #[test]
 fn the_pedal_stays_locked_until_the_contactors_have_opened() {
     let mut car = Car::closed();
-    let request = Request::write(FULL, Value::U32(8_000));
+    let request = Request::Measure(REST);
     car.key = false;
     while !matches!(car.vcm.contactor_state(), State::Open) {
         assert_eq!(
@@ -120,7 +126,7 @@ fn the_pedal_stays_locked_until_the_contactors_have_opened() {
         car.step();
     }
     assert!(car.packs.iter().all(|pack| pack.conducting.is_open()));
-    assert!(matches!(car.ask(request), Answer::Written { .. }));
+    assert!(matches!(car.ask(request), Answer::Measured { .. }));
 }
 
 /// The driver is told, and the car does not start until the values have been

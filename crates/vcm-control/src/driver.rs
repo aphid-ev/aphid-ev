@@ -3,7 +3,7 @@
 
 use crate::fault::{Fault, Faults};
 use crate::inputs::Switches;
-use ecu_core::{Bounds, Debounce, Duration, Fraction, Instant, OutOfBounds, Timeout};
+use ecu_core::{Bounds, Debounce, Duration, Fraction, Instant, Millivolts, OutOfBounds, Timeout};
 use vcm_common::accelerator::{RELEASED, SIGNAL_MAX, SIGNAL_MIN};
 use vcm_common::link::Accelerator;
 
@@ -26,6 +26,11 @@ pub const PEDAL_FULL: Bounds<Fraction> = Bounds {
     max: SIGNAL_MAX,
     default: Fraction::from_hundredths_of_percent(8_280),
 };
+/// How far below the measured position the full position is stored, as a share
+/// of the supply. The pedal then gives full torque also when the driver presses
+/// it a little less hard, or when the cable has stretched. This is 1.2° of the
+/// lever.
+pub const FULL_MARGIN: Fraction = Fraction::from_percent(1);
 /// How long the accelerator has to be implausible before it is a fault. The
 /// position is gone from the first such reading, so this only decides when the
 /// contactors open.
@@ -80,6 +85,15 @@ impl PedalCalibration {
     /// two can give different positions, and the lower one counts. The position
     /// is therefore never above the one that the supervisor sees on ACCEL 1.
     pub fn position(&self, pins: &Accelerator) -> Option<Fraction> {
+        let (signal, supply) = Self::signal(pins)?;
+        let rest = supply * self.rest;
+        let full = supply * self.full;
+        Fraction::of(signal - rest, full - rest).map(|travel| travel.min(Fraction::ONE))
+    }
+
+    /// The lower of ACCEL 1 and the supply minus ACCEL 2, and the supply, at the
+    /// sensor. `None` while the readings at the ADC pins are implausible.
+    fn signal(pins: &Accelerator) -> Option<(Millivolts, Millivolts)> {
         if !pins.is_plausible() {
             return None;
         }
@@ -88,10 +102,7 @@ impl PedalCalibration {
             signal2,
             supply,
         } = pins.at_sensor();
-        let signal = signal1.min(supply - signal2);
-        let rest = supply * self.rest;
-        let full = supply * self.full;
-        Fraction::of(signal - rest, full - rest).map(|travel| travel.min(Fraction::ONE))
+        Some((signal1.min(supply - signal2), supply))
     }
 
     /// Whether ACCEL 1 at the ADC pins is at the rest position or below it.
@@ -114,6 +125,27 @@ impl PedalCalibration {
         let sensor = pins.at_sensor();
         let calibration = Self {
             rest: Fraction::of(sensor.signal1, sensor.supply)?,
+            ..*self
+        };
+        calibration.check().is_ok().then_some(calibration)
+    }
+
+    /// This calibration with the full position that the pedal has now, less
+    /// [`FULL_MARGIN`], for a request to store it. `None` when the home switch is
+    /// closed, when the readings at the ADC pins are implausible, or when
+    /// [`Self::check`] refuses the position.
+    ///
+    /// It takes the signal that [`Self::position`] uses, so the pedal reaches one
+    /// where it is now. Nothing tells a pedal at the floor from one that is only
+    /// partly pressed. The lower bound of [`PEDAL_FULL`] limits what a wrong
+    /// measurement does.
+    pub fn with_full_from(&self, pins: &Accelerator, switches: &Switches) -> Option<Self> {
+        if switches.is_pedal_home() {
+            return None;
+        }
+        let (signal, supply) = Self::signal(pins)?;
+        let calibration = Self {
+            full: Fraction::of(signal - supply * FULL_MARGIN, supply)?,
             ..*self
         };
         calibration.check().is_ok().then_some(calibration)
@@ -520,6 +552,51 @@ mod tests {
         }
         for (fault, pins) in electrical_faults() {
             assert_eq!(CALIBRATION.with_rest_from(&pins, &home), None, "{fault}");
+        }
+    }
+
+    #[test]
+    fn a_full_position_is_taken_only_with_the_switch_open() {
+        let at_84 = pedal(84, 5_000);
+        let calibration = CALIBRATION
+            .with_full_from(&at_84, &home_switch(false))
+            .unwrap();
+        assert!(calibration.full.abs_diff(Fraction::from_percent(83)) <= hundredths(2));
+        assert_eq!(calibration.rest, CALIBRATION.rest);
+
+        let refused = CALIBRATION.with_full_from(&at_84, &home_switch(true));
+        assert_eq!(refused, None);
+    }
+
+    /// A pedal that is only pressed a little would give full torque for a small
+    /// movement.
+    #[test]
+    fn a_full_position_that_is_not_accepted_is_not_taken() {
+        let pressed = home_switch(false);
+        for percent in [14, 30, 50] {
+            let pins = pedal(percent, 5_000);
+            assert_eq!(CALIBRATION.with_full_from(&pins, &pressed), None);
+        }
+        for (fault, pins) in electrical_faults() {
+            let refused = CALIBRATION.with_full_from(&pins, &pressed);
+            assert_eq!(refused, None, "{fault}");
+        }
+    }
+
+    proptest! {
+        /// Also when the two signals do not agree exactly.
+        #[test]
+        fn a_pedal_at_its_measured_full_position_gives_all_its_travel(
+            signal1 in 0..=5_000u32,
+            difference in -500..=500i32,
+            supply in 4_500..=5_500u32,
+        ) {
+            let signal2 = supply.saturating_sub(signal1).saturating_add_signed(difference);
+            let pins = sensor(signal1, signal2, supply);
+            if let Some(calibration) = CALIBRATION.with_full_from(&pins, &home_switch(false)) {
+                prop_assert_eq!(calibration.check(), Ok(()));
+                prop_assert_eq!(calibration.position(&pins), Some(Fraction::ONE));
+            }
         }
     }
 

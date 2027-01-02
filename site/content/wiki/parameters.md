@@ -137,7 +137,7 @@ command does not use are 0.
   every other as unknown. It gives no answer while it does not hear the supervisor,
   for example because the two have different [[firmware#version|link versions]].
 - **Measure** sets a parameter to what the ECU measures at that moment, such as
-  the rest position of the pedal. It is the only way to change such a parameter,
+  the rest position or the full position of the pedal. It is the only way to change such a parameter,
   so a value that nobody has measured is never in use. Like a write it changes
   only the value in RAM. It needs the safe state.
 - **Log info**, **Read log entry** and **Clear log** are for the

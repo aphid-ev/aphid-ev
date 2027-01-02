@@ -63,7 +63,16 @@ is a fault, and the main application makes a
 
 A new rest position is taken from the pedal only on [[parameters#commands|request]], and only while
 the [[accelerator#home-switch|home switch]] is closed. The main application never learns it by itself,
-because that would hide a lever that has moved on the sensor shaft. [[#tuning]] has the steps.
+because that would hide a lever that has moved on the sensor shaft.
+
+The full position is also only taken on request, and only while the home switch is open. It is stored 1 % of the
+supply below the measured one, which is 1.2° of the lever. The pedal then gives full torque also when the driver
+presses it a little less hard, or when the cable has stretched. The 1 % is a proposal until the pedal is built. The
+measurement uses the lower of the two signals, like the position.
+
+The VCM cannot tell a pedal at the floor from one that is partly pressed. A full position that was measured too low gives
+full torque for a smaller movement of the pedal. The lower bound of 50 % of the supply limits this, and a lower
+measurement is refused. [[#tuning]] has the steps for both positions.
 
 # Torque {#torque}
 
@@ -455,8 +464,8 @@ RUN, so use the [[safety#interlock|emergency switch]]:
 1. Press the emergency switch and turn the key to RUN. The VCM is awake, and the contactors stay
    open.
 2. Leave the pedal alone and measure its rest position.
-3. Press the pedal to the floor, and write the full position a little below the share of the
-   supply on ACCEL 1.
+3. Press the pedal to the floor and hold it there while you measure its full position. A pedal that is only partly
+   pressed gives a wrong value.
 4. Save the parameters.
 5. Turn the key off and wait 15 s. Then release the emergency switch.
 

@@ -199,6 +199,7 @@ make both safe:
 - The main application stores a new rest position only while the switch is
   closed, and only when asked to. If it learned the position at every start,
   it would hide a lever that has moved.
+- It stores a new [[main-firmware#pedal-calibration|full position]] only while the switch is open.
 
 The switch has to open after 1° to 5° of lever movement, before APPS1 reaches
 the released limit. At 30 mm from the pivot, 3° is 1.6 mm. The rest stop takes

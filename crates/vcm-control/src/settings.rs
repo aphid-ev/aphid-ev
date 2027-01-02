@@ -91,10 +91,10 @@ const COUNT: usize = 26;
 /// They can be written while the car drives, so that a passenger can tune it.
 /// Every accepted set of values keeps the torque within the fixed limits of the
 /// supervisor. Only the calibration of the pedal needs open contactors, because its
-/// full position is found with the pedal at the floor.
+/// full position is measured with the pedal at the floor.
 pub static TABLE: Table<COUNT> = Table::new([
     REST.row(Access::Measured),
-    FULL.row(Access::SafeState),
+    FULL.row(Access::Measured),
     BRAKE_TIME.row(Access::Always),
     GEAR.row(Access::Always),
     FINAL_DRIVE.row(Access::Always),
@@ -580,14 +580,14 @@ impl Settings {
     }
 
     fn measure(&self, measurement: &Measurement, inputs: &Inputs) -> Option<Value> {
-        if measurement.id() != REST.id {
-            return None;
-        }
-        let pedal = self
-            .config
-            .pedal
-            .with_rest_from(&inputs.analog.accelerator(), &inputs.switches)?;
-        Some(Value::U32(pedal.rest.as_hundredths_of_percent().into()))
+        let pedal = &self.config.pedal;
+        let pins = inputs.analog.accelerator();
+        let measured = match measurement.id() {
+            id if id == REST.id => pedal.with_rest_from(&pins, &inputs.switches)?.rest,
+            id if id == FULL.id => pedal.with_full_from(&pins, &inputs.switches)?.full,
+            _ => return None,
+        };
+        Some(Value::U32(measured.as_hundredths_of_percent().into()))
     }
 }
 
@@ -648,8 +648,7 @@ mod tests {
     fn only_the_calibration_of_the_pedal_needs_open_contactors() {
         for parameter in TABLE.parameters() {
             let access = match parameter.id.get() {
-                1 => Access::Measured,
-                2 => Access::SafeState,
+                1 | 2 => Access::Measured,
                 _ => Access::Always,
             };
             assert_eq!(parameter.access, access, "{}", parameter.name);
