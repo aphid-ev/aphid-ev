@@ -4,6 +4,7 @@
 
 pub mod bus;
 pub mod client;
+pub mod compatibility;
 pub mod monitor;
 pub mod replay;
 pub mod scan;
@@ -12,3 +13,22 @@ pub mod simulation;
 pub mod table;
 pub mod update;
 pub mod usb;
+
+use boot_protocol::SemVer;
+
+/// The version of the manager, to compare the ECUs with. The parameter tables
+/// and the messages that it knows are those of this version.
+pub const VERSION: SemVer = {
+    const fn number(text: &str) -> u8 {
+        match u8::from_str_radix(text, 10) {
+            Ok(number) => number,
+            Err(_) => panic!("a part of the version does not fit in a byte"),
+        }
+    }
+
+    SemVer {
+        major: number(env!("CARGO_PKG_VERSION_MAJOR")),
+        minor: number(env!("CARGO_PKG_VERSION_MINOR")),
+        patch: number(env!("CARGO_PKG_VERSION_PATCH")),
+    }
+};

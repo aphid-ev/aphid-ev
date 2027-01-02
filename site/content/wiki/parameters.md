@@ -198,13 +198,33 @@ writes.
 
 ## App and firmware of different versions {#versions}
 
+The app compares the version of each ECU with its own. It offers an update and never forces one.
+
+| ECU compared with the app | What the app does |
+| --- | --- |
+| Same version | Everything |
+| Same version, another fingerprint | Everything. It shows the ECU as a development build |
+| Older, same major version | Everything. It offers an update and marks the parameters that the ECU does not have |
+| Newer, same major version | Everything that it knows. It suggests a newer app |
+| Older, another major version | Only the plain list of parameters, without live data or guided procedures. It urges an update of the ECU |
+| Newer, another major version | Only the plain list of parameters. It urges an update of the app |
+| In its bootloader | Offers to flash it |
+
+Below 1.0.0 the minor version counts as the [[aphid-can#changes|major version]]. The app warns when the
+ECUs in the car do not have the same major version as each other.
+
+The units share only the major version with the app. The app therefore cannot tell for sure that a newer
+version of an ECU exists. "Older" means that there may be one.
+
+An ECU is safe to configure in every row. The ID of a parameter keeps its meaning for good, and the ECU
+checks each write against its own table.
+
 The fingerprint is a CRC-32 over every parameter's ID, type, unit, default,
 bounds, write access and storage. The name is not part of it. When it
-differs from the app's own, the app was built from another table and warns
-the user.
+differs from the app's own, the app was built from another table. The app can only compare it for an ECU
+that has a table.
 
-A new parameter is a compatible change, so it does not raise the
-[[aphid-can#changes|major version]] that the units and the app share.
+A new parameter is a compatible change, so it does not raise the major version.
 
 The CRC-32 is the one that zlib and Ethernet use. It covers these bytes for
 each parameter, in ascending order of the IDs:

@@ -1,6 +1,6 @@
 //! How the commands read and name the ECUs.
 
-use boot_protocol::{NodeId, SemVer};
+use boot_protocol::NodeId;
 
 pub fn parse_node(text: &str) -> Result<NodeId, &'static str> {
     text.parse()
@@ -17,8 +17,4 @@ pub fn describe(node: NodeId) -> String {
         Some(role) => format!("node {id} ({role})"),
         None => format!("node {id}"),
     }
-}
-
-pub fn version(version: SemVer) -> String {
-    format!("{}.{}.{}", version.major, version.minor, version.patch)
 }

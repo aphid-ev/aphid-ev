@@ -11,7 +11,7 @@ use manager_core::update::{BadImage, Image, Step, Timeouts, update};
 use serde::Serialize;
 
 use crate::connection::Connection;
-use crate::node::{parse_node, version};
+use crate::node::parse_node;
 use crate::output::{Confirmation, Failure, Output};
 
 /// Flash a sealed application image into a node through its bootloader.
@@ -93,8 +93,8 @@ impl Flash {
         Ok(Flashed {
             node: self.node.get(),
             name: self.node.role(),
-            version: version(image.version()),
-            previous_version: previous.map(version),
+            version: image.version().to_string(),
+            previous_version: previous.map(|version| version.to_string()),
             bytes: image.len(),
         })
     }
@@ -114,7 +114,7 @@ impl Flash {
             "This replaces the firmware in node {} ({role}){car} with version {} from {}, {} bytes \
              for ECU type {}.",
             self.node.get(),
-            version(image.version()),
+            image.version(),
             self.image.display(),
             image.len(),
             image.ecu().map_or("not given", EcuType::name),
@@ -132,7 +132,7 @@ impl Flash {
             Step::Caught { wakeup: None } => "Found the node in its bootloader.".into(),
             Step::Caught {
                 wakeup: Some(Ok(old)),
-            } => format!("Caught the node, running version {}.", version(old)),
+            } => format!("Caught the node, running version {old}."),
             Step::Caught {
                 wakeup: Some(Err(error)),
             } => format!(
