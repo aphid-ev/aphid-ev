@@ -220,6 +220,10 @@ fn take_small(directory: PathBuf) {
 fn take_bus(camera: &mut Camera) {
     const FRONT_STATUS: usize = 0x111;
     const REAR_STATUS: usize = 0x112;
+    // The window stands still while a picture is saved, and then counts the frames
+    // that have waited as if they came at once. This is longer than the time that
+    // it takes the rate over.
+    const RATE_IS_RIGHT: Duration = Duration::from_millis(2500);
 
     camera.click(Area::Bus.name());
     let log = std::env::temp_dir().join(format!("aphid-screenshots-{}.log", std::process::id()));
@@ -230,12 +234,14 @@ fn take_bus(camera: &mut Camera) {
         });
     });
     camera.click(("message", FRONT_STATUS));
-    camera.wait(Duration::from_secs(1));
+    camera.wait(RATE_IS_RIGHT);
     camera.take("traffic-recording");
     camera.click(("message", REAR_STATUS));
+    camera.wait(RATE_IS_RIGHT);
     camera.take("traffic-stopped");
     camera.click("close-message");
     camera.click("stop-recording");
+    camera.wait(RATE_IS_RIGHT);
     camera.take("traffic-recorded");
     // Only what this has written.
     let _ = std::fs::remove_file(log);
