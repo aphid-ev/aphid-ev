@@ -217,6 +217,58 @@ fn a_write_needs_a_confirmation_and_shows_the_new_value() {
 }
 
 #[test]
+fn a_measurement_needs_a_confirmation_and_shows_the_value() {
+    for (id, name, value) in [
+        ("1", "pedal rest position", 1400),
+        ("2", "pedal full position", 8300),
+    ] {
+        let measure = ["parameters", "measure", "--json", "-n", "0", id];
+
+        let output = run(&measure);
+        failure(&output, 4, "not_confirmed");
+        assert!(stderr(&output).contains(name));
+        assert!(stderr(&output).contains("hold it there"));
+
+        let output = run(&[&measure[..], &["--yes"]].concat());
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert_eq!(document(&output)["result"]["value"], value);
+    }
+
+    for (arguments, message) in [
+        (["-n", "0", "8"], "`parameters write` changes it"),
+        (["-n", "0", "999"], "has no parameter 999"),
+        (["-n", "1", "1"], "has no parameters"),
+    ] {
+        let output = run(&[&["parameters", "measure", "--json"][..], &arguments].concat());
+        assert!(failure(&output, 2, "wrong_arguments").contains(message));
+        assert_eq!(stderr(&output), "");
+    }
+}
+
+#[test]
+fn the_defaults_need_a_confirmation_and_are_not_saved() {
+    let defaults = ["parameters", "defaults", "-n", "0"];
+
+    let output = run(&[&defaults[..], &["--json"]].concat());
+    failure(&output, 4, "not_confirmed");
+    assert!(stderr(&output).contains("The defaults are not saved"));
+    assert!(stderr(&output).contains("Measure again afterwards: 2 \"pedal full position\""));
+
+    let output = run(&[&defaults[..], &["--json", "--yes"]].concat());
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let again = &document(&output)["result"]["measure_again"];
+    let ids = again.as_array().unwrap().iter().map(|row| &row["id"]);
+    assert_eq!(ids.collect::<Vec<_>>(), [1, 2]);
+
+    let output = run(&[&defaults[..], &["--yes"]].concat());
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.contains("`parameters save` keeps them"), "{text}");
+
+    let bms = run(&["parameters", "defaults", "--json", "-n", "1"]);
+    failure(&bms, 2, "wrong_arguments");
+}
+
+#[test]
 fn a_refusal_is_told_in_words() {
     let write = ["parameters", "write", "--json", "--yes", "-n", "0"];
 
