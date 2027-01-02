@@ -339,7 +339,7 @@ async fn program<B: Bus>(
 /// **Start application**: silence means the node started the image.
 async fn start<B: Bus>(bus: &mut B, node: NodeId, timeout: Duration) -> Result<(), UpdateError> {
     let deadline = Instant::now() + timeout;
-    bus.send(&Frame::command(node, &Command::Start)).await?;
+    bus.send(&[Frame::command(node, &Command::Start)]).await?;
 
     match response(bus, deadline, "Start application").await {
         Err(UpdateError::NoResponse(_)) | Ok(()) => Ok(()),
@@ -355,7 +355,7 @@ async fn command<B: Bus>(
     timeout: Duration,
 ) -> Result<(), UpdateError> {
     let deadline = Instant::now() + timeout;
-    bus.send(&Frame::command(node, command)).await?;
+    bus.send(&[Frame::command(node, command)]).await?;
 
     response(bus, deadline, name).await
 }
@@ -368,13 +368,9 @@ async fn send_until<B: Bus>(
     deadline: Instant,
     frames: &[Frame],
 ) -> Result<(), BusError> {
-    let send = async {
-        for frame in frames {
-            bus.send(frame).await?;
-        }
-        Ok(())
-    };
-    timeout_at(deadline, send).await.unwrap_or(Ok(()))
+    timeout_at(deadline, bus.send(frames))
+        .await
+        .unwrap_or(Ok(()))
 }
 
 /// Waits for the next **Command response**, ignoring every other frame.
@@ -403,7 +399,7 @@ async fn receive_until<B: Bus>(bus: &mut B, deadline: Instant) -> Result<Option<
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::fake::{FakeBus, FakeNode, NodeState};
     use boot_protocol::image::{HEADER_OFFSET, MIN_IMAGE_LEN};
@@ -418,7 +414,7 @@ mod tests {
 
     /// A sealed image of `len` bytes, with a run of erased bytes in the
     /// middle that the programmer can skip.
-    fn image(len: usize) -> Image {
+    pub(crate) fn image(len: usize) -> Image {
         image_for(NODE.ecu(), len)
     }
 

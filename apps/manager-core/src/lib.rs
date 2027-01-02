@@ -3,6 +3,7 @@
 //! hardware.
 
 pub mod bus;
+pub mod session;
 pub mod update;
 pub mod usb;
 

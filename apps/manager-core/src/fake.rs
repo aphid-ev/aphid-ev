@@ -5,6 +5,8 @@
 //! to it or is taken from it, so its wakeup window closes on time.
 
 use std::collections::VecDeque;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use boot_protocol::image::{self, SoftwareCrc32};
@@ -12,9 +14,12 @@ use boot_protocol::{
     Block, Command, Error, ImageError, MAX_BLOCK_LEN, NodeId, POWER_ON_WINDOW_MS, ResetCause,
     SemVer, Timeout, check_program,
 };
+use can_usb_host::TimedEvent;
+use can_usb_protocol::{BusEvent, DeviceInfo, FirmwareVersion, FrameId, PROTOCOL_VERSION};
 use tokio::time::Instant;
 
 use crate::bus::{Bus, BusError, Frame};
+use crate::session::{End, Interface};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NodeState {
@@ -352,6 +357,28 @@ impl FakeBus {
         }
     }
 
+    /// Takes a frame from the programmer, unless the interface is full.
+    fn take(&mut self, frame: &Frame) -> bool {
+        self.catch_up();
+        match &mut self.held {
+            Some(held) if self.node.state == NodeState::Off => {
+                if held.len() == HELD_FRAMES {
+                    return false;
+                }
+                held.push_back(*frame);
+            }
+            _ => self.node.handle(frame),
+        }
+        self.sent += 1;
+        true
+    }
+
+    /// The next frame from the node, if it has sent one.
+    fn next_frame(&mut self) -> Option<Frame> {
+        self.catch_up();
+        self.node.outbox.pop_front()
+    }
+
     /// How many frames the programmer has sent.
     pub fn sent(&self) -> usize {
         self.sent
@@ -365,26 +392,143 @@ impl FakeBus {
 }
 
 impl Bus for FakeBus {
-    async fn send(&mut self, frame: &Frame) -> Result<(), BusError> {
-        self.catch_up();
-        match &mut self.held {
-            Some(held) if self.node.state == NodeState::Off => {
-                if held.len() == HELD_FRAMES {
-                    std::future::pending::<()>().await;
-                }
-                held.push_back(*frame);
+    async fn send(&mut self, frames: &[Frame]) -> Result<(), BusError> {
+        for frame in frames {
+            if !self.take(frame) {
+                std::future::pending::<()>().await;
             }
-            _ => self.node.handle(frame),
         }
-        self.sent += 1;
         Ok(())
     }
 
     async fn receive(&mut self) -> Result<Frame, BusError> {
-        self.catch_up();
-        match self.node.outbox.pop_front() {
+        match self.next_frame() {
             Some(frame) => Ok(frame),
             None => std::future::pending().await,
         }
+    }
+}
+
+/// A [`FakeBus`] behind a CAN/USB interface. The test keeps a clone while a
+/// session owns another.
+#[derive(Clone)]
+pub struct FakeInterface(Arc<Mutex<Plugged>>);
+
+struct Plugged {
+    bus: FakeBus,
+    /// Events the interface reports on top of the frames of the node.
+    events: VecDeque<BusEvent>,
+    unplugged: bool,
+    begin: Instant,
+    waker: Option<Waker>,
+}
+
+impl FakeInterface {
+    pub const INFO: DeviceInfo = DeviceInfo {
+        protocol_version: PROTOCOL_VERSION,
+        firmware_version: FirmwareVersion {
+            major: 1,
+            minor: 2,
+            patch: 3,
+        },
+        serial: [0xab; DeviceInfo::SERIAL_LEN],
+    };
+
+    pub fn new(bus: FakeBus) -> Self {
+        Self(Arc::new(Mutex::new(Plugged {
+            bus,
+            events: VecDeque::new(),
+            unplugged: false,
+            begin: Instant::now(),
+            waker: None,
+        })))
+    }
+
+    fn plugged(&self) -> MutexGuard<'_, Plugged> {
+        self.0.lock().unwrap()
+    }
+
+    /// Looks at the bus, or changes something on it.
+    pub fn with_bus<T>(&self, look: impl FnOnce(&mut FakeBus) -> T) -> T {
+        let mut plugged = self.plugged();
+        let result = look(&mut plugged.bus);
+        plugged.wake();
+        result
+    }
+
+    pub fn report(&self, events: impl IntoIterator<Item = BusEvent>) {
+        let mut plugged = self.plugged();
+        plugged.events.extend(events);
+        plugged.wake();
+    }
+
+    pub fn unplug(&self) {
+        let mut plugged = self.plugged();
+        plugged.unplugged = true;
+        plugged.wake();
+    }
+
+    /// Whether a session still owns a clone.
+    pub fn is_in_use(&self) -> bool {
+        Arc::strong_count(&self.0) > 1
+    }
+}
+
+impl Plugged {
+    fn wake(&mut self) {
+        if let Some(waker) = self.waker.take() {
+            waker.wake();
+        }
+    }
+
+    fn next_event(&mut self) -> Option<TimedEvent> {
+        let time_us = self.begin.elapsed().as_micros() as u64;
+        let event = self.events.pop_front().or_else(|| {
+            let frame = self.bus.next_frame()?;
+            Some(BusEvent::Frame {
+                timestamp_us: time_us as u32,
+                frame: can_usb_protocol::Frame::new(frame.id(), frame.data()).unwrap(),
+            })
+        })?;
+
+        Some(TimedEvent { time_us, event })
+    }
+
+    /// `result` if there is one. Otherwise `cx` is woken at the next change.
+    fn ready<T>(&mut self, result: Option<T>, cx: &mut Context<'_>) -> Poll<Result<T, End>> {
+        if self.unplugged {
+            return Poll::Ready(Err(End::Unplugged));
+        }
+        if result.is_none() {
+            self.waker = Some(cx.waker().clone());
+        }
+        result.map_or(Poll::Pending, |result| Poll::Ready(Ok(result)))
+    }
+}
+
+impl Interface for FakeInterface {
+    fn poll_event(&mut self, cx: &mut Context<'_>) -> Poll<Result<TimedEvent, End>> {
+        let mut plugged = self.plugged();
+        let event = plugged.next_event();
+        plugged.ready(event, cx)
+    }
+
+    fn poll_send(
+        &mut self,
+        frame: &can_usb_protocol::Frame,
+        cx: &mut Context<'_>,
+    ) -> Poll<Result<(), End>> {
+        let FrameId::Standard(id) = frame.id() else {
+            panic!("the manager sends only standard frames");
+        };
+        let frame = Frame::new(id, frame.data()).unwrap();
+
+        let mut plugged = self.plugged();
+        let taken = plugged.bus.take(&frame).then_some(());
+        plugged.ready(taken, cx)
+    }
+
+    fn poll_flush(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), End>> {
+        self.plugged().ready(Some(()), cx)
     }
 }

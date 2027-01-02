@@ -1,50 +1,78 @@
-//! [`Bus`] over the CAN/USB interface.
+//! Sessions over the CAN/USB interface. [`Session::connect`] is the only code
+//! of the manager that opens a real interface.
 
-use crate::bus::{Bus, BusError, Frame};
-use can_usb_host::UsbCanDevice;
-use can_usb_protocol::{BusEvent, FrameId};
+use std::future::Future;
+use std::pin::pin;
+use std::task::{Context, Poll};
 
-pub struct UsbBus {
-    device: UsbCanDevice,
-}
+use can_usb_host::{Error, TimedEvent, Transport, UsbCanDevice};
+use can_usb_protocol::Frame;
 
-impl UsbBus {
+use crate::session::{ConnectError, End, Interface, Session};
+
+impl Session {
     /// Opens the first CAN/USB interface found and starts its bus at
     /// 500 kbit/s in normal mode.
-    pub fn open() -> Result<Self, BusError> {
-        let info =
-            UsbCanDevice::find().ok_or_else(|| error(can_usb_host::Error::DeviceNotFound))?;
-        let device = UsbCanDevice::open(info).map_err(error)?;
+    pub async fn connect() -> Result<Self, ConnectError> {
+        Self::open(async || {
+            let device = UsbCanDevice::find().ok_or(Error::DeviceNotFound)?;
+            let device = UsbCanDevice::open(device)?;
+            let info = device.device_info().await?;
 
-        Ok(Self { device })
+            Ok((device, info))
+        })
+        .await
     }
 }
 
-fn error(error: impl std::error::Error + Send + Sync + 'static) -> BusError {
-    BusError(Box::new(error))
-}
-
-impl Bus for UsbBus {
-    /// Returns once the interface has taken the frame, as one packet of its
-    /// own, so a caller's timeout covers the transfer.
-    async fn send(&mut self, frame: &Frame) -> Result<(), BusError> {
-        let frame = can_usb_protocol::Frame::new(frame.id(), frame.data()).map_err(error)?;
-
-        self.device.send(&frame).await.map_err(error)?;
-        self.device.flush().await.map_err(error)
-    }
-
-    /// Error frames on the bus are not failures of the interface; they are
-    /// skipped like extended frames. A node that does not answer shows up as
-    /// a timeout in the caller.
-    async fn receive(&mut self) -> Result<Frame, BusError> {
-        loop {
-            if let BusEvent::Frame { frame, .. } = self.device.receive().await.map_err(error)?
-                && let FrameId::Standard(id) = frame.id()
-                && let Some(frame) = Frame::new(id, frame.data())
-            {
-                return Ok(frame);
-            }
+impl From<Error> for ConnectError {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::DeviceNotFound => Self::NotFound,
+            Error::InUse => Self::InUse,
+            error => Self::Interface(error),
         }
+    }
+}
+
+impl From<Error> for End {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::Disconnected => Self::Unplugged,
+            error => Self::Failed(error.to_string()),
+        }
+    }
+}
+
+/// Each call of the library is cancel-safe and keeps nothing in its future, so
+/// a new future for every poll picks up where the last one stopped.
+impl<T: Transport> Interface for UsbCanDevice<T> {
+    fn poll_event(&mut self, cx: &mut Context<'_>) -> Poll<Result<TimedEvent, End>> {
+        pin!(self.receive_timed()).poll(cx).map_err(End::from)
+    }
+
+    fn poll_send(&mut self, frame: &Frame, cx: &mut Context<'_>) -> Poll<Result<(), End>> {
+        pin!(self.send(frame)).poll(cx).map_err(End::from)
+    }
+
+    fn poll_flush(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), End>> {
+        pin!(self.flush()).poll(cx).map_err(End::from)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_interface_differs_from_one_in_use() {
+        assert!(matches!(
+            ConnectError::from(Error::DeviceNotFound),
+            ConnectError::NotFound
+        ));
+        assert!(matches!(
+            ConnectError::from(Error::InUse),
+            ConnectError::InUse
+        ));
     }
 }

@@ -1,0 +1,759 @@
+//! A connection to the bus that several parts of a program share.
+//!
+//! A [`Session`] owns the CAN interface on a thread of its own. Everything it
+//! hears goes to every [`Listener`]. Sending takes a [`Claim`], and there is
+//! one at a time, so that two requests never mix on the bus.
+
+use std::future::{Future, poll_fn};
+use std::io;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::task::{Context, Poll, ready};
+use std::thread;
+
+use can_usb_host::TimedEvent;
+use can_usb_protocol::{BusEvent, DeviceInfo, FrameId};
+use tokio::runtime::{self, Handle};
+use tokio::sync::broadcast::{self, error::RecvError};
+use tokio::sync::{mpsc, oneshot, watch};
+use tokio::task::JoinHandle;
+
+use crate::bus::{Bus, BusError, Frame};
+
+/// Events a listener can be behind before it loses the oldest ones. A full bus
+/// at 500 kbit/s carries about 4000 frames of eight bytes in a second.
+pub const LISTENER_EVENTS: usize = 4096;
+
+/// What a session runs on, such as the CAN/USB interface.
+///
+/// Each method wakes `cx` when it may have more to say. Every error ends the
+/// session.
+pub trait Interface {
+    /// The next thing that happened on the bus.
+    fn poll_event(&mut self, cx: &mut Context<'_>) -> Poll<Result<TimedEvent, End>>;
+
+    /// Takes `frame`. Pending means that it has not been taken.
+    fn poll_send(
+        &mut self,
+        frame: &can_usb_protocol::Frame,
+        cx: &mut Context<'_>,
+    ) -> Poll<Result<(), End>>;
+
+    /// Ready when every frame taken has reached the interface.
+    fn poll_flush(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), End>>;
+}
+
+/// Why no session could be started.
+#[derive(Debug, thiserror::Error)]
+pub enum ConnectError {
+    #[error("no CAN/USB interface is plugged in")]
+    NotFound,
+    #[error("another program is using the CAN/USB interface")]
+    InUse,
+    #[error("CAN/USB interface: {0}")]
+    Interface(can_usb_host::Error),
+    #[error("could not start the session: {0}")]
+    Thread(#[from] io::Error),
+}
+
+/// Whether a session has its interface.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum State {
+    /// The firmware version and the serial number are those of the interface.
+    Connected(DeviceInfo),
+    /// The interface is free. A session does not come back from this.
+    Ended(End),
+}
+
+impl State {
+    pub fn has_ended(&self) -> bool {
+        matches!(self, Self::Ended(_))
+    }
+}
+
+/// Why a session ended.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum End {
+    #[error("the program disconnected")]
+    Disconnected,
+    #[error("the interface was unplugged or reset")]
+    Unplugged,
+    #[error("{0}")]
+    Failed(String),
+}
+
+impl From<End> for BusError {
+    fn from(end: End) -> Self {
+        Self(Box::new(end))
+    }
+}
+
+/// Another part of the program has the [`Claim`]. Holds what it is doing.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("the bus is busy: {0}")]
+pub struct Busy(pub String);
+
+/// A connection to the bus. It ends when this is dropped.
+///
+/// Every method works from any executor.
+pub struct Session {
+    events: Listener,
+    requests: mpsc::Sender<Request>,
+    state: watch::Receiver<State>,
+    user: User,
+    runtime: Handle,
+    /// A clone in every task keeps the thread alive until the task is done.
+    tasks: mpsc::Sender<()>,
+    /// Ends the session when it is dropped.
+    _stop: oneshot::Sender<()>,
+}
+
+impl Session {
+    /// Starts a thread, opens an interface on it with `open`, and runs the
+    /// session there.
+    pub async fn open<I: Interface>(
+        open: impl AsyncFnOnce() -> Result<(I, DeviceInfo), ConnectError> + Send + 'static,
+    ) -> Result<Self, ConnectError> {
+        let (opened, session) = oneshot::channel();
+
+        thread::Builder::new()
+            .name("can-session".into())
+            .spawn(move || {
+                let runtime = match runtime::Builder::new_current_thread().enable_time().build() {
+                    Ok(runtime) => runtime,
+                    Err(error) => return drop(opened.send(Err(error.into()))),
+                };
+
+                runtime.block_on(async {
+                    match open().await {
+                        Ok((interface, info)) => {
+                            let (session, run) = Self::start(interface, info);
+                            // Dropped when nobody waits for it, which ends it.
+                            drop(opened.send(Ok(session)));
+                            run.await;
+                        }
+                        Err(error) => drop(opened.send(Err(error))),
+                    }
+                });
+            })?;
+
+        session
+            .await
+            .unwrap_or_else(|_| Err(io::Error::other("its thread stopped").into()))
+    }
+
+    /// A session on the current runtime. It runs while the future is polled.
+    fn start<I: Interface>(
+        interface: I,
+        info: DeviceInfo,
+    ) -> (Self, impl Future<Output = ()> + use<I>) {
+        let (events, listener) = broadcast::channel(LISTENER_EVENTS);
+        let (requests, next_request) = mpsc::channel(1);
+        let (state, watch) = watch::channel(State::Connected(info));
+        let (stop, stopped) = oneshot::channel();
+        let (tasks, mut running) = mpsc::channel(1);
+
+        let session = Self {
+            events: Listener(listener),
+            requests,
+            state: watch,
+            user: User::default(),
+            runtime: Handle::current(),
+            tasks,
+            _stop: stop,
+        };
+        let driver = Driver {
+            interface,
+            events,
+            requests: next_request,
+            sending: None,
+            stopped,
+        };
+        let run = async move {
+            // `run` drops the interface, so it is free when the state says so.
+            let end = driver.run().await;
+            state.send_replace(State::Ended(end));
+
+            while running.recv().await.is_some() {}
+        };
+
+        (session, run)
+    }
+
+    /// Hears everything on the bus from now on.
+    pub fn listen(&self) -> Listener {
+        self.events.clone()
+    }
+
+    /// Takes the bus for sending, until the claim is dropped. `purpose` is what
+    /// others are told in the meantime, such as "Updating the display".
+    pub fn claim(&self, purpose: impl Into<String>) -> Result<Claim, Busy> {
+        Ok(Claim {
+            _turn: self.user.take_turn(purpose.into())?,
+            listener: self.listen(),
+            requests: self.requests.clone(),
+            state: self.state.clone(),
+        })
+    }
+
+    /// The state now and its changes.
+    pub fn state(&self) -> watch::Receiver<State> {
+        self.state.clone()
+    }
+
+    /// Runs `task` on the thread of the session, for a program without a tokio
+    /// runtime of its own. [`update`](crate::update::update) needs one for its
+    /// timeouts. The task shares the thread with the bus, so it must not block.
+    ///
+    /// The task is not stopped when the session ends. Its claim and its
+    /// listeners then tell it.
+    pub fn spawn<F>(&self, task: F) -> JoinHandle<F::Output>
+    where
+        F: Future<Output: Send> + Send + 'static,
+    {
+        let running = self.tasks.clone();
+
+        self.runtime.spawn(async move {
+            let _running = running;
+            task.await
+        })
+    }
+
+    /// Ends the session and waits until it has let go of the interface.
+    pub async fn disconnect(self) {
+        let mut state = self.state();
+        drop(self);
+        // An error means that the thread is gone, and the interface with it.
+        let _ = state.wait_for(State::has_ended).await;
+    }
+}
+
+/// Something that reached a [`Listener`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Heard {
+    Event(TimedEvent),
+    /// The listener was too slow and lost this many events. The ones after
+    /// them follow.
+    Missed(u64),
+}
+
+/// Hears everything on the bus: frames, bus errors, changes of the bus state,
+/// and frames that the interface lost. It does not hold up the session or the
+/// other listeners.
+///
+/// A clone hears what comes after it was made.
+pub struct Listener(broadcast::Receiver<TimedEvent>);
+
+impl Listener {
+    /// Waits for the next event. `None` means that the session has ended. A
+    /// dropped call has not lost an event.
+    pub async fn next(&mut self) -> Option<Heard> {
+        match self.0.recv().await {
+            Ok(event) => Some(Heard::Event(event)),
+            Err(RecvError::Lagged(missed)) => Some(Heard::Missed(missed)),
+            Err(RecvError::Closed) => None,
+        }
+    }
+}
+
+impl Clone for Listener {
+    fn clone(&self) -> Self {
+        Self(self.0.resubscribe())
+    }
+}
+
+/// The right to send on the bus of a [`Session`]. It receives what comes after
+/// it was made.
+pub struct Claim {
+    _turn: Turn,
+    listener: Listener,
+    requests: mpsc::Sender<Request>,
+    state: watch::Receiver<State>,
+}
+
+impl Claim {
+    /// Why the session ended.
+    async fn end(&mut self) -> BusError {
+        match self.state.wait_for(State::has_ended).await.as_deref() {
+            Ok(State::Ended(end)) => end.clone(),
+            _ => End::Failed("the session stopped".into()),
+        }
+        .into()
+    }
+}
+
+impl Bus for Claim {
+    /// The frames go to the session together, so a block of an update does not
+    /// wait for its thread once per frame.
+    async fn send(&mut self, frames: &[Frame]) -> Result<(), BusError> {
+        let frames = frames
+            .iter()
+            .map(|frame| can_usb_protocol::Frame::new(frame.id(), frame.data()))
+            .collect::<Result<_, _>>()
+            .map_err(|error| BusError(Box::new(error)))?;
+        let (taken, all_taken) = oneshot::channel();
+        let request = Request {
+            frames,
+            sent: 0,
+            taken,
+        };
+
+        if self.requests.send(request).await.is_ok() && all_taken.await.is_ok() {
+            Ok(())
+        } else {
+            Err(self.end().await)
+        }
+    }
+
+    /// Everything but standard frames is skipped, also what this lost by being
+    /// too slow. A missing answer shows up as a timeout in the caller.
+    async fn receive(&mut self) -> Result<Frame, BusError> {
+        while let Some(heard) = self.listener.next().await {
+            if let Heard::Event(event) = heard
+                && let BusEvent::Frame { frame, .. } = event.event
+                && let FrameId::Standard(id) = frame.id()
+                && let Some(frame) = Frame::new(id, frame.data())
+            {
+                return Ok(frame);
+            }
+        }
+
+        Err(self.end().await)
+    }
+}
+
+/// What the holder of the [`Claim`] is doing, if there is one.
+#[derive(Clone, Default)]
+struct User(Arc<Mutex<Option<String>>>);
+
+impl User {
+    fn purpose(&self) -> MutexGuard<'_, Option<String>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn take_turn(&self, purpose: String) -> Result<Turn, Busy> {
+        let mut user = self.purpose();
+        match &*user {
+            Some(purpose) => Err(Busy(purpose.clone())),
+            None => {
+                *user = Some(purpose);
+                Ok(Turn(self.clone()))
+            }
+        }
+    }
+}
+
+/// Lets the next one claim the bus when it is dropped.
+struct Turn(User);
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        *self.0.purpose() = None;
+    }
+}
+
+/// Frames to send, from a [`Claim`].
+struct Request {
+    frames: Vec<can_usb_protocol::Frame>,
+    /// How many of them the interface has taken.
+    sent: usize,
+    /// Told when it has all of them. Closed when the caller gives up.
+    taken: oneshot::Sender<()>,
+}
+
+/// The side of the session that has the interface.
+struct Driver<I> {
+    interface: I,
+    events: broadcast::Sender<TimedEvent>,
+    requests: mpsc::Receiver<Request>,
+    sending: Option<Request>,
+    stopped: oneshot::Receiver<()>,
+}
+
+impl<I: Interface> Driver<I> {
+    async fn run(mut self) -> End {
+        poll_fn(|cx| self.poll(cx)).await
+    }
+
+    /// Receives and sends by turns. Waiting for one must not stop the other: on
+    /// a bus where no node acknowledges, sending waits forever while the bus
+    /// errors keep coming.
+    fn poll(&mut self, cx: &mut Context<'_>) -> Poll<End> {
+        loop {
+            if Pin::new(&mut self.stopped).poll(cx).is_ready() {
+                return Poll::Ready(End::Disconnected);
+            }
+
+            let event = self.interface.poll_event(cx);
+            let sent = self.poll_requests(cx);
+            if event.is_pending() && sent.is_pending() {
+                return Poll::Pending;
+            }
+
+            if let Poll::Ready(event) = event {
+                match event {
+                    // An error means that nobody listens.
+                    Ok(event) => drop(self.events.send(event)),
+                    Err(end) => return Poll::Ready(end),
+                }
+            }
+            if let Poll::Ready(Err(end)) = sent {
+                return Poll::Ready(end);
+            }
+        }
+    }
+
+    /// Ready when a request is done with, whether it was sent or given up.
+    fn poll_requests(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), End>> {
+        let mut request = match self.sending.take() {
+            Some(request) => request,
+            None => match ready!(self.requests.poll_recv(cx)) {
+                Some(request) => request,
+                // The session is gone too, so `stopped` ends this.
+                None => return Poll::Pending,
+            },
+        };
+
+        if request.taken.poll_closed(cx).is_ready() {
+            return Poll::Ready(Ok(()));
+        }
+
+        match self.poll_request(&mut request, cx) {
+            Poll::Ready(Ok(())) => {
+                // An error means that the caller gave up at the last moment.
+                let _ = request.taken.send(());
+                Poll::Ready(Ok(()))
+            }
+            Poll::Ready(Err(end)) => Poll::Ready(Err(end)),
+            Poll::Pending => {
+                self.sending = Some(request);
+                Poll::Pending
+            }
+        }
+    }
+
+    fn poll_request(
+        &mut self,
+        request: &mut Request,
+        cx: &mut Context<'_>,
+    ) -> Poll<Result<(), End>> {
+        while let Some(frame) = request.frames.get(request.sent) {
+            ready!(self.interface.poll_send(frame, cx))?;
+            request.sent += 1;
+        }
+
+        self.interface.poll_flush(cx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fake::{FakeBus, FakeInterface, FakeNode, NodeState};
+    use crate::update::tests::image;
+    use crate::update::{Step, Timeouts, UpdateError, update};
+    use boot_protocol::{Command, NodeId};
+    use can_usb_protocol::BusState;
+    use std::time::Duration;
+    use tokio::time::{Instant, timeout};
+
+    const NODE: NodeId = NodeId::MASTER;
+
+    fn interface(state: NodeState) -> FakeInterface {
+        FakeInterface::new(FakeBus::new(FakeNode::new(NODE, 120 * 1024, state)))
+    }
+
+    /// A session on the runtime of the test, so that it shares its clock.
+    fn session(interface: &FakeInterface) -> Session {
+        let (session, run) = Session::start(interface.clone(), FakeInterface::INFO);
+        tokio::spawn(run);
+        session
+    }
+
+    fn lost(lost: u16) -> BusEvent {
+        BusEvent::Overrun {
+            timestamp_us: 0,
+            lost,
+        }
+    }
+
+    async fn ended(session: &Session) -> End {
+        match &*session
+            .state()
+            .wait_for(State::has_ended)
+            .await
+            .expect("the session says why it ended")
+        {
+            State::Ended(end) => end.clone(),
+            State::Connected(_) => unreachable!(),
+        }
+    }
+
+    /// Everything `listener` hears until the session ends.
+    async fn rest(mut listener: Listener) -> Vec<Heard> {
+        let mut heard = Vec::new();
+        while let Some(next) = listener.next().await {
+            heard.push(next);
+        }
+        heard
+    }
+
+    /// A program without tokio, like the window, updates a node on the thread
+    /// of the session. This one runs on the real clock.
+    #[test]
+    fn runs_an_update_on_its_own_thread_for_another_executor() {
+        let without_timers = runtime::Builder::new_current_thread().build().unwrap();
+        let fake = interface(NodeState::Wakeup);
+        let opened = fake.clone();
+
+        without_timers.block_on(async {
+            let session = Session::open(async move || Ok((opened, FakeInterface::INFO)))
+                .await
+                .unwrap();
+            let mut bus = session.claim("Updating").unwrap();
+
+            session
+                .spawn(async move {
+                    let timeouts = Timeouts {
+                        probe_interval: Duration::from_millis(10),
+                        start: Duration::from_millis(10),
+                        ..Timeouts::default()
+                    };
+                    update(&mut bus, NODE, &image(4000), &timeouts, |_| {}).await
+                })
+                .await
+                .unwrap()
+                .unwrap();
+            session.disconnect().await;
+        });
+
+        assert!(fake.with_bus(|bus| bus.node.running()).is_some());
+        assert!(!fake.is_in_use());
+    }
+
+    #[tokio::test]
+    async fn a_task_can_tell_why_the_session_ended() {
+        let fake = interface(NodeState::Off);
+        let opened = fake.clone();
+        let session = Session::open(async move || Ok((opened, FakeInterface::INFO)))
+            .await
+            .unwrap();
+        let mut bus = session.claim("Waiting").unwrap();
+        let task = session.spawn(async move { bus.receive().await });
+
+        fake.unplug();
+
+        assert_eq!(
+            task.await.unwrap().unwrap_err().to_string(),
+            "CAN interface: the interface was unplugged or reset"
+        );
+    }
+
+    #[tokio::test]
+    async fn tells_why_it_could_not_open() {
+        for error in [ConnectError::NotFound, ConnectError::InUse] {
+            let expected = error.to_string();
+            let result = Session::open(async move || Err::<(FakeInterface, _), _>(error)).await;
+
+            assert_eq!(result.err().unwrap().to_string(), expected);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn every_listener_hears_everything_with_its_time() {
+        let fake = interface(NodeState::Off);
+        let session = session(&fake);
+        let listeners = [session.listen(), session.listen()];
+        let events = [
+            BusEvent::Frame {
+                timestamp_us: 1,
+                frame: can_usb_protocol::Frame::new(0x123u16, &[1, 2]).unwrap(),
+            },
+            BusEvent::BusError {
+                timestamp_us: 2,
+                error: can_usb_protocol::BusError::Acknowledge,
+            },
+            BusEvent::BusState {
+                timestamp_us: 3,
+                state: BusState::ErrorPassive,
+                tec: 128,
+                rec: 0,
+            },
+            lost(7),
+        ];
+
+        tokio::time::sleep(Duration::from_millis(5)).await;
+        fake.report(events);
+        tokio::time::sleep(Duration::from_millis(5)).await;
+        session.disconnect().await;
+
+        let expected = events.map(|event| {
+            Heard::Event(TimedEvent {
+                time_us: 5000,
+                event,
+            })
+        });
+        for listener in listeners {
+            assert_eq!(rest(listener).await, expected);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_slow_listener_loses_events_without_holding_up_another() {
+        let fake = interface(NodeState::Off);
+        let session = session(&fake);
+        let slow = session.listen();
+        let mut quick = session.listen();
+
+        for _ in 0..3 {
+            fake.report((0..LISTENER_EVENTS).map(|_| lost(1)));
+            for _ in 0..LISTENER_EVENTS {
+                assert!(matches!(quick.next().await, Some(Heard::Event(_))));
+            }
+        }
+        session.disconnect().await;
+
+        let heard = rest(slow).await;
+        assert_eq!(heard[0], Heard::Missed(2 * LISTENER_EVENTS as u64));
+        assert_eq!(heard.len(), 1 + LISTENER_EVENTS);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn one_at_a_time_may_send() {
+        let session = session(&interface(NodeState::Off));
+
+        let claim = session.claim("Updating the display").unwrap();
+        let busy = session.claim("Reading parameters").err().unwrap();
+        assert_eq!(busy.to_string(), "the bus is busy: Updating the display");
+
+        drop(claim);
+        assert!(session.claim("Reading parameters").is_ok());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_listener_hears_the_answers_during_an_update() {
+        let fake = interface(NodeState::Wakeup);
+        let session = session(&fake);
+        let listener = session.listen();
+        let mut bus = session.claim("Updating").unwrap();
+        let image = image(8000);
+
+        update(&mut bus, NODE, &image, &Timeouts::default(), |_| {})
+            .await
+            .unwrap();
+        session.disconnect().await;
+
+        let (running, blocks) =
+            fake.with_bus(|bus| (bus.node.running(), bus.node.blocks_written()));
+        assert_eq!(running, Some(image.version()));
+        // The wakeup frame, and an answer to the probe, the erase and each block.
+        assert_eq!(rest(listener).await.len(), 3 + blocks);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn says_which_interface_it_has_until_it_is_unplugged() {
+        let fake = interface(NodeState::Off);
+        let session = session(&fake);
+        let mut listener = session.listen();
+        assert_eq!(
+            *session.state().borrow(),
+            State::Connected(FakeInterface::INFO)
+        );
+
+        fake.unplug();
+
+        assert_eq!(ended(&session).await, End::Unplugged);
+        assert_eq!(listener.next().await, None);
+        assert!(!fake.is_in_use());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_update_fails_when_the_interface_is_unplugged() {
+        let fake = interface(NodeState::Wakeup);
+        let session = session(&fake);
+        let mut bus = session.claim("Updating").unwrap();
+
+        let result = update(&mut bus, NODE, &image(8000), &Timeouts::default(), |step| {
+            if matches!(step, Step::Programming { done, .. } if done > 0) {
+                fake.unplug();
+            }
+        })
+        .await;
+
+        let Err(UpdateError::Bus(error)) = result else {
+            panic!("{result:?}");
+        };
+        assert_eq!(
+            error.to_string(),
+            "CAN interface: the interface was unplugged or reset"
+        );
+        assert_eq!(fake.with_bus(|bus| bus.node.state()), NodeState::Bootloader);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn disconnecting_ends_a_wait_for_an_answer_and_frees_the_interface() {
+        let fake = interface(NodeState::Off);
+        let session = session(&fake);
+        let mut bus = session.claim("Waiting").unwrap();
+        let answer = tokio::spawn(async move { bus.receive().await });
+        tokio::task::yield_now().await;
+        assert!(fake.is_in_use());
+
+        session.disconnect().await;
+
+        assert!(!fake.is_in_use());
+        assert_eq!(
+            answer.await.unwrap().unwrap_err().to_string(),
+            "CAN interface: the program disconnected"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn dropping_the_session_frees_the_interface() {
+        let fake = interface(NodeState::Off);
+        let session = session(&fake);
+        let mut state = session.state();
+
+        drop(session);
+
+        let state = state.wait_for(State::has_ended).await.unwrap();
+        assert_eq!(*state, State::Ended(End::Disconnected));
+        assert!(!fake.is_in_use());
+    }
+
+    /// Nobody acknowledges, so the interface fills up and the send waits. The
+    /// bus errors still reach the listeners, and what the caller gave up on is
+    /// not sent when a node turns up later.
+    #[tokio::test(start_paused = true)]
+    async fn a_send_that_waits_forever_does_not_stop_the_listeners() {
+        let fake = interface(NodeState::Off);
+        fake.with_bus(FakeBus::hold_frames_while_off);
+        let session = session(&fake);
+        let mut listener = session.listen();
+        let mut bus = session.claim("Asking").unwrap();
+        let frames = [Frame::command(NODE, &Command::Start); 100];
+        let begin = Instant::now();
+
+        let (sent, heard) =
+            tokio::join!(timeout(Duration::from_secs(1), bus.send(&frames)), async {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                fake.report([lost(1)]);
+                listener.next().await.unwrap();
+                begin.elapsed()
+            });
+
+        assert!(sent.is_err());
+        assert_eq!(heard, Duration::from_millis(500));
+
+        let held = fake.with_bus(|bus| {
+            bus.node.power_on();
+            bus.sent()
+        });
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert!(held < frames.len());
+        assert_eq!(fake.with_bus(|bus| bus.sent()), held);
+
+        bus.send(&frames[..1]).await.unwrap();
+        assert_eq!(fake.with_bus(|bus| bus.sent()), held + 1);
+    }
+}

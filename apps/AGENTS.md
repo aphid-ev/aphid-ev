@@ -16,8 +16,11 @@ programs:
   `manager-core`, where it is tested without a window.
 - Use the shared crates in `crates/` for every message, parameter and protocol
   definition. Do not redefine IDs or layouts here.
-- The core must be testable without hardware: keep the CAN transport behind the
-  `Bus` trait and test against the fake bus.
+- A `Session` owns the CAN interface. Code that only reads takes a `Listener`.
+  Code that sends takes a `Claim`, which is a `Bus`, and drops it when it is
+  done, because there is only one at a time.
+- The core must be testable without hardware: write what sends against the
+  `Bus` trait and test it against the fake bus.
 - A firmware update can leave an ECU without a valid application. Keep the
   update flow resumable and never skip verification steps to simplify the UI.
 - Never open a real CAN interface or write to an ECU unless asked to.

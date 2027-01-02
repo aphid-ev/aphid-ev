@@ -131,17 +131,14 @@ impl UsbCanDevice<NusbTransport> {
     /// Opens the interface and starts its bus with `config`. See
     /// [`connect`](Self::connect).
     pub fn open_with_config(device_info: nusb::DeviceInfo, config: Config) -> Result<Self> {
-        let device = device_info
-            .open()
-            .wait()
-            .map_err(Error::CouldNotOpenDevice)?;
+        let device = device_info.open().wait().map_err(Error::from_open)?;
 
         let interface = device
             .claim_interface(INTERFACE)
             .wait()
-            .map_err(Error::CouldNotOpenDevice)?;
+            .map_err(Error::from_open)?;
 
-        let transport = NusbTransport::new(interface).map_err(Error::CouldNotOpenDevice)?;
+        let transport = NusbTransport::new(interface).map_err(Error::from_open)?;
 
         Self::open_transport(transport, config)
     }

@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use boot_protocol::{EcuType, ImageError, NodeId, SemVer, UnknownEcu};
 use clap::{Parser, Subcommand};
+use manager_core::session::Session;
 use manager_core::update::{self, BadImage, Image, Step, Timeouts};
-use manager_core::usb::UsbBus;
 
 /// Manage the ECUs over CAN through the CAN/USB interface.
 #[derive(Parser)]
@@ -73,11 +73,15 @@ async fn flash(node: u8, wait: u64, path: &PathBuf) -> Result<(), String> {
         println!("The image does not say which ECU it is for. Check that it fits the node.");
     }
 
-    let mut bus = UsbBus::open().map_err(|e| e.to_string())?;
+    let session = Session::connect().await.map_err(|e| e.to_string())?;
+    let mut bus = session
+        .claim(format!("Updating node {}", node.get()))
+        .map_err(|e| e.to_string())?;
 
-    update::update(&mut bus, node, &image, &timeouts, |step| report(node, step))
-        .await
-        .map_err(|e| e.to_string())
+    let result = update::update(&mut bus, node, &image, &timeouts, |step| report(node, step)).await;
+    session.disconnect().await;
+
+    result.map_err(|e| e.to_string())
 }
 
 fn report(node: NodeId, step: Step) {
