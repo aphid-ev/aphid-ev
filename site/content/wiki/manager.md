@@ -243,6 +243,10 @@ log has ended, until the user disconnects.
   only says that there are some.
 - The limits and the default are beside the value. The window does not send a value outside the limits. When
   the ECU refuses a value, the row says why.
+- A value that is not the default has a small button beside the default, which restores it. The ECU uses the
+  default at once, and it is not saved. The calibration of the pedal has a sign there and no button, because it is
+  measured in each car. The odometer has neither.
+- "Not the default" counts these values, and its tick limits the list to them.
 - A value that can only be changed in the safe state has a lock. A value that the ECU measures has a
   button for that and no field.
 - A parameter that the firmware does not have is marked. A warning says when the ECU and the manager have

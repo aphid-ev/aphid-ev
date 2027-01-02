@@ -37,6 +37,8 @@ pub(super) struct Parameters {
     target: Option<Target>,
     rows: Vec<Row>,
     search: Entity<InputState>,
+    /// Shows only the values that are not the default.
+    only_not_default: bool,
     /// What the ECU said last. `None` until it has been read.
     info: Option<Info>,
     /// What to do next, in this order.
@@ -101,6 +103,20 @@ impl Row {
             from: Some(from),
             to,
         })
+    }
+
+    /// The default, when the ECU uses another value. A value that it changes
+    /// itself, such as the odometer, has no default to compare with.
+    fn other_default(&self) -> Option<Value> {
+        let value = self.value?.ok()?;
+        let default = self.parameter.range.default();
+        (value != default && self.parameter.persistence == Persistence::Saved).then_some(default)
+    }
+
+    /// Whether the default is a good value for this car. What needs the safe state
+    /// is the calibration of the pedal, which is measured in each car.
+    fn can_restore(&self) -> bool {
+        self.parameter.access == Access::Always
     }
 
     fn matches(&self, search: &str) -> bool {
@@ -187,6 +203,7 @@ impl Parameters {
             target,
             rows,
             search,
+            only_not_default: false,
             info: None,
             queue: VecDeque::new(),
             running: None,
@@ -337,6 +354,16 @@ impl Parameters {
             Err(error) => row.error = Some(capitalized(format!("{error}. Nothing was sent."))),
         }
         cx.notify();
+    }
+
+    /// Uses the default of one parameter, without saving it.
+    fn restore(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let row = &mut self.rows[index];
+        if let Some(default) = row.other_default().filter(|_| row.can_restore()) {
+            row.error = None;
+            let job = Job::Write(row.parameter, default);
+            self.start(job, window, cx);
+        }
     }
 
     /// The stored values of everything that the page can change back.
@@ -514,6 +541,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     const REST: usize = 1;
+    const FULL: usize = 2;
     const TORQUE: usize = 8;
     const START: usize = 9;
     const ODOMETER: usize = 26;
@@ -787,6 +815,71 @@ mod tests {
         assert!(test.shows("14"));
         assert!(!test.has("undo"), "it cannot be written back");
         assert!(test.has("save"));
+    }
+
+    #[gpui::test]
+    fn restores_one_default_without_saving_it(cx: &mut TestAppContext) {
+        let mut test = open(cx);
+        assert!(!test.has(("restore", TORQUE)), "it has its default");
+        test.write(TORQUE, "100");
+        test.click("save");
+        test.wait_until_idle();
+
+        // The mark is not about saving.
+        assert!(test.has(("restore", TORQUE)));
+        test.enter(TORQUE, "120");
+        test.click(("restore", TORQUE));
+        test.wait_until_idle();
+
+        assert_eq!(test.in_use(TORQUE), 150_000);
+        assert_eq!(test.field(TORQUE), "150");
+        assert!(!test.has(("restore", TORQUE)));
+        assert!(test.shows("Not saved, was 100 Nm"));
+        test.click("undo");
+        test.wait_until_idle();
+        assert_eq!(test.in_use(TORQUE), 100_000);
+        assert!(test.has(("restore", TORQUE)));
+    }
+
+    #[gpui::test]
+    fn a_calibration_is_marked_but_has_no_button_for_its_default(cx: &mut TestAppContext) {
+        let mut test = open(cx);
+        assert!(!test.has(("not-default", REST)));
+
+        test.click(("measure", REST));
+        test.wait_until_idle();
+        test.write(FULL, "80");
+
+        for id in [REST, FULL] {
+            test.search(&id.to_string());
+            assert!(test.has(("not-default", id)), "{id}");
+            assert!(!test.has(("restore", id)), "{id}");
+        }
+    }
+
+    #[gpui::test]
+    fn the_list_can_show_only_what_is_not_the_default(cx: &mut TestAppContext) {
+        let mut test = open(cx);
+        // The ECU counts it up itself.
+        test.write(ODOMETER, "5000");
+        test.search(" ");
+        test.click("only-not-default");
+        assert!(test.shows("Every value is the default"));
+
+        test.click("only-not-default");
+        test.write(TORQUE, "100");
+        test.search(" ");
+        test.click("only-not-default");
+
+        let label = test.window(|window, _| {
+            let tick = window.find("only-not-default");
+            tick.label().map(ToString::to_string)
+        });
+        assert_eq!(label.as_deref(), Some("Not the default (1)"));
+        assert!(test.has(("value", TORQUE)));
+        assert!(!test.has(("value", START)));
+        test.search("odometer");
+        assert!(test.shows("No parameter with this name has another value than its default"));
     }
 
     #[gpui::test]

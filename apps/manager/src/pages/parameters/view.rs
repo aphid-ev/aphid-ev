@@ -1,13 +1,17 @@
 //! How the page looks.
 
 use gpui::{
-    Context, Div, FontWeight, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, Context, Div, FontWeight, Hsla, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div,
+    prelude::FluentBuilder as _, px,
 };
+use gpui_kit::TestSupportExt as _;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Escape, Input};
 use gpui_kit::component::label::Label;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use parameters::{Access, Persistence, Refusal};
 
@@ -110,6 +114,8 @@ impl Status {
 
 impl Parameters {
     fn heading(&self, cx: &Context<Self>) -> Div {
+        let not_default = self.rows.iter().filter_map(Row::other_default).count();
+
         v_flex()
             .gap_4()
             .child(
@@ -167,6 +173,15 @@ impl Parameters {
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.start(Job::Read, window, cx);
                             })),
+                    )
+                    .child(
+                        Checkbox::new("only-not-default")
+                            .label(format!("Not the default ({not_default})"))
+                            .checked(self.only_not_default)
+                            .on_change(cx.listener(|this, checked: &bool, _, cx| {
+                                this.only_not_default = *checked;
+                                cx.notify();
+                            })),
                     ),
             )
     }
@@ -192,11 +207,15 @@ impl Parameters {
             .iter()
             .enumerate()
             .filter(|(_, row)| row.matches(&search))
+            .filter(|(_, row)| !self.only_not_default || row.other_default().is_some())
             .collect();
         if found.is_empty() {
-            return div().child(
-                Label::new("No parameter has this name").text_color(theme.muted_foreground),
-            );
+            let text = match (self.only_not_default, search.is_empty()) {
+                (true, true) => "Every value is the default",
+                (true, false) => "No parameter with this name has another value than its default",
+                (false, _) => "No parameter has this name",
+            };
+            return div().child(Label::new(text).text_color(theme.muted_foreground));
         }
 
         v_flex()
@@ -317,9 +336,44 @@ impl Parameters {
                     .flex_shrink_0()
                     .text_sm()
                     .child(Label::new(row.scale.limits()).text_color(muted))
-                    .child(Label::new(format!("Default {default}")).text_color(muted)),
+                    .child(
+                        h_flex()
+                            .gap_1()
+                            .child(Label::new(format!("Default {default}")).text_color(muted))
+                            .children(Self::not_default(index, row, cx)),
+                    ),
             )
             .child(div().w(px(72.)).flex_shrink_0().children(action))
+    }
+
+    /// Marks a value that is not the default, with a button that restores it where
+    /// that makes sense.
+    fn not_default(index: usize, row: &Row, cx: &Context<Self>) -> Option<AnyElement> {
+        let default = row.scale.with_unit(row.other_default()?);
+        let key = usize::from(row.parameter.id.get());
+
+        Some(if row.can_restore() {
+            Button::new(("restore", key))
+                .icon(Icon::new(IconName::RotateCcw))
+                .ghost()
+                .xsmall()
+                .tooltip(format!("Use the default, {default}, without saving it"))
+                .on_click(cx.listener(move |this, _, window, cx| this.restore(index, window, cx)))
+                .into_any_element()
+        } else {
+            const TEXT: &str = "Not the default, because it is measured in each car";
+            div()
+                .id(("not-default", key))
+                .aria_label(TEXT)
+                .tooltip(|window, cx| Tooltip::new(TEXT).build(window, cx))
+                .child(
+                    Icon::new(IconName::EqualNot)
+                        .xsmall()
+                        .text_color(cx.theme().muted_foreground),
+                )
+                .test_support()
+                .into_any_element()
+        })
     }
 
     /// Tells about changes that the ECU forgets, until they are saved.
