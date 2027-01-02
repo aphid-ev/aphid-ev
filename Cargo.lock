@@ -5037,6 +5037,8 @@ dependencies = [
  "boot-protocol",
  "clap",
  "manager-core",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 

@@ -10,4 +10,6 @@ repository.workspace = true
 boot-protocol = { path = "../../crates/boot-protocol" }
 clap = { version = "4.6.9", features = ["derive"] }
 manager-core = { path = "../manager-core" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.158"
 tokio = { version = "1.54.1", features = ["macros", "rt", "time"] }
