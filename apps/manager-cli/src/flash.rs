@@ -4,11 +4,11 @@ use std::fmt;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use boot_protocol::{EcuType, ImageError, NodeId, UnknownEcu};
+use boot_protocol::{EcuType, NodeId};
 use clap::Args;
 use manager_core::firmware::Firmware;
 use manager_core::session::Purpose;
-use manager_core::update::{BadImage, Image, Step, Timeouts, update};
+use manager_core::update::{BadImage, Image, Rescue, Step, Timeouts, update};
 use serde::Serialize;
 
 use crate::connection::Connection;
@@ -78,7 +78,7 @@ impl Flash {
             catch: Duration::from_secs(self.wait),
             ..Timeouts::default()
         };
-        let progress = Progress::new(self.node, "the same command again");
+        let progress = Progress::new(self.node, "Run the same command again");
         let mut previous = None;
         let result = update(&mut bus, self.node, &image, &timeouts, |step| {
             if let Step::Caught {
@@ -118,7 +118,7 @@ impl Flash {
         };
         let bad_file = |error: String| Failure::failed(format!("{}: {error}", path.display()));
         let bytes = std::fs::read(path).map_err(|error| bad_file(error.to_string()))?;
-        Image::new(bytes).map_err(|error| bad_file(bad_image(error)))
+        Image::new(bytes).map_err(|error| bad_file(error.to_string()))
     }
 
     /// What the command will change.
@@ -146,22 +146,25 @@ impl Flash {
 /// Tells the user about the update of one node.
 pub struct Progress {
     node: NodeId,
-    /// What to run to catch the node at a power-on, as in "run ...".
-    rescue: String,
+    /// How to try again after a rescue, see [`Rescue::advice`].
+    retry: String,
 }
 
 impl Progress {
-    pub fn new(node: NodeId, rescue: impl Into<String>) -> Self {
+    pub fn new(node: NodeId, retry: impl Into<String>) -> Self {
         Self {
             node,
-            rescue: rescue.into(),
+            retry: retry.into(),
         }
     }
 
     pub fn text(&self, step: Step) -> String {
         match step {
             Step::Catching => "Asking the node to reset.".into(),
-            Step::NoAnswer => format!("No answer yet. {}", self.rescue()),
+            Step::NoAnswer => {
+                let advice = Rescue::of(self.node).advice("stop this", &self.retry);
+                format!("No answer yet. {advice}")
+            }
             Step::Caught { wakeup: None } => "Found the node in its bootloader.".into(),
             Step::Caught {
                 wakeup: Some(Ok(old)),
@@ -170,52 +173,12 @@ impl Progress {
                 wakeup: Some(Err(error)),
             } => format!(
                 "Caught the node, without a valid image: {}.",
-                image_error(error)
+                BadImage::from(error)
             ),
             Step::Erasing => "Erasing.".into(),
             Step::Programming { done, total } => format!("Programmed {done} of {total} bytes."),
             Step::Starting => "Starting the application.".into(),
             Step::Done => "Done.".into(),
         }
-    }
-
-    /// How to switch an ECU off and on that ignores the reset request. Only the
-    /// VCM main MCU switches off while this program sends. The VCM holds its
-    /// supply while the supervisor is updated, and traffic on Aphid-CAN keeps
-    /// the others awake.
-    fn rescue(&self) -> String {
-        let rescue = &self.rescue;
-        match self.node.ecu() {
-            Some(EcuType::VcmMain) => {
-                "If the ECU ignores the request, turn the key off, wait 20 s \
-                 and turn it to RUN. This keeps trying."
-                    .into()
-            }
-            Some(EcuType::VcmSupervisor) => format!(
-                "If the ECU ignores the request, stop this, turn the key off and wait 20 s. Run \
-                 {rescue} and then turn the key to RUN."
-            ),
-            Some(EcuType::Bms | EcuType::Display) | None => format!(
-                "If the ECU ignores the request, stop this, turn the key off and wait 20 s. Run \
-                 {rescue} with the key still off. It wakes the ECU."
-            ),
-        }
-    }
-}
-
-fn bad_image(error: BadImage) -> String {
-    match error {
-        BadImage::Invalid(error) => image_error(error).into(),
-        BadImage::UnknownEcu(UnknownEcu(code)) => {
-            format!("the image is for the unknown ECU type {code:#04x}")
-        }
-    }
-}
-
-fn image_error(error: ImageError) -> &'static str {
-    match error {
-        ImageError::Missing => "no image header",
-        ImageError::Length => "the image is not sealed or its length is wrong",
-        ImageError::Checksum => "the image does not match its CRC",
     }
 }

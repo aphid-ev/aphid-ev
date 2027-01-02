@@ -6,6 +6,8 @@
 //! the node in its bootloader, and running the update again resumes it: the
 //! catch step also finds a node that is already waiting in its bootloader.
 
+use std::fmt;
+use std::sync::Arc;
 use std::time::Duration;
 
 use boot_protocol::image::{self, SoftwareCrc32};
@@ -47,7 +49,8 @@ impl Probe {
 /// A sealed application image, checked before anything is sent.
 #[derive(Debug, Clone)]
 pub struct Image {
-    bytes: Vec<u8>,
+    /// Shared, so that a clone is cheap.
+    bytes: Arc<[u8]>,
     version: SemVer,
     ecu: Option<EcuType>,
     crc: u32,
@@ -60,6 +63,21 @@ pub enum BadImage {
     Invalid(ImageError),
     /// It is for a type of ECU this version of the manager does not know.
     UnknownEcu(UnknownEcu),
+}
+
+impl fmt::Display for BadImage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Invalid(ImageError::Missing) => f.write_str("no image header"),
+            Self::Invalid(ImageError::Length) => {
+                f.write_str("the image is not sealed or its length is wrong")
+            }
+            Self::Invalid(ImageError::Checksum) => f.write_str("the image does not match its CRC"),
+            Self::UnknownEcu(UnknownEcu(code)) => {
+                write!(f, "the image is for the unknown ECU type {code:#04x}")
+            }
+        }
+    }
 }
 
 impl From<ImageError> for BadImage {
@@ -85,7 +103,7 @@ impl Image {
         let ecu = header.ecu()?;
 
         Ok(Self {
-            bytes,
+            bytes: bytes.into(),
             version,
             ecu,
             crc: header.crc(),
@@ -218,6 +236,49 @@ pub enum UpdateError {
     NoResponse(&'static str),
     #[error("{command} refused: {error:?}")]
     Refused { command: &'static str, error: Error },
+}
+
+/// How to catch an ECU whose application ignores the reset request, at a
+/// power-on. Most ECUs stay on while an update is tried. The VCM holds its supply
+/// while the supervisor is updated, and traffic on Aphid-CAN keeps a BMS and the
+/// display awake.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rescue {
+    /// It switches off with the key, also while the update is tried.
+    TurnKeyOffAndOn,
+    /// Stop first. The ECU is caught when the key is turned to RUN after a new
+    /// try has begun.
+    RetryAndTurnKeyOn,
+    /// Stop first. A new try wakes the ECU with the key off.
+    RetryWithKeyOff,
+}
+
+impl Rescue {
+    pub fn of(node: NodeId) -> Self {
+        match node.ecu() {
+            Some(EcuType::VcmMain) => Self::TurnKeyOffAndOn,
+            Some(EcuType::VcmSupervisor) => Self::RetryAndTurnKeyOn,
+            Some(EcuType::Bms | EcuType::Display) | None => Self::RetryWithKeyOff,
+        }
+    }
+
+    /// What to do, as sentences. `stop` and `retry` say how in this program, such
+    /// as "stop this" and "Run the same command again".
+    pub fn advice(self, stop: &str, retry: &str) -> String {
+        match self {
+            Self::TurnKeyOffAndOn => "If the ECU ignores the request, turn the key off, wait 20 s \
+                 and turn it to RUN. This keeps trying."
+                .into(),
+            Self::RetryAndTurnKeyOn => format!(
+                "If the ECU ignores the request, {stop}, turn the key off and wait 20 s. {retry} \
+                 and then turn the key to RUN."
+            ),
+            Self::RetryWithKeyOff => format!(
+                "If the ECU ignores the request, {stop}, turn the key off and wait 20 s. {retry} \
+                 with the key still off. It wakes the ECU."
+            ),
+        }
+    }
 }
 
 /// Flashes `image` into `node` and starts it. Sends nothing if the image is
@@ -473,10 +534,7 @@ pub(crate) mod tests {
 
         result.unwrap();
         assert_eq!(node(&mut bus).running(), Some(VERSION));
-        assert_eq!(
-            &node(&mut bus).flash()[..image.len()],
-            image.bytes.as_slice()
-        );
+        assert_eq!(&node(&mut bus).flash()[..image.len()], &image.bytes[..]);
         assert!(steps.contains(&Step::Caught {
             wakeup: Some(Err(ImageError::Missing))
         }));

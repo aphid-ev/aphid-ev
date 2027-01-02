@@ -186,8 +186,8 @@ impl Update {
         let outcomes = plan
             .run(&mut bus, &saved, &Timeouts::default(), |node, step| {
                 // A scan would let the application start before the update.
-                let rescue = format!("`flash --node {}`", node.get());
-                let text = Progress::new(node, rescue).text(step);
+                let retry = format!("Run `flash --node {}`", node.get());
+                let text = Progress::new(node, retry).text(step);
                 output.progress(format!("{}: {text}", describe(node)));
             })
             .await;
