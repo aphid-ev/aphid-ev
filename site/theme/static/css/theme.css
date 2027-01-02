@@ -1763,23 +1763,25 @@ a:hover {
    Tables
    ============================================================ */
 .article table {
-  display: block;
   width: 100%;
-  max-width: 100%;
   margin: var(--sp-5) 0;
-  border-collapse: collapse;
+  /* Not collapsed, or the rounded corners are lost. */
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 14px;
-  overflow-x: auto;
+  overflow: hidden;
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   box-shadow: var(--shadow-sm);
 }
 
-.article table thead,
-.article table tbody {
-  display: table;
-  width: 100%;
+/* A wide table scrolls by itself, and does not widen the page. */
+@media (max-width: 760px) {
+  .article table {
+    display: block;
+    overflow-x: auto;
+  }
 }
 
 .article th,
@@ -2642,7 +2644,7 @@ pre.mermaid svg {
   .page-grid,
   .page-grid-3,
   .page-grid-post {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-6);
   }
 
