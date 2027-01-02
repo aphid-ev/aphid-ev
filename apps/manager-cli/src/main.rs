@@ -10,6 +10,7 @@ mod node;
 mod output;
 mod parameters;
 mod scan;
+mod update;
 
 use std::process::ExitCode;
 
@@ -21,6 +22,7 @@ use flash::Flash;
 use output::{Failure, Output};
 use parameters::Parameters;
 use scan::Scan;
+use update::Update;
 
 /// Manage the ECUs over CAN through the CAN/USB interface.
 ///
@@ -45,6 +47,7 @@ enum Commands {
     Scan(Scan),
     #[command(subcommand)]
     Parameters(Parameters),
+    Update(Update),
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -68,6 +71,7 @@ async fn main() -> ExitCode {
         Commands::Firmware(firmware) => output.finish(Ok(firmware.run())),
         Commands::Flash(flash) => output.finish(flash.run(&args.connection, &output).await),
         Commands::Scan(scan) => output.finish(scan.run(&args.connection).await),
+        Commands::Update(update) => output.finish(update.run(&args.connection, &output).await),
         Commands::Parameters(command) => command.run(&args.connection, &output).await,
     }
 }

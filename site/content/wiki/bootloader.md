@@ -189,14 +189,15 @@ The same procedure works for every ECU:
    cannot close.
 3. Turn the key to RUN. Do not turn it to START.
 4. Connect the [[can-usb]] to the [[Aphid-CAN#service-socket|service socket]] under the dash.
-5. Flash the ECU with its [[#node-ids|node ID]]:
-   `just manager cli flash --node <id> <image>`. It says what it will replace and asks before it
-   starts. To update several ECUs, repeat this step.
-   The order does not matter unless the release notes give one. Leave the key in RUN until the last
-   one is done.
-6. Turn the key off and release the emergency stop. Wait at least 10 s, so that the VCM goes to
+5. Connect the computer to a charger, and keep the 12 V battery charged. An update that loses its supply
+   has to be run again.
+6. Run `manager-cli update` from a manager with [[manager#firmware|firmware inside]]. It
+   [[manager#car-update|updates every ECU that is older]], in the right order, and asks before it starts.
+   To install an image file instead, run `manager-cli flash --node <id> <image>` with the
+   [[#node-ids|node ID]] of the ECU. Leave the key in RUN until the last ECU is done.
+7. Turn the key off and release the emergency stop. Wait at least 10 s, so that the VCM goes to
    sleep. That clears the faults.
-7. Turn the key to RUN and check that no fault is shown.
+8. Turn the key to RUN and check that no fault is shown.
 
 The VCM latches the fault of an open interlock in step 3, and that of a lost BMS when a BMS is
 updated. Both are expected, and both end up in the [[main-firmware#fault-log|fault log]].
@@ -232,7 +233,9 @@ also have taken the main MCU off EV-CAN after a [[Supervisor firmware#faults|fau
 still starts first after every power-on, and it can be caught there:
 
 1. Stop the manager and turn the key off. Wait at least 20 s, so that the ECU goes to sleep.
-2. Run the same command again, with the key still off. A BMS or the display is woken by its first
+2. Run `manager-cli flash --node <id>` with the key still off, and with an image file if the manager has
+   no firmware inside. `update` does not work here, because it first looks for the ECUs and lets the
+   application start. A BMS or the display is woken by its first
    frames, and the update starts.
 3. For one of the MCUs of the VCM, turn the key to RUN within 60 s, before the manager gives up.
 

@@ -3,9 +3,13 @@
 //! otherwise.
 
 use std::fmt;
+use std::fs;
+use std::io::{self, Write as _};
+use std::path::Path;
 use std::str::FromStr;
 
 use boot_protocol::{EcuType, NodeId, SemVer};
+use jiff::tz::TimeZone;
 use jiff::{Timestamp, Unit};
 use parameters::{Access, Info, Parameter, ParameterId, Persistence, Range, Refusal, Value};
 use serde::{Deserialize, Serialize};
@@ -168,6 +172,25 @@ impl Backup {
 
     pub fn header(&self) -> &Header {
         &self.header
+    }
+
+    /// A name for the file that no other backup has, such as
+    /// `front-bms-2027-01-02-141005.toml`. The time is that of the computer.
+    pub fn file_name(&self) -> String {
+        let ecu = self.node.name().unwrap_or("ecu").to_lowercase();
+        let date = self.header.date.to_zoned_datetime(TimeZone::system());
+        format!(
+            "{}-{}.toml",
+            ecu.replace(' ', "-"),
+            date.strftime("%Y-%m-%d-%H%M%S")
+        )
+    }
+
+    /// Writes the file, and does not replace one that exists.
+    pub fn write_new(&self, path: &Path) -> io::Result<()> {
+        let mut file = fs::File::create_new(path)?;
+        file.write_all(self.to_string().as_bytes())?;
+        file.sync_all()
     }
 
     /// How many parameters have a value.

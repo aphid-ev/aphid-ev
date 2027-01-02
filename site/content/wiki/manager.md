@@ -22,7 +22,8 @@ updates and live data are not built yet. This page describes their design.
 | `parameters save` | Makes the ECU keep the values that it uses now |
 | `parameters backup` | Writes every parameter of an ECU to a file |
 | `parameters restore` | Writes the values in such a file back |
-| `flash` | Updates the firmware of one ECU from an image file |
+| `update` | Updates every ECU that is older than the firmware inside the manager |
+| `flash` | Updates the firmware of one ECU from an image file, or from the firmware inside the manager |
 | `firmware` | Lists the firmware inside the manager, with the version, size and CRC of each image |
 
 `scan` follows the rules for [[parameters#versions|app and firmware of different versions]]. `flash` has
@@ -47,6 +48,30 @@ firmware version and the fingerprint of the [[parameters#table|table]]. An exist
 - A value that the ECU measures, such as the rest position of the pedal, has to be measured again.
 - A file from another type of ECU is refused, and so is one from the simulated car for a real ECU. A file from
   the other BMS needs its own confirmation, `--other-board`, because the calibration belongs to one board.
+
+## Update of the car {#car-update}
+
+`update` compares every ECU with the [[#firmware|firmware inside the manager]]. It shows both versions and asks
+before it changes anything. The steps to do at the car are in [[bootloader#update|updating an ECU in the car]].
+
+An ECU gets new firmware when its version is older or when it waits in its bootloader. `--node` chooses single
+ECUs.
+
+1. The parameters of each ECU that will be updated are saved to a [[#backup|file]], in the current directory or the
+   one from `--backup`. An ECU in its bootloader cannot tell its parameters. The command then says so. The update does
+   not change them in the ECU.
+2. The VCM supervisor is updated first, because its frames go through the VCM main MCU. Then come the main MCU,
+   the front BMS, the rear BMS and the display. Without an application in the main MCU, the supervisor
+   cannot be reached, and the main MCU goes first.
+3. After each update the command reads the version back. It lists the parameters that are new and have their default.
+
+The command stops at the first failure and says which ECUs are up to date and which are not. Run it again to go on with the
+rest.
+
+- The main MCU tells the version of the supervisor. When it does not know the version, the supervisor is updated.
+- A newer ECU, or a development build with the same version, is only changed when `--node` names it.
+- An older image needs its own confirmation, `--older`, which `--yes` does not give. A parameter that only the newer
+  firmware has is lost the next time that the parameters are saved.
 
 ## Rules for every command {#rules}
 
@@ -91,7 +116,7 @@ The VCM main MCU, the VCM supervisor and the BMS have an image. Both BMS control
 display has none yet, because it does not run behind the [[bootloader]].
 
 Every other build of the manager has no firmware inside and needs no Arm toolchain. It compares the ECUs with
-its own version, and flashes from an image file.
+its own version, and only flashes from an image file.
 
 # Design of the window {#design}
 

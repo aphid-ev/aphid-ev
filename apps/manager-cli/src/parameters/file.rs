@@ -2,7 +2,6 @@
 
 use std::fmt;
 use std::fs;
-use std::io::Write as _;
 use std::path::PathBuf;
 
 use clap::Args;
@@ -54,11 +53,8 @@ impl Backup {
             })
             .await?;
 
-        fs::File::create_new(&self.file)
-            .and_then(|mut file| {
-                file.write_all(backup.to_string().as_bytes())?;
-                file.sync_all()
-            })
+        backup
+            .write_new(&self.file)
             .map_err(|error| Failure::failed(format!("{path}: {error}")))?;
 
         Ok(BackedUp {

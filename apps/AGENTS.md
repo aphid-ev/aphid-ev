@@ -60,7 +60,8 @@ use it. The types for them are in `output.rs` and `connection.rs`.
 - It cannot connect when there is no interface, when another program has it, or
   when no ECU that the command needs answers. It does not wait for an interface.
 - A command that changes an ECU says what it will change and asks, before it
-  connects. `parameters restore` has to read the ECU first to know that. `--yes` answers for the user. Without it and without a terminal the
+  connects. `parameters restore` and `update` have to read the ECUs first to
+  know that. `--yes` answers for the user. Without it and without a terminal the
   command changes nothing. An agent passes `--yes` without `--simulate` only
   when the user has asked for that change.
 - Every command takes `--simulate`, and its output then says so.
