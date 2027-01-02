@@ -86,6 +86,8 @@ These are not covered:
   Cole Bemis), the panel driver `ecus/display/firmware/src/kit_panel.rs` from
   STMicroelectronics (BSD-3-Clause), the font Barlow Condensed in
   `crates/display-ui/assets/fonts/` ([OFL-1.1](crates/display-ui/assets/fonts/OFL.txt)),
+  the fonts Bitter, Work Sans and JetBrains Mono in `apps/manager/assets/fonts/`
+  (OFL-1.1, with their texts beside them),
   and the agent skills in `.claude/skills/unslop/`, `site/.claude/` and
   `wiring/.claude/`.
 

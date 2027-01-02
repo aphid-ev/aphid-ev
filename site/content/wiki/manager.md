@@ -6,9 +6,10 @@ created: 2027-01-01
 ---
 
 The manager is the program on the computer that talks to the ECUs of the car over
-[[Aphid-CAN]], through the [[can-usb]]. Today it is a command line that finds the ECUs, reads and
-changes their [[parameters]] and [[bootloader#tool|flashes one ECU]]. It will also be a window for firmware updates, parameters and
-live data. The window is not built yet, and this page describes its design.
+[[Aphid-CAN]], through the [[can-usb]]. It has a command line that finds the ECUs, reads and
+changes their [[parameters]] and [[bootloader#tool|flashes one ECU]]. It also has a window, which
+connects and shows the state of the bus. The pages for the ECUs, parameters, firmware updates and live
+data are not built yet. This page describes their design.
 
 # Command line {#command-line}
 
@@ -58,6 +59,9 @@ The document has `simulated`, and either `result` or `error`:
 > The design is a proposal from 2027-01-01. The window may deviate from it when there is a good reason, such
 > as complexity or bad usability.
 
+Built so far are the layout, the colours and marks, and the connecting. The bus page only has the load
+and the numbers of frames and errors.
+
 The pictures are mockups. Their fault names, parameter names and limits come from the firmware.
 Their readings, versions and serial numbers are made up.
 
@@ -66,13 +70,24 @@ live values and the buttons for tuning are therefore large.
 
 ## Layout {#layout}
 
-The icons at the left edge choose one of five areas: Car, Drive, Batteries, Faults and Bus. The settings
-are at the bottom. The sidebar beside the icons changes with the area. The Car area has a list of the ECUs
+The icons at the left edge choose one of five areas: Car, Drive, Batteries, Faults and Bus. An area gets
+its icon when it has a page. The settings are at the bottom, once there is something to set. The sidebar beside the icons changes with the area. The Car area has a list of the ECUs
 there, each with its parameters and its firmware. Some pages open a panel on the right with the details of
 the selected row.
 
 The top of the sidebar says what the window is connected to, and has the Disconnect button. The bottom
 shows the state and the load of the bus. Both are visible on every page while the window is connected.
+
+| State of the bus | Meaning |
+| --- | --- |
+| Bus active | Frames arrive |
+| Bus silent | No frame has arrived for 2 s |
+| Bus errors | There was an error within the last 2 s |
+| Many bus errors | The interface is error passive, because an error counter has reached 128 |
+| Bus-off | The interface has left the bus after too many errors |
+
+The load is the mean of the last 2 s. It leaves out stuff bits, which add up to about a fifth more, and the
+frames that the manager sends.
 
 ![The page with the ECUs of the car, with their states, versions and actions, and the details of the front BMS on the right](/static/images/manager_ecus.webp "The ECUs of the car")
 
@@ -95,12 +110,17 @@ sign, so a mark also has an icon, a word or both.
 ## Connecting {#connecting}
 
 The window starts without a connection. The user chooses the interface, the simulated car or a recorded
-log. When a connection is lost, this page says why.
+log. When a connection is lost, this page says why. The window never opens the interface by itself. It only
+looks whether one is plugged in. Whether another program uses it shows when the user connects.
+
+Disconnect frees the interface for other programs, such as the command line. During a firmware update the
+window asks before it disconnects or closes.
 
 A log is a [[can-usb#recording|recording]] from `can-usb`, or from `candump -L`. It is replayed at the pace
 of the recording or as fast as possible. Nothing can be sent while a log is replayed, so an update or a
 change of a parameter is refused. The manager skips the lines that it cannot read, and says how many there
-were when the log ends.
+were when the log ends. The window replays at the pace of the recording. It keeps the last values when the
+log has ended, until the user disconnects.
 
 ![The page for choosing the interface, the simulated car or a recorded log, with a message that the interface was unplugged](/static/images/manager_connect.webp "Not connected")
 
@@ -171,8 +191,8 @@ needs its own confirmation.
 # Simulated car {#simulation}
 
 The manager has simulated ECUs, because no board of the car exists yet. They are made for developing and
-trying the manager. The command line uses them with `--simulate`, and every run starts with the same car.
-The window cannot start them yet.
+trying the manager. The command line uses them with `--simulate`, and the window with the Start button. Every
+run of a program starts with the same car.
 
 The simulated car is parked with the key on and every contactor open. It does not drive.
 

@@ -4,6 +4,7 @@
 
 pub mod bus;
 pub mod client;
+pub mod monitor;
 pub mod replay;
 pub mod scan;
 pub mod session;

@@ -1,0 +1,126 @@
+//! Writes pictures of the window to a directory, without a display: the
+//! start page, each page with the simulated car, and the question before an
+//! update is stopped. Run it with `just manager screenshots <directory>`.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::thread;
+use std::time::Duration;
+
+use boot_protocol::NodeId;
+use gpui::{AnyWindowHandle, AppContext as _, Entity, HeadlessAppContext, px, size};
+use gpui_kit::component::Root;
+use gpui_kit::test::TestWindowExt as _;
+use manager::connection::Connection;
+use manager::pages::PAGES;
+use manager::theme::Assets;
+use manager::window::MainWindow;
+use manager_core::session::Purpose;
+use manager_core::simulation::Simulation;
+
+struct Camera {
+    cx: HeadlessAppContext,
+    window: AnyWindowHandle,
+    connection: Entity<Connection>,
+    directory: PathBuf,
+}
+
+impl Camera {
+    fn new(simulation: Simulation, directory: PathBuf) -> Self {
+        let mut cx = HeadlessAppContext::with_platform(
+            gpui_kit::platform::current_platform(true).text_system(),
+            Arc::new(Assets),
+            gpui_kit::platform::current_headless_renderer,
+        );
+        // The session runs on a thread of its own.
+        cx.allow_parking();
+        cx.update(|cx| {
+            manager::init(cx);
+            cx.set_reduce_motion(true);
+        });
+
+        let connection = cx.update(|cx| cx.new(|cx| Connection::new(simulation, cx)));
+        let shown = connection.clone();
+        let window = cx
+            .open_window(size(px(1200.), px(760.)), |window, cx| {
+                let view = cx.new(|cx| MainWindow::new(shown, PAGES, window, cx));
+                cx.new(|cx| Root::new(view, window, cx))
+            })
+            .expect("a window without a display opens")
+            .into();
+        cx.simulate_window_scale_factor_change(window, 2.0);
+
+        Self {
+            cx,
+            window,
+            connection,
+            directory,
+        }
+    }
+
+    /// Lets the window and the session run for `time`.
+    fn wait(&mut self, time: Duration) {
+        const STEP: Duration = Duration::from_millis(10);
+        for _ in 0..time.as_millis() / STEP.as_millis() {
+            thread::sleep(STEP);
+            self.cx.advance_clock(STEP);
+            self.cx.run_until_parked();
+        }
+    }
+
+    fn click(&mut self, id: impl Into<gpui::ElementId>) {
+        self.cx
+            .update_window(self.window, |_, window, cx| {
+                window.render_frame(cx);
+                window.click(id, cx);
+            })
+            .expect("the window is open");
+        self.wait(Duration::from_millis(200));
+    }
+
+    fn take(&mut self, name: &str) {
+        self.cx
+            .update_window(self.window, |_, window, cx| window.render_frame(cx))
+            .expect("the window is open");
+        let path = self.directory.join(format!("{name}.png"));
+        self.cx
+            .capture_screenshot(self.window)
+            .expect("the window can be drawn without a display")
+            .save(&path)
+            .expect("the directory can be written to");
+        println!("{}", path.display());
+    }
+}
+
+fn main() {
+    let directory = PathBuf::from(std::env::args_os().nth(1).unwrap_or_else(|| ".".into()));
+    std::fs::create_dir_all(&directory).expect("the directory can be made");
+
+    let simulation = Simulation::default();
+    let mut camera = Camera::new(simulation.clone(), directory);
+    // The logo is loaded in the background.
+    camera.wait(Duration::from_millis(200));
+    camera.take("start");
+
+    camera.click("connect-simulation");
+    // Long enough for a load of the bus that does not rise any more.
+    camera.wait(Duration::from_millis(2500));
+    for page in PAGES {
+        camera.click(page.area.name());
+        let index = PAGES.iter().position(|other| std::ptr::eq(other, page));
+        camera.click(("page", index.expect("it is one of them")));
+        camera.take(&page.title().to_lowercase().replace(" / ", "-"));
+    }
+
+    let claim = camera.cx.update(|cx| {
+        let live = camera.connection.read(cx).live().expect("it is connected");
+        live.session().claim(Purpose::Update(NodeId::REAR_BMS))
+    });
+    camera.click("disconnect");
+    camera.take("question");
+    drop(claim);
+
+    simulation.unplug();
+    camera.wait(Duration::from_millis(200));
+    camera.take("unplugged");
+}
