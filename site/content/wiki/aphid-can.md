@@ -92,6 +92,16 @@ to 15, and byte 7 a CRC-8/AUTOSAR over the identifier and the bytes before
 it. All the messages together take about 19 % of the bus, of which the live data of the
 VCM is 1.6 %. This is calculated and not measured.
 
+## Changes to a message {#changes}
+
+An identifier keeps its meaning for good. A message with an incompatible layout, scale or unit gets a
+new identifier, and the old one is never used again. A unit with another version then misses the
+message, and does not read a wrong value from it. Reserved bits are sent as 0 and ignored, so a later
+version can use them in the same message.
+
+The VCM, its supervisor, the BMS, the display and the [[manager]] share one major version. An
+incompatible change raises it in all of them. Below 1.0.0 the minor version does that.
+
 # Sleep and wake {#sleep}
 
 The [[bms|BMS]] controllers and the [[display]] have an always-on 12 V

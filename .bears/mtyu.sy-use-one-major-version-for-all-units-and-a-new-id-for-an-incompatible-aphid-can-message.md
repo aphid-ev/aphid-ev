@@ -1,14 +1,15 @@
 ---
 id: mtyu.sy
 title: Use one major version for all units and a new ID for an incompatible Aphid-CAN message
-status: open
+status: done
 priority: P1
 created: "2026-12-30T11:29:11.889581524Z"
-updated: "2027-01-01T15:03:19.020636849Z"
+updated: "2027-01-02T09:59:10.512248393Z"
 tags:
   - crates
   - ci
   - site
+attempts: 1
 ---
 
 ## Summary
@@ -18,10 +19,10 @@ The major version of one unit says nothing about another unit today, so the mana
 The root `AGENTS.md` and `justfile`, `crates/AGENTS.md`, the documentation in `crates/aphid-can`, the `aphid-can` and `parameters` wiki pages.
 
 ## Acceptance criteria
-- [ ] `AGENTS.md` says that the VCM main and supervisor, the BMS, the display and the manager have the same major version, and that a breaking change raises it in all of them in the same commit. The bootloader and the CAN/USB interface have their own versions.
-- [ ] `AGENTS.md` says that a new parameter is a minor change. Today it calls any change to a parameter breaking, which does not agree with the `parameters` page.
-- [ ] `crates/AGENTS.md` and the `aphid-can` page say that the identifier of an Aphid-CAN message keeps its meaning for good. An incompatible layout, scale or unit gets a new identifier, and the old one is not used again. A new use of reserved bits is compatible.
-- [ ] A recipe fails when the major versions in the `Cargo.toml` files differ, and CI runs it. Units without firmware yet are skipped.
+- [x] `AGENTS.md` says that the VCM main and supervisor, the BMS, the display and the manager have the same major version, and that a breaking change raises it in all of them in the same commit. The bootloader and the CAN/USB interface have their own versions.
+- [x] `AGENTS.md` says that a new parameter is a minor change. Today it calls any change to a parameter breaking, which does not agree with the `parameters` page.
+- [x] `crates/AGENTS.md` and the `aphid-can` page say that the identifier of an Aphid-CAN message keeps its meaning for good. An incompatible layout, scale or unit gets a new identifier, and the old one is not used again. A new use of reserved bits is compatible.
+- [x] A recipe fails when the major versions in the `Cargo.toml` files differ, and CI runs it. Units without firmware yet are skipped.
 
 ## Implementation notes
 - After `mtyu.uh` the manager is three crates: `manager-core`, `manager-cli` and `manager`. The recipe checks all of those that exist.
