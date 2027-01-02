@@ -214,8 +214,7 @@ fn only_the_pedal_and_the_defaults_need_open_contactors() {
         let request = Request::write(parameter.id, parameter.range.default());
         let answer = settings.answer(request, &mut inputs, &closed(), &mut memory);
         let expected = match parameter.id {
-            REST => Answer::refuse(request, Refusal::OnlyMeasured),
-            FULL => Answer::refuse(request, Refusal::NotInSafeState),
+            REST | FULL => Answer::refuse(request, Refusal::OnlyMeasured),
             id => Answer::Written {
                 id,
                 bits: parameter.range.default().to_bits(),
@@ -223,7 +222,11 @@ fn only_the_pedal_and_the_defaults_need_open_contactors() {
         };
         assert_eq!(answer, expected, "{}", parameter.name);
     }
-    for request in [Request::Measure(REST), Request::RestoreDefaults] {
+    for request in [
+        Request::Measure(REST),
+        Request::Measure(FULL),
+        Request::RestoreDefaults,
+    ] {
         assert_eq!(
             settings.answer(request, &mut inputs, &closed(), &mut memory),
             Answer::refuse(request, Refusal::NotInSafeState)
@@ -260,11 +263,40 @@ fn the_rest_position_is_taken_from_the_pedal() {
         }
     );
     assert_eq!(settings.config().pedal.rest, Fraction::from_percent(15));
+}
+
+#[test]
+fn the_full_position_is_taken_a_little_below_the_pressed_pedal() {
+    let pressed_to = |millivolts| {
+        let mut inputs = pedal_at(millivolts);
+        inputs.switches.pedal_home = true;
+        inputs
+    };
+    let mut memory = Memory::filled(0);
+    let mut settings = Settings::load(&mut memory, VERSION);
     let request = Request::Measure(FULL);
+
+    let mut open_wire = pressed_to(4_200);
+    open_wire.analog.accel2 = Millivolts::ZERO;
+    // The home switch is closed, a wire is open, and the pedal is not at the floor.
+    for mut inputs in [pedal_at(4_200), open_wire, pressed_to(2_500)] {
+        assert_eq!(
+            settings.answer(request, &mut inputs, &open(), &mut memory),
+            Answer::refuse(request, Refusal::NotMeasurable)
+        );
+        assert_eq!(*settings.config(), Config::default());
+    }
+
     assert_eq!(
-        ask(&mut settings, &mut memory, request),
-        Answer::refuse(request, Refusal::NotMeasurable)
+        settings.answer(request, &mut pressed_to(4_200), &open(), &mut memory),
+        Answer::Measured {
+            id: FULL,
+            bits: 8_300
+        }
     );
+    let pedal = settings.config().pedal;
+    assert_eq!(pedal.full, Fraction::from_percent(83));
+    assert_eq!(pedal.rest, Config::default().pedal.rest);
 }
 
 /// The torque has to start above the level that the supervisor takes as released,

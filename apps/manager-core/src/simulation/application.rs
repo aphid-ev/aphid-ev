@@ -16,6 +16,8 @@ use ecu_core::{Distance, Millivolts, Speed};
 use parameters::{Action, Answer, EcuState, Request, Server, Store, Table, Values};
 use tokio::time::Instant;
 use vcm_common::link::Accelerator;
+use vcm_control::driver::PEDAL_FULL;
+use vcm_control::settings::TABLE;
 use vcm_control::{Inputs, Outputs, Settings};
 
 use crate::bus::Frame;
@@ -29,6 +31,14 @@ static NO_PARAMETERS: Table<0> = Table::new([]);
 const RELEASED_PEDAL: Accelerator = Accelerator {
     signal1: Millivolts::new(700),
     signal2: Millivolts::new(4300),
+    supply: Millivolts::new(5000),
+};
+
+/// The same with the pedal at the floor, at 84 %. The measured position is a
+/// little lower, and it is not the default either.
+const PRESSED_PEDAL: Accelerator = Accelerator {
+    signal1: Millivolts::new(4200),
+    signal2: Millivolts::new(800),
     supply: Millivolts::new(5000),
 };
 
@@ -115,7 +125,16 @@ impl Application {
         let answer = match &mut self.answers {
             Answers::Vcm { settings, odometer } => {
                 let mut inputs = Inputs::default();
-                let pedal = RELEASED_PEDAL.at_pins();
+                // Somebody in the simulated car presses the pedal when its full
+                // position is measured.
+                let is_pressed = matches!(request, Request::Measure(id)
+                    if TABLE.get(id).is_some_and(|parameter| parameter.name == PEDAL_FULL.name));
+                let pedal = if is_pressed {
+                    PRESSED_PEDAL.at_pins()
+                } else {
+                    RELEASED_PEDAL.at_pins()
+                };
+                inputs.switches.pedal_home = is_pressed;
                 inputs.analog.accel1 = pedal.signal1;
                 inputs.analog.accel2 = pedal.signal2;
                 inputs.analog.accel_supply = pedal.supply;

@@ -118,10 +118,10 @@ impl Row {
         .then_some(default)
     }
 
-    /// Whether the default is a good value for this car. What needs the safe state
-    /// is the calibration of the pedal, which is measured in each car.
+    /// Whether the default is a good value for this car. A measured value, such as
+    /// the calibration of the pedal, is different in each car.
     fn can_restore(&self) -> bool {
-        self.parameter.access == Access::Always
+        self.parameter.access != Access::Measured
     }
 
     fn matches(&self, search: &str) -> bool {
@@ -707,13 +707,14 @@ mod tests {
             "Default 150",
             "Nm",
             "km/h",
-            "Can only be changed in the safe state",
             "Can only be measured, in the safe state",
             "The ECU changes it itself and stores it at once",
         ] {
             assert!(test.shows(text), "{text}");
         }
-        assert!(!test.has(("value", REST)), "it can only be measured");
+        for id in [REST, FULL] {
+            assert!(!test.has(("value", id)), "it can only be measured");
+        }
         assert!(!test.has("save"), "nothing has changed");
 
         test.search("ODO");
@@ -831,6 +832,11 @@ mod tests {
         assert!(test.shows("14"));
         assert!(!test.has("undo"), "it cannot be written back");
         assert!(test.has("save"));
+
+        test.click(("measure", FULL));
+        test.wait_until_idle();
+        assert!(test.shows("Not saved, was 82.8 %"));
+        assert!(test.shows("83"));
     }
 
     #[gpui::test]
@@ -888,9 +894,10 @@ mod tests {
         let mut test = open(cx);
         assert!(!test.has(("not-default", REST)));
 
-        test.click(("measure", REST));
-        test.wait_until_idle();
-        test.write(FULL, "80");
+        for id in [REST, FULL] {
+            test.click(("measure", id));
+            test.wait_until_idle();
+        }
 
         for id in [REST, FULL] {
             test.search(&id.to_string());
