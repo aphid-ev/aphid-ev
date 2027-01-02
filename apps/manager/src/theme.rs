@@ -22,7 +22,20 @@ const FONTS: [&[u8]; 4] = [
 ];
 
 // Icons of the pages that the toolkit does not draw itself.
-icon_assets!(PageIcons, [Cable, Car, Gauge, Unplug]);
+icon_assets!(
+    PageIcons,
+    [
+        Activity,
+        Cable,
+        Car,
+        CircleDot,
+        Gauge,
+        Lock,
+        Pencil,
+        SlidersHorizontal,
+        Unplug
+    ]
+);
 
 /// The pictures of the window, for `Application::with_assets`.
 pub struct Assets;

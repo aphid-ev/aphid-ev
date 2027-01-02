@@ -11,6 +11,7 @@ use manager_core::replay::Pace;
 use manager_core::scan::EcuStatus;
 use manager_core::session::{ConnectError, End, Heard, Purpose, Session, Source, State};
 use manager_core::simulation::Simulation;
+use parameters::Info;
 
 use crate::capitalized;
 use crate::notice::Notice;
@@ -399,6 +400,22 @@ impl Connection {
                 Err(error) => Some(Self::scan_problem(error)),
             };
             cx.notify();
+        }
+    }
+
+    /// Updates what the last scan found, after an ECU has told about its
+    /// parameters again.
+    pub(crate) fn heard_info(&mut self, node: NodeId, info: Info, cx: &mut Context<Self>) {
+        let Phase::Connected(live) = &mut self.phase else {
+            return;
+        };
+        for (found, status) in &mut live.scan.found {
+            if *found == node
+                && let EcuStatus::Running { info: last, .. } = status
+            {
+                *last = Some(info);
+                cx.notify();
+            }
         }
     }
 

@@ -2,12 +2,17 @@
 
 mod bus;
 mod ecus;
+mod parameters;
 
 use boot_protocol::NodeId;
-use gpui::{AnyView, App, AppContext as _, Entity, Render, Window};
+use gpui::{
+    AnyView, App, AppContext as _, Div, Entity, InteractiveElement as _, Render, Stateful,
+    StatefulInteractiveElement as _, Styled as _, Window, div,
+};
 use gpui_kit::assets::IconName;
 use strum::VariantArray;
 
+use self::parameters::Parameters;
 use crate::capitalized;
 use crate::connection::Connection;
 
@@ -20,6 +25,14 @@ pub const PAGES: &[Page] = &[
         area: Area::Car,
         ecu: None,
         open: |connection, _, cx| Page::view(cx, ecus::Ecus(connection)),
+    },
+    // One for each ECU that has a table of parameters.
+    Page {
+        name: "Parameters",
+        icon: IconName::SlidersHorizontal,
+        area: Area::Car,
+        ecu: Some(NodeId::VCM),
+        open: |connection, window, cx| Parameters::open(NodeId::VCM, connection, window, cx),
     },
     Page {
         name: "Traffic",
@@ -46,6 +59,12 @@ impl Page {
     /// For [`Self::open`].
     pub fn view<V: Render>(cx: &mut App, view: V) -> AnyView {
         cx.new(|_| view).into()
+    }
+
+    /// The part of a page that scrolls. A page fills the space that it gets, so
+    /// that it can have something below this.
+    fn body() -> Stateful<Div> {
+        div().id("page").size_full().overflow_y_scroll().p_5()
     }
 
     pub fn ecu_name(&self) -> Option<String> {
@@ -89,6 +108,26 @@ impl Area {
             Self::Batteries => IconName::BatteryMedium,
             Self::Faults => IconName::TriangleAlert,
             Self::Bus => IconName::Network,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use manager_core::table::EcuTable;
+
+    #[test]
+    fn every_ecu_with_parameters_has_a_page_for_them() {
+        let with_table = (0..=u8::MAX)
+            .map_while(NodeId::new)
+            .filter(|node| node.ecu().and_then(EcuTable::of).is_some());
+
+        for node in with_table {
+            let has_page = PAGES
+                .iter()
+                .any(|page| page.name == "Parameters" && page.ecu == Some(node));
+            assert!(has_page, "{node:?}");
         }
     }
 }

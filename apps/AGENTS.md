@@ -36,7 +36,8 @@ programs:
 ## Rules for the window
 
 - A new page is an entry in `PAGES` in `pages/mod.rs`. The navigation follows
-  from it. A page gets its data from the `Connection`.
+  from it. A page gets its data from the `Connection`. An ECU that gets a table of
+  parameters needs an entry for `Parameters` there, which a test checks.
 - Something that replaces firmware claims the bus with `Purpose::Update`, so
   that the window asks before it disconnects or closes.
 - All colours are in `assets/theme.json`. Read them with `cx.theme()`.

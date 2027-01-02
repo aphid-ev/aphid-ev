@@ -412,17 +412,13 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn measures_and_reads_the_log() {
-        let mut bus = car(|node| {
-            node.change_answers(|answer| match answer {
-                Answer::Refused { id, .. } => Answer::Measured { id, bits: 900 },
-                answer => answer,
-            });
-        });
+        let mut bus = car(|_| {});
         let mut vcm = Client::new(&mut bus, NodeId::VCM);
 
-        // The simulated pedal cannot be measured.
         let rest = parameter("pedal rest position");
-        assert_eq!(vcm.measure(rest).await.unwrap(), Value::U32(900));
+        let measured = vcm.measure(rest).await.unwrap();
+        assert_ne!(measured, rest.range.default());
+        assert_eq!(vcm.read(rest).await.unwrap(), measured);
 
         let (capacity, _) = vcm.log_info().await.unwrap();
         assert!(capacity > 0);

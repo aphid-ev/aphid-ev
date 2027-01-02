@@ -9,6 +9,7 @@ pub mod compatibility;
 pub mod firmware;
 pub mod monitor;
 pub mod replay;
+pub mod scale;
 pub mod scan;
 pub mod session;
 pub mod simulation;

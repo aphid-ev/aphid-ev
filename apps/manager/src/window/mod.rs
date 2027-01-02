@@ -7,9 +7,9 @@ mod sidebar;
 use std::collections::HashMap;
 
 use gpui::{
-    AnyView, App, AppContext as _, Context, Entity, FontWeight, InteractiveElement as _,
-    IntoElement, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _,
-    TitlebarOptions, Window, WindowOptions, div, img, prelude::FluentBuilder as _, px, size,
+    AnyView, App, AppContext as _, Context, Entity, FontWeight, IntoElement, ParentElement as _,
+    Render, Styled as _, TitlebarOptions, Window, WindowOptions, div, img,
+    prelude::FluentBuilder as _, px, size,
 };
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{
@@ -247,11 +247,8 @@ impl MainWindow {
             )
             .child(
                 div()
-                    .id("page")
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
-                    .p_5()
                     .children(self.opened.get(&self.current).cloned()),
             )
     }
