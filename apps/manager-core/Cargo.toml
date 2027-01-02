@@ -11,7 +11,7 @@ boot-protocol = { path = "../../crates/boot-protocol" }
 can-usb-host = { path = "../../ecus/can-usb/host" }
 can-usb-protocol = { path = "../../crates/can-usb-protocol" }
 thiserror = "2.0.21"
-tokio = { version = "1.54.1", features = ["time"] }
+tokio = { version = "1.54.1", features = ["rt", "sync", "time"] }
 
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["macros", "rt", "time", "test-util"] }

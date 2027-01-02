@@ -1,4 +1,4 @@
-use nusb::transfer::TransferError;
+use nusb::{ErrorKind, transfer::TransferError};
 use thiserror::Error;
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -7,6 +7,9 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum Error {
     #[error("Failed to open device: {0}")]
     CouldNotOpenDevice(nusb::Error),
+
+    #[error("Another program is using the CAN/USB interface")]
+    InUse,
 
     #[error("Could not find any UsbCan devices connected")]
     DeviceNotFound,
@@ -48,4 +51,14 @@ pub enum Error {
 
     #[error("Bad control request payload: {0}")]
     Payload(#[from] can_usb_protocol::PayloadError),
+}
+
+impl Error {
+    /// The error for an interface that could not be opened or claimed.
+    pub(crate) fn from_open(error: nusb::Error) -> Self {
+        match error.kind() {
+            ErrorKind::Busy => Self::InUse,
+            _ => Self::CouldNotOpenDevice(error),
+        }
+    }
 }
