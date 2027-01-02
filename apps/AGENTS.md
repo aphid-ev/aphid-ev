@@ -66,4 +66,4 @@ use it. The types for them are in `output.rs` and `connection.rs`.
   command changes nothing. An agent passes `--yes` without `--simulate` only
   when the user has asked for that change.
 - Every command takes `--simulate`, and its output then says so.
-- The tests run the program, always with `--simulate`.
+- The tests run the program, always with `--simulate` or with `bus --replay`.

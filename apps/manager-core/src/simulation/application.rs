@@ -195,8 +195,15 @@ impl Periodic {
             ..TripStatus::default()
         };
         let state = State {
+            // The gear lever is in neutral, with its normally closed switches
+            // closed. The last two are high while their switch is open.
             switches: Switches {
                 ign: true,
+                d2: true,
+                r2: true,
+                interlock: true,
+                lock_fb: true,
+                chg_stop: true,
                 ..Switches::default()
             },
             state: MainState::On,
