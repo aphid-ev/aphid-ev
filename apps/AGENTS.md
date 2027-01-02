@@ -23,6 +23,9 @@ programs:
   `Bus` trait and test it against the ECUs in `manager_core::simulation`. They
   run the shared crates of the real ECUs. Give a node there what its firmware
   learns, and do not write a second fake.
+- A build has firmware inside only when `MANAGER_FIRMWARE` is set, which
+  `just manager package` does. `build.rs` in `manager-core` checks the images.
+  Code and tests must work without them.
 - A firmware update can leave an ECU without a valid application. Keep the
   update flow resumable and never skip verification steps to simplify the UI.
 - Never open a real CAN interface or write to an ECU unless asked to. To try a

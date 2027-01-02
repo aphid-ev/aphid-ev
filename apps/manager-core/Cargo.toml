@@ -18,5 +18,9 @@ thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt", "sync", "time"] }
 vcm-control = { path = "../../crates/vcm-control" }
 
+[build-dependencies]
+boot-image = { path = "../../tools/boot-image" }
+boot-protocol = { path = "../../crates/boot-protocol" }
+
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["macros", "rt", "time", "test-util"] }

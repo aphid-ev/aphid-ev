@@ -9,5 +9,8 @@ of ECU the image is for.
 cargo run -p boot-image -- <elf> [-o <bin>]
 ```
 
+The library also checks a sealed image before it goes into the manager, see
+`just manager package`.
+
 The header format is specified on
 [the wiki](https://bladlus.se/wiki/bootloader/#image-header).

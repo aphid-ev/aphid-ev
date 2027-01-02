@@ -198,7 +198,8 @@ writes.
 
 ## App and firmware of different versions {#versions}
 
-The app compares the version of each ECU with its own. It offers an update and never forces one.
+The app compares the version of each ECU with the [[manager#firmware|firmware inside the app]]. Without
+firmware for that ECU it compares with its own version. It offers an update and never forces one.
 
 | ECU compared with the app | What the app does |
 | --- | --- |
@@ -213,8 +214,8 @@ The app compares the version of each ECU with its own. It offers an update and n
 Below 1.0.0 the minor version counts as the [[aphid-can#changes|major version]]. The app warns when the
 ECUs in the car do not have the same major version as each other.
 
-The units share only the major version with the app. The app therefore cannot tell for sure that a newer
-version of an ECU exists. "Older" means that there may be one.
+The units share only the major version with the app. An app without firmware for an ECU therefore cannot
+tell for sure that a newer version exists. "Older" then means that there may be one.
 
 An ECU is safe to configure in every row. The ID of a parameter keeps its meaning for good, and the ECU
 checks each write against its own table.

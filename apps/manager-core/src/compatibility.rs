@@ -3,14 +3,15 @@
 //! wiki page says the same.
 
 use std::cmp::Ordering;
-use std::fmt;
 
-use boot_protocol::{EcuType, SemVer};
+use boot_protocol::EcuType;
 
+use crate::firmware::Firmware;
 use crate::scan::EcuStatus;
 use crate::table::EcuTable;
 
-/// An ECU compared with the manager.
+/// An ECU compared with the firmware inside the manager, or with the manager
+/// itself when that has none for the ECU.
 ///
 /// None of these forces an update. An ECU is safe to configure whatever it
 /// runs, because the ID of a parameter keeps its meaning for good, and because
@@ -32,9 +33,10 @@ pub enum Compatibility {
 }
 
 impl Compatibility {
-    /// Compares an ECU with `manager`, which is [`VERSION`](crate::VERSION).
-    /// `None` when the ECU does not answer.
-    pub fn of(ecu: EcuType, status: &EcuStatus, manager: SemVer) -> Option<Self> {
+    /// Compares an ECU with [`Firmware::reference`]. `None` when the ECU does
+    /// not answer.
+    pub fn of(ecu: EcuType, status: &EcuStatus, firmware: &Firmware) -> Option<Self> {
+        let reference = firmware.reference(ecu);
         let (version, info) = match status {
             EcuStatus::Running { version, info } => (version, info),
             EcuStatus::Bootloader => return Some(Self::Bootloader),
@@ -47,7 +49,10 @@ impl Compatibility {
         };
 
         Some(
-            match (version.cmp(&manager), version.is_compatible_with(manager)) {
+            match (
+                version.cmp(&reference),
+                version.is_compatible_with(reference),
+            ) {
                 (Ordering::Equal, _) if has_other_table() => Self::Development,
                 (Ordering::Equal, _) => Self::Same,
                 (Ordering::Less, true) => Self::Older,
@@ -80,7 +85,7 @@ impl Compatibility {
         }
     }
 
-    /// Whether to offer the firmware that belongs to this manager. The user can
+    /// Whether to offer the firmware inside this manager. The user can
     /// flash an image file in every case.
     pub fn offers_update(self) -> bool {
         match self {
@@ -88,26 +93,39 @@ impl Compatibility {
             Self::Same | Self::Development | Self::Newer | Self::NewerMajor => false,
         }
     }
-}
 
-/// Sentences for the user, with what to do.
-impl fmt::Display for Compatibility {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Same => "Same version as the manager.",
-            Self::Development => {
-                "Development build: same version as the manager, but another parameter table."
+    /// Sentences for the user, with what to do. An update is only certain when
+    /// `firmware` has an image for the ECU.
+    pub fn advice(self, ecu: EcuType, firmware: &Firmware) -> String {
+        let image = firmware.image(ecu).map(|image| image.version());
+
+        match (self, image) {
+            (Self::Same, Some(_)) => "Up to date.".into(),
+            (Self::Same, None) => "Same version as the manager.".into(),
+            (Self::Development, _) => "Development build: the version is the same, but the \
+                 parameter table is not that of the manager."
+                .into(),
+            (Self::Older, Some(image)) => format!("Version {image} is available."),
+            (Self::Older, None) => "Older than the manager. There may be an update.".into(),
+            (Self::Newer, Some(image)) => {
+                format!("Newer than version {image} in the manager. There may be a newer manager.")
             }
-            Self::Older => "Older than the manager. There may be an update.",
-            Self::Newer => "Newer than the manager. There may be a newer manager.",
-            Self::OlderMajor => {
-                "Too old for this manager, which can only show its parameters. Update the ECU."
+            (Self::Newer, None) => "Newer than the manager. There may be a newer manager.".into(),
+            (Self::OlderMajor, Some(image)) => format!(
+                "Too old for this manager, which can only show its parameters. Update it to \
+                 version {image}."
+            ),
+            (Self::OlderMajor, None) => "Too old for this manager, which can only show its \
+                 parameters. Update the ECU."
+                .into(),
+            (Self::NewerMajor, _) => "Too new for this manager, which can only show its \
+                 parameters. Update the manager."
+                .into(),
+            (Self::Bootloader, Some(image)) => {
+                format!("It has no firmware that runs. Flash version {image}.")
             }
-            Self::NewerMajor => {
-                "Too new for this manager, which can only show its parameters. Update the manager."
-            }
-            Self::Bootloader => "It has no firmware that runs. Flash it.",
-        })
+            (Self::Bootloader, None) => "It has no firmware that runs. Flash it.".into(),
+        }
     }
 }
 
@@ -115,7 +133,8 @@ impl fmt::Display for Compatibility {
 mod tests {
     use super::*;
     use crate::simulation::{Node, SimulatedBus};
-    use boot_protocol::NodeId;
+    use crate::update::Image;
+    use boot_protocol::{NodeId, SemVer};
 
     const fn version(major: u8, minor: u8, patch: u8) -> SemVer {
         SemVer {
@@ -133,8 +152,12 @@ mod tests {
         EcuStatus::find(&mut bus, NodeId::VCM).await.unwrap()
     }
 
+    fn without_images(manager: SemVer) -> Firmware {
+        Firmware::new(manager, [])
+    }
+
     fn compare(status: &EcuStatus, manager: SemVer) -> Compatibility {
-        Compatibility::of(EcuType::VcmMain, status, manager).unwrap()
+        Compatibility::of(EcuType::VcmMain, status, &without_images(manager)).unwrap()
     }
 
     /// What is allowed: the parameters, the live data and the offer to update.
@@ -211,7 +234,7 @@ mod tests {
     #[test]
     fn nothing_is_known_about_an_ecu_that_does_not_answer() {
         assert_eq!(
-            Compatibility::of(EcuType::Bms, &EcuStatus::NoAnswer, MANAGER),
+            Compatibility::of(EcuType::Bms, &EcuStatus::NoAnswer, &without_images(MANAGER)),
             None
         );
     }
@@ -239,12 +262,40 @@ mod tests {
 
         // The manager has no table for this one to compare with.
         assert_eq!(
-            Compatibility::of(EcuType::Bms, &status, MANAGER),
+            Compatibility::of(EcuType::Bms, &status, &without_images(MANAGER)),
             Some(Compatibility::Same)
         );
 
         // Another version is expected to have another table.
         let older = other_table(vcm(version(1, 0, 0)).await);
         assert_eq!(compare(&older, MANAGER), Compatibility::Older);
+    }
+
+    /// The patch versions of the units and the manager have nothing to do with
+    /// each other.
+    #[tokio::test(start_paused = true)]
+    async fn an_image_makes_the_update_certain() {
+        let image = Node::image(Some(EcuType::VcmMain), version(1, 2, 1));
+        let firmware = Firmware::new(MANAGER, [Image::new(image).unwrap()]);
+
+        for (version, expected, advice) in [
+            (version(1, 2, 1), Compatibility::Same, "Up to date."),
+            (
+                version(1, 2, 0),
+                Compatibility::Older,
+                "Version 1.2.1 is available.",
+            ),
+            (
+                version(1, 2, 2),
+                Compatibility::Newer,
+                "Newer than version 1.2.1 in the manager. There may be a newer manager.",
+            ),
+        ] {
+            let status = vcm(version).await;
+            let found = Compatibility::of(EcuType::VcmMain, &status, &firmware).unwrap();
+
+            assert_eq!(found, expected, "{version}");
+            assert_eq!(found.advice(EcuType::VcmMain, &firmware), advice);
+        }
     }
 }

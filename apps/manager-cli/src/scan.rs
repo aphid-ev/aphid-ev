@@ -2,9 +2,10 @@
 
 use std::fmt;
 
-use boot_protocol::{NodeId, SemVer};
+use boot_protocol::NodeId;
 use clap::Args;
 use manager_core::compatibility::Compatibility;
+use manager_core::firmware::Firmware;
 use manager_core::scan::EcuStatus;
 use serde::Serialize;
 
@@ -14,8 +15,9 @@ use crate::output::Failure;
 
 /// Look for the ECUs of the car and the versions that they run.
 ///
-/// Each version is compared with that of the manager, which says what the
-/// manager can do with the ECU.
+/// Each version is compared with the firmware inside the manager, or with the
+/// version of the manager when it has none. That says what the manager can do
+/// with the ECU.
 ///
 /// An ECU that sleeps may need a second scan, because the first one wakes it.
 #[derive(Args)]
@@ -28,7 +30,7 @@ impl Scan {
         let found = EcuStatus::scan(&mut bus).await;
         session.disconnect().await;
 
-        let scanned = Scanned::new(&found?, manager_core::VERSION);
+        let scanned = Scanned::new(&found?, Firmware::embedded());
         if scanned.answered() == 0 {
             return Err(Failure::not_connected(
                 "no ECU answered. Check the cable to the car and that the key is on",
@@ -54,7 +56,10 @@ struct Ecu {
     name: Option<&'static str>,
     state: State,
     version: Option<String>,
-    /// The version compared with that of the manager.
+    /// The version inside the manager, `null` when it has no firmware for this
+    /// ECU.
+    available_version: Option<String>,
+    /// The version compared with the available one, or with that of the manager.
     compatibility: Option<Compared>,
     protocol_version: Option<u8>,
     /// In hexadecimal.
@@ -102,13 +107,13 @@ impl From<Compatibility> for Compared {
 }
 
 impl Scanned {
-    fn new(found: &[(NodeId, EcuStatus)], manager: SemVer) -> Self {
+    fn new(found: &[(NodeId, EcuStatus)], firmware: &Firmware) -> Self {
         Self {
-            manager_version: manager.to_string(),
+            manager_version: firmware.manager().to_string(),
             fit_together: EcuStatus::fit_together(found),
             ecus: found
                 .iter()
-                .map(|(node, status)| Ecu::new(*node, *status, manager))
+                .map(|(node, status)| Ecu::new(*node, *status, firmware))
                 .collect(),
         }
     }
@@ -122,10 +127,13 @@ impl Scanned {
 }
 
 impl Ecu {
-    fn new(node: NodeId, status: EcuStatus, manager: SemVer) -> Self {
-        let compatibility = node
-            .ecu()
-            .and_then(|ecu| Compatibility::of(ecu, &status, manager));
+    fn new(node: NodeId, status: EcuStatus, firmware: &Firmware) -> Self {
+        let ecu = node.ecu();
+        let image = ecu.and_then(|ecu| firmware.image(ecu));
+        let compared = ecu.and_then(|ecu| {
+            let compatibility = Compatibility::of(ecu, &status, firmware)?;
+            Some((compatibility, compatibility.advice(ecu, firmware)))
+        });
         let (state, running, info) = match status {
             EcuStatus::Running { version, info } => (State::Running, Some(version), info),
             EcuStatus::Bootloader => (State::Bootloader, None, None),
@@ -137,12 +145,15 @@ impl Ecu {
             name: node.role(),
             state,
             version: running.map(|version| version.to_string()),
-            compatibility: compatibility.map(Compared::from),
+            available_version: image.map(|image| image.version().to_string()),
+            compatibility: compared
+                .as_ref()
+                .map(|(compatibility, _)| (*compatibility).into()),
             protocol_version: info.map(|info| info.protocol_version),
             fingerprint: info.map(|info| format!("{:08x}", info.fingerprint)),
             unsaved_changes: info.map(|info| info.unsaved_changes),
             title: describe(node),
-            advice: compatibility.map(|compatibility| compatibility.to_string()),
+            advice: compared.map(|(_, advice)| advice),
         }
     }
 }
@@ -199,6 +210,9 @@ impl fmt::Display for Ecu {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use boot_protocol::{EcuType, SemVer};
+    use manager_core::simulation::Node;
+    use manager_core::update::Image;
 
     const fn version(major: u8, minor: u8, patch: u8) -> SemVer {
         SemVer {
@@ -219,6 +233,8 @@ mod tests {
     /// ECU, so the other ones are made up here.
     #[test]
     fn says_what_each_version_means_and_warns_when_they_do_not_fit() {
+        let image = Node::image(Some(EcuType::Bms), version(1, 1, 5));
+        let firmware = Firmware::new(version(1, 2, 0), [Image::new(image).unwrap()]);
         let scanned = Scanned::new(
             &[
                 (NodeId::VCM, running(version(1, 2, 0))),
@@ -227,7 +243,7 @@ mod tests {
                 (NodeId::DISPLAY, EcuStatus::Bootloader),
                 (NodeId::VCM_SUPERVISOR, EcuStatus::NoAnswer),
             ],
-            version(1, 2, 0),
+            &firmware,
         );
 
         let compared: Vec<_> = scanned.ecus.iter().map(|ecu| ecu.compatibility).collect();
@@ -241,12 +257,14 @@ mod tests {
                 None
             ]
         );
+        assert_eq!(scanned.ecus[0].available_version, None);
+        assert_eq!(scanned.ecus[1].available_version.as_deref(), Some("1.1.5"));
         assert!(!scanned.fit_together);
 
         let text = scanned.to_string();
         assert!(text.starts_with("4 of 5 ECUs answered. The manager has version 1.2.0.\n"));
         assert!(
-            text.contains("version 1.1.0. Older than the manager."),
+            text.contains("version 1.1.0. Version 1.1.5 is available."),
             "{text}"
         );
         assert!(
@@ -266,7 +284,7 @@ mod tests {
             (NodeId::DISPLAY, running(version(0, 1, 4))),
         ];
 
-        let scanned = Scanned::new(&found, version(0, 1, 0));
+        let scanned = Scanned::new(&found, &Firmware::new(version(0, 1, 0), []));
 
         assert!(scanned.fit_together);
         assert!(!scanned.to_string().contains("Warning"));

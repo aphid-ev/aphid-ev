@@ -1,6 +1,6 @@
 //! The ECUs of the car: what each one runs, and what the manager can do with it.
 
-use boot_protocol::NodeId;
+use boot_protocol::{EcuType, NodeId};
 use gpui::{
     App, Context, Div, Entity, FontWeight, Hsla, IntoElement, ParentElement as _, Render,
     SharedString, Styled as _, Window, div, prelude::FluentBuilder as _, px,
@@ -9,8 +9,8 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _, h_flex, v_flex};
-use manager_core::VERSION;
 use manager_core::compatibility::Compatibility;
+use manager_core::firmware::Firmware;
 use manager_core::scan::EcuStatus;
 
 use crate::capitalized;
@@ -60,7 +60,7 @@ struct Row {
 }
 
 impl Row {
-    fn new(node: NodeId, status: &EcuStatus) -> Self {
+    fn new(node: NodeId, status: &EcuStatus, inside: &Firmware) -> Self {
         let state = match status {
             EcuStatus::Running { .. } => ("Running", IconName::CircleCheck, Tone::Good),
             EcuStatus::Bootloader => (
@@ -81,7 +81,7 @@ impl Row {
             state,
             firmware,
             parameters: Self::parameters(node, status),
-            compared: Self::compared(node, status),
+            compared: Self::compared(node, status, inside),
         }
     }
 
@@ -103,24 +103,25 @@ impl Row {
         }
     }
 
-    fn compared(node: NodeId, status: &EcuStatus) -> (String, Tone) {
-        let compared = node
-            .ecu()
-            .and_then(|ecu| Compatibility::of(ecu, status, VERSION));
+    fn compared(node: NodeId, status: &EcuStatus, firmware: &Firmware) -> (String, Tone) {
+        let compared = node.ecu().and_then(|ecu| {
+            let compared = Compatibility::of(ecu, status, firmware)?;
+            let tone = match compared {
+                // It is only certain with an image to compare with.
+                Compatibility::Older if firmware.image(ecu).is_some() => Tone::Attention,
+                Compatibility::Same
+                | Compatibility::Development
+                | Compatibility::Older
+                | Compatibility::Newer => Tone::Muted,
+                Compatibility::OlderMajor
+                | Compatibility::NewerMajor
+                | Compatibility::Bootloader => Tone::Attention,
+            };
+            Some((compared.advice(ecu, firmware), tone))
+        });
 
         match compared {
-            Some(compared) => {
-                let tone = match compared {
-                    Compatibility::Same
-                    | Compatibility::Development
-                    | Compatibility::Older
-                    | Compatibility::Newer => Tone::Muted,
-                    Compatibility::OlderMajor
-                    | Compatibility::NewerMajor
-                    | Compatibility::Bootloader => Tone::Attention,
-                };
-                (compared.to_string(), tone)
-            }
+            Some(compared) => compared,
             None if node == NodeId::VCM_SUPERVISOR => (
                 "The VCM tells its version, and has not done so.".into(),
                 Tone::Muted,
@@ -188,11 +189,30 @@ impl Ecus {
             .bg(theme.group_box)
             .child(Self::line(heading).py_2())
             .children(found.iter().map(|(node, status)| {
-                Self::line(Row::new(*node, status).cells(cx))
+                Self::line(Row::new(*node, status, Firmware::embedded()).cells(cx))
                     .py_3()
                     .border_t_1()
                     .border_color(theme.border)
             }))
+    }
+
+    /// The version of the manager and what it has inside.
+    fn about(firmware: &Firmware) -> String {
+        let version = firmware.manager();
+        let ecus: Vec<_> = firmware
+            .images()
+            .iter()
+            .filter_map(|image| image.ecu().map(EcuType::name))
+            .collect();
+
+        if ecus.is_empty() {
+            format!("This manager has version {version} and no firmware inside.")
+        } else {
+            format!(
+                "This manager has version {version} and firmware inside for: {}.",
+                ecus.join(", ")
+            )
+        }
     }
 
     /// The result of the scan in one line, and what to do or know about it.
@@ -213,7 +233,7 @@ impl Ecus {
             } else {
                 "The ECUs are unknown"
             };
-            return (title.into(), format!("This manager has version {VERSION}."));
+            return (title.into(), Self::about(Firmware::embedded()));
         }
         if silent == found.len() {
             return (
@@ -226,7 +246,7 @@ impl Ecus {
         } else {
             format!("{running} of {} ECUs are running", found.len())
         };
-        (title, format!("This manager has version {VERSION}."))
+        (title, Self::about(Firmware::embedded()))
     }
 
     fn scanned(&self, live: &Live, is_updating: bool, cx: &App) -> Div {
@@ -300,9 +320,11 @@ mod tests {
     use crate::test_window::TestWindow;
     use boot_protocol::SemVer;
     use gpui::TestAppContext;
+    use manager_core::VERSION;
     use manager_core::client::Client;
     use manager_core::simulation::{Node, SimulatedBus};
     use manager_core::table::EcuTable;
+    use manager_core::update::Image;
     use parameters::{ParameterId, Value};
     use std::time::Duration;
 
@@ -311,6 +333,10 @@ mod tests {
         ..VERSION
     };
     const DO_NOT_FIT: &str = "These ECUs do not work together";
+
+    fn advice(compatibility: Compatibility, node: NodeId) -> String {
+        compatibility.advice(node.ecu().unwrap(), Firmware::embedded())
+    }
 
     impl TestWindow<'_> {
         /// Changes the car, and scans it again.
@@ -333,20 +359,21 @@ mod tests {
     fn scans_after_connecting_and_shows_every_ecu(cx: &mut TestAppContext) {
         let mut test = TestWindow::connected(cx, PAGES);
         let version = VERSION.to_string();
-        let same = Compatibility::Same.to_string();
 
         assert!(test.shows("Every ECU is running"));
         assert!(!test.shows(DO_NOT_FIT));
         for (name, node, parameters) in [
-            ("VCM", "Node 0", "All saved"),
-            ("Front BMS", "Node 1", "None"),
-            ("Rear BMS", "Node 2", "None"),
-            ("Display", "Node 3", "None"),
-            ("VCM supervisor", "Node 4", "None"),
+            ("VCM", 0, "All saved"),
+            ("Front BMS", 1, "None"),
+            ("Rear BMS", 2, "None"),
+            ("Display", 3, "None"),
+            ("VCM supervisor", 4, "None"),
         ] {
+            let same = advice(Compatibility::Same, NodeId::new(node).unwrap());
+            let node = format!("Node {node}");
             assert_eq!(
                 test.row(name),
-                [node, "Running", &version, parameters, &same],
+                [&node, "Running", &version, parameters, &same],
                 "{name}"
             );
         }
@@ -382,7 +409,7 @@ mod tests {
                 "In its bootloader",
                 "None",
                 "None",
-                &Compatibility::Bootloader.to_string()
+                &advice(Compatibility::Bootloader, NodeId::DISPLAY)
             ]
         );
     }
@@ -396,7 +423,7 @@ mod tests {
         assert!(test.shows(DO_NOT_FIT));
         let row = test.row("Front BMS");
         assert_eq!(row[2], ANOTHER_MAJOR.to_string());
-        assert_eq!(row[4], Compatibility::NewerMajor.to_string());
+        assert_eq!(row[4], advice(Compatibility::NewerMajor, NodeId::FRONT_BMS));
     }
 
     /// The main MCU answers for the supervisor.
@@ -469,5 +496,29 @@ mod tests {
         drop(bus);
         test.scan_after(|_| {});
         assert!(!test.shows("The ECUs could not be looked for"));
+    }
+
+    #[test]
+    fn an_update_that_is_certain_asks_for_attention() {
+        let installed = EcuStatus::Running {
+            version: SemVer {
+                patch: 1,
+                ..ANOTHER_MAJOR
+            },
+            info: None,
+        };
+        let later = SemVer {
+            patch: 2,
+            ..ANOTHER_MAJOR
+        };
+        let image = Image::new(Node::image(Some(EcuType::Bms), later)).unwrap();
+
+        for (firmware, tone) in [
+            (Firmware::new(later, []), Tone::Muted),
+            (Firmware::new(later, [image]), Tone::Attention),
+        ] {
+            let (_, found) = Row::compared(NodeId::REAR_BMS, &installed, &firmware);
+            assert_eq!(found, tone);
+        }
     }
 }

@@ -5093,6 +5093,7 @@ name = "manager-core"
 version = "0.1.0"
 dependencies = [
  "aphid-can",
+ "boot-image",
  "boot-protocol",
  "can-usb-host",
  "can-usb-protocol",
