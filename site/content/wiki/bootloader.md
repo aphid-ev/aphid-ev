@@ -190,7 +190,8 @@ The same procedure works for every ECU:
 3. Turn the key to RUN. Do not turn it to START.
 4. Connect the [[can-usb]] to the [[Aphid-CAN#service-socket|service socket]] under the dash.
 5. Flash the ECU with its [[#node-ids|node ID]]:
-   `just manager cli flash --node <id> <image>`. To update several ECUs, repeat this step.
+   `just manager cli flash --node <id> <image>`. It says what it will replace and asks before it
+   starts. To update several ECUs, repeat this step.
    The order does not matter unless the release notes give one. Leave the key in RUN until the last
    one is done.
 6. Turn the key off and release the emergency stop. Wait at least 10 s, so that the VCM goes to
@@ -392,8 +393,9 @@ the [[can-usb]]:
 just manager cli flash --node 4 can-echo.bin
 ```
 
-It checks the image and its [[#image-header|ECU type]] before it sends
-anything. An image without a type is accepted for any node, and the tool
+It checks the image and its [[#image-header|ECU type]], and asks for a
+confirmation, before it sends anything. A script confirms with `--yes`. The
+[[manager#command-line|manager]] page has the exit codes and the JSON output. An image without a type is accepted for any node, and the tool
 says so in its output. It then asks the application to
 [[#reset-request|reset]] and waits up to 60 seconds for the node. After
 15 seconds without an answer it says how to [[#rescue|rescue the node]] and

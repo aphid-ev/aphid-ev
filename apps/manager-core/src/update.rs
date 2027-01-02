@@ -80,8 +80,9 @@ impl Image {
     }
 
     /// Refuses a node of another type than the image is for. An image that
-    /// does not say which ECU it is for may go to any node.
-    fn check_node(&self, node: NodeId) -> Result<(), UpdateError> {
+    /// does not say which ECU it is for may go to any node. [`update`]
+    /// checks this too.
+    pub fn check_node(&self, node: NodeId) -> Result<(), UpdateError> {
         match self.ecu {
             Some(image) if node.ecu() != Some(image) => Err(UpdateError::WrongEcu { image, node }),
             _ => Ok(()),

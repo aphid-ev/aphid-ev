@@ -10,6 +10,36 @@ The manager is the program on the computer that talks to the ECUs of the car ove
 [[bootloader#tool|flashes one ECU]]. It will also be a window for firmware updates, parameters and
 live data. The window is not built yet, and this page describes its design.
 
+# Command line {#command-line}
+
+`just manager cli --help` lists the commands. They are made for the user, for scripts and for agents, so
+they all work the same way:
+
+- A command that changes an ECU first says what it will change, and asks. `--yes` answers the question in
+  a script. Without `--yes` and without a terminal the command changes nothing.
+- `--json` prints the result as one JSON document on stdout. Progress and questions always go to stderr.
+- `--simulate` runs the command on the [[#simulation|simulated car]], and the output says so.
+
+| Exit code | `kind` in the JSON | Meaning |
+| --- | --- | --- |
+| 0 | | The command succeeded |
+| 1 | `failed` | It failed, for example because the image is for another ECU |
+| 2 | `wrong_arguments` | The arguments are wrong |
+| 3 | `not_connected` | There is no interface, another program uses it, or the ECU does not answer |
+| 4 | `not_confirmed` | Nobody confirmed the change, and nothing was changed |
+
+The document has `simulated`, and either `result` or `error`:
+
+```json
+{
+  "simulated": true,
+  "error": {
+    "kind": "not_confirmed",
+    "message": "nothing was changed, because there is no terminal to ask on. Pass --yes to confirm"
+  }
+}
+```
+
 # Design of the window {#design}
 
 > The design is a proposal from 2027-01-01. The window may deviate from it when there is a good reason, such
@@ -123,7 +153,8 @@ needs its own confirmation.
 # Simulated car {#simulation}
 
 The manager has simulated ECUs, because no board of the car exists yet. They are made for developing and
-trying the manager. The command line and the window cannot start them yet.
+trying the manager. The command line uses them with `--simulate`, and every run starts with the same car.
+The window cannot start them yet.
 
 The simulated car is parked with the key on and every contactor open. It does not drive.
 

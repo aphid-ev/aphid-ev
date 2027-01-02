@@ -25,5 +25,26 @@ programs:
   learns, and do not write a second fake.
 - A firmware update can leave an ECU without a valid application. Keep the
   update flow resumable and never skip verification steps to simplify the UI.
-- Never open a real CAN interface or write to an ECU unless asked to.
+- Never open a real CAN interface or write to an ECU unless asked to. To try a
+  command, run it with `just manager cli --simulate`. Use the real interface
+  only when the user asks for it.
 - Verify with `just host ci`.
+
+## Rules for the command line
+
+Every command of `manager-cli` follows these, so that a script or an agent can
+use it. The types for them are in `output.rs` and `connection.rs`.
+
+- The result goes to stdout. Progress, questions and errors in text go to
+  stderr. With `--json`, stdout has one JSON document, also for an error. The
+  structs of the JSON are in `manager-cli`, not in `manager-core`.
+- The exit codes are 0 for success, 1 for a failure, 2 for wrong arguments, 3
+  when it cannot connect to the car and 4 when a confirmation is missing.
+- It cannot connect when there is no interface, when another program has it, or
+  when no ECU that the command needs answers. It does not wait for an interface.
+- A command that changes an ECU says what it will change and asks, before it
+  connects. `--yes` answers for the user. Without it and without a terminal the
+  command changes nothing. An agent passes `--yes` without `--simulate` only
+  when the user has asked for that change.
+- Every command takes `--simulate`, and its output then says so.
+- The tests run the program, always with `--simulate`.
