@@ -29,24 +29,12 @@ pub fn test_frame(id: u16, n: u32) -> Frame {
     Frame::new(id, &data).expect("valid test frame")
 }
 
-/// Bits a classic data frame takes on the bus, with the three bits of
-/// interframe space after it but without stuff bits, which depend on the
-/// content and add up to about a fifth more.
-pub fn frame_bits(frame: &Frame) -> u32 {
-    let header = match frame.id() {
-        FrameId::Standard(_) => 47,
-        FrameId::Extended(_) => 67,
-    };
-
-    header + 8 * frame.data().len() as u32
-}
-
 /// The events of one run.
 #[derive(Debug, Default)]
 pub struct Tally {
     /// Received frames.
     pub frames: u64,
-    /// Bits of the received frames, see [`frame_bits`].
+    /// Bits of the received frames, see [`Frame::bits`].
     pub bits: u64,
     /// Frames the interface reported lost in overrun events.
     pub lost: u64,
@@ -75,7 +63,7 @@ impl Tally {
         match event {
             BusEvent::Frame { frame, .. } => {
                 self.frames += 1;
-                self.bits += u64::from(frame_bits(&frame));
+                self.bits += u64::from(frame.bits());
 
                 let first = *self.first_time_us.get_or_insert(time_us);
                 self.elapsed_us = time_us.saturating_sub(first);
@@ -158,16 +146,6 @@ mod tests {
                 frame: test_frame(ID, n),
             },
         )
-    }
-
-    #[test]
-    fn frames_take_their_nominal_bits() {
-        assert_eq!(frame_bits(&test_frame(ID, 0)), 111);
-        assert_eq!(frame_bits(&Frame::new(0x123u16, &[]).unwrap()), 47);
-        assert_eq!(
-            frame_bits(&Frame::new(0x1234_5678u32, &[0; 8]).unwrap()),
-            131
-        );
     }
 
     #[test]
