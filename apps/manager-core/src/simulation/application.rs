@@ -89,12 +89,14 @@ impl Application {
     }
 
     /// The answer to `frame`, if it is a request that this ECU answers.
-    /// `supervisor` is the version that the VCM's supervisor runs.
+    /// `supervisor` is the version that the VCM's supervisor runs. `change` is
+    /// applied to the answer.
     pub fn answer(
         &mut self,
         frame: &Frame,
         supervisor: Option<SemVer>,
         memory: &mut Memory,
+        change: Option<&(dyn Fn(Answer) -> Answer + Send)>,
     ) -> Option<Frame> {
         let request = parameters::Frame {
             id: frame.id(),
@@ -126,7 +128,9 @@ impl Application {
             Answers::WithoutParameters(_) | Answers::Nobody => return None,
         };
 
-        let answer = answer.to_frame(node);
+        let answer = change
+            .map_or(answer, |change| change(answer))
+            .to_frame(node);
         Frame::new(answer.id, &answer.data)
     }
 

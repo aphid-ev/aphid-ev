@@ -5,7 +5,10 @@
 
 mod connection;
 mod flash;
+mod node;
 mod output;
+mod parameters;
+mod scan;
 
 use std::process::ExitCode;
 
@@ -14,6 +17,8 @@ use clap::{Parser, Subcommand};
 use connection::Connection;
 use flash::Flash;
 use output::{Failure, Output};
+use parameters::Parameters;
+use scan::Scan;
 
 /// Manage the ECUs over CAN through the CAN/USB interface.
 ///
@@ -34,6 +39,9 @@ struct Args {
 #[derive(Subcommand)]
 enum Commands {
     Flash(Flash),
+    Scan(Scan),
+    #[command(subcommand)]
+    Parameters(Parameters),
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -55,5 +63,7 @@ async fn main() -> ExitCode {
     let output = Output::new(args.json, args.connection.is_simulated());
     match args.command {
         Commands::Flash(flash) => output.finish(flash.run(&args.connection, &output).await),
+        Commands::Scan(scan) => output.finish(scan.run(&args.connection).await),
+        Commands::Parameters(command) => command.run(&args.connection, &output).await,
     }
 }

@@ -27,6 +27,15 @@ impl Connection {
         self.simulate
     }
 
+    /// Names the car in a question, when it is not the real one.
+    pub fn car(&self) -> &'static str {
+        if self.simulate {
+            " of the simulated car"
+        } else {
+            ""
+        }
+    }
+
     /// Connects, or fails at once. It does not wait for an interface.
     pub async fn open(&self) -> Result<Session, Failure> {
         let session = if self.simulate {

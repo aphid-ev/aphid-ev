@@ -1,14 +1,15 @@
 ---
 id: mtyu.49
 title: Find the ECUs and read and write their parameters from the manager's core
-status: open
+status: done
 priority: P1
 created: "2026-12-30T11:29:11.900077576Z"
-updated: "2027-01-01T16:41:56.233239077Z"
+updated: "2027-01-02T09:56:52.152223814Z"
 tags:
   - manager
 depends_on:
   - mtyu.48
+attempts: 1
 ---
 
 ## Summary
@@ -18,12 +19,12 @@ The service tool's side of the parameter protocol, and a scan that shows which E
 `apps/manager-core` and `apps/manager-cli`.
 
 ## Acceptance criteria
-- [ ] A client sends one request at a time, waits for the answer with the same command and ID, and repeats the request when none comes. It covers every command of the protocol.
-- [ ] The scan gives each node that `boot-protocol` names one of these states: running, with its firmware version, protocol version, fingerprint and unsaved changes; in its bootloader; or no answer.
-- [ ] A node that does not answer a parameter request is probed as in `update.rs`, an **Erase flash** with the wrong key, to find one in its bootloader.
-- [ ] The command line has `scan`, and commands to list, read, write and save parameters, with the rules of `mtyu.48`. A refusal is printed in words. `scan` ends with code 3 when no ECU answers.
-- [ ] The app has one place that gives the parameter table for an ECU type. An ECU without a table can still be scanned.
-- [ ] Host tests against the simulated ECUs of `mtyu.sh`: a lost answer, each refusal, a parameter that the firmware does not have, and a node in its bootloader.
+- [x] A client sends one request at a time, waits for the answer with the same command and ID, and repeats the request when none comes. It covers every command of the protocol.
+- [x] The scan gives each node that `boot-protocol` names one of these states: running, with its firmware version, protocol version, fingerprint and unsaved changes; in its bootloader; or no answer.
+- [x] A node that does not answer a parameter request is probed as in `update.rs`, an **Erase flash** with the wrong key, to find one in its bootloader.
+- [x] The command line has `scan`, and commands to list, read, write and save parameters, with the rules of `mtyu.48`. A refusal is printed in words. `scan` ends with code 3 when no ECU answers.
+- [x] The app has one place that gives the parameter table for an ECU type. An ECU without a table can still be scanned.
+- [x] Host tests against the simulated ECUs of `mtyu.sh`: a lost answer, each refusal, a parameter that the firmware does not have, and a node in its bootloader.
 
 ## Implementation notes
 - `Table<N>` has a length in its type. The app needs a view that hides the length, such as a slice of `Parameter`. The VCM has its table in `vcm_control::settings`. That of the BMS comes with `2h7v.q4`.

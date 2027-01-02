@@ -12,6 +12,8 @@
 //! Bytes that a command does not use are sent as zero and ignored by the
 //! decoder.
 
+use core::fmt;
+
 use strum::FromRepr;
 
 use crate::{NodeId, ParameterId, SemVer, Value};
@@ -246,6 +248,23 @@ impl TryFrom<u8> for Refusal {
 
     fn try_from(status: u8) -> Result<Self, Error> {
         Self::from_repr(status).ok_or(Error::BadValue)
+    }
+}
+
+/// The reason in words, for the user of the service tool.
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::UnknownCommand => "the firmware does not know this command",
+            Self::UnknownParameter => "the firmware does not have this parameter",
+            Self::OutOfBounds => "the value is outside the limits",
+            Self::NotInSafeState => "the ECU is not in its safe state",
+            Self::NotStored => "the ECU could not store it",
+            Self::Conflict => "the value does not fit together with another parameter",
+            Self::OnlyMeasured => "the parameter can only be measured",
+            Self::NotMeasurable => "the ECU cannot measure this, or not now",
+            Self::NotKnown => "the ECU does not know the value",
+        })
     }
 }
 
