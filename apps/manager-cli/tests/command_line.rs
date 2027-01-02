@@ -237,3 +237,118 @@ fn a_wrong_parameter_or_value_is_found_before_the_question() {
         assert_eq!(stderr(&output), "");
     }
 }
+
+/// Where the tests write a file. It does not exist yet.
+fn new_file(name: &str) -> PathBuf {
+    let path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_file(&path);
+    path
+}
+
+/// A file with the parameters of the simulated VCM, changed by `change`.
+fn backup(name: &str, change: impl FnOnce(String) -> String) -> PathBuf {
+    let path = new_file(name);
+    let output = run(&["parameters", "backup", "-n", "0", path.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, change(text)).unwrap();
+    path
+}
+
+/// The entry of a parameter with another value.
+fn with_value(text: &str, id: u16, value: i64) -> String {
+    let start = text.find(&format!("id = {id}\n")).unwrap();
+    let line = start + text[start..].find("value = ").unwrap();
+    let end = line + text[line..].find('\n').unwrap();
+    format!("{}value = {value}{}", &text[..line], &text[end..])
+}
+
+fn restore(file: &std::path::Path, more: &[&str]) -> Output {
+    let restore = ["parameters", "restore", "--json", "-n", "0"];
+    run(&[&restore[..], more, &[file.to_str().unwrap()]].concat())
+}
+
+#[test]
+fn a_backup_has_every_parameter_and_replaces_no_file() {
+    let path = new_file("backup.toml");
+    let arguments = [
+        "parameters",
+        "backup",
+        "--json",
+        "-n",
+        "0",
+        path.to_str().unwrap(),
+    ];
+
+    let result = document(&run(&arguments));
+    assert_eq!(result["result"]["parameters"], 26);
+    assert_eq!(result["result"]["missing"], serde_json::json!([]));
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("name = \"odometer\""));
+
+    assert!(failure(&run(&arguments), 1, "failed").contains("exists already"));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+
+    let bms = ["parameters", "backup", "--json", "-n", "1", "x.toml"];
+    failure(&run(&bms), 2, "wrong_arguments");
+}
+
+#[test]
+fn a_restore_shows_the_changes_and_asks() {
+    let path = backup("restore.toml", |text| {
+        with_value(&with_value(&with_value(&text, 1, 1234), 8, 1000), 26, 5000)
+    });
+
+    let output = restore(&path, &[]);
+    failure(&output, 4, "not_confirmed");
+    let shown = stderr(&output);
+    assert!(shown.contains("8 \"maximum torque forward\""), "{shown}");
+    assert!(shown.contains("to 1000 mNm"), "{shown}");
+    assert!(shown.contains("measure it again"), "{shown}");
+
+    let result = document(&restore(&path, &["--yes"]));
+    let result = &result["result"];
+    assert_eq!(result["saved"], false);
+    assert_eq!(result["written"].as_array().unwrap().len(), 1);
+    assert_eq!(result["written"][0]["value"], 1000);
+    assert_eq!(result["not_written"].as_array().unwrap().len(), 2);
+
+    let result = document(&restore(&path, &["--yes", "--save", "--live", "26"]));
+    let result = &result["result"];
+    assert_eq!(result["saved"], true);
+    assert_eq!(result["written"][1]["value"], 5000);
+    assert_eq!(result["not_written"].as_array().unwrap().len(), 1);
+
+    let output = restore(&path, &["--yes", "--live", "8"]);
+    assert!(failure(&output, 2, "wrong_arguments").contains("no live parameter 8"));
+}
+
+#[test]
+fn a_restore_without_a_difference_needs_no_confirmation() {
+    let path = backup("same.toml", |text| text);
+
+    let result = document(&restore(&path, &["--save"]));
+
+    assert_eq!(result["result"]["written"], serde_json::json!([]));
+    assert_eq!(result["result"]["saved"], false);
+}
+
+#[test]
+fn a_refused_value_is_told_and_nothing_is_saved() {
+    let path = backup("refused.toml", |text| {
+        with_value(&with_value(&text, 8, 2_000_000_000), 15, 1)
+    });
+
+    let message = failure(&restore(&path, &["--yes", "--save"]), 1, "failed");
+
+    assert!(message.contains("of 2 values were refused"), "{message}");
+    assert!(message.contains("outside the limits"), "{message}");
+    assert!(message.contains("nothing was saved"), "{message}");
+}
+
+#[test]
+fn a_file_that_does_not_belong_to_the_ecu_is_refused() {
+    let bms = backup("bms.toml", |text| text.replace("node = 0", "node = 1"));
+    let message = failure(&restore(&bms, &["--yes"]), 1, "failed");
+    assert!(message.contains("it is from the BMS"), "{message}");
+}

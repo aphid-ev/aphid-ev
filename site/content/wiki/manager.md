@@ -20,6 +20,8 @@ live data are not built yet. This page describes their design.
 | `parameters read` | Shows one parameter |
 | `parameters write` | Changes a value. The ECU uses it at once and loses it at the next reset |
 | `parameters save` | Makes the ECU keep the values that it uses now |
+| `parameters backup` | Writes every parameter of an ECU to a file |
+| `parameters restore` | Writes the values in such a file back |
 | `flash` | Updates the firmware of one ECU from an image file |
 | `firmware` | Lists the firmware inside the manager, with the version, size and CRC of each image |
 
@@ -29,6 +31,24 @@ live data are not built yet. This page describes their design.
 A parameter is given by its ID, and a value is a whole number in the unit of the
 [[parameters#table|table]]. For a unit of 0.01 %, 500 stands for 5 %. The VCM is the only ECU with
 parameters so far.
+
+## Parameters in a file {#backup}
+
+A replaced board or a damaged memory loses its calibration. `parameters backup` therefore writes every
+parameter of an ECU to a text file, with its ID, name, value and unit. The file also has the ECU, the date, the
+firmware version and the fingerprint of the [[parameters#table|table]]. An existing file is never replaced.
+
+`parameters restore` compares the file with the ECU, shows the differences and asks before it writes them.
+
+- It goes by the ID. The file can be from an older or a newer table.
+- The ECU uses the values at once. It only keeps them with `--save`.
+- When the ECU refuses a value, the command goes on with the others, says which were refused and saves nothing.
+- A live parameter, such as the odometer, is only written when `--live` names it.
+- A value that the ECU measures, such as the rest position of the pedal, has to be measured again.
+- A file from another type of ECU is refused, and so is one from the simulated car for a real ECU. A file from
+  the other BMS needs its own confirmation, `--other-board`, because the calibration belongs to one board.
+
+## Rules for every command {#rules}
 
 `just manager cli --help` lists the commands. They are made for the user, for scripts and for agents, so
 they all work the same way:

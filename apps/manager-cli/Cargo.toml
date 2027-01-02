@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 boot-protocol = { path = "../../crates/boot-protocol" }
 clap = { version = "4.6.9", features = ["derive"] }
+jiff = "1.2.0"
 manager-core = { path = "../manager-core" }
 parameters = { path = "../../crates/parameters" }
 serde = { version = "1.0.229", features = ["derive"] }

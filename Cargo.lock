@@ -5081,6 +5081,7 @@ version = "0.1.0"
 dependencies = [
  "boot-protocol",
  "clap",
+ "jiff 1.2.0",
  "manager-core",
  "parameters",
  "serde",
@@ -5099,9 +5100,12 @@ dependencies = [
  "can-usb-protocol",
  "ecu-core",
  "embedded-storage",
+ "jiff 1.2.0",
  "parameters",
+ "serde",
  "thiserror 2.0.21",
  "tokio",
+ "toml 1.2.3+spec-1.1.0",
  "vcm-control",
 ]
 
