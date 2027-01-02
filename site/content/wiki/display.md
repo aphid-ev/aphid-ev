@@ -242,8 +242,8 @@ Three other supplies were rejected:
 
 # Aphid-CAN {#can}
 
-The VCM sends two messages to the display. Their layout is in
-[`crates/aphid-can`](https://github.com/aphid-ev/aphid-ev/tree/main/crates/aphid-can).
+The VCM sends two messages to the display. [[Aphid-CAN#layouts]] has their
+layout.
 
 | Message | Identifier | Period | Content |
 | --- | --- | --- | --- |

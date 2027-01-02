@@ -291,7 +291,8 @@ impl Running {
             status,
             measurements,
             cell_extremes,
-            cell_values,
+            cell_voltages,
+            cell_temperatures,
             ..
         } = self.outputs;
         self.sender.send(bus, Message::BmsStatus(bms, status));
@@ -300,8 +301,12 @@ impl Running {
         if let Some(extremes) = cell_extremes {
             self.sender.send(bus, Message::CellExtremes(bms, extremes));
         }
-        if let Some(values) = cell_values {
-            self.sender.send(bus, Message::CellValues(bms, values));
+        if let Some(voltages) = cell_voltages {
+            self.sender.send(bus, Message::CellVoltages(bms, voltages));
+        }
+        if let Some(temperatures) = cell_temperatures {
+            self.sender
+                .send(bus, Message::CellTemperatures(bms, temperatures));
         }
     }
 }

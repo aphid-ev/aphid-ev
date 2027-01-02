@@ -5,86 +5,84 @@
 //! has the messages under "Aphid-CAN traffic".
 
 use aphid_can::{
-    CELL_EXTREMES_PERIOD_MS, CELL_VALUES_PERIOD_MS, CellExtremes, CellValues, TemperatureGroup,
-    VoltageGroup,
+    CELL_EXTREMES_PERIOD_MS, CELL_TEMPERATURES_PERIOD_MS, CELL_VOLTAGES_PERIOD_MS, CellExtremes,
+    CellTemperatures, CellVoltages, Group, TemperatureGroup, VoltageGroup,
 };
 use ecu_core::{Duration, Instant, Timeout};
 
 use crate::measurements::Measurements;
 
-/// The groups of a pack in the order in which they are sent: first the
-/// voltages, then the temperatures.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Group {
-    Voltages(VoltageGroup),
-    Temperatures(TemperatureGroup),
-}
-
-impl Group {
-    const FIRST: Self = match VoltageGroup::new(0) {
-        Some(group) => Self::Voltages(group),
-        None => panic!("a pack has cells"),
-    };
-
-    /// The group after this one, and the first one after the last.
-    fn next(self) -> Self {
-        let next = match self {
-            Self::Voltages(group) => VoltageGroup::new(group.get() + 1)
-                .map(Self::Voltages)
-                .or(TemperatureGroup::new(0).map(Self::Temperatures)),
-            Self::Temperatures(group) => {
-                TemperatureGroup::new(group.get() + 1).map(Self::Temperatures)
-            }
-        };
-        next.unwrap_or(Self::FIRST)
-    }
-}
-
 /// What to send in one step.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Due {
     pub extremes: Option<CellExtremes>,
-    pub values: Option<CellValues>,
+    pub voltages: Option<CellVoltages>,
+    pub temperatures: Option<CellTemperatures>,
 }
 
-/// The periods of both messages, and the group that is next.
+/// The groups of one message in turn, one in each period.
+#[derive(Debug, Clone)]
+struct Round<const COUNT: u8> {
+    timeout: Timeout,
+    next: Group<COUNT>,
+}
+
+impl<const COUNT: u8> Round<COUNT> {
+    const fn new(now: Instant, period_ms: u32) -> Self {
+        Self {
+            timeout: Timeout::started(now, Duration::from_millis(period_ms)),
+            next: Group::FIRST,
+        }
+    }
+
+    /// The group to send at `now`, if there is one.
+    fn step(&mut self, now: Instant) -> Option<Group<COUNT>> {
+        if !self.timeout.is_expired(now) {
+            return None;
+        }
+        self.timeout.restart(now);
+        let group = self.next;
+        self.next = group.next();
+        Some(group)
+    }
+}
+
+/// The periods of the three messages, and the groups that are next.
 #[derive(Debug, Clone)]
 pub struct CellMessages {
     extremes: Timeout,
-    values: Timeout,
-    next: Group,
+    voltages: Round<{ VoltageGroup::COUNT }>,
+    temperatures: Round<{ TemperatureGroup::COUNT }>,
 }
 
 impl CellMessages {
-    /// Both messages are sent for the first time a period after `now`.
+    /// Each message is sent for the first time a period after `now`.
     pub const fn new(now: Instant) -> Self {
         Self {
             extremes: Timeout::started(now, Duration::from_millis(CELL_EXTREMES_PERIOD_MS)),
-            values: Timeout::started(now, Duration::from_millis(CELL_VALUES_PERIOD_MS)),
-            next: Group::FIRST,
+            voltages: Round::new(now, CELL_VOLTAGES_PERIOD_MS),
+            temperatures: Round::new(now, CELL_TEMPERATURES_PERIOD_MS),
         }
     }
 
     /// The messages to send at `now`.
     pub fn step(&mut self, now: Instant, measurements: &Measurements) -> Due {
-        let mut due = Due::default();
-        if self.extremes.is_expired(now) {
+        let extremes = self.extremes.is_expired(now).then(|| {
             self.extremes.restart(now);
-            due.extremes = Some(measurements.extremes(now));
+            measurements.extremes(now)
+        });
+
+        Due {
+            extremes,
+            voltages: self.voltages.step(now).map(|group| CellVoltages {
+                group,
+                voltages: measurements.voltage_group(now, group),
+            }),
+            temperatures: self.temperatures.step(now).map(|group| CellTemperatures {
+                group,
+                temperatures: measurements.temperature_group(now, group),
+            }),
         }
-        if self.values.is_expired(now) {
-            self.values.restart(now);
-            due.values = Some(match self.next {
-                Group::Voltages(group) => {
-                    CellValues::Voltages(group, measurements.voltage_group(now, group))
-                }
-                Group::Temperatures(group) => {
-                    CellValues::Temperatures(group, measurements.temperature_group(now, group))
-                }
-            });
-            self.next = self.next.next();
-        }
-        due
     }
 }
 
@@ -159,49 +157,61 @@ mod tests {
                 .unwrap()
         }
 
-        /// Every cell and every sensor, as received in one round.
-        fn values(&mut self) -> (Vec<Option<CellVoltage>>, Vec<Option<Celsius>>) {
+        /// Every cell, as received in one round of 480 ms.
+        fn cells(&mut self) -> Vec<Option<CellVoltage>> {
             let mut cells = Vec::new();
-            let mut sensors = Vec::new();
-            for (_, due) in self.run(54) {
-                match due.values {
-                    Some(CellValues::Voltages(group, voltages)) => {
-                        assert_eq!(usize::from(group.get()) * 2, cells.len());
-                        cells.extend(voltages);
-                    }
-                    Some(CellValues::Temperatures(group, temperatures)) => {
-                        assert_eq!(usize::from(group.get()) * 4, sensors.len());
-                        sensors.extend(temperatures);
-                    }
-                    None => {}
-                }
+            for CellVoltages { group, voltages } in
+                self.run(48).into_iter().filter_map(|(_, due)| due.voltages)
+            {
+                assert_eq!(usize::from(group.get()) * 2, cells.len());
+                cells.extend(voltages);
             }
-            (cells, sensors)
+            cells
+        }
+
+        /// Every sensor, as received in one round of 600 ms.
+        fn sensors(&mut self) -> Vec<Option<Celsius>> {
+            let mut sensors = Vec::new();
+            for CellTemperatures {
+                group,
+                temperatures,
+            } in self
+                .run(60)
+                .into_iter()
+                .filter_map(|(_, due)| due.temperatures)
+            {
+                assert_eq!(usize::from(group.get()) * 4, sensors.len());
+                sensors.extend(temperatures);
+            }
+            sensors
         }
     }
 
     #[test]
-    fn the_extremes_are_sent_every_100_ms_and_the_values_every_20_ms() {
+    fn each_message_has_its_own_period() {
         for (step, due) in Bench::new().run(200) {
             assert_eq!(due.extremes.is_some(), step % 10 == 0, "{step}");
-            assert_eq!(due.values.is_some(), step % 2 == 0, "{step}");
+            assert_eq!(due.voltages.is_some(), step % 2 == 0, "{step}");
+            assert_eq!(due.temperatures.is_some(), step % 20 == 0, "{step}");
         }
     }
 
     /// Two rounds, so that the second one begins with the first cell again.
     #[test]
-    fn every_value_is_sent_in_540_ms() {
+    fn every_voltage_is_sent_in_480_ms() {
         let mut bench = Bench::new();
+        let expected: Vec<_> = (0..CELLS).map(|n| volts(3_700 + n)).collect();
         for _ in 0..2 {
-            let (cells, sensors) = bench.values();
-            assert_eq!(
-                cells,
-                (0..CELLS).map(|n| volts(3_700 + n)).collect::<Vec<_>>()
-            );
-            assert_eq!(
-                sensors,
-                (0..SENSORS).map(|n| degrees(10 + n)).collect::<Vec<_>>()
-            );
+            assert_eq!(bench.cells(), expected);
+        }
+    }
+
+    #[test]
+    fn every_temperature_is_sent_in_600_ms() {
+        let mut bench = Bench::new();
+        let expected: Vec<_> = (0..SENSORS).map(|n| degrees(10 + n)).collect();
+        for _ in 0..2 {
+            assert_eq!(bench.sensors(), expected);
         }
     }
 
@@ -231,12 +241,14 @@ mod tests {
         assert_eq!(bench.extremes(20), known);
         assert_eq!(bench.extremes(10), CellExtremes::default());
 
-        bench.run(4);
-        let (cells, sensors) = bench.values();
-        for (cell, voltage) in cells.into_iter().enumerate() {
+        // To the begin of a round of voltages, after 960 ms.
+        bench.run(46);
+        for (cell, voltage) in bench.cells().into_iter().enumerate() {
             assert_eq!(voltage.is_none(), cell / CELLS_PER_BOARD == 2, "{cell}");
         }
-        for (sensor, temperature) in sensors.into_iter().enumerate() {
+        // To the begin of a round of temperatures, after 1800 ms.
+        bench.run(36);
+        for (sensor, temperature) in bench.sensors().into_iter().enumerate() {
             assert_eq!(temperature.is_none(), sensor / SENSORS_PER_BOARD == 2);
         }
     }

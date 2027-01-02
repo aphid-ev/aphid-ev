@@ -12,7 +12,8 @@
 //! | 0x110 + node | [`BmsStatus`] | Each BMS |
 //! | 0x120 + node | [`BmsMeasurements`] | Each BMS |
 //! | 0x200 + node | [`CellExtremes`] | Each BMS |
-//! | 0x300 + node | [`CellValues`] | Each BMS |
+//! | 0x300 + node | [`CellVoltages`] | Each BMS |
+//! | 0x310 + node | [`CellTemperatures`] | Each BMS |
 //! | 0x600 | [`VehicleStatus`] | VCM |
 //! | 0x610 | [`TripStatus`] | VCM |
 //! | 0x620 | [`FaultStatus`] | VCM |
@@ -43,21 +44,24 @@ mod bms;
 mod fault;
 mod fault_record;
 mod feed;
+mod field;
 mod quantity;
 pub mod vcm;
 
 pub use bms::{
-    BlockReason, Bms, BmsMeasurements, BmsState, BmsStatus, CellExtremes, CellValues,
-    ContactorCommand, Contactors, Group, OpenReason, RearContactors, TemperatureGroup, TripReason,
-    VoltageGroup,
+    BlockReason, Bms, BmsMeasurements, BmsState, BmsStatus, CellExtremes, CellTemperatures,
+    CellVoltages, ContactorCommand, Contactors, Group, OpenReason, RearContactors, ReasonText,
+    TemperatureGroup, TripReason, VoltageGroup,
 };
 pub use boot_protocol::NodeId;
 pub use fault::{BmsReason, Fault, FaultCode, FaultReport, FaultStatus, FaultText, Severity};
 pub use fault_record::FaultRecord;
 pub use feed::{Feed, Numbered};
+pub use field::{Bits, Field, FieldText, Format, Named, Reading};
 pub use quantity::{CellVoltage, Celsius, CurrentLimit, PackVoltage, StateOfCharge, StringCurrent};
 
 use ecu_core::{Distance, Power, Speed};
+use field::Entry;
 use strum::FromRepr;
 
 /// [`ContactorCommand`], VCM to both BMS controllers, every
@@ -73,9 +77,12 @@ pub const BMS_MEASUREMENTS_BASE_ID: u16 = 0x120;
 /// [`CellExtremes`], `CELL_EXTREMES_BASE_ID + node`, every
 /// [`CELL_EXTREMES_PERIOD_MS`].
 pub const CELL_EXTREMES_BASE_ID: u16 = 0x200;
-/// [`CellValues`], `CELL_VALUES_BASE_ID + node`, one group every
-/// [`CELL_VALUES_PERIOD_MS`]. All 27 groups take 540 ms.
-pub const CELL_VALUES_BASE_ID: u16 = 0x300;
+/// [`CellVoltages`], `CELL_VOLTAGES_BASE_ID + node`, one group every
+/// [`CELL_VOLTAGES_PERIOD_MS`]. All 24 groups take 480 ms.
+pub const CELL_VOLTAGES_BASE_ID: u16 = 0x300;
+/// [`CellTemperatures`], `CELL_TEMPERATURES_BASE_ID + node`, one group every
+/// [`CELL_TEMPERATURES_PERIOD_MS`]. All 3 groups take 600 ms.
+pub const CELL_TEMPERATURES_BASE_ID: u16 = 0x310;
 /// [`VehicleStatus`], VCM to the display, every [`VEHICLE_STATUS_PERIOD_MS`].
 pub const VEHICLE_STATUS_ID: u16 = 0x600;
 /// [`TripStatus`], VCM to the display, every [`TRIP_STATUS_PERIOD_MS`].
@@ -100,7 +107,8 @@ pub const CONTACTOR_COMMAND_PERIOD_MS: u32 = 10;
 pub const BMS_STATUS_PERIOD_MS: u32 = 10;
 pub const BMS_MEASUREMENTS_PERIOD_MS: u32 = 10;
 pub const CELL_EXTREMES_PERIOD_MS: u32 = 100;
-pub const CELL_VALUES_PERIOD_MS: u32 = 20;
+pub const CELL_VOLTAGES_PERIOD_MS: u32 = 20;
+pub const CELL_TEMPERATURES_PERIOD_MS: u32 = 200;
 pub const VEHICLE_STATUS_PERIOD_MS: u32 = 50;
 pub const TRIP_STATUS_PERIOD_MS: u32 = 200;
 pub const FAULT_STATUS_PERIOD_MS: u32 = 200;
@@ -128,13 +136,31 @@ pub enum Error {
 /// What a message says, as bytes 0 to 5 of its frame. [`Message`] adds the
 /// alive counter and the CRC. The trait is private, so that the only way in
 /// from a frame is [`Message::decode`], which checks the CRC.
-trait Content: Copy {
+trait Content: Copy + 'static {
+    /// The layout of the message and what it means, in the order to show it in.
+    /// The bits without an entry are reserved. The tables on the `aphid-can` wiki
+    /// page come from this, and the tests compare it with
+    /// [`Content::from_bytes`].
+    ///
+    /// A message has the same fields every time. One without a value is
+    /// [`Reading::Unknown`] or [`Reading::NONE`].
+    const FIELDS: &'static [Entry<Self>];
+
     /// Reserved bits are zero.
     fn to_bytes(self) -> [u8; 6];
 
     /// [`Error::BadValue`] if a field holds a value that this version does
     /// not know. Reserved bits are ignored.
     fn from_bytes(data: [u8; 6]) -> Result<Self, Error>;
+
+    /// The entry at `index` in [`Content::FIELDS`], without its value.
+    fn text(index: usize) -> Option<FieldText> {
+        Self::FIELDS.get(index).map(Entry::text)
+    }
+
+    fn field(&self, index: usize) -> Option<Field> {
+        Self::FIELDS.get(index).map(|entry| entry.of(self))
+    }
 }
 
 /// Counts the messages of one kind, from 0 to 15 and around. A receiver
@@ -178,6 +204,18 @@ pub enum VehicleState {
     Fault = 3,
 }
 
+impl Named for VehicleState {
+    /// For use on its own, as in a table.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Standby => "Standby",
+            Self::Ready => "Ready",
+            Self::Charging => "Charging",
+            Self::Fault => "Fault",
+        }
+    }
+}
+
 impl TryFrom<u8> for VehicleState {
     type Error = Error;
 
@@ -202,6 +240,17 @@ pub enum Direction {
     Reverse = 2,
 }
 
+impl Named for Direction {
+    /// For use on its own, as in a table.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Neutral => "Neutral",
+            Self::Drive => "Drive",
+            Self::Reverse => "Reverse",
+        }
+    }
+}
+
 impl TryFrom<u8> for Direction {
     type Error = Error;
 
@@ -211,13 +260,6 @@ impl TryFrom<u8> for Direction {
 }
 
 /// What the display shows while driving.
-///
-/// | Byte | Content |
-/// | --- | --- |
-/// | 0 to 1 | Speed, 0.1 km/h per bit |
-/// | 2 to 3 | Reserved |
-/// | 4 | State of charge, 0.5 % per bit, `0xff` while it is not known |
-/// | 5 | [`VehicleState`] in bits 7 to 4, [`Direction`] in bits 3 to 2 |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct VehicleStatus {
@@ -230,6 +272,37 @@ pub struct VehicleStatus {
 }
 
 impl Content for VehicleStatus {
+    const FIELDS: &'static [Entry<Self>] = &[
+        Entry {
+            name: "Speed",
+            description: "Without a direction.",
+            bits: Bits::bytes(0, 2),
+            format: Format::number("0.1 km/h", &[]),
+            reading: |status| status.speed.into(),
+        },
+        Entry {
+            name: "State of charge",
+            description: "Unknown until both BMS have reported.",
+            bits: Bits::bytes(4, 1),
+            format: Format::number("0.5 %", &[(0xff, "Unknown")]),
+            reading: |status| status.state_of_charge.into(),
+        },
+        Entry {
+            name: "State",
+            description: "What the car is doing, as the driver sees it.",
+            bits: Bits::within(5, 7, 4),
+            format: Format::codes::<VehicleState>(),
+            reading: |status| status.state.into(),
+        },
+        Entry {
+            name: "Direction",
+            description: "The direction that the VCM has selected.",
+            bits: Bits::within(5, 3, 2),
+            format: Format::codes::<Direction>(),
+            reading: |status| status.direction.into(),
+        },
+    ];
+
     fn to_bytes(self) -> [u8; 6] {
         let [speed_high, speed_low] = self.speed.as_deci_kmh().to_be_bytes();
 
@@ -257,11 +330,6 @@ impl Content for VehicleStatus {
 
 /// What the display shows that changes slowly: the power of the battery, while
 /// charging, and the odometer.
-///
-/// | Byte | Content |
-/// | --- | --- |
-/// | 0 to 1 | Power, signed, 10 W per bit |
-/// | 2 to 5 | Odometer in metres, `0xffffffff` while it is not known |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TripStatus {
@@ -285,6 +353,23 @@ impl TripStatus {
 }
 
 impl Content for TripStatus {
+    const FIELDS: &'static [Entry<Self>] = &[
+        Entry {
+            name: "Battery power",
+            description: "Positive out of the battery, negative while charging.",
+            bits: Bits::bytes(0, 2),
+            format: Format::signed("0.01 kW", &[]),
+            reading: |status| status.power.into(),
+        },
+        Entry {
+            name: "Odometer",
+            description: "Unknown when the VCM could not read what it had stored.",
+            bits: Bits::bytes(2, 4),
+            format: Format::number("0.001 km", &[(0xffff_ffff, "Unknown")]),
+            reading: |status| status.odometer.into(),
+        },
+    ];
+
     fn to_bytes(self) -> [u8; 6] {
         let [high, low] = self.power.as_decawatts().to_be_bytes();
         let [a, b, c, d] = Self::encode_odometer(self.odometer).to_be_bytes();
@@ -304,12 +389,13 @@ impl Content for TripStatus {
 
 /// Which message an identifier stands for, and which BMS sent it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kind {
+pub enum Kind {
     ContactorCommand,
     BmsStatus(Bms),
     BmsMeasurements(Bms),
     CellExtremes(Bms),
-    CellValues(Bms),
+    CellVoltages(Bms),
+    CellTemperatures(Bms),
     VehicleStatus,
     TripStatus,
     FaultStatus,
@@ -322,7 +408,7 @@ enum Kind {
 }
 
 impl Kind {
-    const fn id(self) -> u16 {
+    pub const fn id(self) -> u16 {
         let (base, bms) = match self {
             Self::ContactorCommand => return CONTACTOR_COMMAND_ID,
             Self::VehicleStatus => return VEHICLE_STATUS_ID,
@@ -337,9 +423,98 @@ impl Kind {
             Self::BmsStatus(bms) => (BMS_STATUS_BASE_ID, bms),
             Self::BmsMeasurements(bms) => (BMS_MEASUREMENTS_BASE_ID, bms),
             Self::CellExtremes(bms) => (CELL_EXTREMES_BASE_ID, bms),
-            Self::CellValues(bms) => (CELL_VALUES_BASE_ID, bms),
+            Self::CellVoltages(bms) => (CELL_VOLTAGES_BASE_ID, bms),
+            Self::CellTemperatures(bms) => (CELL_TEMPERATURES_BASE_ID, bms),
         };
         base + bms.node().get() as u16
+    }
+
+    /// The name of the message on the `aphid-can` wiki page.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::ContactorCommand => "Contactor command",
+            Self::BmsStatus(_) => "BMS status",
+            Self::BmsMeasurements(_) => "BMS measurements",
+            Self::CellExtremes(_) => "Cell extremes",
+            Self::CellVoltages(_) => "Cell voltages",
+            Self::CellTemperatures(_) => "Cell temperatures",
+            Self::VehicleStatus => "Vehicle status",
+            Self::TripStatus => "Trip status",
+            Self::FaultStatus => "Fault status",
+            Self::VcmState => "VCM state",
+            Self::VcmMotion => "VCM motion",
+            Self::VcmAccelerator => "VCM accelerator",
+            Self::VcmSupervisor => "VCM supervisor",
+            Self::VcmVoltages => "VCM voltages",
+            Self::VcmLoads => "VCM loads",
+        }
+    }
+
+    /// The layout of the message, in the order to show it in.
+    pub fn fields(self) -> impl Iterator<Item = FieldText> {
+        (0..).map_while(move |index| self.field(index))
+    }
+
+    fn field(self, index: usize) -> Option<FieldText> {
+        match self {
+            Self::ContactorCommand => ContactorCommand::text(index),
+            Self::BmsStatus(_) => BmsStatus::text(index),
+            Self::BmsMeasurements(_) => BmsMeasurements::text(index),
+            Self::CellExtremes(_) => CellExtremes::text(index),
+            Self::CellVoltages(_) => CellVoltages::text(index),
+            Self::CellTemperatures(_) => CellTemperatures::text(index),
+            Self::VehicleStatus => VehicleStatus::text(index),
+            Self::TripStatus => TripStatus::text(index),
+            Self::FaultStatus => FaultStatus::text(index),
+            Self::VcmState => vcm::State::text(index),
+            Self::VcmMotion => vcm::Motion::text(index),
+            Self::VcmAccelerator => vcm::Accelerator::text(index),
+            Self::VcmSupervisor => Option::<vcm::Supervisor>::text(index),
+            Self::VcmVoltages => vcm::Voltages::text(index),
+            Self::VcmLoads => vcm::Loads::text(index),
+        }
+    }
+
+    /// How often the message is sent.
+    pub const fn period_ms(self) -> u32 {
+        match self {
+            Self::ContactorCommand => CONTACTOR_COMMAND_PERIOD_MS,
+            Self::BmsStatus(_) => BMS_STATUS_PERIOD_MS,
+            Self::BmsMeasurements(_) => BMS_MEASUREMENTS_PERIOD_MS,
+            Self::CellExtremes(_) => CELL_EXTREMES_PERIOD_MS,
+            Self::CellVoltages(_) => CELL_VOLTAGES_PERIOD_MS,
+            Self::CellTemperatures(_) => CELL_TEMPERATURES_PERIOD_MS,
+            Self::VehicleStatus => VEHICLE_STATUS_PERIOD_MS,
+            Self::TripStatus => TRIP_STATUS_PERIOD_MS,
+            Self::FaultStatus => FAULT_STATUS_PERIOD_MS,
+            Self::VcmState => VCM_STATE_PERIOD_MS,
+            Self::VcmMotion => VCM_MOTION_PERIOD_MS,
+            Self::VcmAccelerator => VCM_ACCELERATOR_PERIOD_MS,
+            Self::VcmSupervisor => VCM_SUPERVISOR_PERIOD_MS,
+            Self::VcmVoltages => VCM_VOLTAGES_PERIOD_MS,
+            Self::VcmLoads => VCM_LOADS_PERIOD_MS,
+        }
+    }
+
+    /// The node that sends this message.
+    pub const fn sender(self) -> NodeId {
+        match self {
+            Self::ContactorCommand
+            | Self::VehicleStatus
+            | Self::TripStatus
+            | Self::FaultStatus
+            | Self::VcmState
+            | Self::VcmMotion
+            | Self::VcmAccelerator
+            | Self::VcmSupervisor
+            | Self::VcmVoltages
+            | Self::VcmLoads => NodeId::VCM,
+            Self::BmsStatus(bms)
+            | Self::BmsMeasurements(bms)
+            | Self::CellExtremes(bms)
+            | Self::CellVoltages(bms)
+            | Self::CellTemperatures(bms) => bms.node(),
+        }
     }
 }
 
@@ -362,7 +537,8 @@ impl TryFrom<u16> for Kind {
                 BMS_STATUS_BASE_ID => Self::BmsStatus,
                 BMS_MEASUREMENTS_BASE_ID => Self::BmsMeasurements,
                 CELL_EXTREMES_BASE_ID => Self::CellExtremes,
-                CELL_VALUES_BASE_ID => Self::CellValues,
+                CELL_VOLTAGES_BASE_ID => Self::CellVoltages,
+                CELL_TEMPERATURES_BASE_ID => Self::CellTemperatures,
                 _ => return Err(Error::UnknownFrame),
             },
         };
@@ -380,7 +556,8 @@ pub enum Message {
     BmsStatus(Bms, BmsStatus),
     BmsMeasurements(Bms, BmsMeasurements),
     CellExtremes(Bms, CellExtremes),
-    CellValues(Bms, CellValues),
+    CellVoltages(Bms, CellVoltages),
+    CellTemperatures(Bms, CellTemperatures),
     VehicleStatus(VehicleStatus),
     TripStatus(TripStatus),
     FaultStatus(FaultStatus),
@@ -394,13 +571,14 @@ pub enum Message {
 }
 
 impl Message {
-    const fn kind(&self) -> Kind {
+    pub const fn kind(&self) -> Kind {
         match self {
             Self::ContactorCommand(_) => Kind::ContactorCommand,
             Self::BmsStatus(bms, _) => Kind::BmsStatus(*bms),
             Self::BmsMeasurements(bms, _) => Kind::BmsMeasurements(*bms),
             Self::CellExtremes(bms, _) => Kind::CellExtremes(*bms),
-            Self::CellValues(bms, _) => Kind::CellValues(*bms),
+            Self::CellVoltages(bms, _) => Kind::CellVoltages(*bms),
+            Self::CellTemperatures(bms, _) => Kind::CellTemperatures(*bms),
             Self::VehicleStatus(_) => Kind::VehicleStatus,
             Self::TripStatus(_) => Kind::TripStatus,
             Self::FaultStatus(_) => Kind::FaultStatus,
@@ -419,22 +597,7 @@ impl Message {
 
     /// The node that sends this message.
     pub const fn sender(&self) -> NodeId {
-        match self.kind() {
-            Kind::ContactorCommand
-            | Kind::VehicleStatus
-            | Kind::TripStatus
-            | Kind::FaultStatus
-            | Kind::VcmState
-            | Kind::VcmMotion
-            | Kind::VcmAccelerator
-            | Kind::VcmSupervisor
-            | Kind::VcmVoltages
-            | Kind::VcmLoads => NodeId::VCM,
-            Kind::BmsStatus(bms)
-            | Kind::BmsMeasurements(bms)
-            | Kind::CellExtremes(bms)
-            | Kind::CellValues(bms) => bms.node(),
-        }
+        self.kind().sender()
     }
 
     /// Whether this message keeps a node on Aphid-CAN awake. Only those
@@ -444,6 +607,31 @@ impl Message {
         self.sender() == NodeId::VCM
     }
 
+    /// The content for a person, in the order of [`Kind::fields`].
+    pub fn fields(&self) -> impl Iterator<Item = Field> {
+        (0..).map_while(|index| self.field(index))
+    }
+
+    fn field(&self, index: usize) -> Option<Field> {
+        match self {
+            Self::ContactorCommand(command) => command.field(index),
+            Self::BmsStatus(_, status) => status.field(index),
+            Self::BmsMeasurements(_, measurements) => measurements.field(index),
+            Self::CellExtremes(_, extremes) => extremes.field(index),
+            Self::CellVoltages(_, voltages) => voltages.field(index),
+            Self::CellTemperatures(_, temperatures) => temperatures.field(index),
+            Self::VehicleStatus(status) => status.field(index),
+            Self::TripStatus(status) => status.field(index),
+            Self::FaultStatus(status) => status.field(index),
+            Self::VcmState(state) => state.field(index),
+            Self::VcmMotion(motion) => motion.field(index),
+            Self::VcmAccelerator(accelerator) => accelerator.field(index),
+            Self::VcmSupervisor(supervisor) => supervisor.field(index),
+            Self::VcmVoltages(voltages) => voltages.field(index),
+            Self::VcmLoads(loads) => loads.field(index),
+        }
+    }
+
     /// The payload, with `counter` and the CRC.
     pub fn encode(&self, counter: AliveCounter) -> [u8; 8] {
         let [a, b, c, d, e, f] = match self {
@@ -451,7 +639,8 @@ impl Message {
             Self::BmsStatus(_, status) => status.to_bytes(),
             Self::BmsMeasurements(_, measurements) => measurements.to_bytes(),
             Self::CellExtremes(_, extremes) => extremes.to_bytes(),
-            Self::CellValues(_, values) => values.to_bytes(),
+            Self::CellVoltages(_, voltages) => voltages.to_bytes(),
+            Self::CellTemperatures(_, temperatures) => temperatures.to_bytes(),
             Self::VehicleStatus(status) => status.to_bytes(),
             Self::TripStatus(status) => status.to_bytes(),
             Self::FaultStatus(status) => status.to_bytes(),
@@ -483,7 +672,10 @@ impl Message {
             Kind::BmsStatus(bms) => Self::BmsStatus(bms, Content::from_bytes(content)?),
             Kind::BmsMeasurements(bms) => Self::BmsMeasurements(bms, Content::from_bytes(content)?),
             Kind::CellExtremes(bms) => Self::CellExtremes(bms, Content::from_bytes(content)?),
-            Kind::CellValues(bms) => Self::CellValues(bms, Content::from_bytes(content)?),
+            Kind::CellVoltages(bms) => Self::CellVoltages(bms, Content::from_bytes(content)?),
+            Kind::CellTemperatures(bms) => {
+                Self::CellTemperatures(bms, Content::from_bytes(content)?)
+            }
             Kind::VehicleStatus => Self::VehicleStatus(Content::from_bytes(content)?),
             Kind::TripStatus => Self::TripStatus(Content::from_bytes(content)?),
             Kind::FaultStatus => Self::FaultStatus(Content::from_bytes(content)?),
