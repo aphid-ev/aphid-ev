@@ -14,7 +14,7 @@ use gpui_kit::test::TestWindowExt as _;
 use manager_core::session::{Claim, Purpose};
 use manager_core::simulation::Simulation;
 
-use crate::connection::Connection;
+use crate::connection::{Connection, UpdateSettings};
 use crate::pages::Page;
 use crate::window::MainWindow;
 
@@ -28,6 +28,16 @@ pub(crate) struct TestWindow<'a> {
 
 impl<'a> TestWindow<'a> {
     pub(crate) fn new(cx: &'a mut TestAppContext, pages: &'static [Page]) -> Self {
+        Self::with_car(cx, pages, Simulation::default(), UpdateSettings::default())
+    }
+
+    /// Like [`new`](Self::new), with a car and firmware of the test.
+    pub(crate) fn with_car(
+        cx: &'a mut TestAppContext,
+        pages: &'static [Page],
+        simulation: Simulation,
+        settings: UpdateSettings,
+    ) -> Self {
         // The session runs on a thread of its own, on the real clock.
         cx.executor().allow_parking();
         cx.update(|cx| {
@@ -35,8 +45,8 @@ impl<'a> TestWindow<'a> {
             cx.set_reduce_motion(true);
         });
 
-        let simulation = Simulation::default();
-        let connection = cx.new(|cx| Connection::new(simulation.clone(), cx));
+        let connection =
+            cx.new(|cx| Connection::new(simulation.clone(), cx).with_settings(settings));
         let shown = connection.clone();
         let window = cx
             .open_window(size(px(1200.), px(800.)), |window, cx| {
@@ -56,10 +66,14 @@ impl<'a> TestWindow<'a> {
     /// A window that shows the simulated car.
     pub(crate) fn connected(cx: &'a mut TestAppContext, pages: &'static [Page]) -> Self {
         let mut test = Self::new(cx, pages);
-        test.click("connect-simulation");
-        test.wait_for("Bus active");
-        test.wait_for_scan();
+        test.connect();
         test
+    }
+
+    pub(crate) fn connect(&mut self) {
+        self.click("connect-simulation");
+        self.wait_for("Bus active");
+        self.wait_for_scan();
     }
 
     /// Waits until the scan for the ECUs is done, which has the bus until then.

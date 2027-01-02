@@ -28,6 +28,7 @@ icon_assets!(
         Activity,
         Cable,
         Car,
+        CircleArrowUp,
         CircleDot,
         Gauge,
         Lock,

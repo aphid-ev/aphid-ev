@@ -38,8 +38,9 @@ programs:
 - A new page is an entry in `PAGES` in `pages/mod.rs`. The navigation follows
   from it. A page gets its data from the `Connection`. An ECU that gets a table of
   parameters needs an entry for `Parameters` there, which a test checks.
-- Something that replaces firmware claims the bus with `Purpose::Update`, so
-  that the window asks before it disconnects or closes.
+- Something that replaces firmware goes through `Connection::start_update`. It
+  claims the bus so that the window asks before it disconnects or closes, and
+  it goes on whatever page is shown.
 - All colours are in `assets/theme.json`. Read them with `cx.theme()`.
 - Text from a `Label` can be checked in a headless test. See `TestWindow` in
   `test_window.rs`.

@@ -4,6 +4,8 @@
 //! [`CarUpdate::plan`] decides what to do from a scan. It is made anew for every
 //! run, so a run after an interrupted one goes on with what is left.
 
+use std::io;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use boot_protocol::{EcuType, NodeId, SemVer};
@@ -21,21 +23,24 @@ use crate::table::EcuTable;
 use crate::update::{Image, Step, Timeouts, UpdateError, update};
 
 /// What to do with each ECU, in this order.
-#[derive(Debug)]
-pub struct CarUpdate<'a> {
-    ecus: Vec<Planned<'a>>,
+#[derive(Debug, Clone)]
+pub struct CarUpdate {
+    ecus: Vec<Planned>,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct Planned<'a> {
+#[derive(Debug, Clone)]
+pub struct Planned {
     pub node: NodeId,
     pub status: EcuStatus,
-    pub action: Action<'a>,
+    pub action: Action,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub enum Action<'a> {
-    Install(&'a Image),
+#[derive(Debug, Clone)]
+pub enum Action {
+    Install(Image),
+    /// Ask for the version first. The supervisor of the VCM gets this when its
+    /// version is not known.
+    InstallIfOlder(Image),
     Leave(Reason),
 }
 
@@ -62,6 +67,15 @@ pub struct Saved {
     pub missing: Vec<Missing>,
 }
 
+impl Saved {
+    /// Writes it to a new file in `directory`, and returns the path of that.
+    pub fn write_to(&self, directory: &Path) -> io::Result<PathBuf> {
+        let path = directory.join(self.backup.file_name());
+        self.backup.write_new(&path)?;
+        Ok(path)
+    }
+}
+
 /// How it went for one ECU.
 #[derive(Debug)]
 pub enum Outcome {
@@ -77,6 +91,13 @@ pub enum Outcome {
     /// The ones after it are [`NotStarted`](Self::NotStarted).
     Failed(CarUpdateError),
     NotStarted,
+}
+
+/// What [`CarUpdate::run`] tells about an ECU.
+#[derive(Debug)]
+pub enum Progress {
+    Step(Step),
+    Ended(Outcome),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -101,12 +122,20 @@ pub enum CarUpdateError {
     },
 }
 
-impl<'a> Planned<'a> {
+impl Planned {
     /// The image, when the ECU gets it.
-    pub fn image(&self) -> Option<&'a Image> {
-        match self.action {
-            Action::Install(image) => Some(image),
+    pub fn image(&self) -> Option<&Image> {
+        match &self.action {
+            Action::Install(image) | Action::InstallIfOlder(image) => Some(image),
             Action::Leave(_) => None,
+        }
+    }
+
+    /// Why it gets no image, when it gets none.
+    pub fn leaves(&self) -> Option<Reason> {
+        match self.action {
+            Action::Install(_) | Action::InstallIfOlder(_) => None,
+            Action::Leave(reason) => Some(reason),
         }
     }
 
@@ -133,6 +162,11 @@ impl<'a> Planned<'a> {
         Some((ecu, EcuTable::of(ecu)?))
     }
 
+    /// Its parameters are saved to a file first.
+    pub fn is_backed_up(&self) -> bool {
+        self.image().is_some() && self.table().is_some()
+    }
+
     /// It has parameters that cannot be saved, because no application runs.
     pub fn cannot_back_up(&self) -> bool {
         self.status == EcuStatus::Bootloader && self.node.ecu().and_then(EcuTable::of).is_some()
@@ -141,7 +175,7 @@ impl<'a> Planned<'a> {
     fn new(
         node: NodeId,
         status: EcuStatus,
-        firmware: &'a Firmware,
+        firmware: &Firmware,
         chosen: Option<&[NodeId]>,
     ) -> Self {
         let action = match node.ecu() {
@@ -158,19 +192,19 @@ impl<'a> Planned<'a> {
     }
 }
 
-impl<'a> Action<'a> {
-    fn new(ecu: EcuType, status: &EcuStatus, firmware: &'a Firmware, is_named: bool) -> Self {
+impl Action {
+    fn new(ecu: EcuType, status: &EcuStatus, firmware: &Firmware, is_named: bool) -> Self {
         let Some(image) = firmware.image(ecu) else {
             return Self::Leave(Reason::NoImage);
         };
         match Compatibility::of(ecu, status, firmware) {
             Some(Compatibility::Older | Compatibility::OlderMajor | Compatibility::Bootloader) => {
-                Self::Install(image)
+                Self::Install(image.clone())
             }
             Some(Compatibility::Development | Compatibility::Newer | Compatibility::NewerMajor)
                 if is_named =>
             {
-                Self::Install(image)
+                Self::Install(image.clone())
             }
             Some(Compatibility::Same) => Self::Leave(Reason::UpToDate),
             Some(Compatibility::Development) => Self::Leave(Reason::Development),
@@ -180,7 +214,7 @@ impl<'a> Action<'a> {
     }
 }
 
-impl<'a> CarUpdate<'a> {
+impl CarUpdate {
     /// How long an ECU may take from the start of its application until it
     /// tells the new version. The main MCU of the VCM tells that of the
     /// supervisor, and first has to hear it.
@@ -191,7 +225,7 @@ impl<'a> CarUpdate<'a> {
     /// unless it is up to date.
     pub fn plan(
         found: &[(NodeId, EcuStatus)],
-        firmware: &'a Firmware,
+        firmware: &Firmware,
         chosen: Option<&[NodeId]>,
     ) -> Self {
         let status = |node| {
@@ -211,11 +245,11 @@ impl<'a> CarUpdate<'a> {
         // Its frames go through the application of the main MCU, which also
         // tells its version. So it goes first, unless that application is gone.
         let main_runs = main.version().is_some();
-        if supervisor.action_is(Reason::NoAnswer)
+        if supervisor.leaves() == Some(Reason::NoAnswer)
             && (main_runs || main.image().is_some())
             && let Some(image) = firmware.image(EcuType::VcmSupervisor)
         {
-            supervisor.action = Action::Install(image);
+            supervisor.action = Action::InstallIfOlder(image.clone());
         }
         let vcm = if main_runs {
             [supervisor, main]
@@ -230,12 +264,63 @@ impl<'a> CarUpdate<'a> {
         }
     }
 
-    pub fn ecus(&self) -> &[Planned<'a>] {
+    pub fn ecus(&self) -> &[Planned] {
         &self.ecus
     }
 
+    /// Gives `node` this image, whatever it runs now. Ask the user first when the
+    /// image [is older](Planned::is_downgrade).
+    pub fn install(&mut self, node: NodeId, image: Image) -> Result<(), UpdateError> {
+        image.check_node(node)?;
+        if let Some(planned) = self.ecu_mut(node) {
+            planned.action = Action::Install(image);
+        }
+        Ok(())
+    }
+
+    /// Does not update `node`.
+    pub fn leave_out(&mut self, node: NodeId) {
+        let leave = |planned: &mut Planned| {
+            if planned.image().is_some() {
+                planned.action = Action::Leave(Reason::NotChosen);
+            }
+        };
+        let Some(planned) = self.ecu_mut(node) else {
+            return;
+        };
+        leave(planned);
+        // Nothing reaches the supervisor without the application of the main MCU.
+        if node == NodeId::VCM
+            && planned.version().is_none()
+            && let Some(supervisor) = self.ecu_mut(NodeId::VCM_SUPERVISOR)
+            && matches!(supervisor.action, Action::InstallIfOlder(_))
+        {
+            leave(supervisor);
+        }
+    }
+
+    /// Takes an ECU that is done out of the plan, so that the plan is what is left
+    /// to do. It can be [run](Self::run) without a new scan, which would wake an
+    /// ECU that has to be [rescued](crate::update::Rescue) and let its
+    /// application start.
+    pub fn ended(&mut self, node: NodeId, outcome: &Outcome) {
+        if let Outcome::Updated { version, .. } | Outcome::Left(version) = outcome
+            && let Some(planned) = self.ecu_mut(node)
+        {
+            planned.status = EcuStatus::Running {
+                version: *version,
+                info: None,
+            };
+            planned.action = Action::Leave(Reason::UpToDate);
+        }
+    }
+
+    fn ecu_mut(&mut self, node: NodeId) -> Option<&mut Planned> {
+        self.ecus.iter_mut().find(|planned| planned.node == node)
+    }
+
     /// The ECUs that get an image.
-    pub fn installs(&self) -> impl Iterator<Item = (&Planned<'a>, &'a Image)> {
+    pub fn installs(&self) -> impl Iterator<Item = (&Planned, &Image)> {
         self.ecus
             .iter()
             .filter_map(|planned| Some((planned, planned.image()?)))
@@ -265,15 +350,15 @@ impl<'a> CarUpdate<'a> {
     }
 
     /// Updates one ECU after the other, and stops at the first failure. `saved`
-    /// is what [`back_up`](Self::back_up) has read.
+    /// is what [`back_up`](Self::back_up) has read. `progress` hears of every ECU
+    /// that gets an image how it [ended](Progress::Ended).
     pub async fn run<B: Bus>(
         &self,
         bus: &mut B,
         saved: &[Saved],
         timeouts: &Timeouts,
-        mut progress: impl FnMut(NodeId, Step),
-    ) -> Vec<(NodeId, Outcome)> {
-        let mut outcomes = Vec::new();
+        mut progress: impl FnMut(NodeId, Progress),
+    ) {
         let mut has_failed = false;
         for (planned, image) in self.installs() {
             let node = planned.node;
@@ -285,22 +370,19 @@ impl<'a> CarUpdate<'a> {
                     .find(|saved| saved.node == node)
                     .map_or(&[][..], |saved| &saved.missing);
                 planned
-                    .update(bus, image, missing, timeouts, |step| progress(node, step))
+                    .update(bus, image, missing, timeouts, |step| {
+                        progress(node, Progress::Step(step));
+                    })
                     .await
                     .unwrap_or_else(Outcome::Failed)
             };
             has_failed |= matches!(outcome, Outcome::Failed(_));
-            outcomes.push((node, outcome));
+            progress(node, Progress::Ended(outcome));
         }
-        outcomes
     }
 }
 
-impl Planned<'_> {
-    fn action_is(&self, reason: Reason) -> bool {
-        matches!(self.action, Action::Leave(other) if other == reason)
-    }
-
+impl Planned {
     async fn update<B: Bus>(
         &self,
         bus: &mut B,
@@ -310,7 +392,7 @@ impl Planned<'_> {
         progress: impl FnMut(Step),
     ) -> Result<Outcome, CarUpdateError> {
         let node = self.node;
-        if self.status == EcuStatus::NoAnswer {
+        if matches!(self.action, Action::InstallIfOlder(_)) {
             // The main MCU may tell the version now, after its own update.
             let status = EcuStatus::find(bus, node)
                 .await
@@ -431,6 +513,28 @@ mod tests {
             .collect()
     }
 
+    /// Returns how each ECU ended, and the order of the ones that were tried.
+    async fn run_plan(
+        plan: &CarUpdate,
+        bus: &mut SimulatedBus,
+        saved: &[Saved],
+    ) -> (Vec<(NodeId, Outcome)>, Vec<NodeId>) {
+        let mut order = Vec::new();
+        let mut outcomes = Vec::new();
+        plan.run(
+            bus,
+            saved,
+            &Timeouts::default(),
+            |node, progress| match progress {
+                Progress::Step(_) if order.last() != Some(&node) => order.push(node),
+                Progress::Step(_) => {}
+                Progress::Ended(outcome) => outcomes.push((node, outcome)),
+            },
+        )
+        .await;
+        (outcomes, order)
+    }
+
     /// Scans, saves and updates, as a program does. Returns the order too.
     async fn run(bus: &mut SimulatedBus) -> (Vec<(NodeId, Outcome)>, Vec<Saved>, Vec<NodeId>) {
         let firmware = firmware();
@@ -440,14 +544,7 @@ mod tests {
             .back_up(bus, Timestamp::UNIX_EPOCH, true)
             .await
             .unwrap();
-        let mut order = Vec::new();
-        let outcomes = plan
-            .run(bus, &saved, &Timeouts::default(), |node, _| {
-                if order.last() != Some(&node) {
-                    order.push(node);
-                }
-            })
-            .await;
+        let (outcomes, order) = run_plan(&plan, bus, &saved).await;
         (outcomes, saved, order)
     }
 
@@ -478,7 +575,7 @@ mod tests {
         assert!(
             plan.ecus()
                 .iter()
-                .all(|ecu| ecu.action_is(Reason::UpToDate))
+                .all(|ecu| ecu.leaves() == Some(Reason::UpToDate))
         );
         let (outcomes, ..) = run(&mut bus).await;
         assert!(outcomes.is_empty());
@@ -590,15 +687,75 @@ mod tests {
 
         let plan = CarUpdate::plan(&found, &firmware, None);
         assert_eq!(nodes(&plan), ORDER[..4]);
-        assert!(plan.ecus()[4].action_is(Reason::Newer));
+        assert!(plan.ecus()[4].leaves() == Some(Reason::Newer));
         assert!(!plan.ecus()[4].is_downgrade());
 
         let chosen = [NodeId::DISPLAY, NodeId::REAR_BMS];
         let plan = CarUpdate::plan(&found, &firmware, Some(&chosen));
         assert_eq!(nodes(&plan), [NodeId::REAR_BMS, NodeId::DISPLAY]);
-        assert!(plan.ecus()[0].action_is(Reason::NotChosen));
+        assert!(plan.ecus()[0].leaves() == Some(Reason::NotChosen));
         assert!(!plan.ecus()[3].is_downgrade());
         assert!(plan.ecus()[4].is_downgrade());
+    }
+
+    #[test]
+    fn an_image_of_the_user_goes_to_the_ecu_that_it_is_for() {
+        let running = EcuStatus::Running {
+            version: NEWEST,
+            info: None,
+        };
+        let found = [(NodeId::VCM, running), (NodeId::FRONT_BMS, running)];
+        let mut plan = CarUpdate::plan(&found, &firmware(), None);
+        assert_eq!(nodes(&plan), [NodeId::VCM_SUPERVISOR]);
+        let bms = firmware().image(EcuType::Bms).unwrap().clone();
+
+        assert!(plan.install(NodeId::VCM, bms.clone()).is_err());
+        plan.install(NodeId::FRONT_BMS, bms.clone()).unwrap();
+        plan.install(NodeId::REAR_BMS, bms).unwrap();
+
+        let node = NodeId::FRONT_BMS;
+        let front = plan.ecus().iter().find(|planned| planned.node == node);
+        assert!(front.unwrap().is_downgrade());
+        assert_eq!(
+            nodes(&plan),
+            [NodeId::VCM_SUPERVISOR, NodeId::FRONT_BMS, NodeId::REAR_BMS]
+        );
+        plan.leave_out(NodeId::FRONT_BMS);
+        plan.leave_out(NodeId::VCM_SUPERVISOR);
+        assert_eq!(nodes(&plan), [NodeId::REAR_BMS]);
+    }
+
+    #[test]
+    fn leaves_the_supervisor_out_with_a_main_mcu_that_does_not_run() {
+        let found = [(NodeId::VCM, EcuStatus::Bootloader)];
+        let mut plan = CarUpdate::plan(&found, &firmware(), None);
+        assert_eq!(nodes(&plan), [NodeId::VCM, NodeId::VCM_SUPERVISOR]);
+
+        plan.leave_out(NodeId::VCM);
+
+        assert_eq!(nodes(&plan), []);
+    }
+
+    /// The application ignores the request, so the ECU has to sleep. The next
+    /// run must not wake it before the update does.
+    #[tokio::test(start_paused = true)]
+    async fn what_is_left_catches_a_sleeping_ecu_that_ignored_the_request() {
+        let mut bus = SimulatedBus::car(OLD);
+        bus.node_mut(NodeId::FRONT_BMS).unwrap().refuse_reset();
+        let found = EcuStatus::scan(&mut bus).await.unwrap();
+        let mut plan = CarUpdate::plan(&found, &firmware(), None);
+        let (outcomes, _) = run_plan(&plan, &mut bus, &[]).await;
+        assert!(matches!(outcomes[2].1, Outcome::Failed(_)));
+
+        bus.node_mut(NodeId::FRONT_BMS).unwrap().sleep();
+        for (node, outcome) in &outcomes {
+            plan.ended(*node, outcome);
+        }
+        assert_eq!(nodes(&plan), ORDER[2..]);
+        let (outcomes, _) = run_plan(&plan, &mut bus, &[]).await;
+
+        assert_eq!(updated(&outcomes), ORDER[2..]);
+        assert_eq!(versions(&bus), [Some(NEW); 5]);
     }
 
     #[tokio::test(start_paused = true)]
@@ -612,8 +769,8 @@ mod tests {
         let plan = CarUpdate::plan(&found, &firmware, None);
 
         assert_eq!(nodes(&plan), [NodeId::FRONT_BMS]);
-        assert!(plan.ecus()[1].action_is(Reason::NoImage));
-        assert!(plan.ecus()[3].action_is(Reason::NoAnswer));
+        assert!(plan.ecus()[1].leaves() == Some(Reason::NoImage));
+        assert!(plan.ecus()[3].leaves() == Some(Reason::NoAnswer));
     }
 
     #[tokio::test(start_paused = true)]

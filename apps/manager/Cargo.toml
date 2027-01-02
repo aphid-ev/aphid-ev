@@ -15,6 +15,7 @@ manager-core = { path = "../manager-core" }
 parameters = { path = "../../crates/parameters" }
 serde_json = "1.0.158"
 strum = { version = "0.28.0", default-features = false, features = ["derive"] }
+tokio = { version = "1.54.1", features = ["sync"] }
 
 [dev-dependencies]
 can-usb-protocol = { path = "../../crates/can-usb-protocol" }

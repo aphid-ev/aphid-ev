@@ -136,6 +136,8 @@ pub enum Purpose {
     /// the session ends before it is done. A program has to ask its user before
     /// it ends such a session.
     Update(NodeId),
+    /// The same for several ECUs, one after the other.
+    UpdateCar,
     /// Something that can stop at any time. Holds what the user is told.
     Other(String),
 }
@@ -147,6 +149,7 @@ impl fmt::Display for Purpose {
                 Some(name) => write!(f, "Updating the {name}"),
                 None => write!(f, "Updating node {}", node.get()),
             },
+            Self::UpdateCar => f.write_str("Updating the ECUs"),
             Self::Other(purpose) => f.write_str(purpose),
         }
     }

@@ -1,23 +1,26 @@
 //! Writes pictures of the window to a directory, without a display: the
 //! start page, each page with the simulated car, parameters that are changed, a
-//! car whose ECUs do not fit together, and the questions. Run it with `just manager screenshots <directory>`.
+//! car whose ECUs do not fit together, an update, and the questions. Run it with
+//! `just manager screenshots <directory>`.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use boot_protocol::{NodeId, SemVer};
+use boot_protocol::{EcuType, MAX_BLOCK_LEN, NodeId, SemVer, image};
 use gpui::{AnyWindowHandle, AppContext as _, Entity, HeadlessAppContext, px, size};
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
-use manager::connection::Connection;
+use manager::connection::{Connection, UpdateSettings};
 use manager::pages::PAGES;
 use manager::theme::Assets;
 use manager::window::MainWindow;
 use manager_core::VERSION;
+use manager_core::firmware::Firmware;
 use manager_core::session::Purpose;
-use manager_core::simulation::{Node, Simulation};
+use manager_core::simulation::{Node, SimulatedBus, Simulation};
+use manager_core::update::{Image, Timeouts};
 
 struct Camera {
     cx: HeadlessAppContext,
@@ -27,7 +30,7 @@ struct Camera {
 }
 
 impl Camera {
-    fn new(simulation: Simulation, directory: PathBuf) -> Self {
+    fn new(simulation: Simulation, settings: UpdateSettings, directory: PathBuf) -> Self {
         let mut cx = HeadlessAppContext::with_platform(
             gpui_kit::platform::current_platform(true).text_system(),
             Arc::new(Assets),
@@ -40,7 +43,8 @@ impl Camera {
             cx.set_reduce_motion(true);
         });
 
-        let connection = cx.update(|cx| cx.new(|cx| Connection::new(simulation, cx)));
+        let connection =
+            cx.update(|cx| cx.new(|cx| Connection::new(simulation, cx).with_settings(settings)));
         let shown = connection.clone();
         let window = cx
             .open_window(size(px(1200.), px(760.)), |window, cx| {
@@ -118,7 +122,11 @@ fn main() {
     std::fs::create_dir_all(&directory).expect("the directory can be made");
 
     let simulation = Simulation::default();
-    let mut camera = Camera::new(simulation.clone(), directory);
+    let mut camera = Camera::new(
+        simulation.clone(),
+        UpdateSettings::default(),
+        directory.clone(),
+    );
     // The logo is loaded in the background.
     camera.wait(Duration::from_millis(200));
     camera.take("start");
@@ -172,4 +180,73 @@ fn main() {
     simulation.unplug();
     camera.wait(Duration::from_millis(200));
     camera.take("unplugged");
+
+    take_update(directory);
+}
+
+/// An update of a car with older firmware, which stops at the front BMS and then
+/// goes on.
+fn take_update(directory: PathBuf) {
+    let newer = SemVer {
+        patch: VERSION.patch + 1,
+        ..VERSION
+    };
+    let images = [
+        EcuType::VcmMain,
+        EcuType::VcmSupervisor,
+        EcuType::Bms,
+        EcuType::Display,
+    ]
+    .map(|ecu| {
+        let mut bytes = Node::image(Some(ecu), newer);
+        bytes.resize(3 * MAX_BLOCK_LEN, 0);
+        image::seal(&mut bytes).expect("there is room for the header");
+        Image::new(bytes).expect("it is sealed")
+    });
+    let parameters = std::env::temp_dir().join(format!("aphid-screenshots-{}", std::process::id()));
+    let settings = UpdateSettings {
+        firmware: Firmware::new(newer, images),
+        directory: parameters.clone(),
+        timeouts: Timeouts {
+            no_answer: Duration::from_millis(500),
+            catch: Duration::from_secs(4),
+            ..Timeouts::default()
+        },
+    };
+    let mut bus = SimulatedBus::car(VERSION);
+    bus.insert(Node::new(
+        NodeId::DISPLAY,
+        SemVer {
+            patch: newer.patch + 1,
+            ..newer
+        },
+    ));
+    let front = bus.node_mut(NodeId::FRONT_BMS).expect("the car has it");
+    front.refuse_reset();
+    let simulation = Simulation::new(bus);
+
+    let mut camera = Camera::new(simulation.clone(), settings, directory);
+    camera.click("connect-simulation");
+    camera.wait(Duration::from_millis(2500));
+    let page = PAGES.iter().position(|page| page.name == "Firmware");
+    camera.click(("page", page.expect("it is one of them")));
+    camera.take("update");
+    camera.click(("choose", usize::from(NodeId::DISPLAY.get())));
+    camera.take("update-older");
+    camera.click(("choose", usize::from(NodeId::DISPLAY.get())));
+
+    camera.click("start");
+    camera.wait(Duration::from_secs(3));
+    camera.take("update-running");
+    camera.wait(Duration::from_secs(5));
+    camera.take("update-stopped");
+    simulation.with_bus(|bus| {
+        let front = bus.node_mut(NodeId::FRONT_BMS).expect("the car has it");
+        front.sleep();
+    });
+    camera.click("continue");
+    camera.wait(Duration::from_secs(4));
+    camera.take("update-done");
+    // Only what this has written.
+    let _ = std::fs::remove_dir_all(parameters);
 }

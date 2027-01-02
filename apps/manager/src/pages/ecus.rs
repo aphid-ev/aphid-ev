@@ -174,7 +174,11 @@ impl Ecus {
             }))
     }
 
-    fn table(found: &[(NodeId, EcuStatus)], cx: &App) -> impl IntoElement + use<> {
+    fn table(
+        found: &[(NodeId, EcuStatus)],
+        inside: &Firmware,
+        cx: &App,
+    ) -> impl IntoElement + use<> {
         let theme = cx.theme();
         let heading = COLUMNS.map(|(name, _)| {
             div()
@@ -190,7 +194,7 @@ impl Ecus {
             .bg(theme.group_box)
             .child(Self::line(heading).py_2())
             .children(found.iter().map(|(node, status)| {
-                Self::line(Row::new(*node, status, Firmware::embedded()).cells(cx))
+                Self::line(Row::new(*node, status, inside).cells(cx))
                     .py_3()
                     .border_t_1()
                     .border_color(theme.border)
@@ -217,7 +221,7 @@ impl Ecus {
     }
 
     /// The result of the scan in one line, and what to do or know about it.
-    fn summary(scan: &Scan) -> (String, String) {
+    fn summary(scan: &Scan, inside: &Firmware) -> (String, String) {
         let found = scan.found();
         let count = |is_counted: fn(&EcuStatus) -> bool| {
             found
@@ -234,7 +238,7 @@ impl Ecus {
             } else {
                 "The ECUs are unknown"
             };
-            return (title.into(), Self::about(Firmware::embedded()));
+            return (title.into(), Self::about(inside));
         }
         if silent == found.len() {
             return (
@@ -247,12 +251,12 @@ impl Ecus {
         } else {
             format!("{running} of {} ECUs are running", found.len())
         };
-        (title, Self::about(Firmware::embedded()))
+        (title, Self::about(inside))
     }
 
-    fn scanned(&self, live: &Live, is_updating: bool, cx: &App) -> Div {
+    fn scanned(&self, live: &Live, inside: &Firmware, is_updating: bool, cx: &App) -> Div {
         let scan = live.scan();
-        let (title, details) = Self::summary(scan);
+        let (title, details) = Self::summary(scan, inside);
         let connection = self.0.clone();
         let does_not_fit = !EcuStatus::fit_together(scan.found());
 
@@ -291,18 +295,19 @@ impl Ecus {
                     "There is a breaking change between their versions. Update the older ones.",
                 )
             }))
-            .children((!scan.found().is_empty()).then(|| Self::table(scan.found(), cx)))
+            .children((!scan.found().is_empty()).then(|| Self::table(scan.found(), inside, cx)))
     }
 }
 
 impl Render for Ecus {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let connection = self.0.read(cx);
-        let is_updating = connection.updating().is_some();
+        let is_updating =
+            connection.live().is_some_and(Live::is_updating) || connection.updating().is_some();
 
         Page::body().children(connection.live().map(|live| {
             if live.can_send() {
-                self.scanned(live, is_updating, cx)
+                self.scanned(live, &connection.settings().firmware, is_updating, cx)
             } else {
                 div().child(Notice::warning(
                     "A recorded log cannot be scanned",

@@ -1,5 +1,7 @@
 //! What the window is connected to. Every page shares one [`Connection`].
 
+mod updating;
+
 use std::future::Future;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -13,6 +15,7 @@ use manager_core::session::{ConnectError, End, Heard, Purpose, Session, Source, 
 use manager_core::simulation::Simulation;
 use parameters::Info;
 
+pub use self::updating::{EcuState, EcuUpdate, UpdateSettings, Updating};
 use crate::capitalized;
 use crate::notice::Notice;
 
@@ -127,6 +130,9 @@ pub struct Live {
     /// end. What it showed stays until the user closes it.
     log_ended: Option<u64>,
     scan: Scan,
+    update: Option<Updating>,
+    update_problem: Option<Problem>,
+    updates_ended: usize,
     _listening: Task<()>,
     _refreshing: Task<()>,
 }
@@ -174,6 +180,7 @@ impl Live {
 pub struct Connection {
     phase: Phase,
     simulation: Simulation,
+    settings: UpdateSettings,
     interface_is_plugged_in: Option<bool>,
     _watching: Option<Task<()>>,
 }
@@ -200,9 +207,19 @@ impl Connection {
         Self {
             phase: Phase::Disconnected(None),
             simulation,
+            settings: UpdateSettings::default(),
             interface_is_plugged_in: None,
             _watching: None,
         }
+    }
+
+    /// Updates with `settings` in place of the firmware inside this program.
+    pub fn with_settings(self, settings: UpdateSettings) -> Self {
+        Self { settings, ..self }
+    }
+
+    pub fn settings(&self) -> &UpdateSettings {
+        &self.settings
     }
 
     /// Looks from now on whether an interface is plugged in. It never opens it.
@@ -261,8 +278,10 @@ impl Connection {
     /// The ECU whose firmware is being replaced. Ask the user before the
     /// connection ends.
     pub fn updating(&self) -> Option<NodeId> {
-        match self.live()?.session.purpose()? {
+        let live = self.live()?;
+        match live.session.purpose()? {
             Purpose::Update(node) => Some(node),
+            Purpose::UpdateCar => live.update()?.current().map(|(_, ecu)| ecu.node),
             Purpose::Other(_) => None,
         }
     }
@@ -352,6 +371,9 @@ impl Connection {
             load_percent: 0.0,
             log_ended: None,
             scan: Scan::default(),
+            update: None,
+            update_problem: None,
+            updates_ended: 0,
             _listening: listening,
             _refreshing: refreshing,
         }))
