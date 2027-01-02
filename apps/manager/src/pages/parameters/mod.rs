@@ -105,12 +105,17 @@ impl Row {
         })
     }
 
-    /// The default, when the ECU uses another value. A value that it changes
-    /// itself, such as the odometer, has no default to compare with.
-    fn other_default(&self) -> Option<Value> {
+    /// The default, when the ECU uses another value or the field has another one,
+    /// sent or not. A value that the ECU changes itself, such as the odometer, has
+    /// no default to compare with.
+    fn other_default(&self, cx: &App) -> Option<Value> {
         let value = self.value?.ok()?;
         let default = self.parameter.range.default();
-        (value != default && self.parameter.persistence == Persistence::Saved).then_some(default)
+        let has_other_entry =
+            || self.is_edited(cx) && self.scale.parse(&self.field.read(cx).value()) != Ok(default);
+        (self.parameter.persistence == Persistence::Saved
+            && (value != default || has_other_entry()))
+        .then_some(default)
     }
 
     /// Whether the default is a good value for this car. What needs the safe state
@@ -356,14 +361,25 @@ impl Parameters {
         cx.notify();
     }
 
-    /// Uses the default of one parameter, without saving it.
+    /// Uses the default of one parameter in place of its value and its entry,
+    /// without saving it.
     fn restore(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let row = &mut self.rows[index];
-        if let Some(default) = row.other_default().filter(|_| row.can_restore()) {
+        let Some(default) = row.other_default(cx).filter(|_| row.can_restore()) else {
+            return;
+        };
+        if row.value == Some(Ok(default)) {
+            row.reset_field(window, cx);
+        } else {
+            // A refusal is then about the default, and not about the old entry.
             row.error = None;
+            let text = row.scale.show(default);
+            row.field
+                .update(cx, |field, cx| field.set_value(text, window, cx));
             let job = Job::Write(row.parameter, default);
             self.start(job, window, cx);
         }
+        cx.notify();
     }
 
     /// The stored values of everything that the page can change back.
@@ -839,6 +855,32 @@ mod tests {
         test.wait_until_idle();
         assert_eq!(test.in_use(TORQUE), 100_000);
         assert!(test.has(("restore", TORQUE)));
+    }
+
+    #[gpui::test]
+    fn the_default_replaces_an_entry_that_is_not_in_use(cx: &mut TestAppContext) {
+        let mut test = open(cx);
+
+        // Not sent, outside the limits, and refused by the ECU.
+        test.enter(TORQUE, "120");
+        assert!(test.has(("restore", TORQUE)));
+        test.click(("restore", TORQUE));
+        assert_eq!(test.field(TORQUE), "150");
+        test.enter(TORQUE, "fast");
+        test.press("enter");
+        test.click(("restore", TORQUE));
+        assert_eq!(test.field(TORQUE), "150");
+        test.write(START, "105");
+        assert!(test.shows("Refused, the value does not fit together with another parameter"));
+        let sent = test.simulation.with_bus(|bus| bus.sent());
+        test.click(("restore", START));
+
+        assert_eq!(test.field(START), "90");
+        assert!(!test.has(("restore", START)));
+        assert!(!test.shows("Refused, the value does not fit together with another parameter"));
+        assert!(!test.has("save"));
+        // The ECU has used the default all the time.
+        assert_eq!(test.simulation.with_bus(|bus| bus.sent()), sent);
     }
 
     #[gpui::test]
